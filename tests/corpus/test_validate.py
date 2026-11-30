@@ -1,0 +1,328 @@
+"""Tests for ``validate_corpus``: every check fires on exactly its own breakage.
+
+Each test copies a freshly generated corpus, breaks it in one way and asserts
+that exactly the expected problem codes are reported. Where a breakage would
+also trip the hash checks (an edited ground-truth file), the manifest hash is
+updated too, so that the check under test is shown to fire on its own.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import shutil
+from pathlib import Path
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from docularity.canonical import pretty_json, sha256_file
+from docularity.corpus.generator import generate_corpus
+from docularity.corpus.manifest import MANIFEST_FILENAME, Manifest, ManifestEntry, write_manifest
+from docularity.corpus.validate import CorpusProblem, validate_corpus
+
+SEED = 31
+
+
+@pytest.fixture(scope="module")
+def pristine(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    out = tmp_path_factory.mktemp("pristine") / "corpus"
+    generate_corpus(out, seed=SEED, size=2, categories=["prose"])
+    return out
+
+
+@pytest.fixture
+def corpus(pristine: Path, tmp_path: Path) -> Path:
+    target = tmp_path / "corpus"
+    shutil.copytree(pristine, target)
+    return target
+
+
+def _manifest(corpus: Path) -> Manifest:
+    return Manifest.model_validate_json((corpus / MANIFEST_FILENAME).read_bytes())
+
+
+def _first(corpus: Path) -> ManifestEntry:
+    return _manifest(corpus).documents[0]
+
+
+def _replace_first(corpus: Path, **changes: Any) -> None:
+    """Rewrite the manifest with the first entry changed (validated)."""
+    manifest = _manifest(corpus)
+    first = manifest.documents[0]
+    updated = ManifestEntry.model_validate({**first.model_dump(mode="json"), **changes})
+    write_manifest(
+        corpus / MANIFEST_FILENAME,
+        manifest.model_copy(update={"documents": (updated, *manifest.documents[1:])}),
+    )
+
+
+def _replace_first_provenance(corpus: Path, **changes: Any) -> None:
+    provenance = {**_first(corpus).provenance.model_dump(mode="json"), **changes}
+    _replace_first(corpus, provenance=provenance)
+
+
+def _rewrite_ground_truth(corpus: Path, document: Any, *, update_hash: bool = True) -> None:
+    entry = _first(corpus)
+    path = corpus / entry.gt_path
+    path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
+    if update_hash:
+        _replace_first(corpus, gt_sha256=sha256_file(path))
+
+
+def _ground_truth(corpus: Path) -> Any:
+    return json.loads((corpus / _first(corpus).gt_path).read_text(encoding="utf-8"))
+
+
+def _codes(problems: list[CorpusProblem]) -> set[str]:
+    return {problem.code for problem in problems}
+
+
+def _validate(corpus: Path, *, rerender: bool = True) -> list[CorpusProblem]:
+    return validate_corpus(corpus / MANIFEST_FILENAME, rerender=rerender)
+
+
+# --------------------------------------------------------------------------
+# A clean corpus
+# --------------------------------------------------------------------------
+
+
+def test_a_generated_corpus_has_no_problems(corpus: Path) -> None:
+    assert _validate(corpus) == []
+    assert _validate(corpus, rerender=False) == []
+
+
+# --------------------------------------------------------------------------
+# One test per check
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "content", [b"", b"{not json", b'{"schema_version": "1", "documents": []}']
+)
+def test_manifest_invalid(corpus: Path, content: bytes) -> None:
+    (corpus / MANIFEST_FILENAME).write_bytes(content)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"manifest-invalid"}
+    assert problems[0].doc_id is None
+    assert problems[0].severity == "error"
+
+
+def test_manifest_with_a_seed_written_as_a_string_is_invalid(corpus: Path) -> None:
+    """Neither the published schema nor the model turns a string into a number."""
+    raw = json.loads((corpus / MANIFEST_FILENAME).read_text(encoding="utf-8"))
+    raw["documents"][0]["provenance"]["seed"] = str(SEED)
+    (corpus / MANIFEST_FILENAME).write_text(json.dumps(raw), encoding="utf-8")
+    with pytest.raises(ValidationError):
+        Manifest.model_validate(raw)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"manifest-invalid"}
+    assert "JSON Schema" in problems[0].message
+
+
+def test_manifest_model_invalid(corpus: Path) -> None:
+    """Duplicate ids pass the schema but not the manifest model."""
+    raw = json.loads((corpus / MANIFEST_FILENAME).read_text(encoding="utf-8"))
+    raw["documents"][1]["id"] = raw["documents"][0]["id"]
+    (corpus / MANIFEST_FILENAME).write_text(json.dumps(raw), encoding="utf-8")
+    problems = _validate(corpus)
+    assert _codes(problems) == {"manifest-invalid"}
+    assert "duplicate" in problems[0].message
+
+
+def test_manifest_missing(corpus: Path) -> None:
+    (corpus / MANIFEST_FILENAME).unlink()
+    assert _codes(_validate(corpus)) == {"manifest-invalid"}
+
+
+def test_doc_missing(corpus: Path) -> None:
+    (corpus / _first(corpus).path).unlink()
+    problems = _validate(corpus)
+    assert _codes(problems) == {"doc-missing"}
+    assert problems[0].doc_id == "prose-000"
+
+
+def test_doc_hash_mismatch(corpus: Path) -> None:
+    path = corpus / _first(corpus).path
+    path.write_bytes(path.read_bytes() + b"\x00")
+    assert _codes(_validate(corpus)) == {"doc-hash-mismatch"}
+
+
+def test_gt_missing(corpus: Path) -> None:
+    (corpus / _first(corpus).gt_path).unlink()
+    assert _codes(_validate(corpus)) == {"gt-missing"}
+
+
+def test_gt_hash_mismatch(corpus: Path) -> None:
+    """Same tree, different bytes: only the hash check can notice."""
+    _rewrite_ground_truth(corpus, _ground_truth(corpus), update_hash=False)
+    assert _codes(_validate(corpus)) == {"gt-hash-mismatch"}
+
+
+def test_gt_with_a_boolean_written_as_a_string_is_invalid(corpus: Path) -> None:
+    """Neither the published schema nor the model turns the string "false" into a bool."""
+    tree = _ground_truth(corpus)
+    tree["render"]["title_style"] = "false" if not tree["render"]["title_style"] else "true"
+    _rewrite_ground_truth(corpus, tree)
+    assert _codes(_validate(corpus)) == {"gt-schema-invalid", "gt-invalid"}
+
+
+def test_gt_schema_invalid_and_model_invalid(corpus: Path) -> None:
+    tree = _ground_truth(corpus)
+    tree["blocks"][0]["unexpected"] = True
+    _rewrite_ground_truth(corpus, tree)
+    assert _codes(_validate(corpus)) == {"gt-schema-invalid", "gt-invalid"}
+
+
+def test_gt_not_json(corpus: Path) -> None:
+    path = corpus / _first(corpus).gt_path
+    path.write_bytes(b"\xff\xfe not json")
+    _replace_first(corpus, gt_sha256=sha256_file(path))
+    assert _codes(_validate(corpus)) == {"gt-schema-invalid"}
+
+
+def test_gt_invalid_semantics_only(corpus: Path) -> None:
+    """A dangling footnote reference passes the schema but not the tree model."""
+    tree = _ground_truth(corpus)
+    paragraph = next(block for block in tree["blocks"] if block["type"] == "paragraph")
+    paragraph["inlines"].append({"type": "footnote_ref", "id": "nowhere"})
+    _rewrite_ground_truth(corpus, tree)
+    assert _codes(_validate(corpus)) == {"gt-invalid"}
+
+
+def test_producer_not_registered(corpus: Path) -> None:
+    _replace_first_provenance(corpus, producer="hand-typed")
+    problems = _validate(corpus)
+    assert _codes(problems) == {"producer-not-registered"}
+    assert "hand-typed" in problems[0].message
+
+
+def test_policy_version_mismatch(corpus: Path) -> None:
+    _replace_first_provenance(corpus, policy_version="0.0")
+    assert _codes(_validate(corpus)) == {"policy-version-mismatch"}
+
+
+def test_format_mismatch_in_the_manifest(corpus: Path) -> None:
+    _replace_first(corpus, format="odt")
+    problems = _validate(corpus)
+    assert _codes(problems) == {"format-mismatch"}
+    assert "python-docx" in problems[0].message
+
+
+def test_format_mismatch_in_the_extension(corpus: Path) -> None:
+    entry = _first(corpus)
+    renamed = entry.path.removesuffix(".docx") + ".doc"
+    (corpus / entry.path).rename(corpus / renamed)
+    _replace_first(corpus, path=renamed)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"format-mismatch"}
+    assert "extension" in problems[0].message
+
+
+def test_rerender_mismatch(corpus: Path) -> None:
+    """The ground truth no longer describes the document: rendering proves it."""
+    tree = _ground_truth(corpus)
+    paragraph = next(block for block in tree["blocks"] if block["type"] == "paragraph")
+    paragraph["inlines"].append({"type": "text", "text": " Ein Satz, der im Dokument fehlt."})
+    _rewrite_ground_truth(corpus, tree)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"rerender-mismatch"}
+    assert problems[0].severity == "error"
+    assert _validate(corpus, rerender=False) == []
+
+
+def test_rerender_mismatch_when_the_producer_cannot_render_the_tree(corpus: Path) -> None:
+    tree = _ground_truth(corpus)
+    tree["blocks"].append(
+        {"type": "list", "ordered": False, "items": [{"inlines": [{"type": "text", "text": "x"}]}]}
+    )
+    _rewrite_ground_truth(corpus, tree)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"rerender-mismatch"}
+    assert "cannot render" in problems[0].message
+
+
+def test_ground_truth_that_xml_cannot_carry_is_invalid(corpus: Path) -> None:
+    """XML cannot carry U+FFFE, so a tree containing it is not valid ground truth.
+
+    Validation must report the document, not crash on it.
+    """
+    tree = _ground_truth(corpus)
+    paragraph = next(block for block in tree["blocks"] if block["type"] == "paragraph")
+    href = "https://example.org/" + chr(0xFFFE)
+    link = {"type": "link", "href": href, "inlines": [{"type": "text", "text": "x"}]}
+    paragraph["inlines"].append(link)
+    _rewrite_ground_truth(corpus, tree)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"gt-invalid"}
+    assert "href" in problems[0].message
+
+
+def _nested_emphasis(depth: int) -> dict[str, Any]:
+    inline: dict[str, Any] = {"type": "text", "text": "tief"}
+    for _ in range(depth):
+        inline = {"type": "emphasis", "inlines": [inline]}
+    return inline
+
+
+def test_ground_truth_too_deep_to_check_is_reported_and_validation_goes_on(corpus: Path) -> None:
+    """Deep nesting exhausts the schema validator's recursion; that must not abort the run."""
+    tree = _ground_truth(corpus)
+    paragraph = next(block for block in tree["blocks"] if block["type"] == "paragraph")
+    paragraph["inlines"].append(_nested_emphasis(200))
+    _rewrite_ground_truth(corpus, tree)
+    second = _manifest(corpus).documents[1]
+    (corpus / second.path).unlink()
+    problems = _validate(corpus)
+    assert [(p.doc_id, p.code) for p in problems] == [
+        ("prose-000", "gt-schema-invalid"),
+        ("prose-001", "doc-missing"),
+    ]
+    assert "nested too deeply" in problems[0].message
+
+
+def test_manifest_too_deep_to_parse(corpus: Path) -> None:
+    depth = 200_000
+    (corpus / MANIFEST_FILENAME).write_text("[" * depth + "]" * depth, encoding="utf-8")
+    assert _codes(_validate(corpus)) == {"manifest-invalid"}
+
+
+def test_rerender_skipped_for_another_producer_version(corpus: Path) -> None:
+    _replace_first_provenance(corpus, producer_version="0.0.1")
+    problems = _validate(corpus)
+    assert _codes(problems) == {"rerender-skipped"}
+    assert problems[0].severity == "warning"
+    assert _validate(corpus, rerender=False) == []
+
+
+# --------------------------------------------------------------------------
+# Collection behaviour
+# --------------------------------------------------------------------------
+
+
+def test_all_problems_are_collected(corpus: Path) -> None:
+    manifest = _manifest(corpus)
+    first, second = manifest.documents
+    (corpus / first.path).unlink()
+    (corpus / second.gt_path).unlink()
+    _replace_first_provenance(corpus, policy_version="9.9")
+    problems = _validate(corpus)
+    assert [(p.doc_id, p.code) for p in problems] == [
+        ("prose-000", "doc-missing"),
+        ("prose-000", "policy-version-mismatch"),
+        ("prose-001", "gt-missing"),
+    ]
+
+
+def test_problem_is_immutable() -> None:
+    problem = CorpusProblem("prose-000", "doc-missing", "error", "gone")
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        problem.code = "other"  # pyright: ignore[reportAttributeAccessIssue]
+
+
+def test_messages_name_relative_paths_only(corpus: Path) -> None:
+    (corpus / _first(corpus).path).unlink()
+    (corpus / _first(corpus).gt_path).write_text(pretty_json({"x": 1}), encoding="utf-8")
+    for problem in _validate(corpus):
+        assert str(corpus) not in problem.message
