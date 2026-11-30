@@ -71,7 +71,7 @@ from docularity.runner.attempts import (
     read_evidence,
 )
 from docularity.runner.host import harness_version, host_info
-from docularity.runner.layout import RunLayout, RunState, input_filename
+from docularity.runner.layout import RESULT_FILENAME, RunLayout, RunState, input_filename
 from docularity.runner.receipt import EngineReceipt, HarnessVersion, Receipt, write_receipt
 from docularity.runner.spec import LoadedRunSpec, RunSpecError, load_run_spec
 from docularity.versions import POLICY_VERSION, RECEIPT_SCHEMA_VERSION
@@ -694,6 +694,63 @@ def attempt_from_evidence(evidence: ContainerEvidence, result_file: Path) -> Att
         started_at=evidence.started_at,
         finished_at=evidence.finished_at,
     )
+
+
+def rerun_attempt(
+    *,
+    image_ref: str,
+    config: str,
+    document: Path,
+    sha256: str,
+    fmt: str,
+    timeout_s: float,
+    runtime: ContainerRuntime,
+    work_dir: Path,
+    name: str,
+) -> tuple[AttemptStatus, str | None]:
+    """Convert one document with one adapter again, outside any run.
+
+    The container is asked for exactly as an attempt of a run asks for it: the
+    document alone in its own input directory under the neutral file name, a
+    fresh output directory, the shared command line, the same outcome rules
+    (timeout first, then the result file). ``verify`` uses this to re-run a
+    sample of a run's attempts (check V11). Returns the status and the output
+    hash an attempt record would carry.
+
+    ``work_dir`` must not exist yet or be empty; the input copy and the output
+    directory are created inside it. Raises :class:`RunError` if the document
+    does not have the hash ``sha256``, and lets
+    :class:`ContainerRuntimeError` through.
+    """
+    work_dir.mkdir(parents=True, exist_ok=True)
+    if any(work_dir.iterdir()):
+        raise ValueError(f"{work_dir} is not empty")
+    input_dir = work_dir / "in"
+    input_dir.mkdir()
+    copy = input_dir / input_filename(fmt)
+    shutil.copyfile(document, copy)
+    if sha256_file(copy) != sha256:
+        raise RunError(f"{document.name}: the document does not match its manifest SHA-256")
+    copy.chmod(0o444)
+    input_dir.chmod(0o755)
+    output_dir = work_dir / "out"
+    output_dir.mkdir()
+    output_dir.chmod(0o777)
+    outcome = runtime.run(
+        ContainerRequest(
+            image_ref=image_ref,
+            args=adapter_args(config, input_filename(fmt)),
+            input_dir=input_dir,
+            output_dir=output_dir,
+            timeout_s=timeout_s,
+            name=name,
+            labels={"docularity.rerun": name},
+        )
+    )
+    if outcome.timed_out:
+        return "timeout", None
+    status, output_sha256, _ = classify_result(output_dir / RESULT_FILENAME)
+    return status, output_sha256
 
 
 def classify_result(path: Path) -> tuple[AttemptStatus, str | None, str | None]:
