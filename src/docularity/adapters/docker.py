@@ -19,12 +19,13 @@ import dataclasses
 import json
 import subprocess
 import sys
+import threading
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import IO, cast
 
 from docularity.adapters.runtime import (
     IN_MOUNT,
@@ -89,6 +90,56 @@ def subprocess_execute(argv: Sequence[str], timeout: float | None) -> ExecResult
     return ExecResult(completed.returncode, completed.stdout, completed.stderr)
 
 
+class _Tail:
+    """Keeps the last ``limit`` bytes of a stream and discards the rest as it arrives."""
+
+    def __init__(self, limit: int) -> None:
+        self._limit = limit
+        self._data = b""
+
+    def drain(self, stream: IO[bytes]) -> None:
+        while chunk := stream.read(65536):
+            self._data = (self._data + chunk)[-self._limit :]
+
+    def value(self) -> bytes:
+        return self._data
+
+
+def subprocess_attach(argv: Sequence[str], timeout: float | None) -> ExecResult:
+    """The default way to run a container to its end: bounded memory.
+
+    A container may print without limit. Its standard output is discarded and
+    only the tail of its standard error is kept, so no adapter can exhaust the
+    harness's memory. ``stdout`` of the result is always empty.
+    """
+    try:
+        process = subprocess.Popen(
+            list(argv),
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+    except OSError as exc:
+        raise ContainerRuntimeError(f"cannot execute {argv[0]!r}: {exc}") from exc
+    tail = _Tail(STDERR_TAIL_BYTES)
+    assert process.stderr is not None
+    reader = threading.Thread(target=tail.drain, args=(process.stderr,), daemon=True)
+    reader.start()
+    try:
+        returncode = process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired as exc:
+        process.kill()
+        process.wait()
+        reader.join()
+        raise ExecTimeout(f"{argv[0]} did not finish within {timeout} s", tail.value()) from exc
+    except BaseException:
+        process.kill()
+        process.wait()
+        raise
+    reader.join()
+    return ExecResult(returncode, b"", tail.value())
+
+
 def subprocess_stream(argv: Sequence[str]) -> int:
     """The default :data:`Stream`: the command's output goes to our standard error.
 
@@ -127,10 +178,14 @@ class DockerRuntime:
         *,
         execute: Execute | None = None,
         stream: Stream | None = None,
+        attach: Execute | None = None,
     ) -> None:
         self._binary = binary
         self._execute: Execute = execute or subprocess_execute
         self._stream: Stream = stream or subprocess_stream
+        # Running a container goes through its own seam so that its output is
+        # never held in memory. A test that scripts ``execute`` scripts this too.
+        self._attach: Execute = attach or execute or subprocess_attach
 
     # ------------------------------------------------------------------
     # ContainerRuntime
@@ -195,7 +250,9 @@ class DockerRuntime:
             begin = time.monotonic()
             timed_out = False
             try:
-                started = self._call(["start", "--attach", container_id], request.timeout_s)
+                started = self._attach(
+                    [self._binary, "start", "--attach", container_id], request.timeout_s
+                )
                 stderr = started.stderr
             except ExecTimeout as exc:
                 timed_out = True
@@ -204,7 +261,9 @@ class DockerRuntime:
             finished_at = utc_timestamp()
             if timed_out:
                 self._best_effort(["kill", container_id])
-            facts, exit_code = self._inspect_container(container_id)
+            facts, exit_code, state = self._inspect_container(container_id)
+            if not timed_out:
+                refuse_lost_container(request.name, state, exit_code)
         except BaseException:
             self._best_effort(["rm", "-f", container_id])
             raise
@@ -267,13 +326,14 @@ class DockerRuntime:
         except (ExecTimeout, ContainerRuntimeError):
             return False
 
-    def _inspect_container(self, container_id: str) -> tuple[ContainerFacts, int]:
+    def _inspect_container(self, container_id: str) -> tuple[ContainerFacts, int, ContainerState]:
         inspected = self._control(["inspect", container_id])
         if inspected.returncode != 0:
             raise ContainerRuntimeError(
                 f"docker inspect {container_id} failed: {_text(inspected.stderr)}"
             )
-        return parse_container_inspect(inspected.stdout)
+        facts, exit_code = parse_container_inspect(inspected.stdout)
+        return facts, exit_code, parse_container_state(inspected.stdout)
 
 
 def create_argv(request: ContainerRequest, *, input_dir: str, output_dir: str) -> list[str]:
@@ -282,7 +342,10 @@ def create_argv(request: ContainerRequest, *, input_dir: str, output_dir: str) -
     The isolation flags are literals here; :class:`ContainerRequest` has no field
     that could change them.
     """
-    argv = ["create", "--name", request.name]
+    # --pull never: the image was resolved before the run started, and a
+    # container must only ever be created from exactly that image. If it has
+    # vanished since, create fails instead of fetching something mid-run.
+    argv = ["create", "--pull", "never", "--name", request.name]
     for key in sorted(request.labels):
         argv += ["--label", f"{key}={request.labels[key]}"]
     argv += [
@@ -329,6 +392,49 @@ def parse_container_inspect(stdout: bytes) -> tuple[ContainerFacts, int]:
         removed=False,
     )
     return facts, _int(state, "ExitCode", "State")
+
+
+@dataclass(frozen=True)
+class ContainerState:
+    status: str
+    """Docker's ``State.Status`` (created, running, exited, ...); empty if absent."""
+    error: str
+    """Docker's ``State.Error``: why the container could not be started, if it said."""
+
+
+def parse_container_state(stdout: bytes) -> ContainerState:
+    state = _obj(_single_object(stdout, "docker inspect"), "State", "container")
+    status = state.get("Status")
+    error = state.get("Error")
+    return ContainerState(
+        status=status if isinstance(status, str) else "",
+        error=error if isinstance(error, str) else "",
+    )
+
+
+#: States in which a container has not ended although the attach call returned.
+_STILL_ALIVE = frozenset({"running", "paused", "restarting"})
+
+
+def refuse_lost_container(name: str, state: ContainerState, exit_code: int) -> None:
+    """Tell a daemon hiccup apart from something an adapter did.
+
+    An attempt is an outcome when its container ran and ended, or when it could
+    not be started and Docker says why: an entrypoint that is missing or cannot
+    be executed is an adapter defect. It is an infrastructure failure when Docker
+    lost track of the container: the attach call returned while it is still
+    alive, or it never started and nothing was recorded about that. Charging an
+    engine for either would not be neutral, so these raise and the attempt is
+    run again on resume.
+    """
+    if state.status in _STILL_ALIVE:
+        raise ContainerRuntimeError(
+            f"docker start --attach returned while container {name} was still {state.status}"
+        )
+    if state.status == "created" and exit_code == 0 and not state.error:
+        raise ContainerRuntimeError(
+            f"container {name} never started and Docker recorded no error for it"
+        )
 
 
 # --------------------------------------------------------------------------

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import fcntl
 import itertools
+import json
 from pathlib import Path
 
 import pytest
@@ -254,14 +255,30 @@ def test_refuses_to_rerun_an_attempt_whose_record_was_lost(tmp_path: Path) -> No
     assert (layout.attempts.read_bytes(), layout.evidence.read_bytes()) == (attempts, evidence)
 
 
-def test_refuses_attempts_that_would_share_a_container_name(tmp_path: Path) -> None:
+def test_names_that_differ_only_in_where_the_dashes_fall_get_distinct_containers(
+    tmp_path: Path,
+) -> None:
     """Adapter 'alpha-fast' with config 'default' and adapter 'alpha' with config
-    'fast-default' would both run as 'docularity-<run>-alpha-fast-default-<doc>-r0'."""
+    'fast-default' are different attempts and must never share a container name:
+    the runtime removes any container that already carries an attempt's name."""
     env = make_run_env(tmp_path, docs=1, engines=("alpha-fast", ("alpha", "fast-default")))
     runtime = FakeRuntime(ok_by_doc)
-    with pytest.raises(RunError, match="share a container name"):
-        env.execute(runtime)
-    _assert_nothing_ran(env, runtime)
+    env.execute(runtime)
+    names = [request.name for request in runtime.requests]
+    assert len(names) == len(set(names)) == 2
+
+
+def test_resuming_with_another_harness_version_is_refused(tmp_path: Path) -> None:
+    """A run is executed by exactly one version of the harness."""
+    env = make_run_env(tmp_path, docs=2)
+    outcome = env.execute(FakeRuntime(ok_by_doc))
+    layout = RunLayout(outcome.run_dir)
+    state = json.loads(layout.state.read_text(encoding="utf-8"))
+    state["harness"]["git_sha"] = "0" * 40
+    state["harness"]["dirty"] = False
+    layout.state.write_text(json.dumps(state), encoding="utf-8")
+    with pytest.raises(RunError, match="another version of the harness"):
+        env.execute(FakeRuntime(ok_by_doc), run_dir=outcome.run_dir)
 
 
 # --------------------------------------------------------------------------

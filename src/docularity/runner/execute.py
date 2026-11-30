@@ -68,7 +68,7 @@ from docularity.runner.attempts import (
 )
 from docularity.runner.host import harness_version, host_info
 from docularity.runner.layout import RunLayout, RunState, input_filename
-from docularity.runner.receipt import EngineReceipt, Receipt, write_receipt
+from docularity.runner.receipt import EngineReceipt, HarnessVersion, Receipt, write_receipt
 from docularity.runner.spec import LoadedRunSpec, RunSpecError, load_run_spec
 from docularity.versions import POLICY_VERSION, RECEIPT_SCHEMA_VERSION
 
@@ -126,14 +126,27 @@ def new_run_id(moment: datetime, run_spec_sha256: str) -> str:
     return f"{moment.astimezone(UTC):%Y%m%dT%H%M%SZ}-{run_spec_sha256[:8]}"
 
 
-def container_name(run_id: str, key: AttemptKey) -> str:
-    """The name of the container that runs ``key``.
+def run_token(run_dir: Path) -> str:
+    """A short token that differs between run directories.
 
-    Adapter, config and document names may themselves contain ``-``, so two
-    keys can map to one name; :func:`execute_run` refuses such a plan, because
-    the runtime removes any container that already carries an attempt's name.
+    Two executions of one spec started within the same second share a run id.
+    The token keeps their container names apart, so neither can remove the
+    other's containers.
     """
-    return f"docularity-{run_id}-{key.engine}-{key.config}-{key.doc_id}-r{key.repetition}"
+    return sha256_text(str(run_dir.resolve()))[:8]
+
+
+def container_name(run_id: str, token: str, key: AttemptKey) -> str:
+    """The name of the container that runs ``key``: unique per attempt.
+
+    The parts are joined with ``.``, which cannot occur in a run id, an adapter
+    name, a config name or a document id, so two different attempts never get
+    the same name. That matters because the runtime removes any container that
+    already carries an attempt's name before it creates one.
+    """
+    return ".".join(
+        ("docularity", run_id, token, key.engine, key.config, key.doc_id, f"r{key.repetition}")
+    )
 
 
 def execute_run(
@@ -158,6 +171,9 @@ def execute_run(
     if jobs < 1:
         raise RunError(f"jobs must be at least 1, got {jobs}")
     plan = _plan(spec_path, adapters_dir.resolve(), runtime)
+    # Read before the run directory exists: files this run writes must not be
+    # what makes the checkout look modified.
+    harness = harness_version(repo)
 
     started = now()
     if run_dir is not None:
@@ -170,7 +186,7 @@ def execute_run(
     layout = RunLayout(root)
 
     with _exclusive_lock(layout):
-        state = _open_run(layout, plan, started)
+        state = _open_run(layout, plan, started, harness)
         recorded = _reconcile(layout, plan, state.run_id)
         pending = [key for key in plan.expected if key not in recorded]
         attempts = _Attempts(layout, plan, state.run_id, runtime)
@@ -205,7 +221,7 @@ def execute_run(
                     run_spec_sha256=plan.loaded.sha256,
                     corpus_manifest_sha256=plan.corpus.sha256,
                     engines=plan.engines,
-                    harness=harness_version(repo),
+                    harness=state.harness,
                     policy_version=POLICY_VERSION,
                     host=host_info(runtime_info),
                     started_at=state.created_at,
@@ -329,12 +345,6 @@ def _plan(spec_path: Path, adapters_dir: Path, runtime: ContainerRuntime) -> _Pl
         for entry in corpus.manifest.documents
         for repetition in range(spec.repetitions)
     )
-    named: dict[str, AttemptKey] = {}
-    for key in expected:
-        first = named.setdefault(container_name("", key), key)
-        if first != key:
-            problems.append(f"attempts {_describe(first)} and {_describe(key)}")
-    _refuse_if(problems, "attempts would share a container name; rename an adapter or config")
     return _Plan(loaded, corpus, adapters_dir, adapters, images, engines, expected)
 
 
@@ -364,7 +374,9 @@ def _exclusive_lock(layout: RunLayout) -> Generator[None]:
         yield  # closing the handle releases the lock
 
 
-def _open_run(layout: RunLayout, plan: _Plan, started: datetime) -> RunState:
+def _open_run(
+    layout: RunLayout, plan: _Plan, started: datetime, harness: HarnessVersion
+) -> RunState:
     """Start a new run in ``layout`` or read the identity of the run already there."""
     if layout.state.exists():
         if not layout.spec.is_file() or layout.spec.read_bytes() != plan.loaded.raw:
@@ -373,9 +385,16 @@ def _open_run(layout: RunLayout, plan: _Plan, started: datetime) -> RunState:
                 f"{plan.loaded.path}"
             )
         try:
-            return RunState.model_validate_json(layout.state.read_bytes())
+            state = RunState.model_validate_json(layout.state.read_bytes())
         except ValidationError as exc:
             raise RunError(f"{layout.state} is not a valid run state: {exc}") from exc
+        if state.harness != harness:
+            raise RunError(
+                f"{layout.root} was started by another version of the harness "
+                f"({_describe_harness(state.harness)}); this is {_describe_harness(harness)}. "
+                "A run is executed by exactly one version: start a new run instead of resuming."
+            )
+        return state
 
     unexpected = sorted(
         entry.name
@@ -395,10 +414,17 @@ def _open_run(layout: RunLayout, plan: _Plan, started: datetime) -> RunState:
         corpus_manifest=layout.relative(plan.corpus.path),
         adapters_dir=layout.relative(plan.adapters_dir),
         created_at=format_timestamp(started),
+        harness=harness,
     )
     write_bytes_atomic(layout.spec, plan.loaded.raw)
     write_text_atomic(layout.state, pretty_json(state))
     return state
+
+
+def _describe_harness(harness: HarnessVersion) -> str:
+    commit = harness.git_sha or "no commit"
+    state = {True: ", uncommitted changes", False: "", None: ""}[harness.dirty]
+    return f"docularity {harness.version}, {commit}{state}"
 
 
 def _reconcile(layout: RunLayout, plan: _Plan, run_id: str) -> dict[AttemptKey, AttemptRecord]:
@@ -516,7 +542,7 @@ class _Attempts:
             input_dir=input_dir,
             output_dir=output_dir,
             timeout_s=self._plan.loaded.spec.timeout_s,
-            name=container_name(self._run_id, key),
+            name=container_name(self._run_id, run_token(self._layout.root), key),
             labels={
                 "docularity.run_id": self._run_id,
                 "docularity.engine": key.engine,

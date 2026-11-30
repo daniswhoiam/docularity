@@ -20,10 +20,12 @@ from docularity.adapters.docker import (
     ExecTimeout,
     create_argv,
     parse_container_inspect,
+    subprocess_attach,
     subprocess_execute,
     utc_timestamp,
 )
 from docularity.adapters.runtime import ContainerRequest, ContainerRuntimeError, ImageInfo
+from docularity.runner.attempts import STDERR_TAIL_BYTES
 
 CID = "c" * 64
 IMAGE = "docularity-test/alpha@sha256:" + "a" * 64
@@ -139,6 +141,8 @@ def test_run_issues_the_isolated_lifecycle(request_for: Callable[..., ContainerR
             (
                 "docker",
                 "create",
+                "--pull",
+                "never",
                 "--name",
                 request.name,
                 "--label",
@@ -553,3 +557,83 @@ def test_utc_timestamp_format() -> None:
         "2026-05-06T07:08:09.999Z"
     )
     assert TIMESTAMP.match(utc_timestamp())
+
+
+# --------------------------------------------------------------------------
+# Added by the orchestrator after the M0 reviews
+# --------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("status", ["running", "paused", "restarting"])
+def test_a_container_still_alive_after_attach_is_an_infrastructure_error(
+    request_for: Callable[..., ContainerRequest], status: str
+) -> None:
+    """The docker client lost its connection: that is not something the engine did."""
+    alive = container_json(State={"Status": status, "ExitCode": 0, "OOMKilled": False})
+    docker = ScriptedDocker({"inspect": [inspect_output(alive)]})
+    with pytest.raises(ContainerRuntimeError, match=f"still {status}"):
+        DockerRuntime(execute=docker).run(request_for())
+    assert docker.commands()[-1] == ("rm", "-f", CID)
+
+
+def test_a_container_that_never_started_without_an_error_is_an_infrastructure_error(
+    request_for: Callable[..., ContainerRequest],
+) -> None:
+    silent = container_json(State={"Status": "created", "ExitCode": 0, "OOMKilled": False})
+    docker = ScriptedDocker({"inspect": [inspect_output(silent)]})
+    with pytest.raises(ContainerRuntimeError, match="never started"):
+        DockerRuntime(execute=docker).run(request_for())
+    assert docker.commands()[-1] == ("rm", "-f", CID)
+
+
+def test_a_container_that_could_not_start_and_says_why_is_an_outcome(
+    request_for: Callable[..., ContainerRequest],
+) -> None:
+    broken = container_json(
+        State={"Status": "created", "ExitCode": 0, "OOMKilled": False, "Error": "no such file"}
+    )
+    docker = ScriptedDocker({"inspect": [inspect_output(broken)]})
+    outcome = DockerRuntime(execute=docker).run(request_for())
+    assert outcome.timed_out is False
+
+
+def test_running_a_container_goes_through_the_attach_seam(
+    request_for: Callable[..., ContainerRequest],
+) -> None:
+    attached: list[tuple[tuple[str, ...], float | None]] = []
+
+    def attach(argv: Sequence[str], timeout: float | None) -> ExecResult:
+        attached.append((tuple(argv), timeout))
+        return ok(stderr=b"from the container\n")
+
+    docker = ScriptedDocker()
+    outcome = DockerRuntime(execute=docker, attach=attach).run(request_for(timeout_s=9.0))
+    assert attached == [(("docker", "start", "--attach", CID), 9.0)]
+    assert "start" not in [command[0] for command in docker.commands()]
+    assert outcome.stderr_tail == "from the container\n"
+
+
+def test_default_attach_keeps_only_the_tail_of_stderr_and_no_stdout() -> None:
+    noisy = (
+        "import sys\n"
+        "sys.stdout.write('o' * 3_000_000)\n"
+        "sys.stderr.write('e' * 3_000_000 + 'END')\n"
+        "sys.exit(7)\n"
+    )
+    result = subprocess_attach([sys.executable, "-c", noisy], 60.0)
+    assert result.returncode == 7
+    assert result.stdout == b""
+    assert len(result.stderr) == STDERR_TAIL_BYTES
+    assert result.stderr.endswith(b"END")
+
+
+def test_default_attach_times_out_and_keeps_what_was_written() -> None:
+    slow = "import sys, time\nsys.stderr.write('started\\n')\nsys.stderr.flush()\ntime.sleep(60)\n"
+    with pytest.raises(ExecTimeout) as caught:
+        subprocess_attach([sys.executable, "-c", slow], 1.5)
+    assert caught.value.stderr == b"started\n"
+
+
+def test_default_attach_reports_a_missing_binary_as_an_infrastructure_error() -> None:
+    with pytest.raises(ContainerRuntimeError, match="cannot execute"):
+        subprocess_attach(["/nonexistent/docker-binary"], 1.0)

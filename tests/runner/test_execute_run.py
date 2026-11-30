@@ -18,7 +18,15 @@ import docularity
 from docularity.adapters.runtime import ContainerRequest
 from docularity.canonical import sha256_bytes
 from docularity.runner.attempts import AttemptRecord, read_attempts, read_evidence
-from docularity.runner.execute import RunError, execute_run, format_timestamp, new_run_id
+from docularity.runner.execute import (
+    RunError,
+    container_name,
+    execute_run,
+    format_timestamp,
+    new_run_id,
+    run_token,
+)
+from docularity.runner.host import harness_version
 from docularity.runner.layout import RunLayout, RunState
 from docularity.runner.receipt import read_receipt
 from docularity.schemas import schema_for
@@ -81,6 +89,7 @@ def test_new_run_directory_holds_the_spec_and_the_run_state(tmp_path: Path) -> N
         corpus_manifest="../../corpus/corpus.json",
         adapters_dir="../../adapters",
         created_at="2026-11-30T12:00:00.000Z",
+        harness=harness_version(None),
     )
 
 
@@ -116,7 +125,11 @@ def test_container_requests(tmp_path: Path) -> None:
     assert first.image_ref == pinned_reference("alpha")
     assert first.args == ("--config", "default", "/in/input.docx", "/out/result.json")
     assert first.timeout_s == 7.5
-    assert first.name == f"docularity-{outcome.run_id}-alpha-default-doc-000-r0"
+    token = run_token(outcome.run_dir)
+    assert first.name == f"docularity.{outcome.run_id}.{token}.alpha.default.doc-000.r0"
+    assert first.name == container_name(
+        outcome.run_id, token, read_attempts(layout.attempts)[0].key
+    )
     assert dict(first.labels) == {
         "docularity.run_id": outcome.run_id,
         "docularity.engine": "alpha",

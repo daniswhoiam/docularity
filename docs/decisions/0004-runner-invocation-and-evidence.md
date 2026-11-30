@@ -51,6 +51,41 @@ attempt ran without network and in isolation.
 10. **Run ids** are `<UTC start>-<first 8 hex of the run spec hash>`. They identify an execution;
     they are not derived from content, so two executions of one spec stay distinguishable.
 
+## Refinements after the independent review of the runner
+
+The reviewer of the runner package found defects and gaps; these rules are the result.
+
+11. **Leftover evidence is pruned only if it is the last evidence record.** Records are appended
+    one at a time, evidence first, so an interruption can leave at most one evidence record
+    without its attempt, and only at the end. Evidence without an attempt anywhere else means the
+    attempt log was edited, and the runner refuses. Before this rule, deleting a failure's line
+    from the attempt log and resuming re-ran the attempt and replaced the failure silently.
+12. **A run with a receipt is sealed.** It is read strictly and never repaired or continued.
+13. **Container names cannot collide.** `docularity.<run id>.<token>.<adapter>.<config>.<doc>.r<n>`,
+    joined with `.`, which none of the parts can contain. The token is derived from the run
+    directory, so two executions of one spec started in the same second do not share names. The
+    runtime removes any container already carrying an attempt's name, so a collision would let
+    one attempt kill another.
+14. **`docker create --pull never`.** Images are resolved (and pulled if needed) before the first
+    attempt. A container is only ever created from exactly that image; if it has vanished, create
+    fails and the run can be resumed, instead of Docker fetching something mid-run.
+15. **Docker losing a container is not an engine failure.** If the attach call returns while the
+    container is still alive, or the container never started and Docker recorded no error, the
+    runtime raises and nothing is recorded. A container that could not start *and Docker says
+    why* (missing or non-executable entrypoint) is an adapter defect and stays an outcome.
+16. **Container output is bounded.** Standard output is discarded and only the last 4 KB of
+    standard error are kept while the container runs, so an adapter cannot exhaust harness memory.
+17. **One harness version per run.** `run.json` records the harness version at the start (read
+    before the run directory exists, so the run's own files cannot make the checkout look
+    modified). Resuming with another version is refused, and the receipt reports the recorded one.
+18. **Permissions.** Output directories are created world-writable and staged inputs
+    world-readable, so adapter images that run as a non-root user work on Linux hosts.
+
+**Known gap, for M2's integrity audit.** If both the attempt record and its evidence are removed,
+a resume re-runs the attempt and nothing shows that it ran before. Rule 11 catches the lazy
+version (only the attempt line removed), not this one. A launch log written before each container
+starts would make re-launches visible in `verify` and in the report.
+
 ## Open points for the maintainer
 
 - **Dirty checkouts.** The receipt records `dirty: true` and the report says so under known

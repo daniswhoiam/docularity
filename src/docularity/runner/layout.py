@@ -26,6 +26,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field
 
 from docularity.runner.attempts import AttemptKey
+from docularity.runner.receipt import HarnessVersion
 
 RESULT_FILENAME = "result.json"
 
@@ -43,6 +44,9 @@ class RunState(BaseModel):
     corpus_manifest: str
     adapters_dir: str
     created_at: str
+    harness: HarnessVersion
+    """The harness that started the run. A run is executed by exactly one version
+    of the harness, so resuming with another one is refused."""
 
 
 @dataclass(frozen=True)
