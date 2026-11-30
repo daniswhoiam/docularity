@@ -10,14 +10,38 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from docularity.adapters.contract import ATTEMPT_STATUSES
-from docularity.report.model import EngineReport, Report
-from docularity.scoring.aggregate import GroupAggregate
+from docularity.baselines import BASELINE_ADAPTERS
+from docularity.report.model import BaselineCheck, EngineReport, Report
+from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
+from docularity.scoring.bootstrap import Interval
 
 NOT_APPLICABLE = "n/a"
+
+#: The secondary metric of SPEC 3.5: "report alongside, do not rank by it".
+SECONDARY_METRIC = "teds"
 
 
 def format_score(value: float | None) -> str:
     return NOT_APPLICABLE if value is None else f"{value:.4f}"
+
+
+def _rounded(value: float, digits: int) -> float:
+    """``value`` rounded, with a negative zero written as zero."""
+    return round(value, digits) + 0.0
+
+
+def format_interval(interval: Interval, *, signed: bool = False) -> str:
+    """An interval to three decimals: its endpoints move in the fourth with the seed (ADR 0012)."""
+    sign = "+" if signed else ""
+    low, high = _rounded(interval.low, 3), _rounded(interval.high, 3)
+    return f"[{low:{sign}.3f}, {high:{sign}.3f}]"
+
+
+def format_difference(metric: PairwiseMetric) -> str:
+    if metric.difference is None:
+        return NOT_APPLICABLE
+    mean = _rounded(metric.difference.mean, 4)
+    return f"{mean:+.4f} {format_interval(metric.difference.interval, signed=True)}"
 
 
 def format_rate(failed: int, attempts: int) -> str:
@@ -50,10 +74,16 @@ def _metric_cells(group: GroupAggregate, metrics: Sequence[str]) -> list[str]:
     for metric in metrics:
         aggregate = group.metrics[metric]
         text = format_score(aggregate.mean)
+        if aggregate.interval is not None:
+            text += f" {format_interval(aggregate.interval)}"
         if aggregate.mean is not None and aggregate.n_docs != group.n_docs:
             text += f" (n={aggregate.n_docs})"
         cells.append(text)
     return cells
+
+
+def _confidence(report: Report) -> str:
+    return f"{100 * report.bootstrap.confidence:g} %"
 
 
 def _engines_section(report: Report) -> list[str]:
@@ -68,14 +98,18 @@ def _engines_section(report: Report) -> list[str]:
         ]
         for engine in report.engines
     ]
-    return [
-        "## Engines",
-        "",
+    notes = [
         f"Mean over all {report.corpus.n_documents} documents. A failed attempt scores 0 on "
-        "every metric and stays in the mean.",
-        "",
-        *table(header, rows),
+        "every metric and stays in the mean. Square brackets hold the "
+        f"{_confidence(report)} confidence interval of the mean (bootstrap over documents). "
+        "`(n=...)` appears where a metric applies to fewer documents than the group has.",
     ]
+    if SECONDARY_METRIC in report.metrics:
+        notes.append(
+            f"`{SECONDARY_METRIC}` is a secondary metric: it is shown next to the others, and "
+            "nothing should be ranked by it."
+        )
+    return ["## Engines", "", *notes, "", *table(header, rows)]
 
 
 def _category_section(report: Report) -> list[str]:
@@ -94,6 +128,75 @@ def _category_section(report: Report) -> list[str]:
             for engine in report.engines
         ]
         lines += ["", f"### {category} ({n_documents} documents)", "", *table(header, rows)]
+    return lines
+
+
+def _pairwise_section(report: Report) -> list[str]:
+    lines = ["## Pairwise differences", ""]
+    if not report.pairwise:
+        return [*lines, "The run has a single engine, so there is nothing to compare."]
+    header = ["First - second", *report.metrics]
+    rows = [
+        [
+            f"{pair.engine} ({pair.config}) - {pair.other_engine} ({pair.other_config})",
+            *(format_difference(pair.metrics[metric]) for metric in report.metrics),
+        ]
+        for pair in report.pairwise
+    ]
+    return [
+        *lines,
+        "Mean of the first engine minus mean of the second, over the documents a metric "
+        f"applies to, with a paired {_confidence(report)} confidence interval: in every "
+        "resample both engines are judged on the same documents. An interval that contains 0 "
+        "does not show a difference. Pairs are listed in the order of the run spec.",
+        "",
+        *table(header, rows),
+    ]
+
+
+def _bound(check: BaselineCheck) -> str:
+    return f"{check.kind} {check.limit:g}"
+
+
+def _within(check: BaselineCheck) -> str:
+    if check.within is None:
+        return "not applicable (the metric applies to no document)"
+    return "yes" if check.within else "NO"
+
+
+def _baselines_section(report: Report) -> list[str]:
+    lines = [
+        "## Baselines",
+        "",
+        "Two adapters are not engines under test but checks on the scorers: "
+        f"`{BASELINE_ADAPTERS[0]}` outputs nothing and `{BASELINE_ADAPTERS[1]}` dumps the "
+        "text without any structure. Their scores must stay within fixed bounds. If one "
+        "leaves its bounds, the scorers are suspect.",
+        "",
+    ]
+    present = {baseline.adapter for baseline in report.baselines}
+    missing = [name for name in BASELINE_ADAPTERS if name not in present]
+    if report.baselines:
+        rows = [
+            [
+                f"{baseline.adapter} ({baseline.config})",
+                check.metric,
+                _bound(check),
+                format_score(check.observed),
+                _within(check),
+            ]
+            for baseline in report.baselines
+            for check in baseline.checks
+        ]
+        lines += table(["Baseline", "Metric", "Bound", "Observed", "Within bounds"], rows)
+    if missing:
+        if report.baselines:
+            lines.append("")
+        names = " and ".join(f"`{name}`" for name in missing)
+        lines.append(
+            f"Not part of this run: {names}. The scorers were not checked against "
+            f"{'it' if len(missing) == 1 else 'them'}."
+        )
     return lines
 
 
@@ -159,6 +262,12 @@ def _receipt_section(report: Report) -> list[str]:
         )
         lines.append(f"- Scorers: {scorers}")
         lines.append(f"- Scoring components: {components}")
+    bootstrap = report.bootstrap
+    lines.append(
+        f"- Confidence intervals: percentile bootstrap, {bootstrap.resamples} resamples of "
+        f"documents, seed {bootstrap.seed}, {_confidence(report)} "
+        f"(bootstrap version {bootstrap.version})"
+    )
     lines += [
         f"- Host: {host.os}, {host.cpu} ({host.cpu_count} logical CPUs), "
         f"{format_bytes(host.ram_bytes)} RAM, Python {host.python}, Unicode {host.unicode_data}",
@@ -200,6 +309,8 @@ def render_markdown(report: Report) -> str:
          "composite score and no ranking; engines are listed in the order of the run spec."],
         _engines_section(report),
         _category_section(report),
+        _pairwise_section(report),
+        _baselines_section(report),
         _outcomes_section(report),
         _receipt_section(report),
         ["## Known limitations", "", *(f"- {item}" for item in report.known_limitations)],

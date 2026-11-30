@@ -17,7 +17,7 @@ DOCTREE_SCHEMA_VERSION: Final = "1"
 RESULT_SCHEMA_VERSION: Final = "1"
 MANIFEST_SCHEMA_VERSION: Final = "1"
 RECEIPT_SCHEMA_VERSION: Final = "1"
-REPORT_SCHEMA_VERSION: Final = "1"
+REPORT_SCHEMA_VERSION: Final = "2"
 
 #: Bumped whenever the generator would emit different trees or documents for
 #: the same seed.

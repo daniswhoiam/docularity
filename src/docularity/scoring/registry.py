@@ -10,6 +10,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from docularity.scoring.bootstrap import BOOTSTRAP_VERSION
 from docularity.scoring.candidate import Candidate
 from docularity.scoring.grid import TABLE_PROJECTION_VERSION
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
@@ -73,8 +74,9 @@ def scorer_versions(metrics: Sequence[str]) -> dict[str, str]:
 
 
 def component_versions() -> dict[str, str]:
-    """Versions of the shared pieces every scorer depends on."""
+    """Versions of the shared pieces the scores and their aggregates depend on."""
     return {
+        "bootstrap": BOOTSTRAP_VERSION,
         "markdown_projection": MARKDOWN_PROJECTION_VERSION,
         "normalizer": NORMALIZER_VERSION,
         "reference_projection": REFERENCE_PROJECTION_VERSION,

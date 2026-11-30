@@ -257,6 +257,7 @@ def make_run_env(
     engines: Sequence[EngineSpec] = ("alpha",),
     repetitions: int = 1,
     timeout_s: float = 60,
+    metrics: Sequence[str] = ("text_f1",),
 ) -> RunEnv:
     """Corpus, one adapter per engine (declaring every config used) and a run spec."""
     corpus = write_corpus(root / "corpus", docs)
@@ -270,7 +271,12 @@ def make_run_env(
     for adapter, declared in configs.items():
         write_adapter(adapters_dir, adapter, configs=declared)
     spec_path = write_run_spec(
-        root / "run.yaml", corpus, engines, repetitions=repetitions, timeout_s=timeout_s
+        root / "run.yaml",
+        corpus,
+        engines,
+        repetitions=repetitions,
+        timeout_s=timeout_s,
+        metrics=metrics,
     )
     return RunEnv(
         root=root,

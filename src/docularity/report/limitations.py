@@ -7,6 +7,7 @@ harness does not do yet.
 
 from __future__ import annotations
 
+from docularity.baselines import BASELINE_ADAPTERS
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
 
@@ -21,8 +22,12 @@ _STANDING: tuple[str, ...] = (
     "generator's templates, not how they handle documents found in the wild.",
     "Quality only: latency, throughput and memory are not measured. Wall times in the "
     "attempt log are informational.",
-    "No confidence intervals yet: differences between engines are reported as plain means "
-    "and may be within noise.",
+    "Confidence intervals describe one thing: how a mean would vary if other documents were "
+    "drawn from the same generator. They say nothing about documents of another kind, and "
+    "they do not include run-to-run variation of an engine.",
+    "`table_cell_f1` compares cells at fixed positions: a row or column an engine drops or "
+    "adds shifts every cell after it. `teds` measures the same tables by edit distance and "
+    "is reported next to it; it is a secondary metric and nothing should be ranked by it.",
     "Reading order is not scored. Text is compared as a multiset of tokens.",
     "Adapter images are built locally and pinned to the digest of that local build. They "
     "are not published, so another machine has to rebuild and re-pin them, which yields "
@@ -52,6 +57,14 @@ def known_limitations(corpus: CorpusSummary, receipt: Receipt) -> tuple[str, ...
     if receipt.harness.git_sha is None:
         derived.append("The harness did not run from a git checkout; its exact code is unknown.")
     derived.append(_configurations(receipt))
+    adapters = {engine.adapter for engine in receipt.engines}
+    absent = [name for name in BASELINE_ADAPTERS if name not in adapters]
+    if absent:
+        derived.append(
+            "The run does not include every baseline adapter (missing: "
+            f"{', '.join(absent)}), so the scorers were not checked against "
+            f"{'it' if len(absent) == 1 else 'them'} on this corpus."
+        )
     return (*derived, *_STANDING)
 
 

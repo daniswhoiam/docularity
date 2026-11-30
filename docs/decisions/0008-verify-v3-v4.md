@@ -61,7 +61,10 @@ the designs below.
    2. scoring the stored outputs again with the scorer versions in the receipt gives exactly the
       records in `scores.jsonl` (one per attempt, failures at 0);
    3. aggregating those scores gives exactly the numbers in `report.json`: engines, metrics,
-      document and category counts, attempt and failure counts, failure rates and means;
+      document and category counts, attempt and failure counts, failure rates, means and their
+      confidence intervals, the pairwise differences with their paired intervals (every pair
+      once, in run-spec order), each baseline's bounds, observed means and verdicts, and the
+      parameters the intervals were computed with (added in M1, ADR 0018);
    4. what `report.json` says those numbers mean follows from the run: run id, spec version,
       policy version (of the scoring receipt), repetitions, timeout, the corpus summary (manifest
       hash, document count, documents per category, documents per producer), each engine's
@@ -76,10 +79,14 @@ the designs below.
    report". Link 2 goes further and does not trust `scores.jsonl` either: otherwise editing a score
    and regenerating the report would pass. Links 3 and 4 use code written inside the check, on
    purpose not shared with `scoring/aggregate.py` or the report builder, so the report is confirmed
-   by a second implementation of the same definitions.
+   by a second implementation of the same definitions. The resampling itself
+   (`scoring/bootstrap.py`) and the bounds of SPEC §3.7 (`baselines.py`) are definitions rather
+   than aggregation and are used as they are: what link 3 rebuilds is which documents and which
+   scores go into them. The component versions in the scoring receipt (projections, tokenizer,
+   bootstrap) must equal the harness's, like the scorer versions.
 5. **Mutation tests** start from a healthy run built with the fake runtime (one perfect engine,
    one that shows every outcome), break it in exactly one way, and assert the check's id is among
-   the failures. V3 has 30, V4 has 65. Among them: the dropped failure, the retried attempt, the
+   the failures. V3 has 30, V4 has 80. Among them: the dropped failure, the retried attempt, the
    mean over successes only, the doctored score with a consistently regenerated report, the
    failure relabelled "not applicable", the edited stored output, a success relabelled as each
    kind of failure and then laundered through `score` and `report`, a failure relabelled as
@@ -87,7 +94,9 @@ the designs below.
    ahead of the real one, the three forgeries of review finding 8 (best repetition kept with a
    re-pinned spec, an engine dropped with a re-pinned spec, a failed document dropped with a
    re-pinned manifest), each V3 anchor on its own, one test per report statement V4 compares, and
-   a run with two repetitions whose report averages over successful repetitions only.
+   a run with two repetitions whose report averages over successful repetitions only, an interval
+   narrowed, nudged or removed, a pairwise difference flattered, dropped or listed the other way
+   round, and a baseline row with its verdict, bound or score changed or dropped.
    `tests/verify/test_damaged_runs.py` covers point 2.
 
 ## Not covered until M2

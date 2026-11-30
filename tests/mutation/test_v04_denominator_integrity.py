@@ -16,8 +16,11 @@ import pytest
 
 from docularity.report.model import Report
 from support.pipeline import (
+    ALL_METRICS,
+    WITH_BASELINES,
     Json,
     ScoredRun,
+    baseline_behavior,
     edit_attempt,
     edit_json,
     edit_jsonl,
@@ -25,6 +28,7 @@ from support.pipeline import (
     make_scored_run,
     one_repetition_fails,
     rewrite_run_spec,
+    structured_baseline_behavior,
 )
 
 
@@ -564,3 +568,157 @@ def test_a_re_pinned_huge_repetition_count_costs_no_memory(run: ScoredRun) -> No
         tracemalloc.stop()
     assert "V4" in result.failed_ids
     assert peak < 32 * 1024**2, f"verify peaked at {peak} bytes"
+
+
+# ---------------------------------------------------------------------------
+# Confidence intervals, pairwise differences and baseline rows
+# ---------------------------------------------------------------------------
+
+
+def test_a_narrowed_interval_is_caught(run: ScoredRun) -> None:
+    """An interval made to look more certain than the scores allow."""
+
+    def narrow(report: Json) -> None:
+        interval = shaky(report)["overall"]["metrics"]["text_f1"]["interval"]
+        assert interval["low"] < interval["high"]
+        interval["low"] = interval["high"] = (interval["low"] + interval["high"]) / 2
+
+    edit_json(run.layout.report_json, narrow)
+    assert "shaky/default overall: text_f1 interval" in findings(run)
+
+
+def test_a_nudged_interval_bound_of_a_category_is_caught(run: ScoredRun) -> None:
+    def nudge(report: Json) -> None:
+        interval = shaky(report)["by_category"]["prose"]["metrics"]["text_f1"]["interval"]
+        interval["high"] = math.nextafter(interval["high"], 0.0)
+
+    edit_json(run.layout.report_json, nudge)
+    assert "shaky/default prose: text_f1 interval" in findings(run)
+
+
+def test_a_removed_interval_is_caught(run: ScoredRun) -> None:
+    edit_json(
+        run.layout.report_json,
+        lambda report: shaky(report)["overall"]["metrics"]["text_f1"].update(interval=None),
+    )
+    assert "text_f1 interval none, recomputed" in findings(run)
+
+
+def test_a_flattered_pairwise_difference_is_caught(run: ScoredRun) -> None:
+    def flatter(report: Json) -> None:
+        difference = report["pairwise"][0]["metrics"]["text_f1"]["difference"]
+        difference["mean"] = 0.0
+        difference["interval"] = {"low": -0.5, "high": 0.5}
+
+    edit_json(run.layout.report_json, flatter)
+    assert "steady/default - shaky/default: text_f1 difference" in findings(run)
+
+
+def test_a_nudged_pairwise_interval_is_caught(run: ScoredRun) -> None:
+    def nudge(report: Json) -> None:
+        interval = report["pairwise"][0]["metrics"]["text_f1"]["difference"]["interval"]
+        interval["low"] = math.nextafter(interval["low"], -1.0)
+
+    edit_json(run.layout.report_json, nudge)
+    assert "steady/default - shaky/default: text_f1 difference" in findings(run)
+
+
+def test_a_dropped_pair_is_caught(run: ScoredRun) -> None:
+    edit_json(run.layout.report_json, lambda report: report.update(pairwise=[]))
+    assert "pairwise table does not list exactly the pairs of the run spec" in findings(run)
+
+
+def test_a_pair_listed_the_other_way_round_is_caught(run: ScoredRun) -> None:
+    def swap(report: Json) -> None:
+        pair = report["pairwise"][0]
+        pair["engine"], pair["other_engine"] = pair["other_engine"], pair["engine"]
+
+    edit_json(run.layout.report_json, swap)
+    assert "pairwise table does not list exactly the pairs of the run spec" in findings(run)
+
+
+def test_a_misstated_number_of_compared_documents_is_caught(run: ScoredRun) -> None:
+    edit_json(
+        run.layout.report_json,
+        lambda report: report["pairwise"][0]["metrics"]["text_f1"].update(n_docs=2),
+    )
+    assert "text_f1 compared over 2 documents, recomputed 6" in findings(run)
+
+
+def test_a_misdescribed_bootstrap_is_caught(run: ScoredRun) -> None:
+    edit_json(run.layout.report_json, lambda report: report["bootstrap"].update(resamples=100))
+    assert "the report describes its intervals as" in findings(run)
+
+
+def test_scores_made_with_other_component_versions_are_caught(run: ScoredRun) -> None:
+    """The bootstrap and the projections are versioned like the scorers."""
+
+    def older(receipt: Json) -> None:
+        receipt["scoring"]["component_versions"]["bootstrap"] = "0"
+
+    edit_json(run.layout.receipt, older)
+    run.rereport()
+    assert "component versions" in findings(run)
+
+
+@pytest.fixture
+def with_baselines(tmp_path: Path) -> ScoredRun:
+    healthy = make_scored_run(
+        tmp_path, engines=WITH_BASELINES, behavior=baseline_behavior, metrics=ALL_METRICS
+    )
+    assert healthy.verify().failed == ()
+    return healthy
+
+
+def raw_text_row(report: Json) -> Json:
+    return next(row for row in report["baselines"] if row["adapter"] == "raw-text")
+
+
+def heading_check(report: Json) -> Json:
+    return next(
+        check for check in raw_text_row(report)["checks"] if check["metric"] == "heading_f1"
+    )
+
+
+def test_a_baseline_verdict_turned_to_yes_is_caught(tmp_path: Path) -> None:
+    """The scorers are suspect, and the report says they are fine."""
+    broken = make_scored_run(
+        tmp_path,
+        engines=WITH_BASELINES,
+        behavior=structured_baseline_behavior,
+        metrics=ALL_METRICS,
+    )
+    assert broken.verify().failed == ()
+    edit_json(broken.layout.report_json, lambda report: heading_check(report).update(within=True))
+    assert "raw-text/default: the report's baseline row differs" in findings(broken)
+
+
+def test_a_loosened_baseline_bound_is_caught(with_baselines: ScoredRun) -> None:
+    edit_json(
+        with_baselines.layout.report_json, lambda report: heading_check(report).update(limit=1.0)
+    )
+    assert "raw-text/default: the report's baseline row differs" in findings(with_baselines)
+
+
+def test_a_misstated_baseline_score_is_caught(with_baselines: ScoredRun) -> None:
+    def polish(report: Json) -> None:
+        check = next(c for c in raw_text_row(report)["checks"] if c["metric"] == "text_f1")
+        check["observed"] = 0.95
+
+    edit_json(with_baselines.layout.report_json, polish)
+    assert "raw-text/default: the report's baseline row differs" in findings(with_baselines)
+
+
+def test_a_dropped_baseline_bound_is_caught(with_baselines: ScoredRun) -> None:
+    edit_json(
+        with_baselines.layout.report_json,
+        lambda report: raw_text_row(report).update(checks=raw_text_row(report)["checks"][:1]),
+    )
+    assert "raw-text/default: the report's baseline row differs" in findings(with_baselines)
+
+
+def test_a_dropped_baseline_row_is_caught(with_baselines: ScoredRun) -> None:
+    edit_json(with_baselines.layout.report_json, lambda report: report.update(baselines=[]))
+    assert "baseline rows do not list exactly the baselines of the run spec" in findings(
+        with_baselines
+    )

@@ -9,6 +9,11 @@ Definitions
   denominator is the same for every engine. It never depends on which attempts
   succeeded.
 * **Failure rate**: failed attempts divided by all attempts.
+* **Confidence interval of a mean**: the 95 % percentile bootstrap interval over
+  the documents the mean is taken over (:mod:`docularity.scoring.bootstrap`).
+* **Pairwise difference**: for two engines and a metric, the difference of
+  their overall means with its paired 95 % interval: both engines are resampled
+  on the same documents (SPEC 3.5).
 
 The denominators come from the corpus manifest and the run spec, not from the
 score records. Aggregation refuses to run on an incomplete or inconsistent set
@@ -26,6 +31,12 @@ from pydantic import BaseModel, ConfigDict
 
 from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS
 from docularity.runner.attempts import AttemptKey
+from docularity.scoring.bootstrap import (
+    Interval,
+    PairedDifference,
+    mean_interval,
+    paired_difference,
+)
 from docularity.scoring.records import ScoreRecord
 
 
@@ -52,6 +63,8 @@ class MetricAggregate(_Model):
     """Null when the metric applies to no document in the group."""
     n_docs: int
     """Number of documents the metric applies to (the denominator of ``mean``)."""
+    interval: Interval | None = None
+    """95 % bootstrap interval of ``mean`` over those documents; null with ``mean``."""
 
 
 class GroupAggregate(_Model):
@@ -68,6 +81,24 @@ class EngineAggregate(_Model):
     config: str
     overall: GroupAggregate
     by_category: dict[str, GroupAggregate]
+
+
+class PairwiseMetric(_Model):
+    n_docs: int
+    """Number of documents the metric applies to: both engines are compared on these."""
+    difference: PairedDifference | None
+    """Mean of the first engine minus mean of the second, with its paired 95 %
+    interval. Null when the metric applies to no document."""
+
+
+class PairwiseAggregate(_Model):
+    """Two engines of a run compared on every metric, over all documents."""
+
+    engine: str
+    config: str
+    other_engine: str
+    other_config: str
+    metrics: dict[str, PairwiseMetric]
 
 
 #: engine -> doc_id -> metric -> document score (None where the metric does not apply)
@@ -177,8 +208,11 @@ def _group(
     metric_aggregates: dict[str, MetricAggregate] = {}
     for metric in metrics:
         values = [value for doc in docs if (value := per_doc[doc.doc_id][metric]) is not None]
-        mean = math.fsum(values) / len(values) if values else None
-        metric_aggregates[metric] = MetricAggregate(mean=mean, n_docs=len(values))
+        metric_aggregates[metric] = MetricAggregate(
+            mean=math.fsum(values) / len(values) if values else None,
+            n_docs=len(values),
+            interval=mean_interval(values) if values else None,
+        )
 
     return GroupAggregate(
         n_docs=len(docs),
@@ -231,3 +265,50 @@ def aggregate(
             )
         )
     return tuple(aggregates)
+
+
+def pairwise_differences(
+    docs: Sequence[DocRef],
+    engines: Sequence[EngineKey],
+    repetitions: int,
+    metrics: Sequence[str],
+    scores: Sequence[ScoreRecord],
+) -> tuple[PairwiseAggregate, ...]:
+    """Every pair of engines, in run-spec order, compared over all documents.
+
+    A pair is listed once, the engine that comes first in the run spec first.
+    Raises :class:`AggregationError` like :func:`aggregate`.
+    """
+    if not docs:
+        raise AggregationError("cannot aggregate over an empty corpus")
+    per_engine = document_scores(docs, engines, repetitions, metrics, scores)
+    pairs: list[PairwiseAggregate] = []
+    for index, first in enumerate(engines):
+        for second in engines[index + 1 :]:
+            compared: dict[str, PairwiseMetric] = {}
+            for metric in metrics:
+                # Applicability is a property of the document, so one side decides it.
+                applicable = [
+                    doc.doc_id for doc in docs if per_engine[first][doc.doc_id][metric] is not None
+                ]
+                ours = [_value(per_engine[first][doc_id][metric]) for doc_id in applicable]
+                theirs = [_value(per_engine[second][doc_id][metric]) for doc_id in applicable]
+                compared[metric] = PairwiseMetric(
+                    n_docs=len(applicable),
+                    difference=paired_difference(ours, theirs) if applicable else None,
+                )
+            pairs.append(
+                PairwiseAggregate(
+                    engine=first.engine,
+                    config=first.config,
+                    other_engine=second.engine,
+                    other_config=second.config,
+                    metrics=compared,
+                )
+            )
+    return tuple(pairs)
+
+
+def _value(score: float | None) -> float:
+    assert score is not None  # document_scores gives every engine the same applicability
+    return score

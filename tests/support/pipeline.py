@@ -89,6 +89,30 @@ def mixed_behavior(request: ContainerRequest) -> FakeBehavior:
     return outcomes[doc_id]
 
 
+#: The four metrics of slice 1, in the order the run specs of these tests list them.
+ALL_METRICS: tuple[str, ...] = ("text_f1", "heading_f1", "table_cell_f1", "teds")
+
+#: A run with one faithful engine and the two baseline adapters of SPEC 3.7.
+WITH_BASELINES: tuple[str, ...] = ("steady", "empty", "raw-text")
+
+
+def text_dump(doc_id: str) -> str:
+    """The document's text without any structure: what the raw-text baseline writes."""
+    return f"Title of {doc_id}\n\nFirst paragraph of {doc_id}.\n\nSecond paragraph of {doc_id}.\n"
+
+
+def baseline_behavior(request: ContainerRequest) -> FakeBehavior:
+    """A faithful engine next to baselines that behave as SPEC 3.7 expects."""
+    doc_id = doc_of(request)
+    outputs = {"empty": "", "raw-text": text_dump(doc_id)}
+    return ok_markdown(outputs.get(engine_of(request), markdown_for(doc_id)))
+
+
+def structured_baseline_behavior(request: ContainerRequest) -> FakeBehavior:
+    """As above, but the raw-text "baseline" writes headings: it must leave its bounds."""
+    return ok_markdown("" if engine_of(request) == "empty" else markdown_for(doc_of(request)))
+
+
 @dataclass(frozen=True)
 class ScoredRun:
     env: RunEnv
@@ -115,9 +139,10 @@ def make_scored_run(
     engines: Sequence[EngineSpec] = ENGINES,
     repetitions: int = 1,
     behavior: Behavior = mixed_behavior,
+    metrics: Sequence[str] = ("text_f1",),
 ) -> ScoredRun:
     """Execute, score and report a run under ``root``."""
-    env = make_run_env(root, docs=docs, engines=engines, repetitions=repetitions)
+    env = make_run_env(root, docs=docs, engines=engines, repetitions=repetitions, metrics=metrics)
     outcome = env.execute(FakeRuntime(behavior))
     assert outcome.complete
     score_run(outcome.run_dir)

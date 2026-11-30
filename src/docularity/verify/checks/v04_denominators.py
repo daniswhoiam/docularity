@@ -16,7 +16,9 @@ is stored:
    one per attempt, failed attempts at 0;
 3. aggregating those scores gives exactly the numbers in ``report.json``: the
    engines, metrics, document and category counts, attempt and failure counts,
-   failure rates and means;
+   failure rates, means and their confidence intervals, the pairwise
+   differences with their intervals, and each baseline's bounds, observed
+   means and verdicts;
 4. what ``report.json`` says those numbers mean follows from the run: run id,
    spec and policy versions, repetitions, timeout, the corpus summary, each
    engine's identity as pinned in the receipt, and the receipt it embeds.
@@ -25,6 +27,10 @@ Step 3 uses an aggregation written here, on purpose not shared with
 :mod:`docularity.scoring.aggregate`: two implementations of one definition have
 to agree. Its denominators come from the corpus manifest and the run spec, so a
 failure that was dropped anywhere along the chain shows up as a difference.
+The resampling itself (:mod:`docularity.scoring.bootstrap`) and the bounds of
+SPEC 3.7 (:mod:`docularity.baselines`) are definitions, not aggregation, and are
+used as they are: what is rebuilt here is which documents and which scores go
+into them.
 Step 4 likewise derives each value from the run spec, the manifest and the
 receipt, not from the report builder.
 
@@ -36,17 +42,27 @@ from __future__ import annotations
 
 import math
 from collections import Counter
+from collections.abc import Callable
 from typing import get_args
 
 from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS, ResultStatus
+from docularity.baselines import baseline_bounds
 from docularity.jsonl import describe_error
-from docularity.report.model import Report
+from docularity.report.model import BaselineCheck, Report
 from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
 from docularity.runner.context import RunContext
 from docularity.runner.execute import classify_result
 from docularity.scoring.aggregate import DocRef, EngineKey
+from docularity.scoring.bootstrap import (
+    BOOTSTRAP_RESAMPLES,
+    BOOTSTRAP_SEED,
+    BOOTSTRAP_VERSION,
+    CONFIDENCE,
+    mean_interval,
+    paired_difference,
+)
 from docularity.scoring.records import ScoreRecord
-from docularity.scoring.registry import UnknownMetricError, scorer_versions
+from docularity.scoring.registry import UnknownMetricError, component_versions, scorer_versions
 from docularity.scoring.run import ScoreError, compute_scores
 from docularity.verify.checks import Outcome
 from docularity.verify.context import UnavailableError, VerifyContext, describe
@@ -116,6 +132,13 @@ def _check_scorer_versions(run: RunContext, outcome: Outcome) -> None:
         outcome.findings.append(
             f"scores were produced by scorer versions {run.receipt.scoring.scorer_versions}, "
             f"but this harness has {current}: the scores cannot be reproduced"
+        )
+    components = component_versions()
+    if run.receipt.scoring.component_versions != components:
+        outcome.findings.append(
+            f"scores were produced with component versions "
+            f"{run.receipt.scoring.component_versions}, but this harness has {components}: "
+            "the scores and their aggregates cannot be reproduced"
         )
 
 
@@ -342,6 +365,15 @@ def _check_report(
     status_of = {attempt.key: attempt.status for attempt in attempts}
     score_of = {record.key: record for record in scores}
     applies = _applicability(docs, metrics, scores)
+
+    def document_values(engine: EngineKey, members: list[DocRef], metric: str) -> list[float]:
+        """The scores a mean is taken over: one per document the metric applies to."""
+        return [
+            _document_score(engine, doc, metric, repetitions, score_of)
+            for doc in members
+            if applies[(doc.doc_id, metric)]
+        ]
+
     reported = {(entry.adapter, entry.config): entry for entry in report.engines}
     categories = sorted({doc.category for doc in docs})
     differences: list[str] = []
@@ -404,13 +436,15 @@ def _check_report(
                 differences.append(f"{where}: metrics differ from the run spec")
                 continue
             for metric in metrics:
-                values = [
-                    _document_score(engine, doc, metric, repetitions, score_of)
-                    for doc in members
-                    if applies[(doc.doc_id, metric)]
-                ]
+                values = document_values(engine, members, metric)
                 mean = math.fsum(values) / len(values) if values else None
+                interval = mean_interval(values) if values else None
                 shown = group.metrics[metric]
+                if shown.interval != interval:
+                    differences.append(
+                        f"{where}: {metric} interval {_brief(shown.interval)}, "
+                        f"recomputed {_brief(interval)}"
+                    )
                 if shown.n_docs != len(values):
                     differences.append(
                         f"{where}: {metric} averaged over {shown.n_docs} documents, "
@@ -421,7 +455,109 @@ def _check_report(
                         f"{where}: {metric} mean {shown.mean!r}, recomputed {mean!r}"
                     )
 
+    differences += _pairwise_differences(report, engines, metrics, list(docs), document_values)
+    differences += _baseline_differences(report, engines, metrics, list(docs), document_values)
+    bootstrap = (BOOTSTRAP_VERSION, BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, CONFIDENCE)
+    shown_bootstrap = (
+        report.bootstrap.version,
+        report.bootstrap.resamples,
+        report.bootstrap.seed,
+        report.bootstrap.confidence,
+    )
+    if shown_bootstrap != bootstrap:
+        differences.append(
+            f"the report describes its intervals as {shown_bootstrap}, this harness computes "
+            f"them as {bootstrap} (version, resamples, seed, confidence)"
+        )
+
     if differences:
         outcome.findings.append(
             summarize("number(s) in the report that recomputation does not reproduce", differences)
         )
+
+
+type _Values = Callable[[EngineKey, list[DocRef], str], list[float]]
+
+
+def _brief(value: object) -> str:
+    return "none" if value is None else repr(value)
+
+
+def _pairwise_differences(
+    report: Report,
+    engines: tuple[EngineKey, ...],
+    metrics: tuple[str, ...],
+    docs: list[DocRef],
+    document_values: _Values,
+) -> list[str]:
+    """The pairwise table: every pair once, in run-spec order, with paired intervals."""
+    expected = [
+        (first, second) for index, first in enumerate(engines) for second in engines[index + 1 :]
+    ]
+    listed = [
+        (EngineKey(pair.engine, pair.config), EngineKey(pair.other_engine, pair.other_config))
+        for pair in report.pairwise
+    ]
+    if listed != expected:
+        return ["the report's pairwise table does not list exactly the pairs of the run spec"]
+    differences: list[str] = []
+    for (first, second), pair in zip(expected, report.pairwise, strict=True):
+        where = f"{first.engine}/{first.config} - {second.engine}/{second.config}"
+        if sorted(pair.metrics) != sorted(metrics):
+            differences.append(f"{where}: metrics differ from the run spec")
+            continue
+        for metric in metrics:
+            ours = document_values(first, docs, metric)
+            theirs = document_values(second, docs, metric)
+            shown = pair.metrics[metric]
+            if shown.n_docs != len(ours):
+                differences.append(
+                    f"{where}: {metric} compared over {shown.n_docs} documents, "
+                    f"recomputed {len(ours)}"
+                )
+            difference = paired_difference(ours, theirs) if ours else None
+            if shown.difference != difference:
+                differences.append(
+                    f"{where}: {metric} difference {_brief(shown.difference)}, "
+                    f"recomputed {_brief(difference)}"
+                )
+    return differences
+
+
+def _baseline_differences(
+    report: Report,
+    engines: tuple[EngineKey, ...],
+    metrics: tuple[str, ...],
+    docs: list[DocRef],
+    document_values: _Values,
+) -> list[str]:
+    """The baseline rows: the bounds of SPEC 3.7 next to means recomputed here."""
+    expected: list[tuple[EngineKey, tuple[BaselineCheck, ...]]] = []
+    for engine in engines:
+        bounds = baseline_bounds(engine.engine, metrics)
+        if not bounds:
+            continue
+        checks: list[BaselineCheck] = []
+        for bound in bounds:
+            values = document_values(engine, docs, bound.metric)
+            observed = math.fsum(values) / len(values) if values else None
+            checks.append(
+                BaselineCheck(
+                    metric=bound.metric,
+                    kind=bound.kind,
+                    limit=bound.limit,
+                    observed=observed,
+                    n_docs=len(values),
+                    within=None if observed is None else bound.holds(observed),
+                )
+            )
+        expected.append((engine, tuple(checks)))
+    listed = [(EngineKey(row.adapter, row.config), row.checks) for row in report.baselines]
+    if [engine for engine, _ in listed] != [engine for engine, _ in expected]:
+        return ["the report's baseline rows do not list exactly the baselines of the run spec"]
+    return [
+        f"{engine.engine}/{engine.config}: the report's baseline row differs from the bounds "
+        "and means recomputed here"
+        for (engine, checks), (_, shown) in zip(expected, listed, strict=True)
+        if checks != shown
+    ]

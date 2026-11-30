@@ -9,11 +9,37 @@ from pathlib import Path
 import pytest
 
 from docularity.report.build import ReportError, build_report, load_scores, report_run
-from docularity.report.markdown import format_rate, format_score, render_markdown
+from docularity.report.markdown import (
+    format_difference,
+    format_interval,
+    format_rate,
+    format_score,
+    render_markdown,
+)
 from docularity.report.model import Report
 from docularity.runner.context import load_run
-from docularity.scoring.aggregate import GroupAggregate
-from support.pipeline import ScoredRun, edit_json, edit_jsonl, is_attempt, make_scored_run
+from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
+from docularity.scoring.bootstrap import (
+    BOOTSTRAP_RESAMPLES,
+    BOOTSTRAP_SEED,
+    BOOTSTRAP_VERSION,
+    Interval,
+    PairedDifference,
+    mean_interval,
+    paired_difference,
+)
+from docularity.scoring.records import read_scores
+from support.pipeline import (
+    ALL_METRICS,
+    WITH_BASELINES,
+    ScoredRun,
+    baseline_behavior,
+    edit_json,
+    edit_jsonl,
+    is_attempt,
+    make_scored_run,
+    structured_baseline_behavior,
+)
 
 
 @pytest.fixture
@@ -36,12 +62,17 @@ def test_report_lists_every_engine_metric_and_failure(run: ScoredRun) -> None:
         "## By category",
         "### prose (3 documents)",
         "### tables-simple (3 documents)",
+        "## Pairwise differences",
+        "## Baselines",
         "## Attempt outcomes",
         "## Receipt",
         "## Known limitations",
     ):
         assert heading in markdown
-    assert "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 1.0000 |" in markdown
+    assert (
+        "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 1.0000 [1.000, 1.000] |"
+        in markdown
+    )
     assert "66.7% (4/6)" in markdown
     assert "| shaky (default) | 6 | 2 | 1 | 1 | 1 | 1 |" in markdown
 
@@ -61,7 +92,9 @@ def tables_by_section(markdown: str) -> dict[str, list[str]]:
 
 def assert_every_engine_table_in_order(markdown: str, adapters: list[str]) -> None:
     tables = tables_by_section(markdown)
-    per_engine = [name for name in tables if name != "Engines"]
+    per_engine = [
+        name for name in tables if name not in ("Engines", "Pairwise differences", "Baselines")
+    ]
     assert "Engines" in tables
     assert {"Attempt outcomes", "Receipt"} <= set(per_engine)
     assert any(name.endswith("documents)") for name in per_engine)
@@ -139,7 +172,9 @@ def test_known_limitations_follow_the_run(run: ScoredRun) -> None:
     limitations = " ".join(report_of(run).known_limitations)
     assert "single producer (test-factory)" in limitations
     assert "did not run from a git checkout" in limitations
-    assert "No confidence intervals yet" in limitations
+    assert "No confidence intervals yet" not in limitations
+    assert "Confidence intervals describe one thing" in limitations
+    assert "does not include every baseline adapter (missing: empty, raw-text)" in limitations
     # Two categories in this corpus, so the single-category note must be absent.
     assert "single category" not in limitations
 
@@ -169,6 +204,14 @@ def test_a_non_default_configuration_is_named_and_nothing_claims_otherwise(
 
 
 def test_number_formats_are_fixed() -> None:
+    assert format_interval(Interval(low=0.12345, high=0.98765)) == "[0.123, 0.988]"
+    assert format_interval(Interval(low=-0.00001, high=0.0), signed=True) == "[+0.000, +0.000]"
+    assert format_interval(Interval(low=-0.25, high=0.5), signed=True) == "[-0.250, +0.500]"
+    difference = PairedDifference(mean=-0.00001, interval=Interval(low=-0.1, high=0.1))
+    assert format_difference(PairwiseMetric(n_docs=3, difference=difference)) == (
+        "+0.0000 [-0.100, +0.100]"
+    )
+    assert format_difference(PairwiseMetric(n_docs=0, difference=None)) == "n/a"
     assert format_score(1.0) == "1.0000"
     assert format_score(0.123456) == "0.1235"
     assert format_score(None) == "n/a"
@@ -253,3 +296,164 @@ def test_build_report_is_a_pure_function_of_its_inputs(run: ScoredRun) -> None:
     context = load_run(run.run_dir)
     scores = load_scores(context)
     assert build_report(context, scores) == build_report(context, list(reversed(scores)))
+
+
+# ---------------------------------------------------------------------------
+# Confidence intervals and pairwise differences (SPEC 3.5, 3.9)
+# ---------------------------------------------------------------------------
+
+
+def document_values(run: ScoredRun, engine: str, metric: str = "text_f1") -> list[float]:
+    """One engine's stored scores, one per document in manifest order (one repetition)."""
+    values: list[float] = []
+    for record in read_scores(run.layout.scores):
+        value = record.metrics[metric].value
+        if record.engine == engine and value is not None:
+            values.append(value)
+    return values
+
+
+def test_every_mean_in_the_report_carries_its_interval(run: ScoredRun) -> None:
+    report = report_of(run)
+    shaky = report.engines[1]
+    # shaky: one perfect document, one half document, four failures.
+    values = document_values(run, "shaky")
+    assert values[0] == 1.0
+    assert 0.0 < values[1] < 1.0
+    assert values[2:] == [0.0, 0.0, 0.0, 0.0]
+    shown = shaky.overall.metrics["text_f1"]
+    assert shown.interval == mean_interval(values)
+    assert shaky.by_category["prose"].metrics["text_f1"].interval == mean_interval(values[:3])
+    for engine in report.engines:
+        for group in (engine.overall, *engine.by_category.values()):
+            for aggregate in group.metrics.values():
+                assert (aggregate.interval is None) == (aggregate.mean is None)
+
+
+def test_the_report_states_how_its_intervals_were_computed(run: ScoredRun) -> None:
+    report = report_of(run)
+    assert report.bootstrap.version == BOOTSTRAP_VERSION
+    assert (report.bootstrap.resamples, report.bootstrap.seed) == (10_000, 20260101)
+    assert (BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED) == (10_000, 20260101)
+    assert report.bootstrap.confidence == 0.95
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert (
+        "- Confidence intervals: percentile bootstrap, 10000 resamples of documents, "
+        "seed 20260101, 95 % (bootstrap version 1)"
+    ) in markdown
+    assert "95 % confidence interval of the mean" in markdown
+
+
+def test_pairwise_differences_are_reported_for_every_pair_in_run_spec_order(
+    tmp_path: Path,
+) -> None:
+    run = make_scored_run(tmp_path, engines=("shaky", "steady", ("steady", "fast")))
+    report = report_of(run)
+    assert [
+        (pair.engine, pair.config, pair.other_engine, pair.other_config) for pair in report.pairwise
+    ] == [
+        ("shaky", "default", "steady", "default"),
+        ("shaky", "default", "steady", "fast"),
+        ("steady", "default", "steady", "fast"),
+    ]
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert tables_by_section(markdown)["Pairwise differences"] == [
+        "shaky (default) - steady (default)",
+        "shaky (default) - steady (fast)",
+        "steady (default) - steady (fast)",
+    ]
+    # Two engines that convert everything alike differ by exactly nothing.
+    assert "| steady (default) - steady (fast) | +0.0000 [+0.000, +0.000] |" in markdown
+
+
+def test_a_pairwise_difference_is_paired_over_the_same_documents(run: ScoredRun) -> None:
+    (pair,) = report_of(run).pairwise
+    steady = document_values(run, "steady")
+    assert steady == [1.0] * 6
+    assert pair.metrics["text_f1"].n_docs == 6
+    assert pair.metrics["text_f1"].difference == paired_difference(
+        steady, document_values(run, "shaky")
+    )
+
+
+def test_a_single_engine_has_nothing_to_compare(tmp_path: Path) -> None:
+    run = make_scored_run(tmp_path, engines=("steady",))
+    assert report_of(run).pairwise == ()
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert "The run has a single engine, so there is nothing to compare." in markdown
+
+
+# ---------------------------------------------------------------------------
+# Baseline rows (SPEC 3.7, 3.9)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def with_baselines(tmp_path: Path) -> ScoredRun:
+    return make_scored_run(
+        tmp_path, engines=WITH_BASELINES, behavior=baseline_behavior, metrics=ALL_METRICS
+    )
+
+
+def test_baselines_are_shown_next_to_their_bounds(with_baselines: ScoredRun) -> None:
+    report = report_of(with_baselines)
+    assert [baseline.adapter for baseline in report.baselines] == ["empty", "raw-text"]
+    empty, raw_text = report.baselines
+    assert [(c.metric, c.kind, c.limit, c.observed, c.within) for c in empty.checks] == [
+        ("text_f1", "at most", 0.01, 0.0, True),
+        ("heading_f1", "at most", 0.01, 0.0, True),
+        ("table_cell_f1", "at most", 0.01, None, None),
+        ("teds", "at most", 0.01, None, None),
+    ]
+    assert [(c.metric, c.kind, c.limit, c.observed, c.within) for c in raw_text.checks] == [
+        ("text_f1", "at least", 0.9, 1.0, True),
+        ("heading_f1", "at most", 0.1, 0.0, True),
+        ("table_cell_f1", "at most", 0.0, None, None),
+    ]
+    markdown = with_baselines.layout.report_md.read_text(encoding="utf-8")
+    assert "| empty (default) | text_f1 | at most 0.01 | 0.0000 | yes |" in markdown
+    assert "| raw-text (default) | text_f1 | at least 0.9 | 1.0000 | yes |" in markdown
+    assert "| raw-text (default) | heading_f1 | at most 0.1 | 0.0000 | yes |" in markdown
+    assert (
+        "| raw-text (default) | table_cell_f1 | at most 0 | n/a | "
+        "not applicable (the metric applies to no document) |"
+    ) in markdown
+    assert "Not part of this run" not in markdown
+    assert "baseline adapter" not in " ".join(report.known_limitations)
+    assert with_baselines.verify().failed == ()
+
+
+def test_a_baseline_outside_its_bounds_is_shown_as_such(tmp_path: Path) -> None:
+    run = make_scored_run(
+        tmp_path,
+        engines=WITH_BASELINES,
+        behavior=structured_baseline_behavior,
+        metrics=ALL_METRICS,
+    )
+    raw_text = report_of(run).baselines[1]
+    heading = next(check for check in raw_text.checks if check.metric == "heading_f1")
+    assert (heading.observed, heading.within) == (1.0, False)
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert "| raw-text (default) | heading_f1 | at most 0.1 | 1.0000 | NO |" in markdown
+
+
+def test_a_run_with_one_baseline_names_the_missing_one(tmp_path: Path) -> None:
+    run = make_scored_run(tmp_path, engines=("steady", "empty"), behavior=baseline_behavior)
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert "Not part of this run: `raw-text`. The scorers were not checked against it." in markdown
+    assert "(missing: raw-text)" in " ".join(report_of(run).known_limitations)
+
+
+def test_baselines_are_engines_of_the_run_like_any_other(with_baselines: ScoredRun) -> None:
+    """They appear in every table, in run-spec order, and in the pairwise comparison."""
+    report = report_of(with_baselines)
+    assert [engine.adapter for engine in report.engines] == list(WITH_BASELINES)
+    assert len(report.pairwise) == 3
+    markdown = with_baselines.layout.report_md.read_text(encoding="utf-8")
+    assert "| steady (default) - empty (default) | +1.0000 [+1.000, +1.000] |" in markdown
+    # Metrics that apply to no document of this corpus are shown as such, not as 0.
+    assert "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 1.0000 [1.000, 1.000] | " in (
+        markdown
+    )
+    assert "| n/a | n/a |" in markdown
+    assert "`teds` is a secondary metric" in markdown

@@ -12,13 +12,32 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from docularity.baselines import baseline_bounds
 from docularity.canonical import pretty_json, write_text_atomic
 from docularity.jsonl import JsonlError, describe_error
 from docularity.report.limitations import known_limitations
 from docularity.report.markdown import render_markdown
-from docularity.report.model import CorpusSummary, EngineReport, Report
+from docularity.report.model import (
+    BaselineCheck,
+    BaselineReport,
+    BootstrapSummary,
+    CorpusSummary,
+    EngineReport,
+    Report,
+)
 from docularity.runner.context import RunContext, RunLoadError, load_run
-from docularity.scoring.aggregate import AggregationError, aggregate
+from docularity.scoring.aggregate import (
+    AggregationError,
+    EngineAggregate,
+    aggregate,
+    pairwise_differences,
+)
+from docularity.scoring.bootstrap import (
+    BOOTSTRAP_RESAMPLES,
+    BOOTSTRAP_SEED,
+    BOOTSTRAP_VERSION,
+    CONFIDENCE,
+)
 from docularity.scoring.records import ScoreRecord, read_scores
 from docularity.versions import REPORT_SCHEMA_VERSION
 
@@ -69,6 +88,43 @@ def corpus_summary(context: RunContext) -> CorpusSummary:
     )
 
 
+def baseline_reports(
+    aggregates: tuple[EngineAggregate, ...], metrics: tuple[str, ...]
+) -> tuple[BaselineReport, ...]:
+    """The baselines of SPEC 3.7 among the engines of a run, each bound next to its score."""
+    reports: list[BaselineReport] = []
+    for item in aggregates:
+        bounds = baseline_bounds(item.engine, metrics)
+        if not bounds:
+            continue
+        checks: list[BaselineCheck] = []
+        for bound in bounds:
+            shown = item.overall.metrics[bound.metric]
+            checks.append(
+                BaselineCheck(
+                    metric=bound.metric,
+                    kind=bound.kind,
+                    limit=bound.limit,
+                    observed=shown.mean,
+                    n_docs=shown.n_docs,
+                    within=None if shown.mean is None else bound.holds(shown.mean),
+                )
+            )
+        reports.append(
+            BaselineReport(adapter=item.engine, config=item.config, checks=tuple(checks))
+        )
+    return tuple(reports)
+
+
+def bootstrap_summary() -> BootstrapSummary:
+    return BootstrapSummary(
+        version=BOOTSTRAP_VERSION,
+        resamples=BOOTSTRAP_RESAMPLES,
+        seed=BOOTSTRAP_SEED,
+        confidence=CONFIDENCE,
+    )
+
+
 def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
     """Assemble the report model. Raises :class:`ReportError` on inconsistent inputs."""
     receipt = context.receipt
@@ -79,6 +135,9 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
     spec = context.spec.spec
     try:
         aggregates = aggregate(
+            context.docs, context.engines, spec.repetitions, spec.metrics, scores
+        )
+        pairwise = pairwise_differences(
             context.docs, context.engines, spec.repetitions, spec.metrics, scores
         )
     except AggregationError as exc:
@@ -115,6 +174,9 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
         timeout_s=spec.timeout_s,
         corpus=corpus,
         engines=tuple(engines),
+        pairwise=pairwise,
+        baselines=baseline_reports(aggregates, spec.metrics),
+        bootstrap=bootstrap_summary(),
         receipt=receipt,
         known_limitations=known_limitations(corpus, receipt),
     )

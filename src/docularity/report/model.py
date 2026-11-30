@@ -11,8 +11,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from docularity.baselines import BoundKind
 from docularity.runner.receipt import Receipt
-from docularity.scoring.aggregate import GroupAggregate
+from docularity.scoring.aggregate import GroupAggregate, PairwiseAggregate
 
 
 class _Model(BaseModel):
@@ -40,8 +41,36 @@ class EngineReport(_Model):
     by_category: dict[str, GroupAggregate]
 
 
+class BaselineCheck(_Model):
+    """One bound of SPEC 3.7 next to what the baseline scored."""
+
+    metric: str
+    kind: BoundKind
+    limit: float
+    observed: float | None
+    """The baseline's mean over the documents the metric applies to; null if there are none."""
+    n_docs: int
+    within: bool | None
+    """Whether the bound holds; null if the metric applies to no document of the corpus."""
+
+
+class BaselineReport(_Model):
+    adapter: str
+    config: str
+    checks: tuple[BaselineCheck, ...]
+
+
+class BootstrapSummary(_Model):
+    """How the confidence intervals of this report were computed."""
+
+    version: str
+    resamples: int
+    seed: int
+    confidence: float
+
+
 class Report(_Model):
-    schema_version: Literal["1"]
+    schema_version: Literal["2"]
     run_id: str
     spec_version: str
     policy_version: str
@@ -50,5 +79,10 @@ class Report(_Model):
     timeout_s: float
     corpus: CorpusSummary
     engines: tuple[EngineReport, ...]
+    pairwise: tuple[PairwiseAggregate, ...]
+    """Every pair of engines, in run-spec order, compared over all documents."""
+    baselines: tuple[BaselineReport, ...]
+    """The baseline adapters of SPEC 3.7 that took part in the run, with their bounds."""
+    bootstrap: BootstrapSummary
     receipt: Receipt
     known_limitations: tuple[str, ...]

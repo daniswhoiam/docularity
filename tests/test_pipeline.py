@@ -135,8 +135,8 @@ def test_the_receipt_records_what_scored_the_run(tmp_path: Path) -> None:
     assert receipt.scoring is not None
     assert receipt.scoring.scorer_versions == {"text_f1": text_f1.VERSION}
     assert set(receipt.scoring.component_versions) == {
-        "markdown_projection", "normalizer", "reference_projection", "table_projection",
-        "tokenizer",
+        "bootstrap", "markdown_projection", "normalizer", "reference_projection",
+        "table_projection", "tokenizer",
     }  # fmt: skip
 
 
