@@ -48,8 +48,13 @@ class VerifyReport(_Model):
         return tuple(result.id for result in self.failed)
 
 
-def summarize(label: str, items: list[str]) -> str:
-    """One finding for a list of offenders: a count and the first few of them."""
-    shown = ", ".join(items[:MAX_EXAMPLES])
-    more = f", and {len(items) - MAX_EXAMPLES} more" if len(items) > MAX_EXAMPLES else ""
-    return f"{len(items)} {label}: {shown}{more}"
+def summarize(label: str, items: list[str], *, total: int | None = None) -> str:
+    """One finding for a list of offenders: a count and the first few of them.
+
+    ``total`` is the number of offenders when ``items`` lists only the first
+    few, because enumerating all of them would cost more than counting them.
+    """
+    count = len(items) if total is None else total
+    shown = items[:MAX_EXAMPLES]
+    more = f", and {count - len(shown)} more" if count > len(shown) else ""
+    return f"{count} {label}: {', '.join(shown)}{more}"

@@ -56,11 +56,16 @@ def test_a_missing_directory_fails_instead_of_crashing(tmp_path: Path) -> None:
     assert not (tmp_path / "nowhere").exists()
 
 
-def test_a_run_without_receipt_fails_v4_but_v3_still_judges_the_log(tmp_path: Path) -> None:
+def test_a_run_without_receipt_fails_and_v3_still_judges_the_log(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     run.layout.receipt.unlink()
+    lines = run.layout.attempts.read_text(encoding="utf-8").splitlines(keepends=True)
+    run.layout.attempts.write_text("".join(lines[1:]), encoding="utf-8")
     report = verify_run(run.run_dir, write=False)
-    assert report.failed_ids == ("V4",)
+    assert report.failed_ids == ("V3", "V4")
+    v3 = " ".join(next(check for check in report.results if check.id == "V3").findings)
+    assert "receipt.json is missing" in v3
+    assert "1 attempt(s) missing: steady/default/alpha-doc-0#0" in v3
 
 
 def test_long_lists_of_offenders_are_summarized() -> None:

@@ -3,31 +3,70 @@
 ``verify`` is run on directories that may be broken in any way, so nothing here
 assumes a healthy run. Each accessor either returns the parsed artifact or
 raises :class:`UnavailableError` with the reason, which the calling check reports as
-a finding. Artifacts are parsed once and shared between checks.
+a finding. Artifacts are parsed once and shared between checks. A reason never
+quotes what a file contains: the files of a directory under verification may
+be anything readable, and findings end up in ``verify.json``.
 """
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from pydantic import ValidationError
+from pydantic import BaseModel
 
-from docularity.corpus.manifest import LoadedManifest, load_manifest
-from docularity.jsonl import JsonlError
+from docularity.corpus.manifest import LoadedManifest
+from docularity.jsonl import describe_error
 from docularity.report.model import Report
-from docularity.runner.attempts import AttemptKey, AttemptRecord, read_attempts
-from docularity.runner.context import RunContext, RunLoadError, load_run
+from docularity.runner.attempts import (
+    AttemptKey,
+    AttemptRecord,
+    ContainerEvidence,
+    read_attempts,
+    read_evidence,
+)
+from docularity.runner.context import (
+    RunContext,
+    RunLoadError,
+    load_pinned_manifest,
+    load_run,
+    load_run_file,
+    manifest_location,
+    read_run_spec,
+    read_state,
+)
 from docularity.runner.layout import RunLayout, RunState
-from docularity.runner.receipt import Receipt, read_receipt
-from docularity.runner.spec import LoadedRunSpec, RunSpecError, load_run_spec
-from docularity.scoring.aggregate import DocRef, EngineKey, expected_keys
+from docularity.runner.receipt import Receipt
+from docularity.runner.spec import LoadedRunSpec
+from docularity.scoring.aggregate import DocRef, EngineKey
 from docularity.scoring.records import ScoreRecord, read_scores
 
 
 class UnavailableError(Exception):
     """An artifact a check needs is missing or cannot be read."""
+
+
+def _available[T](load: Callable[[], T]) -> T:
+    """``load()``, with every way of failing to read turned into :class:`UnavailableError`."""
+    try:
+        return load()
+    except RunLoadError as exc:
+        raise UnavailableError(str(exc)) from exc
+    except (OSError, ValueError) as exc:
+        raise UnavailableError(describe_error(exc)) from exc
+
+
+def _json[M: BaseModel](path: Path, model: type[M], hint: str) -> M:
+    return load_run_file(path, model, missing=f"{path.name} is missing: {hint}")
+
+
+def _jsonl[T](path: Path, read: Callable[[Path], list[T]], hint: str = "") -> list[T]:
+    """A JSON Lines file of the run, which unlike an empty one must exist."""
+    if not path.exists():
+        raise UnavailableError(f"{path.name} is missing" + (f": {hint}" if hint else ""))
+    return read(path)
 
 
 @dataclass
@@ -39,12 +78,24 @@ class VerifyContext:
 
     @property
     def layout(self) -> RunLayout:
-        return RunLayout(self.run_dir.resolve())
+        """The run directory's layout; a path that cannot be resolved is used as given."""
+        try:
+            return RunLayout(self.run_dir.resolve())
+        except (OSError, ValueError, RuntimeError):
+            return RunLayout(self.run_dir)
+
+    def within_run(self, text: str) -> str:
+        """``text`` with the run directory's own path left out of the paths it names.
+
+        Findings are stored in ``verify.json``, which should read the same wherever
+        the run directory lies.
+        """
+        return text.replace(f"{self.layout.root}{os.sep}", "")
 
     def _once[T](self, name: str, load: Callable[[], T]) -> T:
         if name not in self._cache:
             try:
-                self._cache[name] = load()
+                self._cache[name] = _available(load)
             except UnavailableError as exc:
                 self._cache[name] = exc
         cached = self._cache[name]
@@ -55,105 +106,43 @@ class VerifyContext:
     # ------------------------------------------------------------ artifacts
 
     def state(self) -> RunState:
-        def load() -> RunState:
-            path = self.layout.state
-            if not path.is_file():
-                raise UnavailableError(f"{path.name} is missing: not a run directory")
-            try:
-                return RunState.model_validate_json(path.read_bytes())
-            except ValidationError as exc:
-                raise UnavailableError(f"{path.name} is invalid: {exc}") from exc
-
-        return self._once("state", load)
+        return self._once("state", lambda: read_state(self.layout))
 
     def spec(self) -> LoadedRunSpec:
-        def load() -> LoadedRunSpec:
-            try:
-                return load_run_spec(self.layout.spec)
-            except RunSpecError as exc:
-                raise UnavailableError(str(exc)) from exc
-
-        return self._once("spec", load)
+        return self._once("spec", lambda: read_run_spec(self.layout.spec))
 
     def manifest(self) -> LoadedManifest:
         """The corpus manifest, which must carry the hash pinned in the run spec."""
 
         def load() -> LoadedManifest:
-            path = self.corpus_manifest or self.layout.resolve(self.state().corpus_manifest)
-            if not path.is_file():
-                raise UnavailableError(f"corpus manifest not found: {path}")
-            try:
-                manifest = load_manifest(path)
-            except ValidationError as exc:
-                raise UnavailableError(f"corpus manifest is invalid: {exc}") from exc
-            pinned = self.spec().spec.corpus.sha256
-            if manifest.sha256 != pinned:
-                raise UnavailableError(
-                    f"corpus manifest hash {manifest.sha256} differs from the hash pinned "
-                    f"in the run spec ({pinned})"
-                )
-            return manifest
+            path = self.corpus_manifest or manifest_location(self.layout, self.state())
+            return load_pinned_manifest(path, self.spec().spec.corpus.sha256)
 
         return self._once("manifest", load)
 
     def attempts(self) -> list[AttemptRecord]:
-        def load() -> list[AttemptRecord]:
-            path = self.layout.attempts
-            if not path.is_file():
-                raise UnavailableError(f"{path.name} is missing")
-            try:
-                return read_attempts(path)
-            except JsonlError as exc:
-                raise UnavailableError(str(exc)) from exc
+        return self._once("attempts", lambda: _jsonl(self.layout.attempts, read_attempts))
 
-        return self._once("attempts", load)
+    def evidence(self) -> list[ContainerEvidence]:
+        return self._once("evidence", lambda: _jsonl(self.layout.evidence, read_evidence))
 
     def scores(self) -> list[ScoreRecord]:
-        def load() -> list[ScoreRecord]:
-            path = self.layout.scores
-            if not path.is_file():
-                raise UnavailableError(f"{path.name} is missing: run `docularity score`")
-            try:
-                return read_scores(path)
-            except JsonlError as exc:
-                raise UnavailableError(str(exc)) from exc
-
-        return self._once("scores", load)
+        hint = "run `docularity score`"
+        return self._once("scores", lambda: _jsonl(self.layout.scores, read_scores, hint))
 
     def receipt(self) -> Receipt:
-        def load() -> Receipt:
-            path = self.layout.receipt
-            if not path.is_file():
-                raise UnavailableError(f"{path.name} is missing: the run did not complete")
-            try:
-                return read_receipt(path)
-            except ValidationError as exc:
-                raise UnavailableError(f"{path.name} is invalid: {exc}") from exc
-
-        return self._once("receipt", load)
+        hint = "the run did not complete"
+        return self._once("receipt", lambda: _json(self.layout.receipt, Receipt, hint))
 
     def report(self) -> Report:
-        def load() -> Report:
-            path = self.layout.report_json
-            if not path.is_file():
-                raise UnavailableError(f"{path.name} is missing: run `docularity report`")
-            try:
-                return Report.model_validate_json(path.read_bytes())
-            except ValidationError as exc:
-                raise UnavailableError(f"{path.name} is invalid: {exc}") from exc
-
-        return self._once("report", load)
+        hint = "run `docularity report`"
+        return self._once("report", lambda: _json(self.layout.report_json, Report, hint))
 
     def run(self) -> RunContext:
         """The run as the scoring and reporting steps load it, pins checked."""
-
-        def load() -> RunContext:
-            try:
-                return load_run(self.run_dir, corpus_manifest=self.corpus_manifest)
-            except RunLoadError as exc:
-                raise UnavailableError(str(exc)) from exc
-
-        return self._once("run", load)
+        return self._once(
+            "run", lambda: load_run(self.run_dir, corpus_manifest=self.corpus_manifest)
+        )
 
     # -------------------------------------------------------------- derived
 
@@ -166,9 +155,6 @@ class VerifyContext:
         return tuple(
             EngineKey(engine.adapter, engine.config) for engine in self.spec().spec.engines
         )
-
-    def expected_keys(self) -> list[AttemptKey]:
-        return expected_keys(self.docs(), self.engines(), self.spec().spec.repetitions)
 
 
 def describe(key: AttemptKey) -> str:

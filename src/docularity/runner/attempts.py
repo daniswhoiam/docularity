@@ -5,6 +5,12 @@ exactly one record, whatever its outcome (SPEC principle 2). The attempt record
 carries the fields SPEC 3.4 lists and nothing else; what the container runtime
 reported about the container that ran the attempt goes into a parallel evidence
 record with the same identity, which is what V7 and V8 check.
+
+The evidence record also carries the harness's own measurements of the run, so
+that an attempt record is a function of its evidence record and the stored
+result file alone. The evidence is appended first; if the process dies before
+the attempt record follows, a resumed run writes the attempt record from the
+evidence instead of running a container that already finished.
 """
 
 from __future__ import annotations
@@ -80,7 +86,8 @@ class MountEvidence(_Model):
 
 
 class ContainerEvidence(_Identified):
-    """What the container runtime reported about the container of one attempt."""
+    """What the container runtime reported about the container of one attempt, and
+    what the harness measured while it ran."""
 
     container_id: Annotated[str, Field(min_length=1)]
     container_name: str
@@ -104,6 +111,16 @@ class ContainerEvidence(_Identified):
     removed: bool
     """The runtime confirmed that the container was removed after the attempt."""
     oom_killed: bool | None
+    timed_out: bool
+    """The harness timeout expired and the harness killed the container."""
+    exit_code: int | None
+    """The container's exit code; null if the harness killed it on timeout."""
+    wall_ms: Annotated[float, Field(ge=0)]
+    """Wall time of the container run as measured by the harness."""
+    stderr_tail: str
+    """The last 4 KB of the container's standard error, as the runtime kept them."""
+    started_at: str
+    finished_at: str
     harness_note: str | None = None
     """Why the harness assigned ``timeout`` or ``malformed``, when it did."""
 

@@ -108,12 +108,17 @@ class AdapterError(Exception):
 def load_adapter(adapter_dir: Path) -> AdapterSpec:
     """Read ``<adapter_dir>/adapter.yaml``. The directory name must equal ``name``."""
     spec_path = adapter_dir / ADAPTER_FILENAME
-    if not spec_path.is_file():
-        raise AdapterError(f"no {ADAPTER_FILENAME} in {adapter_dir}")
     try:
-        raw: object = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        # is_file() itself raises if the directory may not be searched.
+        if not spec_path.is_file():
+            raise AdapterError(f"no {ADAPTER_FILENAME} in {adapter_dir}")
+        data = spec_path.read_bytes()
+    except OSError as exc:
+        raise AdapterError(f"cannot read {spec_path}: {exc}") from exc
+    try:
+        raw: object = yaml.safe_load(data.decode("utf-8"))
         spec = AdapterSpec.model_validate(raw)
-    except (yaml.YAMLError, ValidationError) as exc:
+    except (UnicodeDecodeError, RecursionError, yaml.YAMLError, ValidationError) as exc:
         raise AdapterError(f"{spec_path} is not a valid adapter description: {exc}") from exc
     if spec.name != adapter_dir.name:
         raise AdapterError(

@@ -10,9 +10,12 @@ config the spec names but nobody declared.
 A run directory belongs to exactly one run spec. Running the same spec against
 an existing run directory resumes it: attempts that already have a record are
 skipped, everything else is executed, and nothing that was recorded is ever
-rewritten or deleted. The one repair the runner makes is dropping what an
-interruption provably left half-done: a torn last line, and the final evidence
-record when its attempt record was never written. A run with a receipt is
+rewritten or deleted. An attempt whose container finished is never executed
+again: its evidence record is appended before its attempt record, and if an
+interruption came between the two, the resumed run *adopts* the attempt, writing
+the attempt record from the evidence and the stored result exactly as the
+interrupted run would have. The one thing the runner removes is a torn last
+line, the record an interrupted append left incomplete. A run with a receipt is
 never repaired.
 
 The runner never reads ground-truth files; scoring does.
@@ -48,6 +51,7 @@ from docularity.adapters.runtime import (
     ContainerRuntime,
     ContainerRuntimeError,
     ImageInfo,
+    adapter_args,
 )
 from docularity.canonical import (
     pretty_json,
@@ -57,7 +61,7 @@ from docularity.canonical import (
     write_text_atomic,
 )
 from docularity.corpus.manifest import LoadedManifest, ManifestEntry, load_manifest
-from docularity.jsonl import JsonlError, append_record, drop_torn_tail, write_records
+from docularity.jsonl import JsonlError, append_record, drop_torn_tail
 from docularity.runner.attempts import (
     AttemptKey,
     AttemptRecord,
@@ -97,7 +101,11 @@ class RunOutcome:
     executed: int
     """Attempts executed by this invocation."""
     skipped: int
-    """Attempts that already had a record when this invocation started."""
+    """Attempts that were not executed because their outcome was already recorded
+    when this invocation started (adopted ones included)."""
+    adopted: int
+    """Of the skipped attempts, those whose attempt record this invocation wrote from
+    their evidence because an interruption came between the two appends."""
     complete: bool
     """Every attempt has a record and the receipt exists."""
 
@@ -187,11 +195,13 @@ def execute_run(
 
     with _exclusive_lock(layout):
         state = _open_run(layout, plan, started, harness)
-        recorded = _reconcile(layout, plan, state.run_id)
+        recorded, adopted = _reconcile(layout, plan, state.run_id)
         pending = [key for key in plan.expected if key not in recorded]
         attempts = _Attempts(layout, plan, state.run_id, runtime)
         done = len(recorded)
         executed = 0
+        if adopted is not None and progress is not None:
+            progress(adopted, done, len(plan.expected))
 
         def record(evidence: ContainerEvidence, attempt: AttemptRecord) -> None:
             nonlocal done, executed
@@ -235,6 +245,7 @@ def execute_run(
         total=len(plan.expected),
         executed=executed,
         skipped=len(recorded),
+        adopted=0 if adopted is None else 1,
         complete=True,
     )
 
@@ -427,18 +438,24 @@ def _describe_harness(harness: HarnessVersion) -> str:
     return f"docularity {harness.version}, {commit}{state}"
 
 
-def _reconcile(layout: RunLayout, plan: _Plan, run_id: str) -> dict[AttemptKey, AttemptRecord]:
-    """Validate what earlier invocations recorded and return the recorded attempts.
+def _reconcile(
+    layout: RunLayout, plan: _Plan, run_id: str
+) -> tuple[dict[AttemptKey, AttemptRecord], AttemptRecord | None]:
+    """Validate what earlier invocations recorded; return the recorded attempts.
 
-    Only provably half-done work is removed: a torn last line (the record being
-    written when the process died) and the evidence of the one attempt whose
-    attempt record was never written. Records are appended one at a time on one
-    thread, evidence first, so such an orphan can only be the last evidence
-    record; an orphan anywhere else means a recorded attempt was removed from the
-    log, and re-running it would replace its outcome. A run with a receipt is
-    sealed: nothing is appended after the receipt, so nothing in it is half-done
-    and nothing is repaired. Anything else that does not fit the run spec is a
-    refusal: the runner never repairs the attempt log by deleting records.
+    The second value is the attempt adopted by this call, if any. Records are
+    appended one at a time on one thread, evidence first. An interruption can
+    therefore leave a torn last line, which is dropped, and at most one attempt
+    whose container finished but whose attempt record was never written: its
+    evidence is then the last evidence record. That attempt is adopted, after
+    every check has passed: its attempt record is written from the evidence and
+    the stored result, and it is not executed again, so a recorded outcome can
+    never be replaced by a retry. Evidence without an attempt record anywhere
+    else means a recorded attempt was removed from the log, and the runner
+    refuses. A run with a receipt is sealed: nothing is appended after the
+    receipt, so nothing in it is half-done and nothing is repaired. Anything else
+    that does not fit the run spec is a refusal: the runner never repairs the
+    logs by deleting records.
     """
     sealed = layout.receipt.exists()
     if not sealed:
@@ -467,15 +484,17 @@ def _reconcile(layout: RunLayout, plan: _Plan, run_id: str) -> dict[AttemptKey, 
             "attempts are recorded; the run directory is inconsistent"
         )
 
-    kept: list[ContainerEvidence] = []
     seen: set[AttemptKey] = set()
-    orphans = 0
+    unrecorded: ContainerEvidence | None = None
     for line, item in enumerate(evidence, start=1):
         where = f"{layout.evidence}:{line}"
         if item.run_id != run_id:
             raise RunError(f"{where}: record of run {item.run_id!r}, not of {run_id!r}")
         if item.key not in expected:
             raise RunError(f"{where}: attempt {_describe(item.key)} is not part of the run spec")
+        if item.key in seen:
+            raise RunError(f"{where}: evidence for {_describe(item.key)} is recorded twice")
+        seen.add(item.key)
         if item.key not in recorded:
             if line != len(evidence):
                 raise RunError(
@@ -483,29 +502,28 @@ def _reconcile(layout: RunLayout, plan: _Plan, run_id: str) -> dict[AttemptKey, 
                     "not the last record, so no interrupted append left it: a recorded attempt "
                     "is missing from the attempt log. The runner does not re-run it."
                 )
-            orphans += 1
-            continue
-        if item.key in seen:
-            raise RunError(f"{where}: evidence for {_describe(item.key)} is recorded twice")
-        seen.add(item.key)
-        kept.append(item)
+            unrecorded = item
     missing = [key for key in recorded if key not in seen]
     if missing:
         raise RunError(
             f"{layout.evidence}: no evidence for {len(missing)} recorded attempt(s), "
             f"first {_describe(missing[0])}"
         )
-    if orphans:
-        write_records(layout.evidence, kept)
 
-    for item in kept:
+    for item in evidence:
         image = plan.images[item.engine]
         if item.image_id != image.image_id:
             raise RunError(
                 f"the image of adapter {item.engine!r} changed during the run: earlier attempts "
                 f"ran on {item.image_id}, it now resolves to {image.image_id}"
             )
-    return recorded
+
+    if unrecorded is None:
+        return recorded, None
+    adopted = attempt_from_evidence(unrecorded, layout.result_file(unrecorded.key))
+    append_record(layout.attempts, adopted)
+    recorded[adopted.key] = adopted
+    return recorded, adopted
 
 
 def _describe(key: AttemptKey) -> str:
@@ -535,10 +553,9 @@ class _Attempts:
         entry = self._documents[key.doc_id]
         input_dir = self._stage(entry)
         output_dir = self._fresh_output_dir(key)
-        input_name = input_filename(entry.format)
         request = ContainerRequest(
             image_ref=self._plan.adapters[key.engine].image,
-            args=("--config", key.config, f"/in/{input_name}", "/out/result.json"),
+            args=adapter_args(key.config, input_filename(entry.format)),
             input_dir=input_dir,
             output_dir=output_dir,
             timeout_s=self._plan.loaded.spec.timeout_s,
@@ -559,15 +576,14 @@ class _Attempts:
                 "recorded for this attempt; run again to resume."
             ) from exc
 
+        result_file = self._layout.result_file(key)
         if outcome.timed_out:
-            status: AttemptStatus = "timeout"
-            output_sha256 = None
             note: str | None = (
                 f"no result within the {self._plan.loaded.spec.timeout_s:g} s timeout; "
                 "the harness killed the container"
             )
         else:
-            status, output_sha256, note = classify_result(self._layout.result_file(key))
+            note = classify_result(result_file)[2]
 
         facts = outcome.facts
         evidence = ContainerEvidence(
@@ -599,23 +615,15 @@ class _Attempts:
             output_dir_fresh=True,
             removed=facts.removed,
             oom_killed=facts.oom_killed,
-            harness_note=note,
-        )
-        attempt = AttemptRecord(
-            run_id=self._run_id,
-            engine=key.engine,
-            config=key.config,
-            doc_id=key.doc_id,
-            repetition=key.repetition,
-            status=status,
-            output_sha256=output_sha256,
-            wall_ms=outcome.wall_ms,
+            timed_out=outcome.timed_out,
             exit_code=outcome.exit_code,
+            wall_ms=outcome.wall_ms,
             stderr_tail=outcome.stderr_tail,
             started_at=outcome.started_at,
             finished_at=outcome.finished_at,
+            harness_note=note,
         )
-        return evidence, attempt
+        return evidence, attempt_from_evidence(evidence, result_file)
 
     def _stage(self, entry: ManifestEntry) -> Path:
         """Copy the document into its own input directory, once per invocation.
@@ -656,6 +664,36 @@ class _Attempts:
         output_dir.mkdir(exist_ok=False)
         output_dir.chmod(0o777)
         return output_dir
+
+
+def attempt_from_evidence(evidence: ContainerEvidence, result_file: Path) -> AttemptRecord:
+    """The attempt record of a container that finished: its evidence plus its result.
+
+    Every attempt record is built here, right after its container ran and again
+    when a resumed run adopts an attempt whose record an interruption kept from
+    being written, so an adopted record is the one the interrupted run would
+    have written. A timeout is a timeout whatever the output directory holds;
+    otherwise the stored ``result.json`` decides (:func:`classify_result`).
+    """
+    if evidence.timed_out:
+        status: AttemptStatus = "timeout"
+        output_sha256 = None
+    else:
+        status, output_sha256, _ = classify_result(result_file)
+    return AttemptRecord(
+        run_id=evidence.run_id,
+        engine=evidence.engine,
+        config=evidence.config,
+        doc_id=evidence.doc_id,
+        repetition=evidence.repetition,
+        status=status,
+        output_sha256=output_sha256,
+        wall_ms=evidence.wall_ms,
+        exit_code=evidence.exit_code,
+        stderr_tail=evidence.stderr_tail,
+        started_at=evidence.started_at,
+        finished_at=evidence.finished_at,
+    )
 
 
 def classify_result(path: Path) -> tuple[AttemptStatus, str | None, str | None]:

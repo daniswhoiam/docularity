@@ -33,11 +33,19 @@ _IMAGE_LINE = re.compile(
 
 
 def _is_adapter_dir(path: Path) -> bool:
-    return (
-        path.is_dir()
-        and not path.name.startswith(("_", "."))
-        and (path / ADAPTER_FILENAME).is_file()
-    )
+    """Whether ``path`` holds an adapter.
+
+    Raises :class:`AdapterError` if that cannot be found out (a directory the
+    harness may not search), instead of an ``OSError`` nobody expects.
+    """
+    try:
+        return (
+            path.is_dir()
+            and not path.name.startswith(("_", "."))
+            and (path / ADAPTER_FILENAME).is_file()
+        )
+    except OSError as exc:
+        raise AdapterError(f"cannot read {path / ADAPTER_FILENAME}: {exc}") from exc
 
 
 def list_adapters(adapters_dir: Path) -> dict[str, AdapterSpec]:

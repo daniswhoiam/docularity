@@ -19,3 +19,7 @@ build/
 .claude/.cc-writes/
 .claude/settings.local.json
 .claude/worktrees/
+
+# pytest falls back to the working directory for its temporary files when no
+# temporary directory is writable (as in a sandbox without TMPDIR).
+/pytest-of-*/

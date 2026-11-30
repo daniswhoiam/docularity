@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import os
+import threading
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from docularity.adapters.runtime import ContainerRequest
 from docularity.canonical import sha256_text
 from docularity.runner import execute
 from docularity.runner.attempts import AttemptRecord, read_attempts, read_evidence
-from docularity.runner.execute import MAX_RESULT_BYTES
+from docularity.runner.execute import MAX_RESULT_BYTES, attempt_from_evidence, classify_result
 from docularity.runner.layout import RunLayout
 from support.factories import attempt_keys, make_run_env, write_adapter
 from support.fake_runtime import (
@@ -26,10 +28,16 @@ from support.fake_runtime import (
     no_result,
     ok_by_doc,
     ok_markdown,
+    result_bytes,
     result_document,
     timeout,
     unsupported_result,
 )
+
+_NOT_REGULAR = "result.json is not a regular file"
+
+
+_TIMEOUT_NOTE = "no result within the 60 s timeout; the harness killed the container"
 
 
 def _single(tmp_path: Path, behavior: FakeBehavior) -> tuple[AttemptRecord, str | None]:
@@ -40,6 +48,8 @@ def _single(tmp_path: Path, behavior: FakeBehavior) -> tuple[AttemptRecord, str 
     (attempt,) = read_attempts(layout.attempts)
     (evidence,) = read_evidence(layout.evidence)
     assert evidence.key == attempt.key
+    # What a resumed run relies on to adopt an attempt instead of running it again.
+    assert attempt == attempt_from_evidence(evidence, layout.result_file(attempt.key))
     return attempt, evidence.harness_note
 
 
@@ -56,11 +66,11 @@ def test_ok_records_the_hash_of_the_markdown(tmp_path: Path) -> None:
     [
         pytest.param(error_result("ConversionError", "boom"), "error", None, id="error"),
         pytest.param(unsupported_result(), "unsupported", None, id="unsupported"),
-        pytest.param(timeout(), "timeout", "timeout", id="timeout"),
+        pytest.param(timeout(), "timeout", _TIMEOUT_NOTE, id="timeout"),
         pytest.param(
             FakeBehavior(result=result_document("ok", content="late"), timed_out=True),
             "timeout",
-            "timeout",
+            _TIMEOUT_NOTE,
             id="timeout-even-with-a-result",
         ),
         pytest.param(no_result(0), "malformed", "without writing result.json", id="missing"),
@@ -125,39 +135,156 @@ def test_oversize_result_is_malformed_even_if_valid(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(execute, "MAX_RESULT_BYTES", 1024)
-    attempt, note = _single(tmp_path, ok_markdown("x" * 4096))
+    behavior = ok_markdown("x" * 4096)
+    size = len(result_bytes(behavior) or b"")
+    attempt, note = _single(tmp_path, behavior)
     assert attempt.status == "malformed"
-    assert note is not None
-    assert "1024-byte limit" in note
+    assert note == f"result.json is {size} bytes, more than the 1024-byte limit"
 
 
-def test_result_at_the_limit_is_read(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(execute, "MAX_RESULT_BYTES", 1 << 20)
-    attempt, _ = _single(tmp_path, ok_markdown("x" * 4096))
-    assert attempt.status == "ok"
+@pytest.mark.parametrize(("slack", "status"), [(0, "ok"), (-1, "malformed")])
+def test_the_limit_is_inclusive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, slack: int, status: str
+) -> None:
+    """A result of exactly the limit is read; one byte more is not."""
+    behavior = ok_markdown("x" * 4096)
+    size = len(result_bytes(behavior) or b"")
+    monkeypatch.setattr(execute, "MAX_RESULT_BYTES", size + slack)
+    attempt, _ = _single(tmp_path, behavior)
+    assert attempt.status == status
 
 
-@pytest.mark.parametrize("kind", ["symlink", "directory", "fifo"])
-def test_result_that_is_not_a_regular_file_is_malformed(tmp_path: Path, kind: str) -> None:
-    secret = tmp_path / "host-secret.json"
-    secret.write_text('{"schema_version": "1"}', encoding="utf-8")
+def test_the_read_stops_at_the_limit_whatever_size_the_file_reports(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The size check before reading is a shortcut; the read itself is bounded too, so a
+    file that is larger than it claims (or grows) cannot exhaust harness memory."""
+    path = tmp_path / "result.json"
+    path.write_bytes(result_bytes(ok_markdown("x" * 4096)) or b"")
+    real_fstat = os.fstat
+
+    def understated(fd: int) -> os.stat_result:
+        fields = list(real_fstat(fd))
+        fields[6] = 0  # st_size
+        return os.stat_result(fields)
+
+    real_read = os.read
+    sizes: list[int] = []
+
+    def counted(fd: int, size: int) -> bytes:
+        chunk = real_read(fd, size)
+        sizes.append(len(chunk))
+        return chunk
+
+    monkeypatch.setattr(execute, "MAX_RESULT_BYTES", 1024)
+    monkeypatch.setattr(execute.os, "fstat", understated)
+    monkeypatch.setattr(execute.os, "read", counted)
+    assert classify_result(path) == (
+        "malformed",
+        None,
+        "result.json is more than the 1024-byte limit",
+    )
+    assert sum(sizes) <= 1024 + 1 < path.stat().st_size
+
+
+class _FifoWatchdog:
+    """Opens a FIFO for writing every ``delay_s`` until stopped.
+
+    A reader blocked on the FIFO (an open without ``O_NONBLOCK``) is released by
+    such an open. A missing guard therefore shows up as ``fired`` instead of a
+    suite that hangs.
+    """
+
+    def __init__(self, path: Path, delay_s: float = 3.0) -> None:
+        self.fired = False
+        self._path = path
+        self._delay_s = delay_s
+        self._done = threading.Event()
+        self._thread = threading.Thread(target=self._watch, daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._done.set()
+        self._thread.join()
+
+    def _watch(self) -> None:
+        while not self._done.wait(self._delay_s):
+            try:
+                fd = os.open(self._path, os.O_WRONLY | os.O_NONBLOCK)
+            except OSError:  # ENXIO: nobody is waiting to read
+                continue
+            os.close(fd)
+            self.fired = True
+
+
+@pytest.mark.parametrize(
+    ("kind", "expected_note"),
+    [
+        ("symlink", "result.json is a symbolic link"),
+        ("directory", _NOT_REGULAR),
+        ("fifo", _NOT_REGULAR),
+    ],
+)
+def test_result_that_is_not_a_regular_file_is_malformed(
+    tmp_path: Path, kind: str, expected_note: str
+) -> None:
+    """Each case fails if its guard goes: following the link would read a valid ok
+    result, reading the directory or FIFO as a file would give another note, and
+    opening the FIFO without O_NONBLOCK would block until the watchdog fires."""
+    stolen = tmp_path / "stolen-result.json"
+    stolen.write_text(json.dumps(result_document("ok", content="stolen")), encoding="utf-8")
+    assert classify_result(stolen)[0] == "ok"
+    watchdogs: list[_FifoWatchdog] = []
 
     def plant(request: ContainerRequest) -> FakeBehavior:
         target = request.output_dir / "result.json"
         if kind == "symlink":
-            target.symlink_to(secret)
+            target.symlink_to(stolen)
         elif kind == "directory":
             target.mkdir()
         else:
             os.mkfifo(target)
+            watchdogs.append(_FifoWatchdog(target))
         return no_result(0)
 
     env = make_run_env(tmp_path / "env", docs=1)
-    outcome = env.execute(FakeRuntime(plant))
+    try:
+        outcome = env.execute(FakeRuntime(plant))
+    finally:
+        for watchdog in watchdogs:
+            watchdog.stop()
+    assert not any(watchdog.fired for watchdog in watchdogs)
     (attempt,) = read_attempts(RunLayout(outcome.run_dir).attempts)
     (evidence,) = read_evidence(RunLayout(outcome.run_dir).evidence)
-    assert attempt.status == "malformed"
-    assert evidence.harness_note is not None
+    assert (attempt.status, attempt.output_sha256) == ("malformed", None)
+    assert evidence.harness_note == expected_note
+
+
+def test_an_adapter_cannot_submit_another_attempts_output_through_a_link(tmp_path: Path) -> None:
+    """``/out`` is a writable bind mount: a relative link written inside the container
+    resolves, on the host, into a sibling attempt's output directory."""
+    env = make_run_env(tmp_path, docs=2, engines=("honest", "copycat"))
+
+    def behavior(request: ContainerRequest) -> FakeBehavior:
+        if engine_of(request) == "honest":
+            return ok_by_doc(request)
+        sibling = Path("../../../../honest/default") / doc_of(request) / "rep-0" / "result.json"
+        (request.output_dir / "result.json").symlink_to(sibling)
+        assert (request.output_dir / "result.json").resolve().is_file()
+        return no_result(0)
+
+    outcome = env.execute(FakeRuntime(behavior))
+    layout = RunLayout(outcome.run_dir)
+    attempts = read_attempts(layout.attempts)
+    notes = {e.key: e.harness_note for e in read_evidence(layout.evidence)}
+    honest = {a.output_sha256 for a in attempts if a.engine == "honest"}
+    copycat = [a for a in attempts if a.engine == "copycat"]
+    assert len(copycat) == 2
+    for attempt in copycat:
+        link = layout.result_file(attempt.key)
+        assert classify_result(link.resolve())[1] in honest  # following it would succeed
+        assert (attempt.status, attempt.output_sha256) == ("malformed", None)
+        assert notes[attempt.key] == "result.json is a symbolic link"
 
 
 @pytest.mark.parametrize(
@@ -180,11 +307,18 @@ def test_exit_code_is_recorded_and_never_changes_the_status(
     assert attempt.exit_code == exit_code
 
 
-def test_stderr_tail_keeps_the_last_4_kib(tmp_path: Path) -> None:
-    stderr = b"a" * 5000 + b"END"
-    attempt, _ = _single(tmp_path, FakeBehavior(result=None, stderr=stderr))
-    assert len(attempt.stderr_tail.encode()) == 4096
-    assert attempt.stderr_tail.endswith("END")
+def test_the_runtimes_measurements_are_recorded_verbatim(tmp_path: Path) -> None:
+    """The runtime bounds the stderr tail to the last 4 KiB (tests/adapters/test_docker.py)
+    and measures the wall time; the runner records what it got, in the evidence and in
+    the attempt record (SPEC 3.3: the harness's own measurement is authoritative)."""
+    stderr = "Fehler: Datei „input.docx“ ist beschädigt ✗\n\tat line 3\n"
+    env = make_run_env(tmp_path, docs=1)
+    behavior = FakeBehavior(result=None, exit_code=2, stderr=stderr.encode(), wall_ms=40.25)
+    layout = RunLayout(env.execute(FakeRuntime(always(behavior))).run_dir)
+    (attempt,) = read_attempts(layout.attempts)
+    (evidence,) = read_evidence(layout.evidence)
+    assert attempt.stderr_tail == evidence.stderr_tail == stderr
+    assert attempt.wall_ms == evidence.wall_ms == 40.25
 
 
 def test_failures_are_recorded_and_never_dropped(tmp_path: Path) -> None:
@@ -220,11 +354,14 @@ def test_failures_are_recorded_and_never_dropped(tmp_path: Path) -> None:
 
 
 def test_documents_are_not_filtered_by_the_supports_list(tmp_path: Path) -> None:
+    """Every document goes to the engine; only the engine may answer 'unsupported'."""
     env = make_run_env(tmp_path, docs=2)
     write_adapter(env.adapters_dir, "alpha", supports=("pdf",))
-    outcome = env.execute(FakeRuntime(always(unsupported_result())))
+    runtime = FakeRuntime(ok_by_doc)
+    outcome = env.execute(runtime)
     attempts = read_attempts(RunLayout(outcome.run_dir).attempts)
-    assert [a.status for a in attempts] == ["unsupported", "unsupported"]
+    assert [doc_of(request) for request in runtime.requests] == ["doc-000", "doc-001"]
+    assert [a.status for a in attempts] == ["ok", "ok"]
 
 
 def test_ok_by_doc_hashes_differ_per_document(tmp_path: Path) -> None:

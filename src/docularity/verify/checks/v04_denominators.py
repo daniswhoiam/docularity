@@ -6,25 +6,44 @@
 The check rebuilds the chain from the bottom and compares each link with what
 is stored:
 
-1. every stored output still has the hash in its attempt record;
+1. every attempt's status and output hash follow from what is stored: for every
+   attempt except a timeout (which a stored file cannot show), classifying the
+   stored ``result.json`` the way the runner does gives exactly the status and
+   hash in the attempt record; and the evidence says who assigned the status,
+   because the harness notes why whenever it assigns ``timeout`` or
+   ``malformed`` itself and never otherwise;
 2. scoring the stored outputs again gives exactly the records in ``scores.jsonl``,
    one per attempt, failed attempts at 0;
-3. aggregating those scores gives exactly the numbers in ``report.json``.
+3. aggregating those scores gives exactly the numbers in ``report.json``: the
+   engines, metrics, document and category counts, attempt and failure counts,
+   failure rates and means;
+4. what ``report.json`` says those numbers mean follows from the run: run id,
+   spec and policy versions, repetitions, timeout, the corpus summary, each
+   engine's identity as pinned in the receipt, and the receipt it embeds.
 
 Step 3 uses an aggregation written here, on purpose not shared with
 :mod:`docularity.scoring.aggregate`: two implementations of one definition have
 to agree. Its denominators come from the corpus manifest and the run spec, so a
 failure that was dropped anywhere along the chain shows up as a difference.
+Step 4 likewise derives each value from the run spec, the manifest and the
+receipt, not from the report builder.
+
+Not checked here: ``known_limitations`` and ``report.md``. Both are covered by
+V9's byte-identical regeneration of the report (milestone M2).
 """
 
 from __future__ import annotations
 
 import math
 from collections import Counter
+from typing import get_args
 
-from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS
+from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS, ResultStatus
+from docularity.jsonl import describe_error
 from docularity.report.model import Report
-from docularity.runner.attempts import AttemptKey, AttemptRecord
+from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
+from docularity.runner.context import RunContext
+from docularity.runner.execute import classify_result
 from docularity.scoring.aggregate import DocRef, EngineKey
 from docularity.scoring.records import ScoreRecord
 from docularity.scoring.registry import UnknownMetricError, scorer_versions
@@ -32,6 +51,13 @@ from docularity.scoring.run import ScoreError, compute_scores
 from docularity.verify.checks import Outcome
 from docularity.verify.context import UnavailableError, VerifyContext, describe
 from docularity.verify.model import summarize
+
+#: Statuses only the harness assigns; an adapter can report only the others.
+HARNESS_STATUSES = frozenset(ATTEMPT_STATUSES) - frozenset(get_args(ResultStatus))
+
+#: The one status a stored result file cannot confirm: the container may have
+#: written a complete result and then hung.
+_TIMEOUT = "timeout"
 
 
 def check(context: VerifyContext) -> Outcome:
@@ -50,8 +76,20 @@ def check(context: VerifyContext) -> Outcome:
         f"over {len(run.docs)} document(s)"
     )
 
-    _check_scorer_versions(context, outcome)
-    _check_scores(context, stored, outcome)
+    _check_scorer_versions(run, outcome)
+    _check_outcomes(run, outcome)
+    _check_assigners(context, run, outcome)
+    _check_statements(run, report, outcome)
+
+    total = len(run.engines) * len(run.docs) * spec.repetitions
+    if len(run.attempts) != total:
+        outcome.findings.append(
+            f"the attempt log holds {len(run.attempts)} attempt records, the run calls for "
+            f"{total}: scores and report cannot be recomputed"
+        )
+        return outcome
+
+    _check_scores(run, stored, outcome)
     _check_report(
         report=report,
         docs=run.docs,
@@ -65,8 +103,7 @@ def check(context: VerifyContext) -> Outcome:
     return outcome
 
 
-def _check_scorer_versions(context: VerifyContext, outcome: Outcome) -> None:
-    run = context.run()
+def _check_scorer_versions(run: RunContext, outcome: Outcome) -> None:
     if run.receipt.scoring is None:
         outcome.findings.append("the receipt has no scoring part: the run was not scored")
         return
@@ -82,12 +119,142 @@ def _check_scorer_versions(context: VerifyContext, outcome: Outcome) -> None:
         )
 
 
-def _check_scores(context: VerifyContext, stored: list[ScoreRecord], outcome: Outcome) -> None:
-    """Links 1 and 2: stored outputs match their hashes and re-score to the stored records."""
+def _check_outcomes(run: RunContext, outcome: Outcome) -> None:
+    """Link 1: each recorded status and hash is what the stored result file gives."""
+    contradicted: list[str] = []
+    for attempt in run.attempts:
+        if attempt.status == _TIMEOUT:
+            continue
+        status, digest, _ = classify_result(run.layout.result_file(attempt.key))
+        if (status, digest) == (attempt.status, attempt.output_sha256):
+            continue
+        stored = status if status != attempt.status else f"{status} with another output hash"
+        contradicted.append(
+            f"{describe(attempt.key)} (attempt log: {attempt.status}, result.json: {stored})"
+        )
+    if contradicted:
+        outcome.findings.append(
+            summarize("attempt record(s) contradicting the stored result.json", contradicted)
+        )
+
+
+def _check_assigners(context: VerifyContext, run: RunContext, outcome: Outcome) -> None:
+    """Link 1: the evidence shows the harness assigned exactly the statuses only it assigns."""
     try:
-        recomputed = compute_scores(context.run())
+        evidence = context.evidence()
+    except UnavailableError as exc:
+        outcome.findings.append(f"cannot confirm who assigned each status: {exc}")
+        return
+    by_key: dict[AttemptKey, list[ContainerEvidence]] = {}
+    for item in evidence:
+        by_key.setdefault(item.key, []).append(item)
+
+    unconfirmed: list[str] = []
+    unnoted: list[str] = []
+    noted: list[str] = []
+    for attempt in run.attempts:
+        items = by_key.get(attempt.key, [])
+        if len(items) != 1:
+            unconfirmed.append(describe(attempt.key))
+            continue
+        has_note = items[0].harness_note is not None
+        if attempt.status in HARNESS_STATUSES and not has_note:
+            unnoted.append(f"{describe(attempt.key)} ({attempt.status})")
+        elif attempt.status not in HARNESS_STATUSES and has_note:
+            noted.append(f"{describe(attempt.key)} ({attempt.status})")
+    if unconfirmed:
+        outcome.findings.append(
+            summarize(
+                "attempt(s) whose status cannot be confirmed: not exactly one evidence record",
+                unconfirmed,
+            )
+        )
+    if unnoted:
+        outcome.findings.append(
+            summarize(
+                "attempt(s) recorded with a status assigned by the harness without a harness "
+                "note in their evidence",
+                unnoted,
+            )
+        )
+    if noted:
+        outcome.findings.append(
+            summarize(
+                "attempt(s) recorded with a status reported by the adapter but with a harness "
+                "note in their evidence",
+                noted,
+            )
+        )
+
+
+def _check_statements(run: RunContext, report: Report, outcome: Outcome) -> None:
+    """Step 4: what the report says about its numbers, against the run itself."""
+    spec = run.spec.spec
+    documents = run.manifest.manifest.documents
+    statements: list[str] = []
+
+    def compare(name: str, shown: object, actual: object) -> None:
+        if shown != actual:
+            statements.append(f"report.json says {name} {shown!r}, the run has {actual!r}")
+
+    def compare_counts(name: str, shown: dict[str, int], counted: Counter[str]) -> None:
+        actual = dict(sorted(counted.items()))
+        if list(shown.items()) != list(actual.items()):
+            statements.append(f"report.json says {name} {shown!r}, the manifest has {actual!r}")
+
+    compare("run_id", report.run_id, run.state.run_id)
+    compare("spec_version", report.spec_version, spec.spec_version)
+    if run.receipt.scoring is not None:
+        compare("policy_version", report.policy_version, run.receipt.scoring.policy_version)
+    compare("repetitions", report.repetitions, spec.repetitions)
+    compare("timeout_s", report.timeout_s, spec.timeout_s)
+    compare("corpus.manifest_sha256", report.corpus.manifest_sha256, run.manifest.sha256)
+    compare_counts(
+        "corpus.categories", report.corpus.categories, Counter(d.category for d in documents)
+    )
+    compare_counts(
+        "corpus.producers",
+        report.corpus.producers,
+        Counter(d.provenance.producer for d in documents),
+    )
+
+    pinned = {(entry.adapter, entry.config): entry for entry in run.receipt.engines}
+    for entry in report.engines:
+        where = f"{entry.adapter}/{entry.config}"
+        receipt_entry = pinned.get((entry.adapter, entry.config))
+        if receipt_entry is None:
+            statements.append(f"{where}: report.json lists an engine receipt.json does not")
+            continue
+        identity: tuple[tuple[str, object, object], ...] = (
+            ("engine", entry.engine, receipt_entry.engine),
+            ("engine_version", entry.engine_version, receipt_entry.engine_version),
+            ("license", entry.license, receipt_entry.license),
+            ("nondeterministic", entry.nondeterministic, receipt_entry.nondeterministic),
+            ("image_digest", entry.image_digest, receipt_entry.image_digest),
+        )
+        for name, shown, actual in identity:
+            if shown != actual:
+                statements.append(
+                    f"{where}: report.json says {name} {shown!r}, receipt.json has {actual!r}"
+                )
+    if report.receipt != run.receipt:
+        statements.append("the receipt embedded in report.json differs from receipt.json")
+
+    if statements:
+        outcome.findings.append(
+            summarize("statement(s) in report.json that the run does not support", statements)
+        )
+
+
+def _check_scores(run: RunContext, stored: list[ScoreRecord], outcome: Outcome) -> None:
+    """Link 2: the stored outputs re-score to the stored records."""
+    try:
+        recomputed = compute_scores(run)
     except ScoreError as exc:
         outcome.findings.append(f"scores cannot be recomputed: {exc}")
+        return
+    except (OSError, ValueError) as exc:
+        outcome.findings.append(f"scores cannot be recomputed: {describe_error(exc)}")
         return
 
     counts = Counter(record.key for record in stored)

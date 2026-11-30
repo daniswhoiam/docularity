@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import os
 import platform
-import shutil
 import subprocess
 import sys
 import unicodedata
@@ -18,9 +17,9 @@ from pathlib import Path
 
 import docularity
 from docularity.adapters.runtime import RuntimeInfo
+from docularity.paths import git_output
 from docularity.runner.receipt import HarnessVersion, HostInfo
 
-_GIT_TIMEOUT_S = 30.0
 _PROBE_TIMEOUT_S = 10.0
 _UNKNOWN = "unknown"
 
@@ -28,15 +27,16 @@ _UNKNOWN = "unknown"
 def harness_version(repo: Path | None) -> HarnessVersion:
     """The package version plus the git commit and dirty flag of ``repo``.
 
-    ``repo`` is the checkout the harness runs from. When it is None, not a git
-    checkout, or git is unavailable, ``git_sha`` and ``dirty`` are both None
+    ``repo`` is the checkout the running code was imported from, as
+    :func:`docularity.paths.harness_checkout` finds it. When it is None, not a
+    git checkout, or git is unavailable, ``git_sha`` and ``dirty`` are both None
     (unknown), never guessed.
     """
     version = docularity.__version__
     if repo is None:
         return HarnessVersion(version=version, git_sha=None, dirty=None)
-    head = _git(repo, "rev-parse", "--verify", "HEAD")
-    status = _git(repo, "status", "--porcelain", "--untracked-files=normal")
+    head = git_output(repo, "rev-parse", "--verify", "HEAD")
+    status = git_output(repo, "status", "--porcelain", "--untracked-files=normal")
     sha = head.strip() if head is not None else ""
     if status is None or not _is_commit_id(sha):
         return HarnessVersion(version=version, git_sha=None, dirty=None)
@@ -97,13 +97,6 @@ def cpuinfo_model_name(path: Path) -> str | None:
         if sep and key.strip() == "model name" and value.strip():
             return value.strip()
     return None
-
-
-def _git(repo: Path, *args: str) -> str | None:
-    binary = shutil.which("git")
-    if binary is None:
-        return None
-    return _run([binary, "-C", str(repo), *args], _GIT_TIMEOUT_S)
 
 
 def _run(argv: list[str], timeout: float) -> str | None:

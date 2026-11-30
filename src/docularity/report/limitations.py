@@ -10,13 +10,15 @@ from __future__ import annotations
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
 
+#: The configuration SPEC 3.3 means by "the engine's documented defaults".
+DEFAULT_CONFIG = "default"
+
 #: Limitations of the harness at this stage of slice 1, independent of the run.
 _STANDING: tuple[str, ...] = (
     "Scope is DOCX input and Markdown output. Other formats, scanned documents and OCR "
     "are not covered.",
     "The corpus is generated. Results say how engines handle documents built from the "
     "generator's templates, not how they handle documents found in the wild.",
-    "Engines run with their documented default configuration only. No engine was tuned.",
     "Quality only: latency, throughput and memory are not measured. Wall times in the "
     "attempt log are informational.",
     "No confidence intervals yet: differences between engines are reported as plain means "
@@ -49,4 +51,20 @@ def known_limitations(corpus: CorpusSummary, receipt: Receipt) -> tuple[str, ...
         )
     if receipt.harness.git_sha is None:
         derived.append("The harness did not run from a git checkout; its exact code is unknown.")
+    derived.append(_configurations(receipt))
     return (*derived, *_STANDING)
+
+
+def _configurations(receipt: Receipt) -> str:
+    """Whether every engine ran its documented defaults, from the configs the receipt records."""
+    tuned = [
+        f"{engine.adapter} ran config {engine.config!r}"
+        for engine in receipt.engines
+        if engine.config != DEFAULT_CONFIG
+    ]
+    if not tuned:
+        return "Engines run with their documented default configuration only. No engine was tuned."
+    return (
+        f"Not every engine ran its documented default configuration: {', '.join(tuned)}. "
+        "Their results describe that configuration, not the engine's defaults."
+    )

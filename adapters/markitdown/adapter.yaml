@@ -3,8 +3,7 @@
 name: markitdown
 engine: MarkItDown
 engine_version: "0.1.9"
-# Placeholder digest: 'docularity adapter build markitdown' rewrites this line with the
-# digest of the image it builds.
+# 'docularity adapter build markitdown' pins this line to the digest of the image it builds.
 image: docularity/adapter-markitdown@sha256:23b75b13d38baec0466958b412ddd71a5b7f153f5e58b29c7e8d22d3d7f8f8b5
 configs:
   default:

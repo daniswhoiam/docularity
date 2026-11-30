@@ -21,7 +21,7 @@ def run_check(check: Check, context: VerifyContext) -> CheckResult:
         title=check.title,
         status="fail" if outcome.findings else "pass",
         checked=outcome.checked,
-        findings=tuple(outcome.findings),
+        findings=tuple(context.within_run(finding) for finding in outcome.findings),
     )
 
 
@@ -44,9 +44,27 @@ def verify_run(
     except UnavailableError:
         run_id = None
     report = VerifyReport(run_id=run_id, results=results)
-    if write and context.layout.root.is_dir():
-        write_text_atomic(context.layout.verify_json, pretty_json(report))
+    if write:
+        write_verify_report(run_dir, report)
     return report
+
+
+def write_verify_report(run_dir: Path, report: VerifyReport) -> None:
+    """Store ``report`` as ``verify.json`` in ``run_dir``, if that is a directory.
+
+    Raises ``OSError`` if the file cannot be written.
+    """
+    layout = VerifyContext(run_dir=run_dir).layout
+    if _is_directory(layout.root):
+        write_text_atomic(layout.verify_json, pretty_json(report))
+
+
+def _is_directory(path: Path) -> bool:
+    """Whether ``path`` is a directory; one that cannot even be examined is not written to."""
+    try:
+        return path.is_dir()
+    except OSError:
+        return False
 
 
 def render_text(report: VerifyReport) -> str:

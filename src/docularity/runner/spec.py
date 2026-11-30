@@ -14,6 +14,16 @@ from docularity.corpus.manifest import Sha256
 
 DEFAULT_TIMEOUT_S = 60.0
 
+#: The longest per-document timeout a run spec may set: one day. The timeout must
+#: be able to fire (SPEC 3.3); an infinite or astronomically large one never does,
+#: and a single hanging engine would then hang the run.
+MAX_TIMEOUT_S = 86400.0
+
+#: The most repetitions a run spec may ask for. Every step expands engines x
+#: documents x repetitions attempt keys, so an unbounded value written as a few
+#: bytes would exhaust memory instead of being refused.
+MAX_REPETITIONS = 100
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -37,8 +47,10 @@ class RunSpec(_Model):
     spec_version: Literal["0.1"]
     corpus: CorpusRef
     engines: Annotated[tuple[EngineRef, ...], Field(min_length=1)]
-    timeout_s: Annotated[float, Field(gt=0)] = DEFAULT_TIMEOUT_S
-    repetitions: Annotated[int, Field(ge=1)] = 1
+    timeout_s: Annotated[float, Field(gt=0, le=MAX_TIMEOUT_S, allow_inf_nan=False)] = (
+        DEFAULT_TIMEOUT_S
+    )
+    repetitions: Annotated[int, Field(ge=1, le=MAX_REPETITIONS)] = 1
     metrics: Annotated[tuple[str, ...], Field(min_length=1)]
 
     @model_validator(mode="after")
@@ -73,7 +85,7 @@ def parse_run_spec(raw: bytes, path: Path) -> LoadedRunSpec:
     try:
         data: object = yaml.safe_load(raw.decode("utf-8"))
         spec = RunSpec.model_validate(data)
-    except (UnicodeDecodeError, yaml.YAMLError, ValidationError) as exc:
+    except (UnicodeDecodeError, RecursionError, yaml.YAMLError, ValidationError) as exc:
         raise RunSpecError(f"{path} is not a valid run spec: {exc}") from exc
     return LoadedRunSpec(spec=spec, path=path.resolve(), raw=raw, sha256=sha256_bytes(raw))
 

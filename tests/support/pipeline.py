@@ -13,12 +13,13 @@ from pathlib import Path
 from typing import Any
 
 from docularity.adapters.runtime import ContainerRequest
+from docularity.canonical import sha256_file
 from docularity.report.build import report_run
 from docularity.runner.layout import RunLayout
 from docularity.scoring.run import score_run
 from docularity.verify.model import VerifyReport
 from docularity.verify.run import verify_run
-from support.factories import RunEnv, make_run_env
+from support.factories import EngineSpec, RunEnv, make_run_env
 from support.fake_runtime import (
     Behavior,
     FakeBehavior,
@@ -52,6 +53,24 @@ ENGINES: tuple[str, ...] = ("steady", "shaky")
 def half_markdown(doc_id: str) -> str:
     """The heading and first paragraph only: a real but incomplete conversion."""
     return f"# Title of {doc_id}\n\nFirst paragraph of {doc_id}.\n"
+
+
+def repetition_of(request: ContainerRequest) -> int:
+    return int(request.labels["docularity.repetition"])
+
+
+def one_repetition_fails(request: ContainerRequest) -> FakeBehavior:
+    """Every attempt succeeds, except that shaky times out on alpha-doc-1 in repetition 1.
+
+    With two repetitions, shaky's honest mean over all six documents is
+    (5 + 0.5) / 6 = 11/12; averaging over its successful repetitions only would
+    give 1.0. Only a run whose repetitions of one document differ tells the two
+    apart.
+    """
+    doc_id = doc_of(request)
+    if engine_of(request) == "shaky" and doc_id == "alpha-doc-1" and repetition_of(request) == 1:
+        return timeout()
+    return ok_markdown(markdown_for(doc_id))
 
 
 def mixed_behavior(request: ContainerRequest) -> FakeBehavior:
@@ -93,7 +112,7 @@ def make_scored_run(
     root: Path,
     *,
     docs: int | Sequence[tuple[str, str]] = DOCS,
-    engines: Sequence[str] = ENGINES,
+    engines: Sequence[EngineSpec] = ENGINES,
     repetitions: int = 1,
     behavior: Behavior = mixed_behavior,
 ) -> ScoredRun:
@@ -145,3 +164,25 @@ def is_attempt(record: Json, engine: str, doc_id: str, repetition: int = 0) -> b
         and record["doc_id"] == doc_id
         and record["repetition"] == repetition
     )
+
+
+def edit_attempt(path: Path, engine: str, doc_id: str, **fields: Any) -> None:
+    """Overwrite ``fields`` of one attempt (repetition 0) in an attempt or evidence log."""
+
+    def edit(records: list[Json]) -> list[Json]:
+        targets = [record for record in records if is_attempt(record, engine, doc_id)]
+        assert len(targets) == 1, f"expected one record of {engine}/{doc_id}, found {targets}"
+        targets[0].update(fields)
+        return records
+
+    edit_jsonl(path, edit)
+
+
+def rewrite_run_spec(run: ScoredRun, edit: Callable[[str], str]) -> None:
+    """Edit the run directory's run.yaml and re-pin the receipt to it, as a forger would."""
+    text = run.layout.spec.read_text(encoding="utf-8")
+    changed = edit(text)
+    assert changed != text, "the edit changed nothing"
+    run.layout.spec.write_text(changed, encoding="utf-8")
+    digest = sha256_file(run.layout.spec)
+    edit_json(run.layout.receipt, lambda receipt: receipt.update(run_spec_sha256=digest))

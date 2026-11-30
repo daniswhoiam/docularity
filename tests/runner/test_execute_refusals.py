@@ -145,8 +145,44 @@ def test_refuses_an_undeclared_config(tmp_path: Path) -> None:
 def test_refuses_an_invalid_run_spec(tmp_path: Path) -> None:
     env = make_run_env(tmp_path)
     env.spec_path.write_text("spec_version: '9'\n", encoding="utf-8")
+    runtime = FakeRuntime(ok_by_doc)
     with pytest.raises(RunError, match="not a valid run spec"):
-        env.execute(FakeRuntime(ok_by_doc))
+        env.execute(runtime)
+    _assert_nothing_ran(env, runtime)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("timeout_s", ".inf"), ("timeout_s", "1e400"), ("repetitions", "101")],
+)
+def test_refuses_a_run_spec_outside_the_bounds(tmp_path: Path, field: str, value: str) -> None:
+    """Refused while the spec is read, before the attempt keys are expanded. (A huge
+    repetition count is tested on the parser alone: without the bound, this test
+    would expand it into attempt keys until memory runs out.)"""
+    env = make_run_env(tmp_path)
+    text = env.spec_path.read_text(encoding="utf-8")
+    lines_before = text.splitlines()
+    patched = [
+        f"{field}: {value}" if line.startswith(f"{field}:") else line for line in lines_before
+    ]
+    assert patched != lines_before
+    env.spec_path.write_text("\n".join(patched) + "\n", encoding="utf-8")
+    runtime = FakeRuntime(ok_by_doc)
+    with pytest.raises(RunError, match=field):
+        env.execute(runtime)
+    assert runtime.resolved == []
+    _assert_nothing_ran(env, runtime)
+
+
+def test_refuses_an_adapter_description_that_is_not_utf8(tmp_path: Path) -> None:
+    """Finding 27 of the M0 review: a refusal, not a traceback."""
+    env = make_run_env(tmp_path)
+    path = env.adapters_dir / "alpha" / "adapter.yaml"
+    path.write_bytes(path.read_bytes().replace(b"description", b"descr\xe9ption", 1))
+    runtime = FakeRuntime(ok_by_doc)
+    with pytest.raises(RunError, match="not a valid adapter description"):
+        env.execute(runtime)
+    _assert_nothing_ran(env, runtime)
 
 
 def test_refuses_jobs_below_one(tmp_path: Path) -> None:
@@ -253,6 +289,35 @@ def test_refuses_to_rerun_an_attempt_whose_record_was_lost(tmp_path: Path) -> No
         env.execute(runtime, run_dir=layout.root)
     assert runtime.requests == []
     assert (layout.attempts.read_bytes(), layout.evidence.read_bytes()) == (attempts, evidence)
+
+
+@pytest.mark.parametrize("position", [0, 1])
+def test_refuses_to_rerun_a_finished_attempt_of_an_unsealed_run(
+    tmp_path: Path, position: int
+) -> None:
+    """Without the receipt the run is open again, but an attempt record that is
+    missing anywhere except at the end was removed, not interrupted."""
+    env = make_run_env(tmp_path)
+
+    def first(request: ContainerRequest) -> FakeBehavior:
+        return timeout() if doc_of(request) == f"doc-00{position}" else ok_by_doc(request)
+
+    layout = RunLayout(env.execute(FakeRuntime(first)).run_dir)
+    layout.receipt.unlink()
+    kept = lines(layout.attempts)
+    del kept[position]
+    layout.attempts.write_bytes(b"".join(kept))
+    attempts, evidence = layout.attempts.read_bytes(), layout.evidence.read_bytes()
+
+    runtime = FakeRuntime(ok_by_doc)
+    with pytest.raises(
+        RunError,
+        match=rf"alpha/default/doc-00{position}/rep-0 has no attempt record and is not the last",
+    ):
+        env.execute(runtime, run_dir=layout.root)
+    assert runtime.requests == []
+    assert (layout.attempts.read_bytes(), layout.evidence.read_bytes()) == (attempts, evidence)
+    assert not layout.receipt.exists()
 
 
 def test_names_that_differ_only_in_where_the_dashes_fall_get_distinct_containers(

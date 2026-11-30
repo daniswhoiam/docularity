@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from docularity.canonical import pretty_json, write_text_atomic
-from docularity.jsonl import JsonlError
+from docularity.jsonl import JsonlError, describe_error
 from docularity.report.limitations import known_limitations
 from docularity.report.markdown import render_markdown
 from docularity.report.model import CorpusSummary, EngineReport, Report
@@ -121,12 +121,15 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
 
 
 def load_scores(context: RunContext) -> list[ScoreRecord]:
-    if not context.layout.scores.is_file():
-        raise ReportError("the run has not been scored: run `docularity score` first")
+    path = context.layout.scores
     try:
-        return read_scores(context.layout.scores)
+        if not path.exists():
+            raise ReportError("the run has not been scored: run `docularity score` first")
+        return read_scores(path)
     except JsonlError as exc:
         raise ReportError(str(exc)) from exc
+    except OSError as exc:
+        raise ReportError(f"{path} cannot be read: {describe_error(exc)}") from exc
 
 
 def report_files(report: Report) -> tuple[str, str]:

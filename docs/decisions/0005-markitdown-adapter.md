@@ -1,7 +1,10 @@
 # 0005 — MarkItDown adapter
 
-- **Status:** accepted for M0. The image digest is still pending: Docker was unavailable when this
-  was written.
+- **Status:** accepted for M0. The image is built and `adapter.yaml` is pinned to
+  `sha256:23b75b13d38baec0466958b412ddd71a5b7f153f5e58b29c7e8d22d3d7f8f8b5`, the digest of a local
+  build at commit 8e41f2b with Docker Desktop on arm64 macOS. A local build's digest differs
+  between machines (checkpoint M0, Q16). Only `docularity adapter test markitdown` is still
+  pending (see the end).
 - **Date:** 2026-11-30
 - **Scope:** `adapters/markitdown/` only. No core code depends on this decision.
 
@@ -107,8 +110,9 @@ All were read on 2026-11-30.
   host, a freshly created output directory (typically mode 0755, owned by the host user) is not
   writable by UID 65534. The runner already takes care of that: it creates every output directory
   with mode 0777 and stages each input as mode 0444 in a 0755 directory
-  (`src/docularity/runner/execute.py`). It still has to be confirmed in a real container (see
-  "Still pending").
+  (`src/docularity/runner/execute.py`). The M0 run confirmed that the container user writes
+  `/out/result.json` with Docker Desktop on macOS, whose bind mounts do not enforce host
+  ownership the way a Linux host does. A Linux host is still unexercised (see "Still pending").
 - **Reading `adapter.yaml` inside the image** for `configs` and `supports`. That would need a
   YAML parser in the image. The two values are mirrored as constants instead and kept in step
   by hand. The conformance suite (SPEC §3.3) exercises unsupported-format handling against the
@@ -117,7 +121,9 @@ All were read on 2026-11-30.
 
 ## Verification without Docker
 
-Docker was not running, so the following was done outside a container:
+Docker was not running when this was written, so the following was done outside a container.
+A run in real containers followed: `adapter build` pinned the image at commit 8e41f2b, and run
+`20261130T145637Z-fcee8fbf` executed on it with every attempt `ok` (checkpoint M0).
 
 - A scratch virtualenv with CPython 3.12.12 had the exact Dockerfile install command replayed in
   it. `pip check` reported "No broken requirements found".
@@ -136,12 +142,13 @@ Docker was not running, so the following was done outside a container:
 - `adapters/markitdown/tests/test_entrypoint.py` checks the entrypoint's rules with the engine
   call replaced in-process: the config and format gates, the error mapping and truncation, the
   unmodified pass-through, the single atomic result file and the exit codes. It also checks that
-  the entrypoint's mirrored constants, `adapter.yaml` and the Dockerfile's install pin agree. It
-  lies outside pytest's `testpaths`, so it runs only when named: `pytest adapters/markitdown/tests`.
+  the entrypoint's mirrored constants, `adapter.yaml` and the Dockerfile's install pin agree.
+  pytest's `testpaths` includes `adapters`, so these tests run in the default `pytest` run.
 
 Still pending, and requiring Docker:
 
-- `docularity adapter build markitdown`, which pins the real image digest in `adapter.yaml`.
-- `docularity adapter test markitdown`, which checks offline operation, the read-only root and
-  timeouts inside the container.
-- A check that the non-root user can write `/out` on the host in use.
+- `docularity adapter test markitdown` (milestone M1), which checks offline operation, the
+  read-only root and timeouts inside the container.
+- Writing `/out` as the non-root container user on a Linux host, where output directories are
+  owned by the host user. It is confirmed only on Docker Desktop for macOS (see "Running as
+  root" above).

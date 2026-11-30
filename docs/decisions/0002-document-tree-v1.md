@@ -27,6 +27,8 @@ output, and a document must be renderable from it deterministically.
 - `table.rows[]` are `{cells}`. A cell is listed once at its anchor (top-left) position; positions
   covered by a span are omitted, as in HTML. A cell has exactly one of `inlines` or `blocks`
   (paragraphs and lists); an empty cell is `inlines: []`.
+- `footnote.blocks` and `region.blocks` hold paragraphs only, although SPEC §3.1 says `blocks`
+  for both. **For the maintainer:** see decision 4 below.
 - Heading levels are 1 to 6, the range Markdown can express.
 - Text nodes may not contain control characters or line/paragraph separators. Line structure is
   expressed by blocks.
@@ -53,6 +55,15 @@ per kind.
 3. **Levels are semantic depth, not style names.** Level 1 is the top of the document's hierarchy
    whatever style renders it. With `title_style` a document can use seven visible ranks in DOCX
    (Title + Heading 1 to 6) only if the tree had seven levels; v1 caps the tree at 6.
+4. **Footnote and region bodies are paragraphs only.** SPEC §3.1 gives `footnote{id, blocks}` and
+   `region{kind, blocks}` without saying which blocks. v1 allows paragraphs, so the text of every
+   footnote, header and footer can be represented (policy §2 asks for the text), but a list inside
+   a footnote or a header laid out as a table cannot, and the generated corpus never contains one.
+   *Alternative:* allow the body block types (`paragraph`, `list`, `table`; headings make no sense
+   there). That keeps every v1 tree valid but changes the published `doctree.v1.json`, the
+   reference Markdown renderer (which reads a footnote's first block as a paragraph) and the
+   producers. It also raises a policy question first: whether a table in a header counts towards
+   `table_cell_f1` or only as header text that "counts once" (policy §2).
 
 ## Alternatives considered
 

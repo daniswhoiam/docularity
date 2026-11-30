@@ -32,7 +32,7 @@ from docularity.adapters.runtime import (
     RuntimeInfo,
 )
 from docularity.canonical import sha256_text
-from docularity.runner.attempts import STDERR_TAIL_BYTES
+from docularity.runner.attempts import STDERR_TAIL_BYTES, AttemptKey
 from docularity.runner.execute import format_timestamp
 from docularity.runner.layout import RESULT_FILENAME
 
@@ -70,6 +70,13 @@ class FakeBehavior:
 
 
 type Behavior = Callable[[ContainerRequest], FakeBehavior]
+
+
+def result_bytes(behavior: FakeBehavior) -> bytes | None:
+    """Exactly the bytes the pretend container writes to ``result.json``, if any."""
+    if behavior.result is None or isinstance(behavior.result, bytes):
+        return behavior.result
+    return json.dumps(behavior.result, ensure_ascii=False).encode("utf-8")
 
 
 def result_document(
@@ -143,6 +150,17 @@ def engine_of(request: ContainerRequest) -> str:
     return request.labels["docularity.engine"]
 
 
+def key_of(request: ContainerRequest) -> AttemptKey:
+    """The attempt a request runs, read back from the labels the runner set."""
+    labels = request.labels
+    return AttemptKey(
+        labels["docularity.engine"],
+        labels["docularity.config"],
+        labels["docularity.doc_id"],
+        int(labels["docularity.repetition"]),
+    )
+
+
 def markdown_for(doc_id: str) -> str:
     """A faithful Markdown rendering of the document :func:`factories.doc_tree` builds."""
     return f"# Title of {doc_id}\n\nFirst paragraph of {doc_id}.\n\nSecond paragraph of {doc_id}.\n"
@@ -162,7 +180,13 @@ def fake_image(reference: str) -> ImageInfo:
     )
 
 
-def _ticking_clock(start: datetime) -> Callable[[], datetime]:
+def ticking_clock(start: datetime = FAKE_EPOCH) -> Callable[[], datetime]:
+    """A thread-safe clock that advances by one millisecond per call.
+
+    Every FakeRuntime gets its own unless it is given one. Handing the same clock
+    to the runtime of an interrupted run and to the runtime that resumes it makes
+    the timestamps of the two together equal those of one uninterrupted run.
+    """
     lock = threading.Lock()
     ticks: Iterator[int] = iter(range(1 << 62))
 
@@ -195,7 +219,7 @@ class FakeRuntime:
     _clock: Callable[[], datetime] = field(init=False, repr=False)
 
     def __post_init__(self) -> None:
-        self._clock = self.now if self.now is not None else _ticking_clock(FAKE_EPOCH)
+        self._clock = self.now if self.now is not None else ticking_clock()
 
     def info(self) -> RuntimeInfo:
         if self.info_error is not None:
@@ -220,12 +244,8 @@ class FakeRuntime:
         if behavior.raises is not None:
             raise behavior.raises()
         started_at = format_timestamp(self._clock())
-        if behavior.result is not None:
-            payload = (
-                behavior.result
-                if isinstance(behavior.result, bytes)
-                else json.dumps(behavior.result, ensure_ascii=False).encode("utf-8")
-            )
+        payload = result_bytes(behavior)
+        if payload is not None:
             (request.output_dir / RESULT_FILENAME).write_bytes(payload)
         finished_at = format_timestamp(self._clock())
         facts = self.default_facts(request, number)

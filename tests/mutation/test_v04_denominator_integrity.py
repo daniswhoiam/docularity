@@ -8,11 +8,24 @@ from __future__ import annotations
 
 import json
 import math
+import tracemalloc
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
-from support.pipeline import Json, ScoredRun, edit_json, edit_jsonl, is_attempt, make_scored_run
+from docularity.report.model import Report
+from support.pipeline import (
+    Json,
+    ScoredRun,
+    edit_attempt,
+    edit_json,
+    edit_jsonl,
+    is_attempt,
+    make_scored_run,
+    one_repetition_fails,
+    rewrite_run_spec,
+)
 
 
 @pytest.fixture
@@ -128,6 +141,165 @@ def test_an_engine_dropped_from_the_report_is_caught(run: ScoredRun) -> None:
 def test_a_missing_report_is_caught(run: ScoredRun) -> None:
     run.layout.report_json.unlink()
     assert "report.json is missing" in findings(run)
+
+
+def test_an_overstated_document_count_of_a_group_is_caught(run: ScoredRun) -> None:
+    """Only n_docs changes, so no other comparison can stand in for this one."""
+    edit_json(run.layout.report_json, lambda report: shaky(report)["overall"].update(n_docs=600))
+    assert "shaky/default overall: n_docs 600, recomputed 6" in findings(run)
+
+
+def test_a_misstated_document_count_of_a_category_is_caught(run: ScoredRun) -> None:
+    edit_json(
+        run.layout.report_json,
+        lambda report: shaky(report)["by_category"]["prose"].update(n_docs=1),
+    )
+    assert "shaky/default prose: n_docs 1, recomputed 3" in findings(run)
+
+
+def test_a_misstated_corpus_size_is_caught(run: ScoredRun) -> None:
+    edit_json(run.layout.report_json, lambda report: report["corpus"].update(n_documents=200))
+    assert "the report counts 200 documents, the manifest has 6" in findings(run)
+
+
+@pytest.mark.parametrize("metrics", [["text_f1", "heading_f1"], []])
+def test_a_misstated_metric_list_is_caught(run: ScoredRun, metrics: list[str]) -> None:
+    """An emptied list would hide every metric column of report.md."""
+    edit_json(run.layout.report_json, lambda report: report.update(metrics=metrics))
+    assert "does not list exactly the metrics" in findings(run)
+
+
+# ---------------------------------------------------------------------------
+# The report misstates what its numbers mean
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "expected"),
+    [
+        ("run_id", "20000101T000000Z-deadbeef", "run_id '20000101T000000Z-deadbeef'"),
+        ("spec_version", "9", "spec_version '9'"),
+        ("policy_version", "9.9", "policy_version '9.9'"),
+        ("repetitions", 5, "repetitions 5"),
+        ("timeout_s", 5.0, "timeout_s 5.0"),
+    ],
+)
+def test_a_misstated_run_parameter_is_caught(
+    run: ScoredRun, field: str, value: object, expected: str
+) -> None:
+    edit_json(run.layout.report_json, lambda report: report.update({field: value}))
+    assert f"report.json says {expected}" in findings(run)
+
+
+def test_misstated_repetitions_are_caught_in_a_run_with_several(tmp_path: Path) -> None:
+    run = make_scored_run(tmp_path, repetitions=2)
+    assert run.verify().failed == ()
+    edit_json(run.layout.report_json, lambda report: report.update(repetitions=5))
+    assert "report.json says repetitions 5, the run has 2" in findings(run)
+
+
+def _other_manifest(corpus: Json) -> None:
+    corpus["manifest_sha256"] = "0" * 64
+
+
+def _inflated_category(corpus: Json) -> None:
+    corpus["categories"]["prose"] = 25
+
+
+def _dropped_category(corpus: Json) -> None:
+    del corpus["categories"]["tables-simple"]
+
+
+def _second_producer(corpus: Json) -> None:
+    corpus["producers"] = {"test-factory": 3, "another-producer": 3}
+
+
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (_other_manifest, "corpus.manifest_sha256"),
+        (_inflated_category, "corpus.categories"),
+        (_dropped_category, "corpus.categories"),
+        (_second_producer, "corpus.producers"),
+    ],
+    ids=["manifest-hash", "category-count", "category-dropped", "second-producer"],
+)
+def test_a_misstated_corpus_summary_is_caught(
+    run: ScoredRun, edit: Callable[[Json], None], expected: str
+) -> None:
+    edit_json(run.layout.report_json, lambda report: edit(report["corpus"]))
+    assert f"report.json says {expected}" in findings(run)
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("engine", "another-engine"),
+        ("engine_version", "2.0-fixed"),
+        ("license", "Proprietary"),
+        ("nondeterministic", True),
+        ("image_digest", "sha256:" + "1" * 64),
+    ],
+)
+def test_a_misstated_engine_identity_is_caught(run: ScoredRun, field: str, value: object) -> None:
+    edit_json(run.layout.report_json, lambda report: shaky(report).update({field: value}))
+    assert f"shaky/default: report.json says {field} {value!r}" in findings(run)
+
+
+def _other_host(receipt: Json) -> None:
+    receipt["host"]["cpu"] = "An imaginary CPU"
+
+
+def _other_engine_version(receipt: Json) -> None:
+    receipt["engines"][1]["engine_version"] = "2.0-fixed"
+
+
+def _clean_harness(receipt: Json) -> None:
+    receipt["harness"].update(git_sha="0" * 40, dirty=False)
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [_other_host, _other_engine_version, _clean_harness],
+    ids=["host", "engine-version", "harness"],
+)
+def test_an_embedded_receipt_that_differs_from_the_receipt_is_caught(
+    run: ScoredRun, edit: Callable[[Json], None]
+) -> None:
+    edit_json(run.layout.report_json, lambda report: edit(report["receipt"]))
+    assert "the receipt embedded in report.json differs from receipt.json" in findings(run)
+
+
+# ---------------------------------------------------------------------------
+# Repetitions: a failed repetition stays in its document's mean
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def repeated(tmp_path: Path) -> ScoredRun:
+    healthy = make_scored_run(tmp_path, repetitions=2, behavior=one_repetition_fails)
+    assert healthy.verify().failed == ()
+    return healthy
+
+
+def test_a_failed_repetition_is_averaged_in(repeated: ScoredRun) -> None:
+    """The honest report: alpha-doc-1 scores (1 + 0) / 2, the other five documents 1."""
+    report = Report.model_validate_json(repeated.layout.report_json.read_bytes())
+    overall = next(engine for engine in report.engines if engine.adapter == "shaky").overall
+    assert overall.metrics["text_f1"].mean == pytest.approx(11 / 12)
+    assert (overall.n_attempts, overall.n_failed) == (12, 1)
+
+
+def test_a_mean_over_successful_repetitions_only_is_caught(repeated: ScoredRun) -> None:
+    def success_only(report: Json) -> None:
+        engine = shaky(report)
+        engine["overall"]["metrics"]["text_f1"]["mean"] = 1.0
+        engine["by_category"]["prose"]["metrics"]["text_f1"]["mean"] = 1.0
+
+    edit_json(repeated.layout.report_json, success_only)
+    text = findings(repeated)
+    assert "shaky/default overall: text_f1 mean 1.0, recomputed 0.9166666666666666" in text
+    assert "shaky/default prose: text_f1 mean 1.0, recomputed 0.8333333333333334" in text
 
 
 # ---------------------------------------------------------------------------
@@ -247,6 +419,111 @@ def test_a_failure_rewritten_as_success_without_an_output_is_caught(run: ScoredR
 
 
 # ---------------------------------------------------------------------------
+# A status in the attempt log is not what happened
+#
+# Each attack relabels one attempt and then runs the ordinary `score` and
+# `report`, so scores and report agree with the doctored log.
+# ---------------------------------------------------------------------------
+
+
+def _relabel_and_launder(run: ScoredRun, engine: str, doc_id: str, **fields: object) -> None:
+    edit_attempt(run.layout.attempts, engine, doc_id, **fields)
+    run.rescore()
+    run.rereport()
+
+
+@pytest.mark.parametrize("status", ["error", "unsupported"])
+def test_a_success_relabelled_as_an_adapter_failure_is_caught(run: ScoredRun, status: str) -> None:
+    _relabel_and_launder(run, "steady", "alpha-doc-0", status=status, output_sha256=None)
+    assert f"steady/default/alpha-doc-0#0 (attempt log: {status}, result.json: ok)" in findings(run)
+
+
+def test_a_success_relabelled_as_malformed_with_its_result_deleted_is_caught(
+    run: ScoredRun,
+) -> None:
+    """The deleted file classifies as malformed, but no harness note says why."""
+    (run.layout.outputs / "steady" / "default" / "alpha-doc-0" / "rep-0" / "result.json").unlink()
+    _relabel_and_launder(run, "steady", "alpha-doc-0", status="malformed", output_sha256=None)
+    assert "assigned by the harness without a harness note" in findings(run)
+
+
+def test_a_success_relabelled_as_a_timeout_is_caught(run: ScoredRun) -> None:
+    _relabel_and_launder(
+        run, "steady", "alpha-doc-0", status="timeout", output_sha256=None, exit_code=None
+    )
+    text = findings(run)
+    assert "assigned by the harness without a harness note" in text
+    assert "steady/default/alpha-doc-0#0" in text
+
+
+@pytest.mark.parametrize(
+    ("doc_id", "recorded", "relabelled"),
+    [
+        ("alpha-doc-2", "error", "unsupported"),
+        ("beta-doc-2", "unsupported", "error"),
+        ("beta-doc-1", "malformed", "error"),
+        ("beta-doc-0", "timeout", "error"),
+    ],
+)
+def test_a_failure_relabelled_as_another_failure_is_caught(
+    run: ScoredRun, doc_id: str, recorded: str, relabelled: str
+) -> None:
+    def relabel(records: list[Json]) -> list[Json]:
+        target = next(r for r in records if is_attempt(r, "shaky", doc_id))
+        assert target["status"] == recorded, "the fixture changed"
+        target["status"] = relabelled
+        return records
+
+    edit_jsonl(run.layout.attempts, relabel)
+    run.rescore()
+    run.rereport()
+    assert f"shaky/default/{doc_id}#0" in findings(run)
+
+
+def test_a_forged_evidence_record_cannot_vouch_for_a_relabelled_timeout(run: ScoredRun) -> None:
+    """A second evidence record with a harness note, ahead of the real one, confirms nothing."""
+    _relabel_and_launder(
+        run, "steady", "alpha-doc-0", status="timeout", output_sha256=None, exit_code=None
+    )
+
+    def forge(records: list[Json]) -> list[Json]:
+        real = next(r for r in records if is_attempt(r, "steady", "alpha-doc-0"))
+        return [{**real, "harness_note": "killed"}, *records]
+
+    edit_jsonl(run.layout.evidence, forge)
+    assert (
+        "1 attempt(s) whose status cannot be confirmed: not exactly one evidence record: "
+        "steady/default/alpha-doc-0#0"
+    ) in findings(run)
+
+
+def test_an_attempt_without_evidence_is_unconfirmed(run: ScoredRun) -> None:
+    edit_jsonl(
+        run.layout.evidence,
+        lambda records: [r for r in records if not is_attempt(r, "shaky", "alpha-doc-2")],
+    )
+    assert (
+        "1 attempt(s) whose status cannot be confirmed: not exactly one evidence record: "
+        "shaky/default/alpha-doc-2#0"
+    ) in findings(run)
+
+
+def test_a_harness_note_removed_from_the_evidence_is_caught(run: ScoredRun) -> None:
+    edit_attempt(run.layout.evidence, "shaky", "beta-doc-0", harness_note=None)
+    assert "assigned by the harness without a harness note" in findings(run)
+
+
+def test_a_harness_note_added_to_an_adapter_outcome_is_caught(run: ScoredRun) -> None:
+    edit_attempt(run.layout.evidence, "shaky", "alpha-doc-2", harness_note="killed")
+    assert "reported by the adapter but with a harness note" in findings(run)
+
+
+def test_a_missing_evidence_log_is_caught(run: ScoredRun) -> None:
+    run.layout.evidence.unlink()
+    assert "evidence.jsonl is missing" in findings(run)
+
+
+# ---------------------------------------------------------------------------
 # The ground truth or the pins moved
 # ---------------------------------------------------------------------------
 
@@ -269,3 +546,21 @@ def test_a_scorer_version_that_differs_from_the_receipt_is_caught(run: ScoredRun
 def test_an_unscored_run_is_caught(run: ScoredRun) -> None:
     edit_json(run.layout.receipt, lambda receipt: receipt.update(scoring=None))
     assert "not scored" in findings(run)
+
+
+def test_a_re_pinned_repetition_count_is_caught_before_recomputing(run: ScoredRun) -> None:
+    """With the receipt forged to match the spec, V4's own count is what stops it."""
+    rewrite_run_spec(run, lambda spec: spec.replace("repetitions: 1", "repetitions: 2"))
+    assert "the attempt log holds 12 attempt records, the run calls for 24" in findings(run)
+
+
+def test_a_re_pinned_huge_repetition_count_costs_no_memory(run: ScoredRun) -> None:
+    rewrite_run_spec(run, lambda spec: spec.replace("repetitions: 1", "repetitions: 100000"))
+    tracemalloc.start()
+    try:
+        result = run.verify()
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert "V4" in result.failed_ids
+    assert peak < 32 * 1024**2, f"verify peaked at {peak} bytes"

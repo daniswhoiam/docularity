@@ -42,9 +42,10 @@ attempt ran without network and in isolation.
    refused), the run stops, nothing is recorded for that attempt, and the run resumes later. An
    engine that cannot start, crashes, hangs or writes garbage is an outcome and is recorded.
 8. **Resume.** Evidence is appended before the attempt record. On resume, a torn last line is
-   dropped, evidence without an attempt record is pruned, and leftover output directories are
-   recreated fresh. Duplicate, foreign or unexpected attempt records make the runner refuse; it
-   never repairs the attempt log by deleting.
+   dropped, an attempt whose evidence is the last evidence record but which has no attempt record
+   is adopted (rule 11), and the output directories of attempts that are executed are recreated
+   fresh. Duplicate, foreign or unexpected records make the runner refuse; it never repairs the
+   attempt log or the evidence by deleting records.
 9. **Receipt in two parts.** `run` writes what executed (spec and corpus hashes, images, harness
    commit and dirty flag, host). `score` adds what scored (scorer and component versions, harness
    commit at scoring time). Re-scoring with the same code reproduces the receipt byte for byte.
@@ -55,11 +56,27 @@ attempt ran without network and in isolation.
 
 The reviewer of the runner package found defects and gaps; these rules are the result.
 
-11. **Leftover evidence is pruned only if it is the last evidence record.** Records are appended
-    one at a time, evidence first, so an interruption can leave at most one evidence record
-    without its attempt, and only at the end. Evidence without an attempt anywhere else means the
-    attempt log was edited, and the runner refuses. Before this rule, deleting a failure's line
-    from the attempt log and resuming re-ran the attempt and replaced the failure silently.
+11. **A finished attempt is never run again (adoption).** The evidence record carries the
+    harness's own measurements next to Docker's report: `timed_out`, `exit_code`, `wall_ms`,
+    `started_at`, `finished_at` and `stderr_tail`. An attempt record is therefore a function of its
+    evidence record and the stored `result.json`: its status is `timeout` if the evidence says the
+    harness killed the container; otherwise rule 3 applied to the stored result decides; the other
+    fields are copied from the evidence. One function (`attempt_from_evidence`) builds every
+    attempt record, right after the container ran and again on resume. Records are appended one at
+    a time, evidence first, so an interruption can leave at most one attempt with evidence but no
+    attempt record, and only as the last evidence record. On resume that attempt is adopted once
+    every other check has passed (including the image check on its own evidence): its attempt
+    record is written from the evidence and the stored result, it is not executed again, and its
+    output directory is left as it is. Evidence without an attempt record anywhere else means the
+    attempt log was edited, and the runner refuses. `evidence.jsonl` is only ever appended to; the
+    one exception is a torn last line, which is dropped.
+    *Before this rule*, the last evidence record without an attempt record was pruned and the
+    attempt re-run. Removing the receipt and then a failure's last attempt line, or only its
+    trailing newline, therefore turned a recorded failure into a retry (M0 review, finding 7). Now
+    the resume reproduces the failure from its evidence and executes nothing.
+    *Alternatives:* keep the pruned evidence in a side file and re-run (rejected: re-running a
+    finished container still replaces its outcome); complete a torn last line that is a whole
+    valid record instead of dropping it (not done; see the open points).
 12. **A run with a receipt is sealed.** It is read strictly and never repaired or continued.
 13. **Container names cannot collide.** `docularity.<run id>.<token>.<adapter>.<config>.<doc>.r<n>`,
     joined with `.`, which none of the parts can contain. The token is derived from the run
@@ -81,13 +98,51 @@ The reviewer of the runner package found defects and gaps; these rules are the r
 18. **Permissions.** Output directories are created world-writable and staged inputs
     world-readable, so adapter images that run as a non-root user work on Linux hosts.
 
-**Known gap, for M2's integrity audit.** If both the attempt record and its evidence are removed,
-a resume re-runs the attempt and nothing shows that it ran before. Rule 11 catches the lazy
-version (only the attempt line removed), not this one. A launch log written before each container
-starts would make re-launches visible in `verify` and in the report.
+19. **Run spec bounds.** `timeout_s` must be a finite number in (0, 86400] and `repetitions` an
+    integer in [1, 100]. An infinite or astronomically large timeout never fires, so SPEC §3.3's
+    timeout rule could not apply and one hanging engine would hang the run. An unbounded
+    repetition count makes every step expand engines × documents × repetitions keys until memory
+    runs out (M0 review, findings 24 and 28). SPEC §3.4 names neither bound; they are recorded
+    here.
+20. **`adapter.yaml` and `run.yaml` are read defensively.** A file that cannot be read (including
+    one in a directory the harness may not search), is not UTF-8 or is nested too deeply to parse
+    is an `AdapterError` or a `RunSpecError`, so `run`, `adapter build` and `adapter test` refuse
+    with a message instead of a traceback (M0 review, finding 27).
+21. **Harness provenance comes from the code that runs.** The commit and dirty flag in `run.json`
+    and in the receipt are those of the checkout the running package was imported from
+    (`paths.harness_checkout()`), never of whatever checkout the working directory or
+    `DOCULARITY_ROOT` points at, and never of a repository a `GIT_DIR` variable names. If the
+    package does not run from a git checkout that tracks it, the commit is recorded as unknown
+    (M0 review, finding 1). Adapters are still looked up from the working directory's checkout.
+
+**Known gap, for M2's integrity audit.** If both the attempt record and the evidence record of an
+attempt are removed, a resume runs the attempt again and nothing shows that it ran before. The
+same happens if the last lines of both files are torn, for instance by deleting their final
+newlines, because torn tails are dropped. Adoption catches every edit that leaves the evidence in
+place. A launch log appended before each container starts would make re-launches visible in
+`verify` and in the report. Adoption also trusts the stored `result.json` as it is at resume time;
+someone who can write the run directory can replace it for a non-timeout attempt, which is the
+forging gap ADR 0008 lists for M2.
 
 ## Open points for the maintainer
 
+- **A torn last line that is a whole record.** Today every torn tail is dropped. A strict prefix
+  of a canonical JSON object line cannot itself be a valid object, so a torn tail that parses is
+  the whole record lacking only its newline, and it could be completed instead. That would close
+  the one-byte form of the known gap above. Recommendation: complete it.
+- **Should `verify` recompute every attempt record from its evidence?** Since rule 11 an attempt
+  record equals `attempt_from_evidence(evidence, result.json)`. V4 confirms status and hash for
+  attempts that are not timeouts, and that harness-assigned failures carry a harness note; it
+  does not compare the whole record, so a relabel between `timeout` and `malformed` passes.
+  Recommendation: compare the whole record (a stronger check, so it is the maintainer's call).
+- **Exit code and conformance.** Rule 3 says the exit code never changes a status, while the
+  conformance suite requires exit code 0 whenever an adapter answered (ADR 0011). Recommendation:
+  write "an adapter exits 0 whenever it wrote result.json" into the contract, so the gate enforces
+  a written rule; the runner keeps recording what happened.
+- **Anonymous volumes.** An image that declares a `VOLUME` gets a writable directory despite
+  `--read-only`, and `docker rm -f` leaves the volume behind. The conformance suite keeps such
+  images out; a run does not check. Recommendation: remove containers with `-v` and have V8 reject
+  any mount other than `/in` and `/out` (M2).
 - **Dirty checkouts.** The receipt records `dirty: true` and the report says so under known
   limitations, but `verify` does not fail on it. Recommendation: make V9 fail on a dirty harness
   once slice 1 is complete, so published results always map to a commit.

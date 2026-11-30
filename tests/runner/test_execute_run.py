@@ -16,7 +16,7 @@ import pytest
 
 import docularity
 from docularity.adapters.runtime import ContainerRequest
-from docularity.canonical import sha256_bytes
+from docularity.canonical import sha256_bytes, sha256_text
 from docularity.runner.attempts import AttemptRecord, read_attempts, read_evidence
 from docularity.runner.execute import (
     RunError,
@@ -48,6 +48,7 @@ from support.fake_runtime import (
     error_result,
     fake_image,
     garbage_bytes,
+    markdown_for,
     no_result,
     ok_by_doc,
     runtime_failure,
@@ -156,18 +157,23 @@ def test_staged_inputs_hold_exactly_the_document(tmp_path: Path) -> None:
 def test_each_document_is_staged_once_and_each_attempt_gets_its_own_output(
     tmp_path: Path,
 ) -> None:
+    """A marker left in an input directory by its first attempt is still there for the
+    later attempts of that document: the directory was not staged again."""
     env = make_run_env(tmp_path, docs=2, engines=("alpha", "beta"), repetitions=2)
-    inodes: dict[str, set[int]] = {}
+    markers: list[bool] = []
     outputs: list[Path] = []
 
     def behavior(request: ContainerRequest) -> FakeBehavior:
-        inodes.setdefault(doc_of(request), set()).add(request.input_dir.stat().st_ino)
+        marker = request.input_dir / "staged-once.marker"
+        markers.append(marker.exists())
+        marker.touch()
         assert list(request.output_dir.iterdir()) == []
         outputs.append(request.output_dir)
         return ok_by_doc(request)
 
     outcome = env.execute(FakeRuntime(behavior))
-    assert all(len(found) == 1 for found in inodes.values())
+    first_of_each_doc = [index in (0, 2) for index in range(8)]
+    assert markers == [not first for first in first_of_each_doc]
     assert len(set(outputs)) == len(outputs) == outcome.total == 8
     assert sorted(path.name for path in outputs[0].parent.iterdir()) == ["rep-0", "rep-1"]
 
@@ -188,10 +194,25 @@ def test_attempt_and_evidence_records(tmp_path: Path) -> None:
 
     assert attempt.run_id == evidence.run_id == outcome.run_id
     assert attempt.key == evidence.key
-    assert attempt.wall_ms == 12.5
-    assert attempt.started_at == "2026-01-01T00:00:00.000Z"
-    assert attempt.finished_at == "2026-01-01T00:00:00.001Z"
-    assert attempt.stderr_tail == ""
+    assert attempt.model_dump() == {
+        "run_id": outcome.run_id,
+        "engine": "alpha",
+        "config": "default",
+        "doc_id": "doc-000",
+        "repetition": 0,
+        "status": "ok",
+        "output_sha256": sha256_text(markdown_for("doc-000")),
+        "wall_ms": 12.5,
+        "exit_code": 0,
+        "stderr_tail": "",
+        "started_at": "2026-01-01T00:00:00.000Z",
+        "finished_at": "2026-01-01T00:00:00.001Z",
+    }
+    # The harness's own measurements are in the evidence too, so that the attempt
+    # record can be rebuilt from the evidence and the stored result.
+    assert evidence.timed_out is False
+    assert (evidence.exit_code, evidence.wall_ms, evidence.stderr_tail) == (0, 12.5, "")
+    assert (evidence.started_at, evidence.finished_at) == (attempt.started_at, attempt.finished_at)
 
     assert evidence.container_name == request.name
     assert len(evidence.container_id) == 64
@@ -352,7 +373,15 @@ def _projection(env: RunEnv, run_dir: Path) -> tuple[set[str], set[str]]:
     evidence = {
         json.dumps(
             record.model_dump(
-                mode="json", exclude={"run_id", "container_id", "container_name", "mounts"}
+                mode="json",
+                exclude={
+                    "run_id",
+                    "container_id",
+                    "container_name",
+                    "mounts",
+                    "started_at",
+                    "finished_at",
+                },
             ),
             sort_keys=True,
         )
