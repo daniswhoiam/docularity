@@ -38,6 +38,7 @@ from support.pipeline import (
     ENGINES,
     Json,
     ScoredRun,
+    assert_passes,
     edit_attempt,
     edit_json,
     edit_jsonl,
@@ -53,7 +54,7 @@ from support.pipeline import (
 @pytest.fixture
 def run(tmp_path: Path) -> ScoredRun:
     healthy = make_scored_run(tmp_path)
-    assert healthy.verify().failed == ()
+    assert_passes(healthy.verify(), "V3", "V4")
     return healthy
 
 
@@ -215,7 +216,7 @@ def _keep_best_repetition(run: ScoredRun, best: int, *, evidence_too: bool) -> N
 
 def test_keeping_the_best_repetition_with_a_re_pinned_spec_is_caught(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path, repetitions=3, behavior=flaky)
-    assert run.verify().failed == ()
+    assert_passes(run.verify(), "V3", "V4")
     _keep_best_repetition(run, best=1, evidence_too=False)
 
     text = findings(run)
@@ -467,7 +468,7 @@ def test_records_copied_in_from_a_sibling_execution_are_caught(tmp_path: Path) -
     run_ids = {RunState.model_validate_json(layout.state.read_bytes()).run_id for layout in both}
     assert len(run_ids) == 1
     for layout in both:
-        assert verify_run(layout.root, write=False).failed == ()
+        assert_passes(verify_run(layout.root, write=False), "V3", "V4")
 
     def copied(record: Json) -> bool:
         return record["engine"] == "shaky" and record["doc_id"] in FLAKY_DOCS
@@ -544,4 +545,4 @@ def test_a_run_moved_before_it_is_resumed_keeps_its_token(tmp_path: Path) -> Non
     assert (outcome.executed, outcome.skipped, outcome.complete) == (9, 3, True)
     score_run(moved)
     report_run(moved)
-    assert verify_run(moved, write=False).failed == ()
+    assert_passes(verify_run(moved, write=False), "V3", "V4")

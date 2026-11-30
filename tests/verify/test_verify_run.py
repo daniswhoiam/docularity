@@ -21,6 +21,21 @@ def test_checks_are_v1_to_v12_in_spec_order() -> None:
     assert len({check.title for check in all_checks()}) == 12
 
 
+#: The two checks whose healthy state a run built by :mod:`support.factories` reaches.
+#: Tests of the runner itself use them alone, so that they say nothing about the
+#: other checks, each of which has its own tests.
+TWO_CHECKS = (
+    ("V3", "Attempt completeness", "v03_attempts"),
+    ("V4", "Denominator integrity", "v04_denominators"),
+)
+
+
+@pytest.fixture
+def two_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(checks, "_CHECKS", TWO_CHECKS)
+
+
+@pytest.mark.usefixtures("two_checks")
 def test_results_are_written_to_the_run_directory(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     report = verify_run(run.run_dir)
@@ -30,16 +45,23 @@ def test_results_are_written_to_the_run_directory(tmp_path: Path) -> None:
     assert report.passed
 
 
-def test_text_output_never_presents_an_unimplemented_check_as_a_pass(tmp_path: Path) -> None:
+def test_text_output_never_presents_an_unimplemented_check_as_a_pass(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(checks, "_CHECKS", (*TWO_CHECKS, ("V99", "Not there", "v99_missing")))
     run = make_scored_run(tmp_path)
-    text = render_text(verify_run(run.run_dir, write=False))
+    report = verify_run(run.run_dir, write=False)
+    text = render_text(report)
     assert "V3   PASS" in text
     assert "V4   PASS" in text
-    assert "V1   NOT IMPLEMENTED" in text
-    assert "2 of 12 checks ran, none failed" in text
+    assert "V99  NOT IMPLEMENTED" in text
+    assert "2 of 3 checks ran, none failed" in text
     assert "these are NOT passes" in text
+    assert report.passed, "passed means: no implemented check failed"
+    assert [result.id for result in report.not_implemented] == ["V99"]
 
 
+@pytest.mark.usefixtures("two_checks")
 def test_a_failing_check_is_named_in_the_summary(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     run.layout.attempts.write_text("", encoding="utf-8")
@@ -49,16 +71,22 @@ def test_a_failing_check_is_named_in_the_summary(tmp_path: Path) -> None:
     assert "verify FAILED: V3" in render_text(report)
 
 
-def test_a_directory_that_is_not_a_run_fails_instead_of_crashing(tmp_path: Path) -> None:
+def test_a_directory_that_is_not_a_run_fails_every_check_instead_of_crashing(
+    tmp_path: Path,
+) -> None:
+    """Nothing to look at is never a pass: every implemented check fails."""
     report = verify_run(tmp_path, write=False)
     assert report.run_id is None
-    assert set(report.failed_ids) == {"V3", "V4"}
+    implemented = {check.id for check in all_checks() if check.run is not None}
+    assert {"V3", "V4"} <= implemented
+    assert set(report.failed_ids) == implemented
     assert not (tmp_path / "verify.json").exists()
 
 
-def test_a_missing_directory_fails_instead_of_crashing(tmp_path: Path) -> None:
+def test_a_missing_directory_fails_every_check_instead_of_crashing(tmp_path: Path) -> None:
     report = verify_run(tmp_path / "nowhere")
-    assert set(report.failed_ids) == {"V3", "V4"}
+    implemented = {check.id for check in all_checks() if check.run is not None}
+    assert set(report.failed_ids) == implemented
     assert not (tmp_path / "nowhere").exists()
 
 
@@ -68,7 +96,7 @@ def test_a_run_without_receipt_fails_and_v3_still_judges_the_log(tmp_path: Path)
     lines = run.layout.attempts.read_text(encoding="utf-8").splitlines(keepends=True)
     run.layout.attempts.write_text("".join(lines[1:]), encoding="utf-8")
     report = verify_run(run.run_dir, write=False)
-    assert report.failed_ids == ("V3", "V4")
+    assert [check_id for check_id in report.failed_ids if check_id in ("V3", "V4")] == ["V3", "V4"]
     v3 = " ".join(next(check for check in report.results if check.id == "V3").findings)
     assert "receipt.json is missing" in v3
     assert "1 attempt(s) missing: steady/default/alpha-doc-0#0" in v3

@@ -12,12 +12,30 @@ from docularity.cli import EXIT_CANNOT_RUN, EXIT_NOT_OK, app
 from docularity.paths import harness_checkout
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import Receipt
+from docularity.verify import checks
 from support.conformance_fakes import FakeAdapter, Flaw
 from support.factories import write_adapter, write_corpus
 from support.fake_runtime import FakeRuntime, runtime_failure
 from support.pipeline import make_scored_run
 
 runner = CliRunner()
+
+
+@pytest.fixture
+def two_checks(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only V3 and V4, which a run built by ``support.factories`` can pass.
+
+    These tests are about the command line: exit codes and what is printed.
+    Each check has its own tests.
+    """
+    monkeypatch.setattr(
+        checks,
+        "_CHECKS",
+        (
+            ("V3", "Attempt completeness", "v03_attempts"),
+            ("V4", "Denominator integrity", "v04_denominators"),
+        ),
+    )
 
 
 def test_version() -> None:
@@ -95,6 +113,7 @@ def test_corpus_generate_names_categories_that_are_not_built_yet(tmp_path: Path)
     assert "M2" in result.output
 
 
+@pytest.mark.usefixtures("two_checks")
 def test_score_report_verify_on_a_run_directory(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     scored = runner.invoke(app, ["score", str(run.run_dir)])
@@ -117,6 +136,7 @@ def test_verify_exits_non_zero_when_a_check_fails(tmp_path: Path) -> None:
     assert "verify FAILED" in result.output
 
 
+@pytest.mark.usefixtures("two_checks")
 def test_verify_can_be_pointed_at_the_corpus_manifest_and_the_adapters(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path / "run")
     arguments = ["verify", str(run.run_dir), "--adapters-dir", str(run.env.adapters_dir)]
@@ -245,6 +265,7 @@ def test_score_pins_the_running_code_not_the_working_directory(
     assert scoring.harness == expected
 
 
+@pytest.mark.usefixtures("two_checks")
 def test_verify_shows_its_results_even_when_they_cannot_be_stored(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     run.layout.verify_json.unlink(missing_ok=True)

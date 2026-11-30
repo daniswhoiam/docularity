@@ -33,6 +33,7 @@ from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
     ScoredRun,
+    assert_passes,
     baseline_behavior,
     edit_json,
     edit_jsonl,
@@ -420,7 +421,7 @@ def test_baselines_are_shown_next_to_their_bounds(with_baselines: ScoredRun) -> 
     ) in markdown
     assert "Not part of this run" not in markdown
     assert "baseline adapter" not in " ".join(report.known_limitations)
-    assert with_baselines.verify().failed == ()
+    assert_passes(with_baselines.verify(), "V3", "V4")
 
 
 def test_a_baseline_outside_its_bounds_is_shown_as_such(tmp_path: Path) -> None:

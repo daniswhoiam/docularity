@@ -154,6 +154,19 @@ class ScoredRun:
         report_run(self.run_dir)
 
 
+def assert_passes(report: VerifyReport, *ids: str) -> None:
+    """The named checks ran and passed. Says nothing about the other checks.
+
+    A run built from the small hand-written corpus of :mod:`support.factories`
+    cannot pass every check (its ground truth names no registered producer,
+    for one), so the tests of one check judge that check.
+    """
+    by_id = {result.id: result for result in report.results}
+    for check_id in ids:
+        result = by_id[check_id]
+        assert result.status == "pass", f"{check_id} is {result.status}: {list(result.findings)}"
+
+
 def make_scored_run(
     root: Path,
     *,

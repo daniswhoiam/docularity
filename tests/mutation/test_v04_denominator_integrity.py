@@ -20,6 +20,7 @@ from support.pipeline import (
     WITH_BASELINES,
     Json,
     ScoredRun,
+    assert_passes,
     baseline_behavior,
     edit_attempt,
     edit_json,
@@ -35,7 +36,7 @@ from support.pipeline import (
 @pytest.fixture
 def run(tmp_path: Path) -> ScoredRun:
     healthy = make_scored_run(tmp_path)
-    assert healthy.verify().failed == ()
+    assert_passes(healthy.verify(), "V3", "V4")
     return healthy
 
 
@@ -197,7 +198,7 @@ def test_a_misstated_run_parameter_is_caught(
 
 def test_misstated_repetitions_are_caught_in_a_run_with_several(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path, repetitions=2)
-    assert run.verify().failed == ()
+    assert_passes(run.verify(), "V3", "V4")
     edit_json(run.layout.report_json, lambda report: report.update(repetitions=5))
     assert "report.json says repetitions 5, the run has 2" in findings(run)
 
@@ -282,7 +283,7 @@ def test_an_embedded_receipt_that_differs_from_the_receipt_is_caught(
 @pytest.fixture
 def repeated(tmp_path: Path) -> ScoredRun:
     healthy = make_scored_run(tmp_path, repetitions=2, behavior=one_repetition_fails)
-    assert healthy.verify().failed == ()
+    assert_passes(healthy.verify(), "V3", "V4")
     return healthy
 
 
@@ -731,7 +732,7 @@ def with_baselines(tmp_path: Path) -> ScoredRun:
     healthy = make_scored_run(
         tmp_path, engines=WITH_BASELINES, behavior=baseline_behavior, metrics=ALL_METRICS
     )
-    assert healthy.verify().failed == ()
+    assert_passes(healthy.verify(), "V3", "V4")
     return healthy
 
 
@@ -753,7 +754,7 @@ def test_a_baseline_verdict_turned_to_yes_is_caught(tmp_path: Path) -> None:
         behavior=structured_baseline_behavior,
         metrics=ALL_METRICS,
     )
-    assert broken.verify().failed == ()
+    assert_passes(broken.verify(), "V3", "V4")
     edit_json(broken.layout.report_json, lambda report: heading_check(report).update(within=True))
     assert "raw-text/default: the report's baseline row differs" in findings(broken)
 
@@ -801,7 +802,7 @@ def broken_baseline_run(root: Path) -> ScoredRun:
     broken = make_scored_run(
         root, engines=WITH_BASELINES, behavior=structured_baseline_behavior, metrics=ALL_METRICS
     )
-    assert broken.verify().failed == ()
+    assert_passes(broken.verify(), "V3", "V4")
     return broken
 
 
