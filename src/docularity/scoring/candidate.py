@@ -13,7 +13,13 @@ from typing import Final
 from xml.etree.ElementTree import Element
 
 from docularity.scoring.grid import Layout, output_layouts
-from docularity.scoring.html_dom import extract_segments, is_invisible, parse_markdown, tag_of
+from docularity.scoring.html_dom import (
+    extract_segments,
+    is_invisible,
+    parse_markdown,
+    shown_children,
+    tag_of,
+)
 from docularity.scoring.pieces import Reading, TextPiece, UnitText, text_pieces, unit_text
 
 __all__ = [
@@ -66,7 +72,9 @@ def output_headings(body: Element) -> tuple[OutputHeading, ...]:
 
     Markdown headings and raw HTML headings are the same elements once the
     output is rendered. A heading counts wherever it stands (in a quote, a list
-    item or a table cell); one without any text is not a heading of anything.
+    item or a table cell); one without any text is not a heading of anything. A
+    heading element inside another heading is part of that heading's text, not
+    a heading of its own: HTML does not let headings nest.
     """
     headings: list[OutputHeading] = []
     stack: list[Element] = [body]
@@ -79,7 +87,8 @@ def output_headings(body: Element) -> tuple[OutputHeading, ...]:
             text = unit_text(element)
             if not text.blank:
                 headings.append(OutputHeading(level=level, text=text))
-        stack.extend(reversed(element))
+            continue
+        stack.extend(reversed(shown_children(element)))
     return tuple(headings)
 
 

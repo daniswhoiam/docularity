@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import time
+
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import OutputHeading, project_markdown
+from docularity.scoring.html_dom import Segment
 from docularity.scoring.metrics import heading_f1
-from docularity.scoring.pieces import UnitText
+from docularity.scoring.pieces import TextPiece, UnitText
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import (
     HeadingReference,
@@ -20,11 +23,11 @@ type Spec = tuple[int, str]
 
 
 def reference(
-    *headings: Spec, outside: tuple[str, ...] = (), n_footnotes: int = 0
+    *headings: Spec, regions: tuple[str, ...] = (), n_footnotes: int = 0
 ) -> HeadingReference:
     return HeadingReference(
         headings=tuple(ReferenceHeading(level, tuple(text.split())) for level, text in headings),
-        outside=frozenset(tuple(text.split()) for text in outside),
+        region_texts=frozenset(tuple(text.split()) for text in regions),
         n_footnotes=n_footnotes,
     )
 
@@ -159,33 +162,29 @@ def test_levels_matter_for_headings_with_the_same_text() -> None:
 # ---------------------------------------------------------------------------
 
 
-def read(*readings: str) -> UnitText:
-    return UnitText(readings=tuple(tuple(reading.split()) for reading in readings))
+def marked(word: str, *markers: str) -> UnitText:
+    """A one-word heading text followed by marker-shaped elements: ``marked("Kapitel", "1")``."""
+    parts = (Segment(word, marker=False), *(Segment(marker, marker=True) for marker in markers))
+    return UnitText(pieces=(TextPiece(tokens=(word,), parts=parts),))
 
 
 def test_a_heading_matches_in_any_of_its_readings() -> None:
-    ref = reference((1, "Ergebnisse"), (2, "Seite 3"), n_footnotes=1)
-    headings = [
-        OutputHeading(1, read("Ergebnisse", "Ergebnisse1")),
-        OutputHeading(2, read("Seite", "Seite 3")),
-    ]
+    ref = reference((1, "Ergebnisse"), (2, "Seite3"), n_footnotes=1)
+    headings = [OutputHeading(1, marked("Ergebnisse", "1")), OutputHeading(2, marked("Seite", "3"))]
     assert prf(heading_f1.score(ref, headings)) == (1.0, 1.0, 1.0)
 
 
 def test_without_footnotes_only_the_reading_that_keeps_everything_is_open() -> None:
     """There is no marker a marker-shaped element could be, so it is not read away."""
-    ref = reference((1, "Ergebnisse"), (2, "Seite 3"))
-    headings = [
-        OutputHeading(1, read("Ergebnisse", "Ergebnisse1")),
-        OutputHeading(2, read("Seite", "Seite 3")),
-    ]
+    ref = reference((1, "Ergebnisse"), (2, "Seite3"))
+    headings = [OutputHeading(1, marked("Ergebnisse", "1")), OutputHeading(2, marked("Seite", "3"))]
     assert prf(heading_f1.score(ref, headings)) == (0.5, 0.5, 0.5)
 
 
 def test_readings_are_shared_out_so_that_as_many_headings_match_as_possible() -> None:
     ref = reference((1, "Kapitel"), (1, "Kapitel1"), n_footnotes=1)
-    either = OutputHeading(1, read("Kapitel", "Kapitel1"))
-    plain = OutputHeading(1, read("Kapitel"))
+    either = OutputHeading(1, marked("Kapitel", "1"))
+    plain = OutputHeading(1, UnitText.plain(("Kapitel",)))
     assert prf(heading_f1.score(ref, [either, either])) == (1.0, 1.0, 1.0)
     assert prf(heading_f1.score(ref, [either, plain])) == (1.0, 1.0, 1.0)
     assert prf(heading_f1.score(ref, [plain, either])) == (1.0, 1.0, 1.0)
@@ -194,11 +193,30 @@ def test_readings_are_shared_out_so_that_as_many_headings_match_as_possible() ->
 
 def test_a_heading_fills_one_place_whatever_its_readings() -> None:
     ref = reference((1, "Kapitel"), (1, "Kapitel1"), n_footnotes=1)
-    assert prf(heading_f1.score(ref, [OutputHeading(1, read("Kapitel", "Kapitel1"))])) == (
+    assert prf(heading_f1.score(ref, [OutputHeading(1, marked("Kapitel", "1"))])) == (
         1.0,
         0.5,
         2 / 3,
     )
+
+
+def test_each_marker_shaped_element_is_decided_on_its_own() -> None:
+    """A linked page number that is content next to a footnote marker that is not."""
+    ref = reference((1, "Anhang3"), n_footnotes=1)
+    mixed = OutputHeading(1, marked("Anhang", "3", "1"))
+    assert prf(heading_f1.score(ref, [mixed])) == (1.0, 1.0, 1.0)
+
+
+def test_any_number_of_markers_in_a_heading_is_handled() -> None:
+    """The reviewer's case: seven marker-shaped elements, of which one is content."""
+    words = ("Anhang", "A", *(str(number) for number in range(1, 8)))
+    ref = reference((1, "Anhang A"), n_footnotes=7)
+    pieces = (
+        TextPiece(tokens=("Anhang",)),
+        *(TextPiece(tokens=(), parts=(Segment(word, marker=True),)) for word in words[1:]),
+    )
+    heading = OutputHeading(1, UnitText(pieces=pieces))
+    assert prf(heading_f1.score(ref, [heading])) == (1.0, 1.0, 1.0)
 
 
 # ---------------------------------------------------------------------------
@@ -317,7 +335,7 @@ def test_a_heading_holding_only_a_footnote_reference_is_not_a_heading() -> None:
         footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Anm.")]}],
     )
     ref = build_heading_reference(document)
-    assert ref.headings == (ReferenceHeading(2, ("Echt",)),)
+    assert [(item.level, item.tokens) for item in ref.headings] == [(2, ("Echt",))]
 
 
 def region(kind: str, value: str) -> dict[str, object]:
@@ -333,7 +351,7 @@ def test_header_and_footer_text_is_not_part_of_the_heading_sequence() -> None:
         regions=[region("header", "Muster GmbH"), region("footer", "Seite 1")],
     )
     ref = build_heading_reference(document)
-    assert ref.outside == {("Muster", "GmbH"), ("Seite", "1")}
+    assert ref.region_texts == {("Muster", "GmbH"), ("Seite", "1")}
 
     result = score_markdown(document, "## Muster GmbH\n\n# Bericht\n\nText.\n\n###### Seite 1\n")
     assert prf(result) == (1.0, 1.0, 1.0)
@@ -344,13 +362,112 @@ def test_header_and_footer_text_is_not_part_of_the_heading_sequence() -> None:
     assert prf(repeated) == (1.0, 1.0, 1.0)
 
 
-def test_a_header_text_that_is_also_a_heading_counts_as_a_heading() -> None:
+def test_a_header_that_repeats_a_heading_may_be_written_as_a_heading_too() -> None:
+    """A running title: the header repeats the document's title. One copy is the
+    heading; the others are the header, however often an engine repeats it."""
     document = tree(
-        heading(1, "Bericht"), paragraph("Text."), regions=[region("header", "Bericht")]
+        heading(1, "Bericht"),
+        heading(2, "Zahlen"),
+        paragraph("Text."),
+        regions=[region("header", "Bericht")],
     )
-    assert build_heading_reference(document).outside == frozenset()
-    assert prf(score_markdown(document, "# Bericht\n\nText.\n")) == (1.0, 1.0, 1.0)
-    assert prf(score_markdown(document, "# Bericht\n\n# Bericht\n\nText.\n")) == (0.5, 1.0, 2 / 3)
+    assert build_heading_reference(document).region_texts == {("Bericht",)}
+    assert prf(score_markdown(document, "# Bericht\n\n## Zahlen\n\nText.\n")) == (1.0, 1.0, 1.0)
+    repeated = "### Bericht\n\n# Bericht\n\n## Zahlen\n\nText.\n\n### Bericht\n"
+    result = score_markdown(document, repeated)
+    assert prf(result) == (1.0, 1.0, 1.0)
+    assert result.counts == {"matched": 2, "reference": 2, "output": 2, "left_out": 2, "offset": 0}
+    # The header as a heading does not stand in for a missing section.
+    missing = score_markdown(document, "### Bericht\n\n# Bericht\n\nText.\n")
+    assert prf(missing) == (1.0, 0.5, 2 / 3)
+
+
+def test_a_heading_that_holds_only_a_marker_is_neither_rewarded_nor_penalized() -> None:
+    """Policy section 2. The ground-truth heading consists of a footnote
+    reference alone, so it has no text and is not a heading to find."""
+    document = tree(
+        {"type": "heading", "level": 1, "inlines": [{"type": "footnote_ref", "id": "n"}]},
+        heading(2, "Echt"),
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Anm.")]}],
+    )
+    for markdown in (
+        "## Echt\n\nAnm.\n",
+        "# [^1]\n\n## Echt\n\n[^1]: Anm.\n",
+        "# <sup>1</sup>\n\n## Echt\n\nAnm.\n",
+        "# \u00b9\n\n## Echt\n\nAnm.\n",
+    ):
+        result = score_markdown(document, markdown)
+        assert prf(result) == (1.0, 1.0, 1.0), markdown
+        assert result.counts["output"] == 1
+
+
+def test_without_footnotes_a_heading_of_marker_shaped_text_is_a_heading() -> None:
+    document = tree(heading(1, "Titel"), heading(2, "1"))
+    assert prf(score_markdown(document, "# Titel\n\n## [1](#eins)\n")) == (1.0, 1.0, 1.0)
+    assert prf(score_markdown(document, "# Titel\n\n## <sup>2</sup>\n")) == (0.5, 0.5, 0.5)
+
+
+def test_a_marker_only_heading_can_still_be_a_heading_of_the_document() -> None:
+    """A document with footnotes whose heading text is a number: the linked
+    number is the heading, read as content."""
+    document = tree(
+        heading(1, "7"),
+        {"type": "paragraph", "inlines": [*text("Text"), {"type": "footnote_ref", "id": "n"}]},
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Anm.")]}],
+    )
+    assert prf(score_markdown(document, "# [7](#sieben)\n\nText\n\nAnm.\n")) == (1.0, 1.0, 1.0)
+
+
+def test_footnote_text_placed_inline_in_a_heading_is_accepted() -> None:
+    """Policy section 2: "Inline placement of the footnote text is also accepted"."""
+    document = tree(
+        {
+            "type": "heading",
+            "level": 1,
+            "inlines": [
+                *text("Methodik"),
+                {"type": "footnote_ref", "id": "n"},
+                *text(" im Detail"),
+            ],
+        },
+        paragraph("Text."),
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Online erhoben.")]}],
+    )
+    ref = build_heading_reference(document)
+    assert ref.headings[0].accepted == (
+        ("Methodik", "im", "Detail"),
+        ("Methodik", "Online", "erhoben", ".", "im", "Detail"),
+    )
+    assert prf(score_markdown(document, "# Methodik im Detail\n\nText.\n\nOnline erhoben.\n")) == (
+        1.0,
+        1.0,
+        1.0,
+    )
+    assert prf(score_markdown(document, "# Methodik Online erhoben. im Detail\n\nText.\n")) == (
+        1.0,
+        1.0,
+        1.0,
+    )
+    # Only the note of this heading, whole, at the reference.
+    assert prf(score_markdown(document, "# Methodik im Detail Online erhoben.\n\nText.\n")) == (
+        0.0,
+        0.0,
+        0.0,
+    )
+    assert prf(score_markdown(document, "# Methodik Online im Detail\n\nText.\n")) == (
+        0.0,
+        0.0,
+        0.0,
+    )
+
+
+def test_a_heading_inside_a_heading_is_part_of_its_text() -> None:
+    """HTML does not let headings nest; what a hostile output nests is one heading."""
+    document = tree(heading(1, "Aussen Innen"), paragraph("Text."))
+    nested = "<h1>Aussen <div><h2>Innen</h2></div></h1>\n\nText.\n"
+    result = score_markdown(document, nested)
+    assert prf(result) == (1.0, 1.0, 1.0)
+    assert result.counts["output"] == 1
 
 
 def test_each_paragraph_of_a_header_and_the_header_as_a_whole_are_outside() -> None:
@@ -364,7 +481,7 @@ def test_each_paragraph_of_a_header_and_the_header_as_a_whole_are_outside() -> N
             }
         ],
     )
-    assert build_heading_reference(document).outside == {
+    assert build_heading_reference(document).region_texts == {
         ("Muster", "GmbH"),
         ("Vertraulich",),
         ("Muster", "GmbH", "Vertraulich"),
@@ -418,3 +535,52 @@ def test_adding_a_heading_the_document_lacks_never_increases_precision(
     before, after = score(ref, *got), score(ref, *more)
     assert prf(after)[0] <= prf(before)[0]
     assert prf(after)[1] == prf(before)[1]
+
+
+# ---------------------------------------------------------------------------
+# Regressions from the adversarial review of scorer 1.0.0
+# ---------------------------------------------------------------------------
+
+
+def test_a_reading_that_is_header_text_does_not_hide_a_heading_that_matches() -> None:
+    """With a footnote in the document, "Anhang" + a linked "A" can be read as
+    "Anhang" alone, which is this document's header text. It is still the
+    heading "Anhang A"."""
+    document = tree(
+        {
+            "type": "heading",
+            "level": 1,
+            "inlines": [
+                *text("Anhang "),
+                {"type": "link", "href": "#anhang-a", "inlines": text("A")},
+            ],
+        },
+        {"type": "paragraph", "inlines": [*text("Text"), {"type": "footnote_ref", "id": "n"}]},
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Anm.")]}],
+        regions=[region("header", "Anhang")],
+    )
+    markdown = 'Anhang\n\n# Anhang <a href="#anhang-a">A</a>\n\nText\n\nAnm.\n'
+    result = score_markdown(document, markdown)
+    assert prf(result) == (1.0, 1.0, 1.0)
+    assert result.counts["left_out"] == 0
+
+
+def test_headings_nested_in_headings_are_read_once() -> None:
+    """A chain of headings inside one another is one heading with one text, not
+    one heading per level each reading everything below it."""
+    words = " ".join(f"w{number}" for number in range(20_000))
+    nested = "<h1><div>" * 200 + words + "</div></h1>" * 200
+    started = time.perf_counter()
+    headings = project_markdown(nested).headings
+    assert time.perf_counter() - started < 10.0
+    assert len(headings) == 1
+    assert len(headings[0].text.tokens) == 20_000
+
+
+def test_very_many_headings_are_scored_in_reasonable_time() -> None:
+    ref = reference((1, "Titel"), (2, "Abschnitt"))
+    many = [OutputHeading(2, UnitText.plain((f"h{number}",))) for number in range(50_000)]
+    started = time.perf_counter()
+    result = heading_f1.score(ref, [OutputHeading(1, UnitText.plain(("Titel",))), *many])
+    assert time.perf_counter() - started < 10.0
+    assert result.counts["matched"] == 1

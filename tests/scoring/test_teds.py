@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
@@ -41,11 +43,14 @@ SIMPLE_NODES = 10
 
 def test_the_tree_of_a_table() -> None:
     (grid,) = build_table_reference(SIMPLE).tables
-    tree = teds.table_tree(grid, markers_possible=False)
+    tree = teds.table_tree(grid)
     assert size(tree) == SIMPLE_NODES
     assert tree.label == "table"
     assert [row.label for row in tree.children] == ["tr", "tr", "tr"]
-    assert tree.children[0].children[0].label == teds.CellLabel(1, 1, (("Region",),))
+    assert [cell.label for cell in tree.children[1].children] == [
+        teds.CellLabel(rowspan=1, colspan=1, index=2),
+        teds.CellLabel(rowspan=1, colspan=1, index=3),
+    ]
 
 
 def test_the_same_table_scores_one() -> None:
@@ -116,9 +121,7 @@ def test_the_value_never_falls_below_zero() -> None:
     tall = pipe_table(["b0"], ["b1"], ["b2"], ["b3"])
     (reference,) = build_table_reference(wide).tables
     (layout,) = project_markdown(tall).tables
-    tree_a = teds.table_tree(reference, markers_possible=False)
-    tree_b = teds.table_tree(layout.grid, markers_possible=False)
-    assert size(tree_a) == size(tree_b) == 9
+    assert size(teds.table_tree(reference)) == size(teds.table_tree(layout.grid)) == 9
     assert value(wide, tall) == 0.0
 
 
@@ -230,10 +233,11 @@ def test_rewriting_keeps_every_position_covered_once() -> None:
     (layout,) = project_markdown(
         pipe_table(["Region", "Umsatz", "Umsatz"], ["Region", "2024", "2025"], ["Nord", "10", "12"])
     ).tables
-    rewritten = teds.with_reference_spans(
-        reference, layout.fitted_to(reference), markers_possible=False
-    )
-    assert rewritten == reference
+    rewritten = teds.with_reference_spans(reference, layout.grid, markers_possible=False)
+    assert teds.same_table(reference, rewritten, markers_possible=False)
+    assert [(item.anchor, item.rowspan, item.colspan) for item in rewritten.cells] == [
+        (item.anchor, item.rowspan, item.colspan) for item in reference.cells
+    ]
     covered = [position for item in rewritten.cells for position in item.positions()]
     assert len(covered) == len(set(covered)) == rewritten.n_rows * rewritten.n_cols
 
@@ -251,6 +255,20 @@ NOTED = document(
 def test_a_footnote_marker_in_a_cell_is_optional() -> None:
     assert value(NOTED, pipe_table(["Wert", "12"])) == 1.0
     assert value(NOTED, pipe_table(["Wert", "12<sup>1</sup>"])) == 1.0
+    assert value(NOTED, pipe_table(["Wert", "12\u00b9"])) == 1.0
+
+
+def test_footnote_text_placed_inline_in_the_cell_is_accepted() -> None:
+    """Policy section 2: "Inline placement of the footnote text is also accepted"."""
+    assert value(NOTED, pipe_table(["Wert", "12 Geschätzt."])) == 1.0
+    # A cell that holds something else is compared with the closest accepted text:
+    # "12 Geschätzt" against "12 Geschätzt ." is one of three tokens off.
+    assert value(NOTED, pipe_table(["Wert", "12 Geschätzt"])) == pytest.approx(1 - (1 / 3) / 4)
+
+
+def test_a_cell_that_matches_in_no_reading_is_compared_in_the_closer_one() -> None:
+    """With the marker set apart, "13" is one token off "12"; kept, "131" is as far."""
+    assert value(NOTED, pipe_table(["Wert", "13<sup>1</sup>"])) == 1 - 1 / 4
 
 
 def test_without_footnotes_a_marker_shaped_element_is_part_of_the_cell() -> None:
@@ -301,8 +319,40 @@ def test_a_pair_of_tables_too_large_to_compare_is_refused() -> None:
         return Grid(n_rows=rows, n_cols=9, cells=cells)
 
     side = int(teds.MAX_NODE_PAIRS**0.5) // 10 + 2
+    large = big(side)
+    changed = Grid(
+        n_rows=large.n_rows,
+        n_cols=large.n_cols,
+        cells=(GridCell(0, 0, 1, 1, UnitText.plain(("anders",))), *large.cells[1:]),
+    )
     with pytest.raises(ProjectionError, match="too large to compare"):
-        teds.table_similarity(big(side), big(side), markers_possible=False)
+        teds.table_similarity(large, changed, markers_possible=False)
+
+
+def test_the_same_table_scores_one_at_any_size() -> None:
+    """The reviewer's case: a valid table of 300 rows and 6 columns, rendered
+    faithfully. Two tables that are the same need no edit distance."""
+    rows = [[f"r{row}c{col}" for col in range(6)] for row in range(300)]
+    tree = document(table(*rows))
+    started = time.perf_counter()
+    assert value(tree, pipe_table(*rows)) == 1.0
+    assert time.perf_counter() - started < 20.0
+
+
+def test_many_marker_shaped_elements_do_not_multiply_the_work() -> None:
+    """The reviewer's case: every cell with six superscripts, in a document with footnotes."""
+    rows = [[f"w{row}x{col}" for col in range(6)] for row in range(40)]
+    noted = document(
+        table(*rows),
+        {"type": "paragraph", "inlines": [*text("Text"), {"type": "footnote_ref", "id": "n"}]},
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Anm.")]}],
+    )
+    marked = [[f"{value_}" + "<sup>1</sup>" * 6 for value_ in row] for row in rows]
+    marked[3][2] = "anders"  # so that a distance has to be computed
+    started = time.perf_counter()
+    result = value(noted, pipe_table(*marked) + "\nText\n\nAnm.\n")
+    assert time.perf_counter() - started < 20.0
+    assert result == pytest.approx(1 - 1 / 281)
 
 
 _cell_texts = st.sampled_from(["", "a", "b", "a b", "c d e"])

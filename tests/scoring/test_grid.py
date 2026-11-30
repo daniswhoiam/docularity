@@ -6,7 +6,13 @@ import pytest
 
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
-from docularity.scoring.grid import MAX_GRID_POSITIONS, Grid, Layout
+from docularity.scoring.grid import (
+    MAX_FITS,
+    MAX_GRID_POSITIONS,
+    MAX_TABLE_NESTING,
+    Grid,
+    Layout,
+)
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.reference import build_table_reference
 
@@ -184,11 +190,16 @@ def test_the_span_of_an_empty_cell_shrinks_with_the_blank_rows_it_crossed() -> N
         ('colspan="2"', 2),
         ('colspan=" 2 "', 2),
         ('colspan="02"', 2),
+        ('colspan="+2"', 2),
+        ('colspan="2.5"', 2),
+        ('colspan="2px"', 2),
+        ('colspan="2;3"', 2),
         ('colspan="0"', 1),
         ('colspan="-2"', 1),
-        ('colspan="2.5"', 1),
+        ('colspan="-0"', 1),
         ('colspan="zwei"', 1),
         ('colspan=""', 1),
+        ('colspan="."', 1),
         ('colspan="²"', 1),
         ('colspan="99999"', 1000),
     ],
@@ -311,8 +322,24 @@ def test_what_a_browser_hides_is_not_in_the_grid() -> None:
 
 def test_a_cell_with_a_marker_shaped_element_has_two_readings() -> None:
     grid = grid_of(html("<td>12<sup>a</sup></td><td>b</td>"))
-    assert grid.cells[0].text.readings == (("12",), ("12a",))
-    assert grid.cells[1].text.readings == (("b",),)
+    marked = grid.cells[0].text
+    assert (marked.tokens, marked.inline_tokens) == (("12",), ("12a",))
+    assert marked.matches(("12",), markers_possible=True)
+    assert marked.matches(("12a",), markers_possible=True)
+    assert not marked.matches(("12",), markers_possible=False)
+    plain = grid.cells[1].text
+    assert plain.tokens == plain.inline_tokens == ("b",)
+
+
+def test_tables_nested_too_deeply_are_refused() -> None:
+    """Each level reads the text of everything inside it again."""
+
+    def nested(depth: int) -> str:
+        return "<table><tr><td>" * depth + "x" + "</td></tr></table>" * depth
+
+    assert len(layouts(nested(MAX_TABLE_NESTING))) == MAX_TABLE_NESTING
+    with pytest.raises(ProjectionError, match="tables nest deeper"):
+        layouts(nested(MAX_TABLE_NESTING + 1))
 
 
 def test_pipe_table_rows_longer_than_the_header_keep_their_cells() -> None:
@@ -322,22 +349,23 @@ def test_pipe_table_rows_longer_than_the_header_keep_their_cells() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Fitting an output table to a ground-truth table
+# The canonical forms of an output table against a ground-truth table
 # ---------------------------------------------------------------------------
 
+SPANNED_DOWN = html('<td rowspan="2">A</td><td rowspan="2">B</td>', "", "<td>c</td><td>d</td>")
 
-def test_a_blank_row_stays_where_the_reference_has_a_row_without_own_text() -> None:
+
+def test_a_blank_row_may_stay_where_the_reference_has_a_row_without_own_text() -> None:
     """Anchor-only form of two cells merged down: the second row is blank in the
     output, but it is a row of the document (policy 4.1)."""
-    reference = grid_of(
-        html('<td rowspan="2">A</td><td rowspan="2">B</td>', "", "<td>c</td><td>d</td>")
-    )
+    reference = grid_of(SPANNED_DOWN)
     assert reference.rows_without_own_text() == {1}
     (anchor_only,) = layouts("| A | B |\n|---|---|\n|   |   |\n| c | d |\n")
-    assert shape(anchor_only.grid) == (2, 2)
-    fitted = anchor_only.fitted_to(reference)
-    assert shape(fitted) == (3, 2)
-    assert cells(fitted) == [
+    plain, kept = anchor_only.fits(reference)
+    assert plain is anchor_only.grid
+    assert shape(plain) == (2, 2)
+    assert shape(kept) == (3, 2)
+    assert cells(kept) == [
         (0, 0, 1, 1, "A"),
         (0, 1, 1, 1, "B"),
         (2, 0, 1, 1, "c"),
@@ -345,30 +373,40 @@ def test_a_blank_row_stays_where_the_reference_has_a_row_without_own_text() -> N
     ]
 
 
-def test_a_blank_column_stays_where_the_reference_has_a_column_without_own_text() -> None:
+def test_a_blank_column_may_stay_where_the_reference_has_a_column_without_own_text() -> None:
     reference = grid_of(
         html('<td colspan="2">A</td><td>x</td>', '<td colspan="2">B</td><td>y</td>')
     )
     assert reference.cols_without_own_text() == {1}
     (anchor_only,) = layouts("| A |  | x |\n|---|---|---|\n| B |  | y |\n")
-    assert shape(anchor_only.grid) == (2, 2)
-    assert shape(anchor_only.fitted_to(reference)) == (2, 3)
+    assert [shape(grid) for grid in anchor_only.fits(reference)] == [(2, 2), (2, 3)]
 
 
-def test_other_blank_rows_are_still_removed_when_fitting() -> None:
-    reference = grid_of(
-        html('<td rowspan="2">A</td><td rowspan="2">B</td>', "", "<td>c</td><td>d</td>")
-    )
+def test_every_way_of_keeping_blank_rows_on_such_an_index_is_a_form() -> None:
+    reference = grid_of(SPANNED_DOWN)
     (output,) = layouts("|  |  |\n|---|---|\n| A | B |\n|  |  |\n|  |  |\n| c | d |\n")
-    fitted = output.fitted_to(reference)
-    assert shape(fitted) == (3, 2)
-    assert [cell[:2] for cell in cells(fitted)] == [(0, 0), (0, 1), (2, 0), (2, 1)]
+    forms = output.fits(reference)
+    # Removing all blank rows, or keeping the first or the second of the two
+    # that would land on index 1. The leading blank row can never stay.
+    assert [shape(grid) for grid in forms] == [(2, 2), (3, 2), (3, 2)]
+    assert all([cell[:2] for cell in cells(grid)][:2] == [(0, 0), (0, 1)] for grid in forms)
 
 
-def test_fitting_changes_nothing_for_an_ordinary_reference() -> None:
+def test_an_ordinary_reference_gives_one_form() -> None:
     reference = grid_of(PIPE)
     (output,) = layouts("|  |  |\n|---|---|\n| a | b |\n|  |  |\n| 1 | 2 |\n")
-    assert output.fitted_to(reference) == output.grid == reference
+    assert output.fits(reference) == (output.grid,)
+    assert output.grid == reference
+
+
+def test_the_number_of_forms_is_bounded() -> None:
+    reference = grid_of(SPANNED_DOWN)
+    blank_rows = "|  |  |\n" * 2000
+    (output,) = layouts(f"| A | B |\n|---|---|\n{blank_rows}| c | d |\n")
+    forms = output.fits(reference)
+    assert len(forms) <= MAX_FITS
+    assert shape(forms[0]) == (2, 2)
+    assert shape(forms[-1]) == (3, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -403,13 +441,19 @@ def test_a_ground_truth_table_is_the_same_grid_as_its_html() -> None:
             [{"inlines": text("e")}, {"inlines": []}, {"inlines": text("g")}],
         ]
     )
-    assert grid == grid_of(
+    same = grid_of(
         html(
             '<th rowspan="2">A</th><td colspan="2">B</td>',
             "<td>c</td><td>d</td>",
             "<td>e</td><td></td><td>g</td>",
         )
     )
+    assert shape(grid) == shape(same)
+    assert cells(grid) == cells(same)
+    assert blanks(grid) == blanks(same)
+    # A ground-truth cell also says which texts it accepts.
+    assert grid.cells[0].accepted == (("A",),)
+    assert same.cells[0].variants == ()
 
 
 def test_cell_blocks_are_one_text() -> None:

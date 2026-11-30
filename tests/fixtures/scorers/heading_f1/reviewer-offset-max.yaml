@@ -1,0 +1,55 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Three parts, every heading at level 1 (|G| = 3), so an output may shift all of
+  them by up to +5 (to H6). Tests the positive end of the offset range.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Teil A – Grundlagen"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Erster Teil."}]}
+    - {type: heading, level: 1, inlines: [{type: text, text: "Teil B – Praxis"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Zweiter Teil."}]}
+    - {type: heading, level: 1, inlines: [{type: text, text: "Teil C – Ausblick"}]}
+cases:
+  - id: all-shifted-by-plus-five
+    kind: equivalence
+    policy: "3"
+    description: >-
+      Every heading written as H6: a consistent shift of +5, the largest
+      possible. Relative levels are all equal, as in the ground truth. m(+5) = 3:
+      F1 = 1. text_f1 = 1.
+    output: |
+      ###### Teil A – Grundlagen
+
+      Erster Teil.
+
+      ###### Teil B – Praxis
+
+      Zweiter Teil.
+
+      ###### Teil C – Ausblick
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: plus-five-and-plus-four-mixed
+    kind: known-bad
+    policy: "3"
+    description: >-
+      Two headings at H6 (+5), one at H5 (+4): the three are no longer at equal
+      levels. m(+5) = 2, m(+4) = 1: matched 2, F1 = 4/6 = 0.6667, P = R = 2/3.
+      text_f1 = 1.
+    output: |
+      ###### Teil A – Grundlagen
+
+      Erster Teil.
+
+      ###### Teil B – Praxis
+
+      Zweiter Teil.
+
+      ##### Teil C – Ausblick
+    expect:
+      heading_f1: {value: [0.666, 0.667], precision: [0.666, 0.667], recall: [0.666, 0.667]}
+      text_f1: {value: [1.0, 1.0]}

@@ -1,0 +1,59 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A 4x2 table whose description cells hold several blocks: row 1 two
+  paragraphs, row 2 a paragraph and a bullet list, row 3 text with emphasis,
+  an en dash and an emoji. No headings, no footnotes. 8 units: Schritt,
+  Beschreibung, 1, "Gerät einschalten. Warten, bis die LED „grün“ leuchtet."
+  (13 tokens), 2, "Folgendes prüfen: Kabel Stecker" (5 tokens), 3, "Fertig –
+  sofort ✅" (4 tokens). Text view: 28 tokens. Formula:
+  F1 = 2m / (8 + m + w).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: Kurzanleitung}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Schritt}], is_header: true}
+            - {inlines: [{type: text, text: Beschreibung}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "1"}]}
+            - blocks:
+                - {type: paragraph, inlines: [{type: text, text: "Gerät einschalten."}]}
+                - {type: paragraph, inlines: [{type: text, text: "Warten, bis die LED „grün“ leuchtet."}]}
+        - cells:
+            - {inlines: [{type: text, text: "2"}]}
+            - blocks:
+                - {type: paragraph, inlines: [{type: text, text: "Folgendes prüfen:"}]}
+                - type: list
+                  ordered: false
+                  items:
+                    - {inlines: [{type: text, text: Kabel}]}
+                    - {inlines: [{type: text, text: Stecker}]}
+        - cells:
+            - {inlines: [{type: text, text: "3"}]}
+            - inlines:
+                - {type: text, text: "Fertig "}
+                - {type: emphasis, inlines: [{type: text, text: "– sofort ✅"}]}
+cases:
+  - id: pipe-br-with-dash-list-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The list written inside a pipe cell the only way plain Markdown allows:
+      "<br>- Kabel<br>- Stecker". Policy 2: list markers ("-", "*", "1.") are
+      free, so this is a faithful list and should score 8/8. A scorer that
+      keeps the "-" as cell text sees "Folgendes prüfen : - Kabel - Stecker"
+      and calls the cell wrong (F1 = 14/16). See the report.
+    output: |
+      Kurzanleitung
+
+      | Schritt | Beschreibung |
+      |---|---|
+      | 1 | Gerät einschalten.<br>Warten, bis die LED „grün“ leuchtet. |
+      | 2 | Folgendes prüfen:<br>- Kabel<br>- Stecker |
+      | 3 | Fertig *– sofort ✅* |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

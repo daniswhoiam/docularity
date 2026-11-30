@@ -1,0 +1,257 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Four small tables separated by paragraphs, no footnotes, no headings, no
+  token shared between tables. S1: one cell "Hinweis: Entwurf" (3 tokens; 1 +
+  1 + 1 = 3 nodes). S2: one row Montag | Dienstag | Mittwoch (1 + 1 + 3 = 5).
+  S3: one column Eins / Zwei / Drei (1 + 3 + 3 = 7). S4: 3 x 3 with an
+  entirely empty middle row and an entirely empty last column in the ground
+  truth itself; blank rows and columns are not part of the grid on either
+  side, so S4's canonical grid is Ost | 5 / West | 6 (1 + 2 + 4 = 7 nodes).
+  p = 4; teds = sum of paired TEDS / max(p, q).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Kleine Tabellen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Hinweis: Entwurf"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Eine Zeile:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Montag"}]}
+            - {inlines: [{type: text, text: "Dienstag"}]}
+            - {inlines: [{type: text, text: "Mittwoch"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Eine Spalte:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Eins"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Zwei"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Drei"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Mit Leerzeile und Leerspalte:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ost"}]}
+            - {inlines: [{type: text, text: "5"}]}
+            - {inlines: []}
+        - cells:
+            - {inlines: []}
+            - {inlines: []}
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "West"}]}
+            - {inlines: [{type: text, text: "6"}]}
+            - {inlines: []}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      All four tables as pipe tables, S4 written exactly as stored (with its
+      blank row and blank column). Four exact pairs: teds = 1.
+    output: |
+      Kleine Tabellen.
+
+      | Hinweis: Entwurf |
+      |---|
+
+      Eine Zeile:
+
+      | Montag | Dienstag | Mittwoch |
+      |---|---|---|
+
+      Eine Spalte:
+
+      | Eins |
+      |---|
+      | Zwei |
+      | Drei |
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |  |
+      |---|---|---|
+      |  |  |  |
+      | West | 6 |  |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: blank-row-and-column-omitted
+    kind: equivalence
+    policy: "4"
+    description: >-
+      S4 written without the ground truth's blank row and blank column, and S1
+      as an HTML table. Blank rows and columns are ignored on both sides
+      (decision 2026-11-30), so S4 is the same 2 x 2 grid: teds = 1. Fails if
+      the ground truth's blank row/column are kept (S4 would then have 13
+      nodes).
+    output: |
+      Kleine Tabellen.
+
+      <table><tr><td>Hinweis: Entwurf</td></tr></table>
+
+      Eine Zeile:
+
+      | Montag | Dienstag | Mittwoch |
+      |---|---|---|
+
+      Eine Spalte:
+
+      | Eins |
+      |---|
+      | Zwei |
+      | Drei |
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |
+      |---|---|
+      | West | 6 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+
+  - id: single-cell-one-token-changed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S1 "Hinweis: Entwurf" -> "Hinweis: Vorlage". Dice 2*2/6 keeps the pair.
+      Token Levenshtein 1 of 3: rename 1/3, d = 1/3, TEDS(S1) = 1 - (1/3)/3 =
+      8/9. teds = (8/9 + 1 + 1 + 1)/4 = 35/36 = 0.972222.
+    output: |
+      Kleine Tabellen.
+
+      | Hinweis: Vorlage |
+      |---|
+
+      Eine Zeile:
+
+      | Montag | Dienstag | Mittwoch |
+      |---|---|---|
+
+      Eine Spalte:
+
+      | Eins |
+      |---|
+      | Zwei |
+      | Drei |
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |
+      |---|---|
+      | West | 6 |
+    expect:
+      teds: {value: [0.97222, 0.97223]}
+
+  - id: single-row-cell-removed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S2 lost Dienstag: 1 + 1 + 2 = 4 nodes, delete one td, d = 1 = |A| - |B|,
+      TEDS(S2) = 1 - 1/5 = 0.8. teds = (1 + 0.8 + 1 + 1)/4 = 0.95.
+    output: |
+      Kleine Tabellen.
+
+      | Hinweis: Entwurf |
+      |---|
+
+      Eine Zeile:
+
+      | Montag | Mittwoch |
+      |---|---|
+
+      Eine Spalte:
+
+      | Eins |
+      |---|
+      | Zwei |
+      | Drei |
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |
+      |---|---|
+      | West | 6 |
+    expect:
+      teds: {value: [0.94999, 0.95001]}
+
+  - id: single-column-written-as-row
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S3 written as one row Eins | Zwei | Drei (1 + 1 + 3 = 5 nodes); Dice 1 so
+      it pairs with S3. Cheapest script: delete the 3 ground-truth tr (their
+      cells become children of the table, in order), insert one tr over them,
+      cells map at 0: d = 4. Mapping a ground-truth row to the output row
+      instead keeps only one cell inside it and costs 2 inserts + 2 rows + 2
+      cells = 6. Bound: savings <= root 2 + 3 cells * 2 = 8 without a row pair
+      and <= 2 + 2 + 2 = 6 with one, so d >= 12 - 8 = 4. TEDS(S3) = 1 - 4/7 =
+      3/7. teds = (1 + 1 + 3/7 + 1)/4 = 6/7 = 0.857143. (An implementation that
+      only aligns rows would get d = 6, teds = 0.785714.)
+    output: |
+      Kleine Tabellen.
+
+      | Hinweis: Entwurf |
+      |---|
+
+      Eine Zeile:
+
+      | Montag | Dienstag | Mittwoch |
+      |---|---|---|
+
+      Eine Spalte:
+
+      | Eins | Zwei | Drei |
+      |---|---|---|
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |
+      |---|---|
+      | West | 6 |
+    expect:
+      teds: {value: [0.85714, 0.85715]}
+
+  - id: single-cell-table-as-paragraph
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S1 written as a plain paragraph (no table). p = 4, q = 3, S1 unpaired:
+      teds = 3/4. All tokens still there: text_f1 = 1.
+    output: |
+      Kleine Tabellen.
+
+      Hinweis: Entwurf
+
+      Eine Zeile:
+
+      | Montag | Dienstag | Mittwoch |
+      |---|---|---|
+
+      Eine Spalte:
+
+      | Eins |
+      |---|
+      | Zwei |
+      | Drei |
+
+      Mit Leerzeile und Leerspalte:
+
+      | Ost | 5 |
+      |---|---|
+      | West | 6 |
+    expect:
+      teds: {value: [0.75, 0.75]}
+      text_f1: {value: [1.0, 1.0]}

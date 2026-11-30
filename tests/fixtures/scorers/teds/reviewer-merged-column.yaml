@@ -1,0 +1,94 @@
+schema_version: 1
+author: reviewer
+description: >-
+  (Added after the first run; values derived by hand from the definition.)
+  The column analogue of a row that holds text only through spans: a 3 x 2
+  table whose header "Titel" spans both columns and whose body has text only
+  in column 0 (Anna, Bert) and empty cells in column 1. Column 1 holds text
+  only through the colspan from its left, so it is not blank in the ground
+  truth (grid.py). Tree: r0 [Titel cs2], r1 [Anna, ""], r2 [Bert, ""] = 1 + 3
+  + 5 = 9 nodes. No footnotes, no headings.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Spaltentest."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Titel"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Anna"}]}
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Bert"}]}
+            - {inlines: []}
+cases:
+  - id: perfect-html-colspan
+    kind: perfect
+    policy: "4.1"
+    description: HTML with colspan=2 and explicit empty cells. Same tree, teds = 1.
+    output: |
+      Spaltentest.
+
+      <table>
+      <tr><th colspan="2">Titel</th></tr>
+      <tr><td>Anna</td><td></td></tr>
+      <tr><td>Bert</td><td></td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: anchor-only-blank-column-kept
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Anchor-only pipe table: output column 1 is entirely blank, but the
+      ground truth's column 1 holds text only through the span, so it is kept;
+      the Titel area (value at the anchor, empty cell beside it) is rewritten to
+      colspan 2. Tree = ground truth, teds = 1.
+    output: |
+      Spaltentest.
+
+      | Titel |  |
+      |---|---|
+      | Anna |  |
+      | Bert |  |
+    expect:
+      teds: {value: [1.0, 1.0]}
+
+  - id: duplicated
+    kind: equivalence
+    policy: "4.1"
+    description: Titel repeated in the covered position; rewritten to colspan 2, teds = 1.
+    output: |
+      Spaltentest.
+
+      | Titel | Titel |
+      |---|---|
+      | Anna |  |
+      | Bert |  |
+    expect:
+      teds: {value: [1.0, 1.0]}
+
+  - id: span-and-empty-column-dropped
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      One-column output: Titel / Anna / Bert. The output grid is 1 column wide,
+      so the Titel area does not fit and is not rewritten. Output tree 1 + 3 +
+      3 = 7 nodes. Rename Titel(cs2) -> Titel = 1 (spans differ), delete the two
+      empty cells = 2: d = 3; bound |A| - |B| = 2 plus 1 for Titel(cs2), which
+      has no colspan-2 partner. teds = 1 - 3/9 = 2/3 = 0.666667. (Whether a
+      column that is empty except for a span reaching into it may be dropped is
+      listed as an ambiguity in the report.)
+    output: |
+      Spaltentest.
+
+      | Titel |
+      |---|
+      | Anna |
+      | Bert |
+    expect:
+      teds: {value: [0.66666, 0.66667]}

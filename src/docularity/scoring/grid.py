@@ -26,10 +26,12 @@ One exception keeps the two rules above from contradicting policy 4.1. A
 ground-truth row can hold text only through spans that come down from cells
 above it (and a column only through spans from its left). Written anchor-only,
 such a row is blank in the output although it is a row of the document; written
-with spans or duplicated values, it is not. All three must score the same, so
-when an output table is fitted to a ground-truth table
-(:meth:`Layout.fitted_to`), a blank row or column is kept where the ground
-truth has such a row or column and removed everywhere else.
+with spans or duplicated values, it is not. All three must score the same. So
+an output table has more than one canonical form when it is compared with such
+a ground-truth table (:meth:`Layout.fits`): a blank row or column that would
+land where the ground truth has a row or column without text of its own may be
+kept or removed. The comparison uses the form that agrees best
+(:mod:`docularity.scoring.tables`). Every other blank row and column is removed.
 
 Output tables are laid out the way the HTML table model lays them out: a cell
 goes to the first free column of its row; ``rowspan`` and ``colspan`` extend it
@@ -42,17 +44,18 @@ position and the later one is cut short.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from functools import cached_property
 from typing import Final
 from xml.etree.ElementTree import Element
 
-from docularity.scoring.html_dom import ProjectionError, is_invisible, tag_of
+from docularity.scoring.html_dom import ProjectionError, is_invisible, shown_children, tag_of
 from docularity.scoring.pieces import UnitText, unit_text
 
 #: Bump when a grid would differ for any table.
-TABLE_PROJECTION_VERSION: Final = "1"
+TABLE_PROJECTION_VERSION: Final = "2"
 
 #: The HTML table model caps ``colspan`` at 1000 and ``rowspan`` at 65534.
 MAX_COLSPAN: Final = 1000
@@ -61,6 +64,14 @@ MAX_ROWSPAN: Final = 65534
 #: The largest table the scorers lay out. A table of a few hundred rows has a few
 #: thousand positions; spans can declare millions in a few bytes.
 MAX_GRID_POSITIONS: Final = 200_000
+
+#: How deep tables may stand inside the cells of other tables. The text of a
+#: nested table is also text of every cell around it, so each level reads it again.
+MAX_TABLE_NESTING: Final = 8
+
+#: The most canonical forms of one output table that are tried against one
+#: ground-truth table (see :meth:`Layout.fits`).
+MAX_FITS: Final = 16
 
 _BLANK: Final = UnitText.plain(())
 
@@ -74,6 +85,10 @@ class GridCell:
     rowspan: int
     colspan: int
     text: UnitText
+    variants: tuple[tuple[str, ...], ...] = ()
+    """Ground-truth cells only: every token sequence that is this cell's text.
+    The first is the text itself; others arise where the cell holds a footnote
+    reference, whose text may be placed inline (policy section 2)."""
 
     def positions(self) -> Iterator[tuple[int, int]]:
         for row in range(self.row, self.row + self.rowspan):
@@ -87,6 +102,11 @@ class GridCell:
     @property
     def merged(self) -> bool:
         return self.rowspan > 1 or self.colspan > 1
+
+    @property
+    def accepted(self) -> tuple[tuple[str, ...], ...]:
+        """The token sequences an output cell may hold to be this ground-truth cell."""
+        return self.variants or (self.text.tokens,)
 
 
 @dataclass(frozen=True)
@@ -138,41 +158,63 @@ class Layout:
     @cached_property
     def grid(self) -> Grid:
         """The canonical grid: every blank row and column removed."""
-        return _canonical(self, frozenset(), frozenset())
+        rows = _renumberings(self.n_rows, self._rows_with_text, ())[0]
+        cols = _renumberings(self.n_cols, self._cols_with_text, ())[0]
+        return _canonical(self, dict(rows), dict(cols))
 
-    def fitted_to(self, reference: Grid) -> Grid:
-        """The canonical grid for a comparison with ``reference``.
+    @cached_property
+    def _rows_with_text(self) -> frozenset[int]:
+        return frozenset(
+            row
+            for cell in self.cells
+            if not cell.text.blank
+            for row in range(cell.row, cell.row + cell.rowspan)
+        )
 
-        A blank row stays where ``reference`` has a row without text of its own
-        at the same index, and likewise for columns (see the module docstring).
+    @cached_property
+    def _cols_with_text(self) -> frozenset[int]:
+        return frozenset(
+            col
+            for cell in self.cells
+            if not cell.text.blank
+            for col in range(cell.col, cell.col + cell.colspan)
+        )
+
+    def fits(self, reference: Grid) -> tuple[Grid, ...]:
+        """The canonical forms this table can take in a comparison with ``reference``.
+
+        The first is :attr:`grid`. The others keep one or more blank rows or
+        columns that would land where ``reference`` has a row or column without
+        text of its own (see the module docstring). If that gives more than
+        :data:`MAX_FITS` forms, only two choices are tried in each direction:
+        keep none, and keep every one that can be kept, deciding from the top.
         """
-        rows = reference.rows_without_own_text()
-        cols = reference.cols_without_own_text()
-        if not rows and not cols:
-            return self.grid
-        return _canonical(self, rows, cols)
+        if self.grid.blank:
+            return (self.grid,)
+        rows = _renumberings(self.n_rows, self._rows_with_text, reference.rows_without_own_text())
+        cols = _renumberings(self.n_cols, self._cols_with_text, reference.cols_without_own_text())
+        if len(rows) * len(cols) > MAX_FITS:
+            rows = tuple(dict.fromkeys((rows[0], rows[-1])))
+            cols = tuple(dict.fromkeys((cols[0], cols[-1])))
+        grids = [self.grid]
+        for row_index, row_map in enumerate(rows):
+            for col_index, col_map in enumerate(cols):
+                if row_index or col_index:
+                    grids.append(_canonical(self, dict(row_map), dict(col_map)))
+        return tuple(grids)
 
 
-def _canonical(layout: Layout, soft_rows: Collection[int], soft_cols: Collection[int]) -> Grid:
-    rows_with_text: set[int] = set()
-    cols_with_text: set[int] = set()
-    for cell in layout.cells:
-        if cell.text.blank:
-            continue
-        rows_with_text.update(range(cell.row, cell.row + cell.rowspan))
-        cols_with_text.update(range(cell.col, cell.col + cell.colspan))
-    if not rows_with_text:
+def _canonical(layout: Layout, new_row: dict[int, int], new_col: dict[int, int]) -> Grid:
+    """The grid of the rows and columns that stay, renumbered, with every position covered."""
+    if not new_row or not new_col:
         return Grid(n_rows=0, n_cols=0, cells=())
-    new_row = _renumbering(layout.n_rows, rows_with_text, soft_rows)
-    new_col = _renumbering(layout.n_cols, cols_with_text, soft_cols)
-
     kept: list[GridCell] = []
     covered: set[tuple[int, int]] = set()
     for cell in layout.cells:
         rows = [new_row[row] for row in range(cell.row, cell.row + cell.rowspan) if row in new_row]
         cols = [new_col[col] for col in range(cell.col, cell.col + cell.colspan) if col in new_col]
         if rows and cols:
-            moved = GridCell(rows[0], cols[0], len(rows), len(cols), cell.text)
+            moved = GridCell(rows[0], cols[0], len(rows), len(cols), cell.text, cell.variants)
             kept.append(moved)
             covered.update(moved.positions())
     n_rows, n_cols = len(new_row), len(new_col)
@@ -186,17 +228,50 @@ def _canonical(layout: Layout, soft_rows: Collection[int], soft_cols: Collection
     return Grid(n_rows=n_rows, n_cols=n_cols, cells=tuple(kept))
 
 
-def _renumbering(size: int, with_text: set[int], soft: Collection[int]) -> dict[int, int]:
-    """Old index -> new index of the rows (or columns) that stay.
+type _Renumbering = tuple[tuple[int, int], ...]
 
-    One with text stays. A blank one stays only if it would land on an index
-    listed in ``soft``.
+
+def _renumberings(
+    size: int, with_text: Collection[int], soft: Collection[int]
+) -> tuple[_Renumbering, ...]:
+    """The ways of choosing which rows (or columns) stay, as ``(old index, new index)`` pairs.
+
+    One with text always stays. A blank one may stay only if it lands on an
+    index in ``soft``. The first result keeps no blank one. The last keeps
+    every blank one it can, deciding from the top. If there are more than
+    :data:`MAX_FITS` ways, only those two are returned.
     """
-    mapping: dict[int, int] = {}
+    greedy: list[tuple[int, int]] = []
     for index in range(size):
-        if index in with_text or len(mapping) in soft:
-            mapping[index] = len(mapping)
-    return mapping
+        if index in with_text or len(greedy) in soft:
+            greedy.append((index, len(greedy)))
+    keep_all = tuple(greedy)
+
+    found: list[_Renumbering] = []
+    #: (next old index, pairs so far), explored depth first, "remove" before "keep".
+    stack: list[tuple[int, list[tuple[int, int]]]] = [(0, [])]
+    while stack:
+        index, pairs = stack.pop()
+        while index < size:
+            if index in with_text:
+                pairs.append((index, len(pairs)))
+            elif len(pairs) in soft:
+                if len(stack) + len(found) > MAX_FITS:
+                    return (found[0], keep_all) if found else _only_two(size, with_text, keep_all)
+                stack.append((index + 1, [*pairs, (index, len(pairs))]))
+            index += 1
+        found.append(tuple(pairs))
+    ordered = [way for way in found if way != keep_all]
+    return (*ordered, keep_all) if keep_all in found else tuple(ordered)
+
+
+def _only_two(
+    size: int, with_text: Collection[int], keep_all: _Renumbering
+) -> tuple[_Renumbering, ...]:
+    keep_none = tuple(
+        (index, new) for new, index in enumerate(i for i in range(size) if i in with_text)
+    )
+    return tuple(dict.fromkeys((keep_none, keep_all)))
 
 
 # --------------------------------------------------------------------------
@@ -204,14 +279,26 @@ def _renumbering(size: int, with_text: set[int], soft: Collection[int]) -> dict[
 # --------------------------------------------------------------------------
 
 
+_LEADING_INTEGER: Final = re.compile(r"[ \t\n\f\r]*([+-]?)([0-9]+)")
+
+
 def _span(element: Element, attribute: str, limit: int, *, zero: int) -> int:
-    """A span attribute the way HTML reads it: a non-negative integer, else 1."""
-    raw = element.get(attribute, "1").strip()
-    if not raw.isascii() or not raw.isdigit():
+    """A span attribute read by HTML's rules for parsing non-negative integers.
+
+    Leading whitespace and one sign are skipped, the digits that follow are the
+    number, and whatever comes after them is ignored: ``"2"``, ``" 2"``, ``"+2"``,
+    ``"2.5"`` and ``"2px"`` are all 2. A value without digits, or a negative
+    one, is an error, for which the table model uses 1. ``zero`` is what a value
+    of 0 means; values above ``limit`` are clamped.
+    """
+    match = _LEADING_INTEGER.match(element.get(attribute, "1"))
+    if match is None:
         return 1
-    value = int(raw)
+    value = int(match.group(2))
     if value == 0:
         return zero
+    if match.group(1) == "-":
+        return 1
     return min(value, limit)
 
 
@@ -297,19 +384,26 @@ def output_layouts(body: Element) -> tuple[Layout, ...]:
     """Every table of an output that holds any text, in document order.
 
     A table nested in a cell of another table is a table of its own, and its
-    text is also part of the cell it stands in.
+    text is also part of the cell it stands in. Raises :class:`ProjectionError`
+    for tables nested deeper than :data:`MAX_TABLE_NESTING`.
     """
     layouts: list[Layout] = []
-    stack: list[Element] = [body]
+    #: (element, number of tables it stands inside)
+    stack: list[tuple[Element, int]] = [(body, 0)]
     while stack:
-        element = stack.pop()
+        element, depth = stack.pop()
         if is_invisible(element):
             continue
         if tag_of(element) == "table":
+            depth += 1
+            if depth > MAX_TABLE_NESTING:
+                raise ProjectionError(
+                    f"tables nest deeper than {MAX_TABLE_NESTING} levels inside one another"
+                )
             layout = output_layout(element)
             if not layout.grid.blank:
                 layouts.append(layout)
-        stack.extend(reversed(element))
+        stack.extend((child, depth) for child in reversed(shown_children(element)))
     return tuple(layouts)
 
 

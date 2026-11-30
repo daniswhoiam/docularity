@@ -1,0 +1,242 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 5 x 4 table with a row span (Region, rows 0-1), a column span (Umsatz,
+  columns 1-2), a second row span (Notiz, rows 0-1) and a 2 x 2 span (keine
+  Daten, rows 3-4, columns 1-2). No footnotes, no headings. Anchored cells per
+  row: 3, 2, 4, 3, 2 = 14, so the tree has 1 + 5 + 14 = 20 nodes. Every
+  sanctioned merged-cell representation (policy 4.1) and four ways of getting
+  a merged cell wrong.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Quartalszahlen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Notiz"}], rowspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Q1"}], is_header: true}
+            - {inlines: [{type: text, text: "Q2"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "12"}]}
+            - {inlines: [{type: text, text: "stabil"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "keine Daten"}], rowspan: 2, colspan: 2}
+            - {inlines: [{type: text, text: "geschätzt"}]}
+        - cells:
+            - {inlines: [{type: text, text: "West"}]}
+            - {inlines: [{type: text, text: "offen"}]}
+cases:
+  - id: perfect-html-spans
+    kind: perfect
+    policy: "4.1"
+    description: >-
+      HTML table with rowspan/colspan exactly as the ground truth (header cells
+      as th). Same tree, d = 0, teds = 1.
+    output: |
+      Quartalszahlen.
+
+      <table>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th><th rowspan="2">Notiz</th></tr>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td><td>stabil</td></tr>
+      <tr><td>Süd</td><td rowspan="2" colspan="2">keine Daten</td><td>geschätzt</td></tr>
+      <tr><td>West</td><td>offen</td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: anchor-only-pipe
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Pipe table, every merged cell written anchor-only (value in the top-left
+      position, covered positions empty). Each ground-truth area holds the value
+      at its anchor and empty cells elsewhere, so the output is rewritten to one
+      cell with the ground truth's spans per area: tree = ground truth, teds = 1.
+    output: |
+      Quartalszahlen.
+
+      | Region | Umsatz |  | Notiz |
+      |---|---|---|---|
+      |  | Q1 | Q2 |  |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten |  | geschätzt |
+      | West |  |  | offen |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: duplicated-pipe
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Pipe table, every merged value repeated in every covered position
+      (including all four positions of the 2 x 2 span). Rewritten per area to
+      the ground truth's spans: teds = 1.
+    output: |
+      Quartalszahlen.
+
+      | Region | Umsatz | Umsatz | Notiz |
+      |---|---|---|---|
+      | Region | Q1 | Q2 | Notiz |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten | keine Daten | geschätzt |
+      | West | keine Daten | keine Daten | offen |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: mixed-conventions-html
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      One HTML table mixing all conventions (policy 4.1: mixing is accepted):
+      Region as rowspan=2, Umsatz duplicated in two td, Notiz anchor-only (an
+      empty td below it), and the 2 x 2 span as colspan=2 in row 3 plus a
+      duplicate colspan=2 cell in row 4. Every area holds the value at the
+      anchor and only empty or equal cells inside, none reaching across its
+      edge: rewritten to the ground truth, teds = 1.
+    output: |
+      Quartalszahlen.
+
+      <table>
+      <tr><td rowspan="2">Region</td><td>Umsatz</td><td>Umsatz</td><td>Notiz</td></tr>
+      <tr><td>Q1</td><td>Q2</td><td></td></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td><td>stabil</td></tr>
+      <tr><td>Süd</td><td colspan="2">keine Daten</td><td>geschätzt</td></tr>
+      <tr><td>West</td><td colspan="2">keine Daten</td><td>offen</td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: colspan-lost-html
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML table with the colspan of Umsatz lost (rest correct). HTML layout:
+      row 0 = Region(rs2) at col 0, Umsatz at col 1, Notiz(rs2) at col 2, col 3
+      uncovered (an empty cell); row 1: Q1 at col 1, col 2 taken by Notiz, Q2 at
+      col 3. No area is rewritten wrongly: Region and the 2 x 2 already match,
+      the Umsatz area has Notiz reaching across its edge, the Notiz area's anchor
+      (0,3) is empty. Output rows: [Region rs2, Umsatz, Notiz rs2, ""], [Q1,
+      Q2], 4, 3, 2 = 15 cells, 21 nodes. Row 0: rename Umsatz(cs2)->Umsatz = 1
+      (spans differ) + insert "" = 1; all else 0. d = 2; lower bound |B| - |A| =
+      1 plus 1 for Umsatz(cs2), which has no colspan-2/rowspan-1 partner. teds =
+      1 - 2/21 = 19/21 = 0.904762.
+    output: |
+      Quartalszahlen.
+
+      <table>
+      <tr><td rowspan="2">Region</td><td>Umsatz</td><td rowspan="2">Notiz</td></tr>
+      <tr><td>Q1</td><td>Q2</td></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td><td>stabil</td></tr>
+      <tr><td>Süd</td><td rowspan="2" colspan="2">keine Daten</td><td>geschätzt</td></tr>
+      <tr><td>West</td><td>offen</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.90476, 0.90477]}
+
+  - id: span-2x2-lost-cells-shifted
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Pipe table, anchor-only for the header spans, but the 2 x 2 span lost:
+      its covered positions were dropped and the cells after it shifted left
+      (row 3: Süd | keine Daten | geschätzt | "", row 4: West | offen | "" |
+      ""). The 2 x 2 area holds geschätzt at (3,2): not accepted, left as
+      written; the three header areas are rewritten. Output rows: 3, 2, 4, 4, 4
+      = 17 cells, 23 nodes. Row 3: rename keine Daten(2x2) -> keine Daten(1x1) =
+      1 + insert "" = 1; row 4: insert 2 empty cells = 2. d = 4; lower bound
+      |B| - |A| = 3 plus 1 because no output cell is 2 x 2. teds = 1 - 4/23 =
+      19/23 = 0.826087.
+    output: |
+      Quartalszahlen.
+
+      | Region | Umsatz |  | Notiz |
+      |---|---|---|---|
+      |  | Q1 | Q2 |  |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten | geschätzt |
+      | West | offen |
+    expect:
+      teds: {value: [0.82608, 0.82609]}
+
+  - id: covered-cell-different-value
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Duplicated convention, but the covered position (4,1) of the 2 x 2 span
+      holds "unbekannt" (policy 4.1: a covered cell with a different value is an
+      error). That area is left as written (four 1 x 1 cells); the others are
+      rewritten. Output rows: 3, 2, 4, 4, 4 = 17 cells, 23 nodes. Row 3: rename
+      keine Daten(2x2) -> keine Daten = 1 + insert keine Daten = 1; row 4:
+      insert unbekannt and keine Daten = 2. d = 4 (same lower bound as above).
+      teds = 19/23 = 0.826087.
+    output: |
+      Quartalszahlen.
+
+      | Region | Umsatz | Umsatz | Notiz |
+      |---|---|---|---|
+      | Region | Q1 | Q2 | Notiz |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten | keine Daten | geschätzt |
+      | West | unbekannt | keine Daten | offen |
+    expect:
+      teds: {value: [0.82608, 0.82609]}
+
+  - id: value-in-covered-cell-not-anchor
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Region written in the second row of its span (as a vertically centred
+      value often is), the anchor (0,0) empty. Policy 4.1: the anchor must hold
+      the value, so the Region area is left as written ("" at (0,0), Region at
+      (1,0), both 1 x 1); the other areas are rewritten. Output rows: ["",
+      Umsatz cs2, Notiz rs2], [Region, Q1, Q2], 4, 3, 2 = 15 cells, 21 nodes.
+      Row 0: rename Region(rs2) -> "" = 1; row 1: insert Region = 1. d = 2;
+      lower bound |B| - |A| = 1 plus 1 for Region(rs2), whose only rowspan-2
+      candidate (Notiz) shares no token. teds = 19/21 = 0.904762.
+    output: |
+      Quartalszahlen.
+
+      |  | Umsatz |  | Notiz |
+      |---|---|---|---|
+      | Region | Q1 | Q2 |  |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten |  | geschätzt |
+      | West |  |  | offen |
+    expect:
+      teds: {value: [0.90476, 0.90477]}
+
+  - id: extra-row-above-spans-html
+    kind: known-bad
+    policy: "1"
+    description: >-
+      (Added after the first run, derived by hand from the definition.) The
+      perfect HTML-with-spans table with one invented row Jahr | 2024 | 2025 |
+      Plan on top. Output tree = ground-truth tree plus one tr with 4 td in
+      front: 25 nodes, d = 5 = |B| - |A|, teds = 1 - 5/25 = 0.8.
+    output: |
+      Quartalszahlen.
+
+      <table>
+      <tr><td>Jahr</td><td>2024</td><td>2025</td><td>Plan</td></tr>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th><th rowspan="2">Notiz</th></tr>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td><td>stabil</td></tr>
+      <tr><td>Süd</td><td rowspan="2" colspan="2">keine Daten</td><td>geschätzt</td></tr>
+      <tr><td>West</td><td>offen</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.79999, 0.80001]}

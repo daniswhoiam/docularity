@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Final
 from xml.etree.ElementTree import Element
 
@@ -141,84 +142,101 @@ def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
     return tuple(pieces)
 
 
-#: A unit with at most this many marker-shaped elements has every reading listed;
-#: beyond that only the two in which all of them are read the same way.
-MAX_UNIT_MARKERS: Final = 6
+#: A word with at most this many marker-shaped elements is tried in every
+#: reading; beyond that only with all of them set apart or all of them kept.
+MAX_WORD_MARKERS: Final = 6
 
 
 @dataclass(frozen=True)
 class UnitText:
     """The text of one unit of the output (a heading or a table cell).
 
-    A unit is compared with a ground-truth unit as a whole, so it carries every
-    way its text can be read: ``readings[0]`` has all marker-shaped elements set
-    apart, the last has all of them kept in place. Text without such elements
-    has exactly one reading.
+    A unit is compared with a ground-truth unit as a whole. If it contains
+    marker-shaped elements, each of them may be a footnote marker (optional
+    under policy section 2) or content, so the unit can be read in several ways.
+    Listing them all would be exponential; :meth:`matches` decides instead
+    whether *some* reading equals a given token sequence.
     """
 
-    readings: tuple[tuple[str, ...], ...]
+    pieces: tuple[TextPiece, ...]
 
     @classmethod
     def plain(cls, tokens: tuple[str, ...]) -> UnitText:
         """Text without marker-shaped elements."""
-        return cls(readings=(tokens,))
+        return cls(pieces=(TextPiece(tokens=tokens),) if tokens else ())
 
-    @property
+    @cached_property
+    def n_markers(self) -> int:
+        return sum(piece.n_markers for piece in self.pieces)
+
+    @cached_property
     def tokens(self) -> tuple[str, ...]:
         """The reading with every marker-shaped element set apart."""
-        return self.readings[0]
+        return tuple(token for piece in self.pieces for token in piece.tokens)
 
-    @property
+    @cached_property
     def inline_tokens(self) -> tuple[str, ...]:
         """The reading with every marker-shaped element kept in place."""
-        return self.readings[-1]
+        return tuple(token for piece in self.pieces for token in piece.inline_tokens)
 
     @property
     def blank(self) -> bool:
         """True if the unit holds no text at all, not even a marker."""
         return not self.inline_tokens
 
-    def readings_when(self, *, markers_possible: bool) -> tuple[tuple[str, ...], ...]:
-        """The readings that are open in a document.
+    def extremes(self, *, markers_possible: bool) -> tuple[tuple[str, ...], ...]:
+        """The readings that are used where no exact match is asked for.
 
-        In a document with footnotes a marker-shaped element may be a footnote
-        marker (optional under policy section 2) or content, so every reading
-        is open. In a document without footnotes there is no marker it could
-        be: its text is content, and the only reading keeps everything in place.
+        In a document with footnotes: everything set apart, and everything kept.
+        In a document without footnotes there is no marker a marker-shaped
+        element could be, so its text is content and only the second is open.
         """
-        return self.readings if markers_possible else self.readings[-1:]
-
-    def matches(self, wanted: tuple[str, ...], *, markers_possible: bool) -> bool:
-        """True if one of the open readings is exactly ``wanted``."""
-        return wanted in self.readings_when(markers_possible=markers_possible)
+        if markers_possible and self.n_markers:
+            return (self.tokens, self.inline_tokens)
+        return (self.inline_tokens,)
 
     def content(self, *, markers_possible: bool) -> tuple[str, ...]:
         """The unit's text when there is no ground-truth unit to compare it with:
         every marker-shaped element taken for a marker where it can be one."""
-        return self.readings_when(markers_possible=markers_possible)[0]
+        return self.extremes(markers_possible=markers_possible)[0]
+
+    def matches(self, wanted: tuple[str, ...], *, markers_possible: bool) -> bool:
+        """True if one of the open readings is exactly ``wanted``.
+
+        Each marker-shaped element is decided on its own, so a unit with a real
+        footnote marker next to a linked page number matches its ground truth.
+        The readings of one word are tried one by one; words are independent,
+        so the positions of ``wanted`` that can be reached are carried from word
+        to word instead of multiplying the readings out.
+        """
+        if not markers_possible or not self.n_markers:
+            return wanted == self.inline_tokens
+        reachable = {0}
+        for piece in self.pieces:
+            readings = _word_readings(piece)
+            advanced: set[int] = set()
+            for position in reachable:
+                for reading in readings:
+                    end = position + len(reading)
+                    if wanted[position:end] == reading:
+                        advanced.add(end)
+            if not advanced:
+                return False
+            reachable = advanced
+        return len(wanted) in reachable
+
+
+def _word_readings(piece: TextPiece) -> tuple[tuple[str, ...], ...]:
+    """The distinct token sequences a piece can be read as."""
+    count = piece.n_markers
+    if count == 0:
+        return (piece.tokens,)
+    if count > MAX_WORD_MARKERS:
+        return tuple(dict.fromkeys((piece.tokens, piece.inline_tokens)))
+    readings = (piece.read(mask)[0] for mask in itertools.product((False, True), repeat=count))
+    return tuple(dict.fromkeys(readings))
 
 
 def unit_text(element: Element) -> UnitText:
-    """Every reading of the visible text under ``element``."""
-    pieces = text_pieces(extract_segments(element))
-    n_markers = sum(piece.n_markers for piece in pieces)
-    if n_markers == 0:
-        return UnitText.plain(tuple(token for piece in pieces for token in piece.tokens))
-    if n_markers > MAX_UNIT_MARKERS:
-        masks: list[tuple[bool, ...]] = [(False,) * n_markers, (True,) * n_markers]
-    else:
-        # Ordered so that "all set apart" comes first and "all kept" last.
-        masks = sorted(itertools.product((False, True), repeat=n_markers), key=sum)
-    # Keeping an element in place adds its characters, so the last reading
-    # (everything kept) is longer than every other and never a duplicate.
-    readings: list[tuple[str, ...]] = []
-    for mask in masks:
-        tokens: list[str] = []
-        offset = 0
-        for piece in pieces:
-            tokens.extend(piece.read(mask[offset : offset + piece.n_markers])[0])
-            offset += piece.n_markers
-        reading = tuple(tokens)
-        if reading not in readings:
-            readings.append(reading)
-    return UnitText(readings=tuple(readings))
+    """The visible text under ``element`` as a unit."""
+    return UnitText(pieces=text_pieces(extract_segments(element)))

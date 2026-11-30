@@ -1,0 +1,111 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Two tables that share a text; no headings, no footnotes. Table A is one row
+  holding one merged cell V = "Hinweis gilt für alle Werte" (5 tokens) across
+  8 columns, like a banner or note table. Table B is one row: V | "Stand
+  Januar" (7 tokens). 3 units: V in A, V in B, "Stand Januar" in B. In every
+  known-bad case below table B loses its second cell (written as a 1x1 table
+  holding V), and table A is written correctly, each time in a different
+  representation sanctioned by policy 4.1. Policy 4.1 says the three
+  representations are "equally correct", and the definition says they "score
+  the same", so all three known-bad cases must get the same score:
+  A paired with A (V matched), B paired with B (V matched, "Stand Januar"
+  missed): m = 2, w = 0, P = 1, R = 2/3, F1 = 4/5 = 0.8.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Tabelle A:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Hinweis gilt für alle Werte"}], colspan: 8}
+    - type: paragraph
+      inlines: [{type: text, text: "Tabelle B:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Hinweis gilt für alle Werte"}]}
+            - {inlines: [{type: text, text: "Stand Januar"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: A with a colspan, B complete. 3/3.
+    output: |
+      Tabelle A:
+
+      <table><tr><td colspan="8">Hinweis gilt für alle Werte</td></tr></table>
+
+      Tabelle B:
+
+      | Hinweis gilt für alle Werte | Stand Januar |
+      |---|---|
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: b-incomplete-a-with-span
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      A as HTML with colspan 8, B missing "Stand Januar". Dice(A, A') = 1,
+      Dice(B, B') = 10/12, Dice(A, B') = 1, Dice(B, A') = 10/12: both
+      assignments total 1.833, the lexicographically first is A-A', B-B'.
+      m = 2, w = 0: P = 1, R = 2/3, F1 = 0.8.
+    output: |
+      Tabelle A:
+
+      <table><tr><td colspan="8">Hinweis gilt für alle Werte</td></tr></table>
+
+      Tabelle B:
+
+      | Hinweis gilt für alle Werte |
+      |---|
+    expect:
+      table_cell_f1: {value: [0.7999, 0.8001], precision: [1.0, 1.0], recall: [0.6666, 0.6667]}
+
+  - id: b-incomplete-a-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      A anchor-only (V in the first of 8 pipe cells, 7 empty), B missing
+      "Stand Januar". Same similarities as with the span. m = 2, w = 0:
+      F1 = 0.8.
+    output: |
+      Tabelle A:
+
+      | Hinweis gilt für alle Werte | | | | | | | |
+      |---|---|---|---|---|---|---|---|
+
+      Tabelle B:
+
+      | Hinweis gilt für alle Werte |
+      |---|
+    expect:
+      table_cell_f1: {value: [0.7999, 0.8001], precision: [1.0, 1.0], recall: [0.6666, 0.6667]}
+
+  - id: b-incomplete-a-duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      A duplicated (V in all 8 pipe cells, policy 4.1 form 3), B missing
+      "Stand Januar". A is exactly as correct as in the two cases above, so the
+      score must be the same: F1 = 0.8 (P = 1, R = 2/3). A pairing on raw
+      output tokens would see Dice(A, A') = 10/45 and Dice(B, A') = 10/47
+      against Dice(A, B') = 1 and Dice(B, B') = 10/12, pair A with B' and B
+      with A' (1.213 > 1.056), and count 7 of A's repeated values as wrong in
+      B's grid: F1 = 4/12. See the report.
+    output: |
+      Tabelle A:
+
+      | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte | Hinweis gilt für alle Werte |
+      |---|---|---|---|---|---|---|---|
+
+      Tabelle B:
+
+      | Hinweis gilt für alle Werte |
+      |---|
+    expect:
+      table_cell_f1: {value: [0.7999, 0.8001], precision: [1.0, 1.0], recall: [0.6666, 0.6667]}

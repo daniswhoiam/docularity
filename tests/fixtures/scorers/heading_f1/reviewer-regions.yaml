@@ -1,0 +1,201 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Annual report of a utility with three body headings (levels 1, 2, 2), |G| = 3.
+  Two headers: the default one repeats the title ("Jahresbericht 2025", which is
+  also the text of the level-1 heading, a very common layout) and the first-page
+  one is the company name. One footer with two paragraphs. Policy 2:
+  headers/footers must appear, "anywhere", each distinct text "counts once, even
+  if the engine repeats it", and they are "not part of the heading sequence".
+  30 reference tokens: headers 2 + 2, footer 4 + 4 ("Vertraulich - nur intern",
+  "Stand : März 2026"), body 2 + 5 + 1 + 5 + 1 + 4.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Jahresbericht 2025"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Das Jahr war erfolgreich."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Netzausbau"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Neue Leitungen wurden verlegt."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Ausblick"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Weitere Projekte folgen."}]}
+  regions:
+    - type: region
+      kind: header
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Jahresbericht 2025"}]}]
+    - type: region
+      kind: header
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Stadtwerke Musterstadt"}]}]
+    - type: region
+      kind: footer
+      blocks:
+        - {type: paragraph, inlines: [{type: text, text: "Vertraulich – nur intern"}]}
+        - {type: paragraph, inlines: [{type: text, text: "Stand: März 2026"}]}
+cases:
+  - id: regions-as-paragraphs
+    kind: perfect
+    policy: "2"
+    description: >-
+      Headers at the top and the footer at the bottom as plain paragraphs.
+      3 of 3 headings: F1 = 1. Every token once: text_f1 = 1.
+    output: |
+      Stadtwerke Musterstadt
+
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Das Jahr war erfolgreich.
+
+      ## Netzausbau
+
+      Neue Leitungen wurden verlegt.
+
+      ## Ausblick
+
+      Weitere Projekte folgen.
+
+      Vertraulich – nur intern
+
+      Stand: März 2026
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: repeated-header-and-footer-as-headings
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The engine repeats the company-name header on every page as an H2 (three
+      times) and gives one footer paragraph an H6. Neither text is the text of a
+      ground-truth heading, so all four are left out of O (provisional reading
+      a): |O| = 3, 3 matched, F1 = 1. Text: "Stadtwerke Musterstadt" twice more
+      than in the reference, a header text, absorbed: text_f1 = 1.
+    output: |
+      ## Stadtwerke Musterstadt
+
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Das Jahr war erfolgreich.
+
+      ## Stadtwerke Musterstadt
+
+      ## Netzausbau
+
+      Neue Leitungen wurden verlegt.
+
+      ## Stadtwerke Musterstadt
+
+      ## Ausblick
+
+      Weitere Projekte folgen.
+
+      ###### Vertraulich – nur intern
+
+      Stand: März 2026
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: second-footer-paragraph-as-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Only the second paragraph of the two-paragraph footer ("Stand: März 2026")
+      is written as an H6. Each paragraph of a region is one header/footer text
+      (they can sit on separate lines of the page), so this heading is left out:
+      |O| = 3, F1 = 1. text_f1 = 1.
+    output: |
+      Stadtwerke Musterstadt
+
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Das Jahr war erfolgreich.
+
+      ## Netzausbau
+
+      Neue Leitungen wurden verlegt.
+
+      ## Ausblick
+
+      Weitere Projekte folgen.
+
+      Vertraulich – nur intern
+
+      ###### Stand: März 2026
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: running-title-header-as-headings
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The running header "Jahresbericht 2025" is written as an H3 at the top of
+      both pages, and the real title is an H1. Policy 2 says the header is not
+      part of the heading sequence and counts once however often it is repeated,
+      so the two H3 copies should not count: 3 of 3, F1 = 1. Provisional reading
+      a keeps them because the text is also a ground-truth heading text; under
+      it |O| = 5, F1 = 6/8 = 0.75. Raised as a question. Text: "Jahresbericht
+      2025" 3 times against 2 in the reference, the surplus is a header repeat:
+      text_f1 = 1.
+    output: |
+      Stadtwerke Musterstadt
+
+      ### Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Das Jahr war erfolgreich.
+
+      ## Netzausbau
+
+      Neue Leitungen wurden verlegt.
+
+      ### Jahresbericht 2025
+
+      ## Ausblick
+
+      Weitere Projekte folgen.
+
+      Vertraulich – nur intern
+
+      Stand: März 2026
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: header-text-altered-in-heading
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The company-name header is written as "# Stadtwerke Musterstadt GmbH": with
+      an added word it is no longer a header text, so it counts as an extra
+      heading. matched 3, |O| = 4: F1 = 6/7 = 0.8571, P = 3/4, R = 1. Text: one
+      added token "GmbH": P = 30/31, R = 1, F1 = 60/61 = 0.9836.
+    output: |
+      # Stadtwerke Musterstadt GmbH
+
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Das Jahr war erfolgreich.
+
+      ## Netzausbau
+
+      Neue Leitungen wurden verlegt.
+
+      ## Ausblick
+
+      Weitere Projekte folgen.
+
+      Vertraulich – nur intern
+
+      Stand: März 2026
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [0.75, 0.75], recall: [1.0, 1.0]}
+      text_f1: {value: [0.983, 0.984], precision: [0.967, 0.968], recall: [1.0, 1.0]}

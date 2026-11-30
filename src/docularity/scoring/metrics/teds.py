@@ -1,6 +1,6 @@
 """``teds``: Tree Edit Distance-based Similarity on the table structure (SPEC 3.5, secondary).
 
-Definition (scorer version 1.0.0)
+Definition (scorer version 1.1.0)
 ---------------------------------
 The measure is that of X. Zhong, E. ShafieiBavani and A. Jimeno Yepes,
 "Image-based table recognition: data, model, and evaluation" (ECCV 2020,
@@ -17,10 +17,16 @@ anchored is a ``tr`` without children.
 * 0 between two ``table`` nodes or two ``tr`` nodes, 1 between nodes of
   different kinds;
 * between two cells: 1 if their row spans or their column spans differ;
-  otherwise the Levenshtein distance between their token sequences divided by
-  the length of the longer one (0 for two empty cells). An output cell with
-  several open readings (see :class:`docularity.scoring.pieces.UnitText`) is
-  compared in the reading that is closest.
+  otherwise the *text distance* of the two cells.
+
+**Text distance** of a ground-truth cell and an output cell: 0 if the output
+cell holds a text the ground-truth cell accepts (as ``table_cell_f1`` decides
+it, :func:`docularity.scoring.tables.accepts`: a footnote marker is optional and
+a referenced note may stand inline). Otherwise the smallest value of the
+Levenshtein distance between two token sequences divided by the length of the
+longer one, taken over the texts the ground-truth cell accepts and over the
+output cell's text read with every marker-shaped element set apart and with
+every one kept (only the latter in a document without footnotes).
 
 **Similarity of two tables.** With ``d`` the tree edit distance
 (:mod:`docularity.scoring.tree_edit`) and ``|T|`` the number of nodes::
@@ -40,13 +46,16 @@ the area empty or holding the same value; no cell reaching across the area's
 edge), those output cells become one cell with the ground truth's spans. An
 area that holds anything else is left as the engine wrote it.
 
-**A document.** Tables are paired as for ``table_cell_f1``
-(:mod:`docularity.scoring.tables`). With ``p`` ground-truth tables and ``q``
-output tables::
+**A document.** Tables are paired, and each output table is put into canonical
+form, as for ``table_cell_f1`` (:mod:`docularity.scoring.tables`). With ``p``
+ground-truth tables and ``q`` output tables (tables without any text are not
+tables on either side)::
 
     teds = sum of TEDS over the pairs / max(p, q)
 
-so a table without a partner, on either side, contributes 0.
+so a table without a partner, on either side, contributes 0. Every one of the
+``min(p, q)`` pairs is scored, also one with no content in common: TEDS gives
+credit for structure alone.
 
 Adjustments to the published measure:
 
@@ -73,26 +82,27 @@ from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import TableReference
-from docularity.scoring.tables import align
+from docularity.scoring.tables import accepts, align
 from docularity.scoring.tree_edit import Node, levenshtein, size, tree_edit_distance
 
 NAME: Final = "teds"
-#: Bump on any change to the definition above.
-VERSION: Final = "1.0.0"
+#: Bump on any change to the definition above or to docularity.scoring.tables.
+VERSION: Final = "1.1.0"
 
 #: The largest pair of trees that is compared, as the product of their node
-#: counts. The edit distance takes time proportional to it; a table of 300 rows
-#: and 6 columns has about 2,000 nodes.
+#: counts. The edit distance takes time proportional to it: about 15 seconds at
+#: this limit. A table of 280 rows and 6 columns has 1,961 nodes. Two tables
+#: that are the same are recognized without computing a distance, at any size.
 MAX_NODE_PAIRS: Final = 4_000_000
 
 
 @dataclass(frozen=True)
 class CellLabel:
-    """What a ``td`` node carries."""
+    """What a ``td`` node carries: its spans and which cell of its table it is."""
 
     rowspan: int
     colspan: int
-    readings: tuple[tuple[str, ...], ...]
+    index: int
 
 
 def with_reference_spans(reference: Grid, output: Grid, *, markers_possible: bool) -> Grid:
@@ -116,16 +126,16 @@ def with_reference_spans(reference: Grid, output: Grid, *, markers_possible: boo
         inside = {covering[position].anchor: covering[position] for position in area}
         if any(position not in area for cell in inside.values() for position in cell.positions()):
             continue  # a cell reaches across the edge of the area
-        value = merged.text.tokens
+        has_value = bool(merged.text.tokens)
 
-        def matches(cell: GridCell, value: tuple[str, ...] = value) -> bool:
-            return cell.text.matches(value, markers_possible=markers_possible)
+        def holds_value(cell: GridCell, merged: GridCell = merged) -> bool:
+            return accepts(merged, cell, markers_possible=markers_possible)
 
         at_anchor = inside[merged.anchor]
-        if not (matches(at_anchor) if value else empty(at_anchor)):
+        if not (holds_value(at_anchor) if has_value else empty(at_anchor)):
             continue  # "the anchor cell must contain the value"
         if any(
-            not (empty(cell) or (bool(value) and matches(cell)))
+            not (empty(cell) or (has_value and holds_value(cell)))
             for anchor, cell in inside.items()
             if anchor != merged.anchor
         ):
@@ -141,26 +151,31 @@ def with_reference_spans(reference: Grid, output: Grid, *, markers_possible: boo
     return Grid(n_rows=output.n_rows, n_cols=output.n_cols, cells=tuple(cells))
 
 
-def table_tree(grid: Grid, *, markers_possible: bool) -> Node:
+def table_tree(grid: Grid) -> Node:
     """The tree of one table: ``table`` over ``tr`` over ``td``."""
+    index = {cell.anchor: number for number, cell in enumerate(grid.cells)}
     return Node(
         "table",
         tuple(
             Node(
                 "tr",
                 tuple(
-                    Node(
-                        CellLabel(
-                            cell.rowspan,
-                            cell.colspan,
-                            cell.text.readings_when(markers_possible=markers_possible),
-                        )
-                    )
-                    for cell in row
+                    Node(CellLabel(cell.rowspan, cell.colspan, index[cell.anchor])) for cell in row
                 ),
             )
             for row in grid.rows()
         ),
+    )
+
+
+def text_distance(reference: GridCell, output: GridCell, *, markers_possible: bool) -> float:
+    """How far the text of an output cell is from a ground-truth cell's, from 0 to 1."""
+    if accepts(reference, output, markers_possible=markers_possible):
+        return 0.0
+    return min(
+        levenshtein(wanted, got) / max(len(wanted), len(got), 1)
+        for wanted in reference.accepted
+        for got in output.text.extremes(markers_possible=markers_possible)
     )
 
 
@@ -169,50 +184,70 @@ def _one(_: Node) -> float:
 
 
 class _Costs:
-    """Rename costs, with the text distance of each pair of cell texts computed once."""
+    """Rename costs between the nodes of a ground-truth tree and an output tree.
 
-    def __init__(self) -> None:
-        self._text: dict[
-            tuple[tuple[tuple[str, ...], ...], tuple[tuple[str, ...], ...]], float
-        ] = {}
+    Cells with the same text have the same text distance to everything, so each
+    distinct pair of texts is compared once.
+    """
+
+    def __init__(self, reference: Grid, output: Grid, *, markers_possible: bool) -> None:
+        self._reference = reference.cells
+        self._output = output.cells
+        self._markers_possible = markers_possible
+        self._reference_class = _classes([cell.accepted for cell in reference.cells])
+        self._output_class = _classes([cell.text for cell in output.cells])
+        self._distances: dict[tuple[int, int], float] = {}
 
     def rename(self, a: Node, b: Node) -> float:
         label_a, label_b = a.label, b.label
-        if isinstance(label_a, CellLabel) and isinstance(label_b, CellLabel):
-            if (label_a.rowspan, label_a.colspan) != (label_b.rowspan, label_b.colspan):
-                return 1.0
-            return self.text_distance(label_a.readings, label_b.readings)
-        return 0.0 if label_a == label_b else 1.0
-
-    def text_distance(
-        self, a: tuple[tuple[str, ...], ...], b: tuple[tuple[str, ...], ...]
-    ) -> float:
-        """The normalized Levenshtein distance of the closest pair of readings."""
-        key = (a, b)
-        known = self._text.get(key)
+        if not (isinstance(label_a, CellLabel) and isinstance(label_b, CellLabel)):
+            return 0.0 if label_a == label_b else 1.0
+        if (label_a.rowspan, label_a.colspan) != (label_b.rowspan, label_b.colspan):
+            return 1.0
+        key = (self._reference_class[label_a.index], self._output_class[label_b.index])
+        known = self._distances.get(key)
         if known is None:
-            known = min(
-                levenshtein(left, right) / max(len(left), len(right), 1)
-                for left in a
-                for right in b
+            known = text_distance(
+                self._reference[label_a.index],
+                self._output[label_b.index],
+                markers_possible=self._markers_possible,
             )
-            self._text[key] = known
+            self._distances[key] = known
         return known
+
+
+def _classes(items: Sequence[object]) -> list[int]:
+    """A number per item, equal for equal items."""
+    numbers: dict[object, int] = {}
+    return [numbers.setdefault(item, len(numbers)) for item in items]
+
+
+def same_table(reference: Grid, output: Grid, *, markers_possible: bool) -> bool:
+    """True if the two tables have the same cells: same places, same spans, accepted texts."""
+    return (
+        (reference.n_rows, reference.n_cols) == (output.n_rows, output.n_cols)
+        and len(reference.cells) == len(output.cells)
+        and all(
+            (ours.anchor, ours.rowspan, ours.colspan)
+            == (theirs.anchor, theirs.rowspan, theirs.colspan)
+            and accepts(ours, theirs, markers_possible=markers_possible)
+            for ours, theirs in zip(reference.cells, output.cells, strict=True)
+        )
+    )
 
 
 def table_similarity(reference: Grid, output: Grid, *, markers_possible: bool) -> float:
     """TEDS of one pair of tables."""
-    tree_a = table_tree(reference, markers_possible=markers_possible)
-    tree_b = table_tree(
-        with_reference_spans(reference, output, markers_possible=markers_possible),
-        markers_possible=markers_possible,
-    )
+    rewritten = with_reference_spans(reference, output, markers_possible=markers_possible)
+    if same_table(reference, rewritten, markers_possible=markers_possible):
+        return 1.0
+    tree_a, tree_b = table_tree(reference), table_tree(rewritten)
     size_a, size_b = size(tree_a), size(tree_b)
     if size_a * size_b > MAX_NODE_PAIRS:
         raise ProjectionError(
             f"a pair of tables is too large to compare ({size_a} and {size_b} nodes)"
         )
-    costs = _Costs()
+    costs = _Costs(reference, rewritten, markers_possible=markers_possible)
     distance = tree_edit_distance(tree_a, tree_b, insert=_one, delete=_one, rename=costs.rename)
     return max(0.0, 1.0 - distance / max(size_a, size_b))
 

@@ -1,0 +1,346 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Three sections, each a level-2 heading, a paragraph and a table, no
+  footnotes. T1 is 2 x 2 (4 tokens, tree 1 + 2 + 4 = 7 nodes), T2 is 2 x 3 (6
+  tokens, 9 nodes), T3 is 3 x 2 (6 tokens, 10 nodes); no token is shared
+  between tables. teds = sum of paired TEDS / max(p, q), p = 3. Text tokens:
+  headings 6, paragraphs 12, tables 16, |R| = 34.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Teil A"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Umsatz nach Jahr."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "2023"}]}
+            - {inlines: [{type: text, text: "120"}]}
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Teil B"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Städte und Flüsse."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Stadt"}], is_header: true}
+            - {inlines: [{type: text, text: "Land"}], is_header: true}
+            - {inlines: [{type: text, text: "Fluss"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Bern"}]}
+            - {inlines: [{type: text, text: "Schweiz"}]}
+            - {inlines: [{type: text, text: "Aare"}]}
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Teil C"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Farben und Codes."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Farbe"}], is_header: true}
+            - {inlines: [{type: text, text: "Code"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Rot"}]}
+            - {inlines: [{type: text, text: "R1"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Blau"}]}
+            - {inlines: [{type: text, text: "B2"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: Reference rendering. Three exact pairs, teds = 3/3 = 1; text_f1 and heading_f1 = 1.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      | Stadt | Land | Fluss |
+      |---|---|---|
+      | Bern | Schweiz | Aare |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: one-table-missing
+    kind: known-bad
+    policy: "2"
+    description: >-
+      T2 is missing; its heading and paragraph are there. p = 3, q = 2, T1 and
+      T3 pair exactly: teds = (1 + 1) / 3 = 0.666667.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+    expect:
+      teds: {value: [0.66666, 0.66667]}
+      heading_f1: {value: [1.0, 1.0]}
+
+  - id: dropped-section
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Section Teil B (heading, paragraph, T2) is dropped. teds = (1 + 1) / 3 =
+      0.666667. heading_f1: 2 of 3 headings, 2 output headings, P = 1, R = 2/3,
+      F1 = 4/5. text_f1: 12 tokens gone (Teil, B, 4 paragraph tokens, 6 table
+      tokens), 22 output tokens all matched: P = 1, R = 22/34 = 0.647059, F1 =
+      44/56 = 0.785714.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+    expect:
+      teds: {value: [0.66666, 0.66667]}
+      heading_f1: {value: [0.8, 0.8], precision: [1.0, 1.0], recall: [0.66666, 0.66667]}
+      text_f1: {value: [0.78571, 0.78572], precision: [1.0, 1.0], recall: [0.64705, 0.64706]}
+
+  - id: extra-table
+    kind: known-bad
+    policy: "1"
+    description: >-
+      A fourth, invented table (tokens shared with nothing). p = 3, q = 4: the
+      three real tables pair exactly, the extra one is unpaired: teds = 3 /
+      max(3, 4) = 0.75.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      | Stadt | Land | Fluss |
+      |---|---|---|
+      | Bern | Schweiz | Aare |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+
+      | Tier | Laut |
+      |---|---|
+      | Hund | Wuff |
+    expect:
+      teds: {value: [0.75, 0.75]}
+
+  - id: tables-in-other-order
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The three tables, each correct, but placed under the wrong sections (T3,
+      T1, T2). Policy 2 says tables appear "in order", but no slice-1 metric
+      measures order: teds pairs tables by content (tables.py), so every pair
+      is exact and teds = 1 by its definition. Labelled equivalence only
+      because a fixture cannot be known-bad without a metric below 1.0; see the
+      report (question on unscored table order).
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Stadt | Land | Fluss |
+      |---|---|---|
+      | Bern | Schweiz | Aare |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: other-order-and-one-defect
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Order T2', T1, T3, where T2' lost its Bern row (only the header row
+      left). Content pairing: Dice(T2, T2') = 2*3/(6+3) = 2/3, all other cross
+      pairs 0, so T2-T2', T1-T1, T3-T3. TEDS(T2, T2'): 9 vs 1 + 1 + 3 = 5
+      nodes, delete tr + 3 td, d = 4 = |A| - |B|, TEDS = 1 - 4/9 = 5/9. teds =
+      (1 + 5/9 + 1) / 3 = 23/27 = 0.851852. (Pairing by position would compare
+      T1 with T2' instead.)
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Stadt | Land | Fluss |
+      |---|---|---|
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+    expect:
+      teds: {value: [0.85185, 0.85186]}
+
+  - id: two-tables-run-together
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T1 and T2 written as one 4 x 3 table M (T1 rows padded with an empty
+      cell): 1 + 4 + 12 = 17 nodes, 10 tokens. q = 2 (M, T3). The reviewer
+      derived 26/51 for pairing by the Dice coefficient alone, which paired M
+      with T2. Since scorer 1.1.0 tables are paired by matched cells first, so
+      the bound was derived again by hand: T1's 4 cells stand in place in M's
+      first two rows, T2's stand two rows too low, so M is paired with T1.
+      TEDS(T1, M): T1's two rows map onto M's first two rows, each of which
+      has one more (empty) cell (2 inserted), and M's last two rows with their
+      6 cells are inserted (8): d = 10, TEDS = 1 - 10/17 = 7/17.
+      teds = (7/17 + 1 + 0) / 3 = 8/17 = 0.470588.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |  |
+      |---|---|---|
+      | 2023 | 120 |  |
+      | Stadt | Land | Fluss |
+      | Bern | Schweiz | Aare |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+      | Blau | B2 |
+    expect:
+      teds: {value: [0.47058, 0.47059]}
+
+  - id: one-table-split
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T3 split into T3a (Farbe/Code, Rot/R1: 1 + 2 + 4 = 7 nodes) and T3b
+      (Blau/B2 alone: 1 + 1 + 2 = 4 nodes). q = 4. Dice(T3, T3a) = 8/10,
+      Dice(T3, T3b) = 4/8, so T3 pairs with T3a. TEDS(T3, T3a): delete the Blau
+      tr and its 2 td, d = 3 = |A| - |B|, TEDS = 1 - 3/10 = 0.7. teds = (1 + 1 +
+      0.7 + 0) / max(3, 4) = 2.7/4 = 0.675.
+    output: |
+      ## Teil A
+
+      Umsatz nach Jahr.
+
+      | Jahr | Umsatz |
+      |---|---|
+      | 2023 | 120 |
+
+      ## Teil B
+
+      Städte und Flüsse.
+
+      | Stadt | Land | Fluss |
+      |---|---|---|
+      | Bern | Schweiz | Aare |
+
+      ## Teil C
+
+      Farben und Codes.
+
+      | Farbe | Code |
+      |---|---|
+      | Rot | R1 |
+
+      | Blau | B2 |
+      |---|---|
+    expect:
+      teds: {value: [0.67499, 0.67501]}

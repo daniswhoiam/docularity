@@ -11,7 +11,7 @@ from docularity.scoring.candidate import project_markdown
 from docularity.scoring.metrics import table_cell_f1
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_table_reference
-from docularity.scoring.tables import align, similarity_matrix
+from docularity.scoring.tables import align, token_similarity
 from support.tables import cell, document, html_table, paragraph, pipe_table, table, text
 
 
@@ -315,15 +315,16 @@ def test_two_tables_run_together_are_paired_with_one_of_them() -> None:
     assert prf(result) == (0.6, 0.6, 0.6)
 
 
-def test_the_pairing_maximizes_total_similarity() -> None:
+def test_tables_in_another_order_are_paired_by_their_cells() -> None:
     reference = build_table_reference(TWO).tables
     output = project_markdown(f"{WORDS_MD}\n{NUMBERS_MD}").tables
-    assert similarity_matrix(reference, output, markers_possible=False) == [[0, 1], [1, 0]]
+    assert token_similarity(reference, output, markers_possible=False) == [[0, 1], [1, 0]]
     alignment = align(reference, output, markers_possible=False)
     assert [(pair.reference, pair.output) for pair in alignment.pairs] == [
         (reference[0], output[1].grid),
         (reference[1], output[0].grid),
     ]
+    assert [pair.tally.matched for pair in alignment.pairs] == [6, 4]
     assert alignment.missing == alignment.extra == ()
 
 
@@ -331,7 +332,7 @@ def test_similarity_is_the_dice_coefficient_of_the_token_multisets() -> None:
     reference = build_table_reference(document(table(["a", "b b"], ["c", "d"]))).tables
     output = project_markdown(pipe_table(["a", "b"], ["x y", "b"])).tables
     # Reference tokens a b b c d, output tokens a b x y b: a and two b in common.
-    assert similarity_matrix(reference, output, markers_possible=False) == [[Fraction(6, 10)]]
+    assert token_similarity(reference, output, markers_possible=False) == [[Fraction(6, 10)]]
 
 
 def test_equally_similar_tables_are_paired_in_order() -> None:
@@ -345,11 +346,11 @@ def test_equally_similar_tables_are_paired_in_order() -> None:
 def test_similarity_reads_marker_shaped_text_whichever_way_is_closer() -> None:
     reference = build_table_reference(document(table(["m2", "x"]))).tables
     superscript = project_markdown(pipe_table(["m<sup>2</sup>", "x"])).tables
-    assert similarity_matrix(reference, superscript, markers_possible=True) == [[1]]
-    assert similarity_matrix(reference, superscript, markers_possible=False) == [[1]]
+    assert token_similarity(reference, superscript, markers_possible=True) == [[1]]
+    assert token_similarity(reference, superscript, markers_possible=False) == [[1]]
     marked = project_markdown(pipe_table(["m2<sup>1</sup>", "x"])).tables
-    assert similarity_matrix(reference, marked, markers_possible=True) == [[1]]
-    assert similarity_matrix(reference, marked, markers_possible=False) == [[Fraction(1, 2)]]
+    assert token_similarity(reference, marked, markers_possible=True) == [[1]]
+    assert token_similarity(reference, marked, markers_possible=False) == [[Fraction(1, 2)]]
 
 
 def test_no_tables_on_one_side() -> None:
@@ -357,3 +358,188 @@ def test_no_tables_on_one_side() -> None:
     assert align(reference, (), markers_possible=False).missing == reference
     output = project_markdown(NUMBERS_MD).tables
     assert align((), output, markers_possible=False).extra == (output[0].grid,)
+
+
+# ---------------------------------------------------------------------------
+# Pairing: matched cells first, then sanctioned repetitions, then tokens
+# ---------------------------------------------------------------------------
+
+#: Two tables with merged cells, built so that the duplicated form of each has
+#: more tokens in common with the other table than with its own.
+CROSSED = document(
+    table(["offen", cell("nein", colspan=2)], [cell("nein", colspan=2), "ja"]),
+    table([cell("nein", rowspan=2), "offen"], ["ja"]),
+)
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        html_table(
+            '<td>offen</td><td colspan="2">nein</td>', '<td colspan="2">nein</td><td>ja</td>'
+        )
+        + "\n"
+        + html_table('<td rowspan="2">nein</td><td>offen</td>', "<td>ja</td>"),
+        pipe_table(["offen", "nein", ""], ["nein", "", "ja"])
+        + "\n"
+        + pipe_table(["nein", "offen"], ["", "ja"]),
+        pipe_table(["offen", "nein", "nein"], ["nein", "nein", "ja"])
+        + "\n"
+        + pipe_table(["nein", "offen"], ["nein", "ja"]),
+    ],
+    ids=["spans", "anchor-only", "duplicated"],
+)
+def test_the_form_of_a_merged_cell_does_not_change_which_tables_are_paired(markdown: str) -> None:
+    """Counting tokens alone, the duplicated form pairs each table with the other one."""
+    result = score(CROSSED, markdown)
+    assert prf(result) == (1.0, 1.0, 1.0)
+    assert result.counts["matched"] == 7
+
+
+def test_token_similarity_alone_would_pair_the_duplicated_form_wrongly() -> None:
+    reference = build_table_reference(CROSSED).tables
+    duplicated = project_markdown(
+        pipe_table(["offen", "nein", "nein"], ["nein", "nein", "ja"])
+        + "\n"
+        + pipe_table(["nein", "offen"], ["nein", "ja"])
+    ).tables
+    similarity = token_similarity(reference, duplicated, markers_possible=False)
+    assert similarity == [[Fraction(8, 10), 1], [Fraction(6, 9), Fraction(6, 7)]]
+    assert similarity[0][1] + similarity[1][0] > similarity[0][0] + similarity[1][1]
+    alignment = align(reference, duplicated, markers_possible=False)
+    assert [pair.output for pair in alignment.pairs] == [duplicated[0].grid, duplicated[1].grid]
+
+
+def test_repeated_cells_decide_between_pairings_with_the_same_matches() -> None:
+    """The reviewer's case: a banner table (one value merged over eight columns)
+    written in the duplicated form, next to a table that lost a cell. Both
+    pairings match two cells; only the right one explains the repetitions."""
+    banner = "Hinweis zu allen Angaben hier"
+    tree = document(
+        table([cell(banner, colspan=8)]),
+        table([banner, "Stand Januar"]),
+    )
+    with_spans = html_table(f'<td colspan="8">{banner}</td>') + "\n" + pipe_table([banner])
+    duplicated = pipe_table([banner] * 8) + "\n" + pipe_table([banner])
+    for markdown in (with_spans, duplicated):
+        result = score(tree, markdown)
+        assert prf(result) == (1.0, 2 / 3, 0.8), markdown
+    assert score(tree, duplicated).counts["repeated"] == 7
+
+
+def test_removing_an_output_table_never_raises_recall() -> None:
+    """The reviewer's case: a decoy with the right words in the wrong cells,
+    followed by a partial table. Paired by tokens, the decoy took the partner."""
+    tree = document(table(["a", "b"], ["c", "d"], ["e", "f"]))
+    decoy = pipe_table(["f", "e"], ["d", "c"], ["b", "a"])
+    partial = pipe_table(["a", "b"], ["c", "d"])
+    both = score(tree, f"{decoy}\n{partial}")
+    alone = score(tree, partial)
+    assert both.recall == alone.recall == 2 / 3
+    assert both.counts["matched"] == 4
+    assert prf(alone) == (1.0, 2 / 3, 0.8)
+    assert both.precision == 0.4
+
+
+# ---------------------------------------------------------------------------
+# Blank rows next to rows that hold text only through spans
+# ---------------------------------------------------------------------------
+
+GROUPED = document(
+    table(
+        ["Name", "Wert"],
+        [cell("Gruppe A", rowspan=2), cell("offen", rowspan=2)],
+        [],
+        ["Gruppe B", "fertig"],
+    )
+)
+
+
+@pytest.mark.parametrize(
+    "rows",
+    [
+        [["Name", "Wert"], ["Gruppe A", "offen"], ["Gruppe A", "offen"], ["Gruppe B", "fertig"]],
+        [
+            ["Name", "Wert"],
+            ["", ""],
+            ["Gruppe A", "offen"],
+            ["Gruppe A", "offen"],
+            ["Gruppe B", "fertig"],
+        ],
+        [
+            ["Name", "Wert"],
+            ["Gruppe A", "offen"],
+            ["", ""],
+            ["Gruppe A", "offen"],
+            ["Gruppe B", "fertig"],
+        ],
+        [
+            ["Name", "Wert"],
+            ["Gruppe A", "offen"],
+            ["Gruppe A", "offen"],
+            ["Gruppe B", "fertig"],
+            ["", ""],
+        ],
+        [["Name", "Wert"], ["Gruppe A", "offen"], ["", ""], ["Gruppe B", "fertig"]],
+        [
+            ["Name", "Wert"],
+            ["", ""],
+            ["Gruppe A", "offen"],
+            ["", ""],
+            ["", ""],
+            ["Gruppe B", "fertig"],
+        ],
+    ],
+    ids=[
+        "duplicated",
+        "stray-first",
+        "stray-middle",
+        "stray-last",
+        "anchor-only",
+        "anchor-only-strays",
+    ],
+)
+def test_a_stray_blank_row_is_ignored_wherever_it_stands(rows: list[list[str]]) -> None:
+    """A blank row is kept only where that makes the table agree better with the
+    document (the anchor-only form of a span-only row); a stray one never shifts
+    anything, also not directly above a duplicated row."""
+    assert prf(score(GROUPED, pipe_table(*rows))) == (1.0, 1.0, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# Footnote text placed inline in a cell (policy section 2)
+# ---------------------------------------------------------------------------
+
+
+def test_footnote_text_placed_inline_in_the_cell_is_accepted() -> None:
+    tree = document(
+        table(
+            ["Posten", "Betrag"],
+            [{"inlines": [*text("Miete"), {"type": "footnote_ref", "id": "n"}]}, "800"],
+        ),
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Ohne Nebenkosten.")]}],
+    )
+    reference = build_table_reference(tree).tables[0]
+    assert reference.cells[2].accepted == (("Miete",), ("Miete", "Ohne", "Nebenkosten", "."))
+    at_the_end = pipe_table(["Posten", "Betrag"], ["Miete", "800"]) + "\nOhne Nebenkosten.\n"
+    inline = pipe_table(["Posten", "Betrag"], ["Miete Ohne Nebenkosten.", "800"])
+    broken = pipe_table(["Posten", "Betrag"], ["Miete<br>Ohne Nebenkosten.", "800"])
+    for markdown in (at_the_end, inline, broken):
+        assert prf(score(tree, markdown)) == (1.0, 1.0, 1.0), markdown
+    # The note of another cell, or only part of it, is not this cell's text.
+    elsewhere = pipe_table(["Posten", "Betrag"], ["Miete", "800 Ohne Nebenkosten."])
+    assert prf(score(tree, elsewhere)) == (0.75, 0.75, 0.75)
+    partly = pipe_table(["Posten", "Betrag"], ["Miete Ohne", "800"])
+    assert prf(score(tree, partly)) == (0.75, 0.75, 0.75)
+
+
+# ---------------------------------------------------------------------------
+# Span attributes are read the way HTML reads integers
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("value", ["2", " 2", "+2", "2.0", "2px", "2;", "02"])
+def test_a_span_written_with_trailing_text_is_still_that_span(value: str) -> None:
+    tree = document(table([cell("A", colspan=2), "b"], ["c", "d", "e"]))
+    markup = html_table(f'<td colspan="{value}">A</td><td>b</td>', "<td>c</td><td>d</td><td>e</td>")
+    assert prf(score(tree, markup)) == (1.0, 1.0, 1.0)

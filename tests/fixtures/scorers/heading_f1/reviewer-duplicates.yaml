@@ -1,0 +1,200 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Manual with repeated heading texts: "Details" twice at level 3 (same text,
+  same level) and "Zusammenfassung" at level 2 and again at level 3 (same text,
+  different levels). G as a multiset: Handbuch @1, Zusammenfassung @2,
+  Installation @2, Details @3 x2, Konfiguration @2, Zusammenfassung @3;
+  |G| = 7. 19 reference tokens: headings 7, paragraphs "Kurz und knapp." 4,
+  "Paket installieren." 3, "Datei anpassen." 3, "Fertig." 2.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Handbuch"}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Zusammenfassung"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Kurz und knapp."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Installation"}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Details"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Paket installieren."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Konfiguration"}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Details"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Datei anpassen."}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Zusammenfassung"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Fertig."}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "3"
+    description: All seven headings, both duplicates kept. 7 of 7, F1 = 1; text_f1 = 1.
+    output: |
+      # Handbuch
+
+      ## Zusammenfassung
+
+      Kurz und knapp.
+
+      ## Installation
+
+      ### Details
+
+      Paket installieren.
+
+      ## Konfiguration
+
+      ### Details
+
+      Datei anpassen.
+
+      ### Zusammenfassung
+
+      Fertig.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-section
+    kind: known-bad
+    policy: "3"
+    description: >-
+      SPEC 3.6 duplicated content: the "Konfiguration" section (3 headings, 2
+      paragraphs) appears twice. Each ground-truth heading can be paired once:
+      matched 7, |O| = 10: F1 = 14/17 = 0.8235, P = 0.7, R = 1. Text: 8 tokens
+      repeated (Konfiguration, Details, Datei anpassen ., Zusammenfassung,
+      Fertig .), none of them a header/footer or merged-cell text: P = 19/27,
+      R = 1, F1 = 38/46 = 0.8261.
+    output: |
+      # Handbuch
+
+      ## Zusammenfassung
+
+      Kurz und knapp.
+
+      ## Installation
+
+      ### Details
+
+      Paket installieren.
+
+      ## Konfiguration
+
+      ### Details
+
+      Datei anpassen.
+
+      ### Zusammenfassung
+
+      Fertig.
+
+      ## Konfiguration
+
+      ### Details
+
+      Datei anpassen.
+
+      ### Zusammenfassung
+
+      Fertig.
+    expect:
+      heading_f1: {value: [0.823, 0.824], precision: [0.7, 0.7], recall: [1.0, 1.0]}
+      text_f1: {value: [0.826, 0.827], precision: [0.703, 0.704], recall: [1.0, 1.0]}
+
+  - id: repeated-heading-collapsed
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The second "Details" heading is dropped (an engine that de-duplicates
+      repeated headings). The one remaining "Details" pairs with one of the two
+      ground-truth ones: matched 6, |O| = 6, |G| = 7: F1 = 12/13 = 0.9231, P = 1,
+      R = 6/7. Text: one token missing: R = 18/19, P = 1, F1 = 36/37 = 0.9730.
+    output: |
+      # Handbuch
+
+      ## Zusammenfassung
+
+      Kurz und knapp.
+
+      ## Installation
+
+      ### Details
+
+      Paket installieren.
+
+      ## Konfiguration
+
+      Datei anpassen.
+
+      ### Zusammenfassung
+
+      Fertig.
+    expect:
+      heading_f1: {value: [0.923, 0.924], precision: [1.0, 1.0], recall: [0.857, 0.858]}
+      text_f1: {value: [0.972, 0.973], precision: [1.0, 1.0], recall: [0.947, 0.948]}
+
+  - id: same-text-at-wrong-level
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The level-3 "Zusammenfassung" is written as H2, so the output has
+      "Zusammenfassung" @2 twice. Offset 0: one of them pairs with the @2, the
+      other has no partner, the ground-truth @3 is unmatched: 6. Offset -1 pairs
+      only Zusammenfassung @2 with @3: 1. matched 6, |O| = |G| = 7:
+      F1 = 12/14 = 0.8571, P = R = 6/7. text_f1 = 1.
+    output: |
+      # Handbuch
+
+      ## Zusammenfassung
+
+      Kurz und knapp.
+
+      ## Installation
+
+      ### Details
+
+      Paket installieren.
+
+      ## Konfiguration
+
+      ### Details
+
+      Datei anpassen.
+
+      ## Zusammenfassung
+
+      Fertig.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: equal-texts-swap-levels
+    kind: equivalence
+    policy: "3"
+    description: >-
+      The two "Zusammenfassung" headings swap levels (first @3, last @2). The
+      multiset of (text, level) pairs is unchanged, and heading_f1 ignores order
+      (maintainer decision 4, 2026-11-30): 7 of 7, F1 = 1. This case pins that
+      decision; an order-sensitive implementation would give 5 of 7. text_f1 = 1.
+    output: |
+      # Handbuch
+
+      ### Zusammenfassung
+
+      Kurz und knapp.
+
+      ## Installation
+
+      ### Details
+
+      Paket installieren.
+
+      ## Konfiguration
+
+      ### Details
+
+      Datei anpassen.
+
+      ## Zusammenfassung
+
+      Fertig.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}

@@ -1,0 +1,341 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 4 x 3 table (header row marked is_header) between two paragraphs, no
+  footnotes, no headings. The Birne row has an empty last cell. Canonical tree:
+  1 table + 4 tr + 12 td = 17 nodes. Cell-level defects and every sanctioned
+  spelling of an unmerged table (pipe, HTML, header markup or not, blank header
+  row, short rows, blank rows/columns, line breaks in a cell). Every value was
+  derived by hand before any scorer was run; d is the cheapest edit script,
+  each lower bound is argued in the case.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Obst im Lager."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Name"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+            - {inlines: [{type: text, text: "Notiz"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Apfel"}]}
+            - {inlines: [{type: text, text: "3"}]}
+            - {inlines: [{type: text, text: "rot und süß"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Birne"}]}
+            - {inlines: [{type: text, text: "12"}]}
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Kiwi"}]}
+            - {inlines: [{type: text, text: "7"}]}
+            - {inlines: [{type: text, text: "aus Neuseeland importiert"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Stand: Montag."}]
+cases:
+  - id: perfect-pipe
+    kind: perfect
+    policy: "4"
+    description: >-
+      The table as a GFM pipe table, the empty cell written as an empty cell.
+      Same tree on both sides, d = 0, teds = 1. Every token appears once:
+      text_f1 = 1. No headings in the tree: heading_f1 does not apply.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | rot und süß |
+      | Birne | 12 |  |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: html-thead-th
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with thead/tbody and th cells (policy 4: HTML tables are
+      accepted; header rows are not scored, so th versus td and the row groups
+      make no difference). The thead comes first in source order as well, so
+      the grid is the same 4 x 3 grid: d = 0, teds = 1.
+    output: |
+      Obst im Lager.
+
+      <table>
+      <thead><tr><th>Name</th><th>Menge</th><th>Notiz</th></tr></thead>
+      <tbody>
+      <tr><td>Apfel</td><td>3</td><td>rot und süß</td></tr>
+      <tr><td>Birne</td><td>12</td><td></td></tr>
+      <tr><td>Kiwi</td><td>7</td><td>aus Neuseeland importiert</td></tr>
+      </tbody>
+      </table>
+
+      Stand: Montag.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: html-plain-short-row
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with no header markup at all (every cell a td), and the
+      Birne row written with only two td: a position no cell covers is an empty
+      cell (grid.py), so the row equals one with an explicit empty third cell.
+      Same 17-node tree: d = 0, teds = 1.
+    output: |
+      Obst im Lager.
+
+      <table>
+      <tr><td>Name</td><td>Menge</td><td>Notiz</td></tr>
+      <tr><td>Apfel</td><td>3</td><td>rot und süß</td></tr>
+      <tr><td>Birne</td><td>12</td></tr>
+      <tr><td>Kiwi</td><td>7</td><td>aus Neuseeland importiert</td></tr>
+      </table>
+
+      Stand: Montag.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: pipe-blank-header-short-row
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Pipe table whose header row is blank (an engine that does not know which
+      row is the header must still write one) and the Name row as the first
+      body row; the Birne row has missing trailing cells. The blank row is not
+      part of the grid (maintainer decision 2026-11-30), the short row is padded
+      with an empty cell. Same 17-node tree: d = 0, teds = 1.
+    output: |
+      Obst im Lager.
+
+      |  |  |  |
+      |---|---|---|
+      | Name | Menge | Notiz |
+      | Apfel | 3 | rot und süß |
+      | Birne | 12 |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: blank-row-and-column-inserted
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Pipe table with an entirely empty column inserted after Name and an
+      entirely empty row inserted after Apfel. The ground truth has neither, so
+      both are removed (blank rows and columns are ignored on both sides,
+      decision 2026-11-30). Remaining tree = ground truth: d = 0, teds = 1.
+    output: |
+      Obst im Lager.
+
+      | Name |  | Menge | Notiz |
+      |---|---|---|---|
+      | Apfel |  | 3 | rot und süß |
+      |  |  |  |  |
+      | Birne |  | 12 |  |
+      | Kiwi |  | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: line-break-in-cell-and-nfd
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Line breaks inside two cells (<br> and <br/>) are whitespace (policy 4),
+      and süß is written decomposed (u + U+0308), which NFC composes (policy 5
+      step 3). Token sequences equal the ground truth's: every rename costs 0,
+      teds = 1.
+    output: "Obst im Lager.\n\n| Name | Menge | Notiz |\n|---|---|---|\n| Apfel | 3 | rot und<br>su\u0308ß |\n| Birne | 12 |  |\n| Kiwi | 7 | aus Neuseeland<br/>importiert |\n\nStand: Montag.\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: one-cell-changed-completely
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Kiwi -> Mango. Same shape, 17 nodes each side. Rename Kiwi->Mango costs
+      lev([Kiwi],[Mango])/1 = 1, everything else 0: d = 1. No cheaper script:
+      no output cell holds Kiwi, so the ground-truth Kiwi cell costs at least 1
+      whether renamed or deleted. teds = 1 - 1/17 = 16/17 = 0.941176.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | rot und süß |
+      | Birne | 12 |  |
+      | Mango | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.94117, 0.94118]}
+
+  - id: one-token-of-three-changed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "rot und süß" -> "rot und sauer": token Levenshtein 1, longer sequence 3,
+      rename cost 1/3; all else 0. d = 1/3 (the cell has no exact partner, and
+      1/3 is the least cost of any partner; deleting costs 1). teds = 1 -
+      (1/3)/17 = 50/51 = 0.980392.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | rot und sauer |
+      | Birne | 12 |  |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.98039, 0.98040]}
+
+  - id: token-added-in-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "rot und süß" -> "rot und sehr süß": one insertion, Levenshtein 1,
+      normalized by the LONGER sequence (4 tokens): rename 1/4. d = 1/4, teds =
+      1 - (1/4)/17 = 67/68 = 0.985294. (Dividing by the ground truth's 3 tokens
+      would give 50/51 = 0.980392 instead.)
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | rot und sehr süß |
+      | Birne | 12 |  |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.98529, 0.98530]}
+
+  - id: tokens-reordered-in-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "rot und süß" -> "süß und rot": same token multiset, different order.
+      lev([rot,und,süß],[süß,und,rot]) = 2 (two substitutions; one edit cannot
+      fix two differing positions of equal-length sequences). Rename 2/3, d =
+      2/3, teds = 1 - (2/3)/17 = 49/51 = 0.960784. A bag-of-tokens cell
+      comparison would wrongly give 1.0.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | süß und rot |
+      | Birne | 12 |  |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.96078, 0.96079]}
+
+  - id: cell-emptied
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "aus Neuseeland importiert" -> empty. Rename cost lev = 3 over the longer
+      3 = 1 (cheaper than delete + insert = 2). Column Notiz still holds text, so
+      no column is dropped as blank. d = 1, teds = 16/17 = 0.941176.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel | 3 | rot und süß |
+      | Birne | 12 |  |
+      | Kiwi | 7 |  |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.94117, 0.94118]}
+
+  - id: span-the-document-does-not-have
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML table where "12" is written with colspan=2 over the empty cell. The
+      ground truth has no merged cell there, so nothing is rewritten. Output
+      tree 1 + 4 + 11 = 16 nodes. Row Birne: [Birne, 12, ""] vs [Birne,
+      12(cs2)]: rename 12 -> 12(cs2) costs 1 (spans differ) + delete "" = 2.
+      Lower bound: one more ground-truth node than output nodes (>= 1), and no
+      output cell other than 12(cs2) has colspan 2, so 12(cs2) costs >= 1 more.
+      d = 2, teds = 1 - 2/17 = 15/17 = 0.882353.
+    output: |
+      Obst im Lager.
+
+      <table>
+      <tr><th>Name</th><th>Menge</th><th>Notiz</th></tr>
+      <tr><td>Apfel</td><td>3</td><td>rot und süß</td></tr>
+      <tr><td>Birne</td><td colspan="2">12</td></tr>
+      <tr><td>Kiwi</td><td>7</td><td>aus Neuseeland importiert</td></tr>
+      </table>
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.88235, 0.88236]}
+
+  - id: sup-is-content-without-footnotes
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Apfel <sup>1</sup>": the document has no footnotes, so a marker-shaped
+      element is always content (implementer reading b). Cell tokens [Apfel, 1]
+      vs [Apfel]: Levenshtein 1 over the longer 2 = 1/2. d = 1/2, teds = 1 -
+      (1/2)/17 = 33/34 = 0.970588.
+    output: |
+      Obst im Lager.
+
+      | Name | Menge | Notiz |
+      |---|---|---|
+      | Apfel <sup>1</sup> | 3 | rot und süß |
+      | Birne | 12 |  |
+      | Kiwi | 7 | aus Neuseeland importiert |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.97058, 0.97059]}
+
+  - id: unrelated-table-same-shape
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The output's only table has the same 4 x 3 shape and the same empty
+      position but no token in common with the ground truth (Dice 0). Pairing
+      assigns min(p, q) = 1 pair regardless of similarity (tables.py), so the
+      pair is scored. The 11 non-empty ground-truth cells have no zero-cost
+      partner (each costs >= 1); renaming each in place costs exactly 1, the
+      empty cell maps to the empty cell at 0, rows and root at 0. d = 11, teds =
+      1 - 11/17 = 6/17 = 0.352941.
+    output: |
+      Obst im Lager.
+
+      | Farbe | Form | Größe |
+      |---|---|---|
+      | blau | rund | klein |
+      | grün | eckig |  |
+      | gelb | oval | sehr groß |
+
+      Stand: Montag.
+    expect:
+      teds: {value: [0.35294, 0.35295]}

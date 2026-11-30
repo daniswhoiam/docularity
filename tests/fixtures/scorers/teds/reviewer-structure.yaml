@@ -1,0 +1,337 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 3 x 4 table of twelve distinct one-token cells between two paragraphs,
+  no footnotes, no headings. Canonical tree: 1 table + 3 tr + 12 td = 16
+  nodes. Because all cells are distinct single tokens, a rename between two
+  different cells always costs exactly 1. Row and column structure defects,
+  transposition, and the document-level known-bad outputs (missing table,
+  flattened text, duplicated table, empty output). Text tokens: paragraphs 4 +
+  4, table 12, |R| = 20.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Hauptstädte und Flüsse."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Code"}], is_header: true}
+            - {inlines: [{type: text, text: "Stadt"}], is_header: true}
+            - {inlines: [{type: text, text: "Land"}], is_header: true}
+            - {inlines: [{type: text, text: "Fluss"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "BE"}]}
+            - {inlines: [{type: text, text: "Bern"}]}
+            - {inlines: [{type: text, text: "Schweiz"}]}
+            - {inlines: [{type: text, text: "Aare"}]}
+        - cells:
+            - {inlines: [{type: text, text: "WI"}]}
+            - {inlines: [{type: text, text: "Wien"}]}
+            - {inlines: [{type: text, text: "Österreich"}]}
+            - {inlines: [{type: text, text: "Donau"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Quelle: Atlas."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: Reference rendering as a pipe table. d = 0, teds = 1; all 20 tokens once, text_f1 = 1.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: row-removed-top
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Code row missing (the BE row becomes the pipe header). Output tree 1 + 2
+      + 8 = 11 nodes. The remaining rows map at cost 0; the ground-truth row and
+      its 4 cells are deleted: d = 5, which is also the lower bound |A| - |B| =
+      5. teds = 1 - 5/16 = 11/16 = 0.6875.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | BE | Bern | Schweiz | Aare |
+      |---|---|---|---|
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.6875, 0.6875]}
+
+  - id: row-removed-middle
+    kind: known-bad
+    policy: "4"
+    description: >-
+      BE row missing. d = 5 (delete tr + 4 td) = |A| - |B| lower bound; teds =
+      11/16 = 0.6875. Position-wise comparison would also mis-score the WI row;
+      the tree alignment does not.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.6875, 0.6875]}
+
+  - id: row-removed-bottom
+    kind: known-bad
+    policy: "4"
+    description: WI row missing. d = 5 = |A| - |B|; teds = 11/16 = 0.6875.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.6875, 0.6875]}
+
+  - id: row-added-top
+    kind: known-bad
+    policy: "1"
+    description: >-
+      An invented row LI | Vaduz | Liechtenstein | Rhein at the top. Output
+      tree 1 + 4 + 16 = 21 nodes. Insert tr + 4 td: d = 5 = |B| - |A| lower
+      bound. teds = 1 - 5/max(16, 21) = 16/21 = 0.761905.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | LI | Vaduz | Liechtenstein | Rhein |
+      |---|---|---|---|
+      | Code | Stadt | Land | Fluss |
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.76190, 0.76191]}
+
+  - id: row-duplicated-middle
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The BE row appears twice (an added row in the middle that duplicates
+      content). 21 output nodes, d = 5 = |B| - |A|, teds = 16/21 = 0.761905.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.76190, 0.76191]}
+
+  - id: row-added-bottom
+    kind: known-bad
+    policy: "1"
+    description: Invented LI row at the bottom. d = 5 = |B| - |A|, teds = 16/21 = 0.761905.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+      | LI | Vaduz | Liechtenstein | Rhein |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.76190, 0.76191]}
+
+  - id: column-removed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Column Land missing. Output 1 + 3 + 9 = 13 nodes; each row deletes one
+      td: d = 3 = |A| - |B|. teds = 1 - 3/16 = 13/16 = 0.8125.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Fluss |
+      |---|---|---|
+      | BE | Bern | Aare |
+      | WI | Wien | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.8125, 0.8125]}
+
+  - id: column-added
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Invented column Sprache / Deutsch / Deutsch after Land. Output 1 + 3 + 15
+      = 19 nodes; one td inserted per row: d = 3 = |B| - |A|. teds = 1 - 3/19 =
+      16/19 = 0.842105.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Sprache | Fluss |
+      |---|---|---|---|---|
+      | BE | Bern | Schweiz | Deutsch | Aare |
+      | WI | Wien | Österreich | Deutsch | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.84210, 0.84211]}
+
+  - id: rows-swapped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      BE and WI rows swapped. Mapping rows in place: the Code row costs 0, the
+      other 8 cells are renamed at 1 each: d = 8. Upper bound on savings
+      (savings of a pair = 2 - its cost; d = |A| + |B| - savings): root 2 + 3
+      row pairs 6 + Code cells 8 + 8 mismatched cells 8 = 24, d = 32 - 24 = 8.
+      Keeping one swapped row exact needs the other unmapped (rows cross): 2 +
+      2 row pairs 4 + 16 exact = 22 (d = 10); unmapping rows only loses. teds =
+      1 - 8/16 = 0.5.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | WI | Wien | Österreich | Donau |
+      | BE | Bern | Schweiz | Aare |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.5, 0.5]}
+
+  - id: columns-swapped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Columns Stadt and Land swapped. Per row (c0 c1 c2 c3) vs (c0 c2 c1 c3):
+      two renames at 1, or delete + insert, either way 2 (LCS 3, so 3 exact
+      matches leave the 4th crossing). 3 rows: d = 6. Flattening rows cannot
+      help (it costs the 0-cost row pairs). teds = 1 - 6/16 = 0.625.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Land | Stadt | Fluss |
+      |---|---|---|---|
+      | BE | Schweiz | Bern | Aare |
+      | WI | Österreich | Wien | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.625, 0.625]}
+
+  - id: transposed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table transposed to 4 x 3: output 1 + 4 + 12 = 17 nodes. Script: map
+      ground-truth row i to output row i (i = 0..2): each pair has exactly one
+      shared cell (x_ii), so align it exactly plus two renames at 1 and delete
+      the 4th ground-truth cell: 3 per row, 9; insert output row 3 with its 3
+      cells: 4. d = 13. Bound: a row pair (4 vs 3 cells, one common token)
+      saves at most 2 + 3 + 1 = 6; with 3 row pairs savings <= 2 + 18 = 20; with
+      fewer row pairs the unmapped cells gain at most 1 extra per exact match
+      and exact matches between row-major and column-major order form a
+      staircase (<= 4 for 2 rows, <= 6 overall), never reaching above 20. d >=
+      16 + 17 - 20 = 13. teds = 1 - 13/17 = 4/17 = 0.235294.
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | BE | WI |
+      |---|---|---|
+      | Stadt | Bern | Wien |
+      | Land | Schweiz | Österreich |
+      | Fluss | Aare | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.23529, 0.23530]}
+
+  - id: table-duplicated
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The whole table appears twice. p = 1, q = 2; one copy is paired (TEDS 1),
+      the other is unpaired and contributes 0: teds = 1 / max(1, 2) = 0.5.
+      text_f1: 32 output tokens, 20 matched: P = 20/32 = 0.625, R = 1, F1 =
+      40/52 = 0.769231 (table repetition is not a sanctioned repetition).
+    output: |
+      Hauptstädte und Flüsse.
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+
+      | Code | Stadt | Land | Fluss |
+      |---|---|---|---|
+      | BE | Bern | Schweiz | Aare |
+      | WI | Wien | Österreich | Donau |
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.5, 0.5]}
+      text_f1: {value: [0.76923, 0.76924], precision: [0.625, 0.625], recall: [1.0, 1.0]}
+
+  - id: table-missing
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Both paragraphs, no table. p = 1, q = 0: teds = 0 / 1 = 0. text_f1: 8
+      tokens, all matched: P = 1, R = 8/20 = 0.4, F1 = 16/28 = 0.571429.
+    output: |
+      Hauptstädte und Flüsse.
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.0, 0.0]}
+      text_f1: {value: [0.57142, 0.57143], precision: [1.0, 1.0], recall: [0.4, 0.4]}
+
+  - id: table-flattened-to-text
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Every cell's text is there, as paragraphs, but there is no table: q = 0,
+      teds = 0. All 20 tokens once: text_f1 = 1 (the defect is invisible to
+      the text metric).
+    output: |
+      Hauptstädte und Flüsse.
+
+      Code Stadt Land Fluss
+
+      BE Bern Schweiz Aare
+
+      WI Wien Österreich Donau
+
+      Quelle: Atlas.
+    expect:
+      teds: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output. q = 0, teds = 0; no output tokens, text_f1 = 0 (P = 0 by definition, R = 0).
+    output: ""
+    expect:
+      teds: {value: [0.0, 0.0]}
+      text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}

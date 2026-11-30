@@ -365,12 +365,13 @@ cases:
     policy: "4"
     description: >
       The header row as one table and the body as another. The document's
-      table is paired with the more similar one, the body (12 of its 15
-      tokens): its two rows stand one row too high, so none of its 6 cells
-      matches, and the header table has no partner (3 cells added). Nothing
-      matches: table_cell_f1 is 0. Tree edit distance of the pair: the header
-      row and its 3 cells are missing, 4 of 13 nodes; teds is the mean over
-      the larger number of tables: (1 - 4/13) / 2.
+      table is paired with the output table that has the most cells where they
+      belong: the header table (its 3 cells match; the body table's rows would
+      stand one row too high and match nothing). The body table has no partner,
+      so its 6 cells are added and the 6 body cells of the document are missed:
+      3/9 both ways. Tree edit distance of the pair: 2 rows and 6 cells are
+      missing, 8 of 13 nodes; teds is the mean over the larger number of
+      tables: (1 - 8/13) / 2.
     output: |
       Bestellung vom Montag:
 
@@ -383,8 +384,8 @@ cases:
 
       Danke.
     expect:
-      table_cell_f1: {value: [0.0, 0.0]}
-      teds: {value: [0.346, 0.347]}
+      table_cell_f1: {value: [0.333, 0.334], precision: [0.333, 0.334], recall: [0.333, 0.334]}
+      teds: {value: [0.192, 0.193]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: empty-output

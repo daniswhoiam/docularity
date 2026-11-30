@@ -1,0 +1,219 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 5x4 table after a paragraph; no headings, no footnotes. Row 0 (header):
+  Posten | Geprüft (colspan 2) | Bezahlt. Row 1: Miete | ja (colspan 2) | ja
+  (a separate unit with the same text as the merged cell next to it). Row 2:
+  Strom | nein (colspan 2) | ja. Row 3: Summe | an EMPTY merged cell
+  (colspan 2) | offen (rowspan 2, last column, reaching the last row). Row 4:
+  "Hinweis: Beträge in EUR" (colspan 3, last row). Column 2 holds text only
+  through spans from its left. 12 units: Posten, Geprüft, Bezahlt, Miete,
+  ja(1,1), ja(1,3), Strom, nein, ja(2,3), Summe, offen, Hinweis.
+  Formula: F1 = 2m / (12 + m + w).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Haushaltsbuch März."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Posten}], is_header: true}
+            - {inlines: [{type: text, text: Geprüft}], colspan: 2, is_header: true}
+            - {inlines: [{type: text, text: Bezahlt}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: Miete}]}
+            - {inlines: [{type: text, text: ja}], colspan: 2}
+            - {inlines: [{type: text, text: ja}]}
+        - cells:
+            - {inlines: [{type: text, text: Strom}]}
+            - {inlines: [{type: text, text: nein}], colspan: 2}
+            - {inlines: [{type: text, text: ja}]}
+        - cells:
+            - {inlines: [{type: text, text: Summe}]}
+            - {inlines: [], colspan: 2}
+            - {inlines: [{type: text, text: offen}], rowspan: 2}
+        - cells:
+            - {inlines: [{type: text, text: "Hinweis: Beträge in EUR"}], colspan: 3}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: HTML with colspan/rowspan, including the empty merged cell. 12/12.
+    output: |
+      Haushaltsbuch März.
+
+      <table>
+      <thead>
+      <tr><th>Posten</th><th colspan="2">Geprüft</th><th>Bezahlt</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Miete</td><td colspan="2">ja</td><td>ja</td></tr>
+      <tr><td>Strom</td><td colspan="2">nein</td><td>ja</td></tr>
+      <tr><td>Summe</td><td colspan="2"></td><td rowspan="2">offen</td></tr>
+      <tr><td colspan="3">Hinweis: Beträge in EUR</td></tr>
+      </tbody>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      teds: {value: [1.0, 1.0]}
+
+  - id: anchor-only-pipe-blank-span-column
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Anchor-only pipe table. Column 2 is entirely blank in the output, but in
+      the ground truth it is covered by spans from the left, so it must stay
+      (otherwise Bezahlt/ja/ja/offen would move into it). 12/12.
+    output: |
+      Haushaltsbuch März.
+
+      | Posten | Geprüft | | Bezahlt |
+      |---|---|---|---|
+      | Miete | ja | | ja |
+      | Strom | nein | | ja |
+      | Summe | | | offen |
+      | Hinweis: Beträge in EUR | | | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-pipe
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Duplicated form: Geprüft, ja, nein twice; the empty merged cell empty in
+      both positions; Hinweis three times; offen twice. The Miete row reads
+      "ja | ja | ja": the second is a covered repetition, the third is the
+      separate unit. 12/12. text_f1: "ja" occurs 4 times against 3 in the
+      reference, and the one surplus is within the merged cell's allowance
+      (k - 1 = 1): 1.0.
+    output: |
+      Haushaltsbuch März.
+
+      | Posten | Geprüft | Geprüft | Bezahlt |
+      |---|---|---|---|
+      | Miete | ja | ja | ja |
+      | Strom | nein | nein | ja |
+      | Summe | | | offen |
+      | Hinweis: Beträge in EUR | Hinweis: Beträge in EUR | Hinweis: Beträge in EUR | offen |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: tfoot-before-tbody
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The Hinweis row is a <tfoot> written before the <tbody> in the source
+      (valid HTML; a browser shows the footer group last). offen has no
+      rowspan (a span could not cross into the tfoot anyway) and the covered
+      position in the footer row is an empty cell: anchor-only for that span.
+      12/12.
+    output: |
+      Haushaltsbuch März.
+
+      <table>
+      <thead><tr><th>Posten</th><th colspan="2">Geprüft</th><th>Bezahlt</th></tr></thead>
+      <tfoot><tr><td colspan="3">Hinweis: Beträge in EUR</td><td></td></tr></tfoot>
+      <tbody>
+      <tr><td>Miete</td><td colspan="2">ja</td><td>ja</td></tr>
+      <tr><td>Strom</td><td colspan="2">nein</td><td>ja</td></tr>
+      <tr><td>Summe</td><td colspan="2"></td><td>offen</td></tr>
+      </tbody>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: distinct-value-mistaken-for-repetition
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Duplicated form, but the Miete row is "ja | ja | (empty)": the separate
+      Bezahlt unit "ja" is missing (an engine that collapsed equal neighbours).
+      The second "ja" is a covered repetition and counts nothing. m = 11,
+      w = 0: P = 1, R = 11/12 = 0.916667, F1 = 22/23 = 0.956522.
+    output: |
+      Haushaltsbuch März.
+
+      | Posten | Geprüft | Geprüft | Bezahlt |
+      |---|---|---|---|
+      | Miete | ja | ja | |
+      | Strom | nein | nein | ja |
+      | Summe | | | offen |
+      | Hinweis: Beträge in EUR | Hinweis: Beträge in EUR | Hinweis: Beträge in EUR | offen |
+    expect:
+      table_cell_f1: {value: [0.9565, 0.9566], precision: [1.0, 1.0], recall: [0.9166, 0.9167]}
+
+  - id: dashes-in-empty-merged-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Anchor-only form, but both positions of the empty merged cell hold an
+      en dash. On the anchor: text where the ground truth has none, wrong. On
+      the covered position: a value different from the merged value (empty),
+      wrong. m = 12, w = 2: P = 12/14 = 0.857143, R = 1,
+      F1 = 24/26 = 0.923077.
+    output: |
+      Haushaltsbuch März.
+
+      | Posten | Geprüft | | Bezahlt |
+      |---|---|---|---|
+      | Miete | ja | | ja |
+      | Strom | nein | | ja |
+      | Summe | – | – | offen |
+      | Hinweis: Beträge in EUR | | | |
+    expect:
+      table_cell_f1: {value: [0.9230, 0.9231], precision: [0.8571, 0.8572], recall: [1.0, 1.0]}
+
+  - id: span-column-dropped
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Anchor-only, but without the blank column that stands for covered
+      column 2, so the last column moves left. Bezahlt lands on a position
+      covered by Geprüft (wrong); Miete's "ja" lands on a position covered by
+      the merged "ja": same value, counts nothing; Strom's "ja" lands on a
+      position covered by "nein" (wrong); offen lands on the covered half of
+      the empty merged cell (wrong). Matched: Posten, Geprüft, Miete, ja(1,1),
+      Strom, nein, Summe, Hinweis. m = 8, w = 3: P = 8/11 = 0.727273,
+      R = 8/12 = 0.666667, F1 = 16/23 = 0.695652.
+    output: |
+      Haushaltsbuch März.
+
+      | Posten | Geprüft | Bezahlt |
+      |---|---|---|
+      | Miete | ja | ja |
+      | Strom | nein | ja |
+      | Summe | | offen |
+      | Hinweis: Beträge in EUR | | |
+    expect:
+      table_cell_f1: {value: [0.6956, 0.6957], precision: [0.7272, 0.7273], recall: [0.6666, 0.6667]}
+
+  - id: colspan-written-as-rowspan
+    kind: known-bad
+    policy: "4"
+    description: >-
+      HTML where the merged "ja" of row 1 has rowspan="2" instead of
+      colspan="2". Laid out as HTML does: row 1 = Miete (1,0), ja (1,1)+(2,1),
+      ja (1,2), nothing at (1,3); row 2 = Strom (2,0), nein (2,2)+(2,3),
+      ja (2,4). Judged: ja at (1,2) is covered by the merged "ja" with the
+      same value (nothing); nein at (2,2) is covered by the merged "nein" with
+      the same value (nothing); ja at (2,4) is outside the grid (wrong). The
+      ja(1,3), nein (anchor (2,1) covered by the output's ja) and ja(2,3)
+      (covered by the output's nein) units are unmatched. m = 9, w = 1:
+      P = 9/10, R = 9/12 = 0.75, F1 = 18/22 = 0.818182.
+    output: |
+      Haushaltsbuch März.
+
+      <table>
+      <tr><th>Posten</th><th colspan="2">Geprüft</th><th>Bezahlt</th></tr>
+      <tr><td>Miete</td><td rowspan="2">ja</td><td>ja</td></tr>
+      <tr><td>Strom</td><td colspan="2">nein</td><td>ja</td></tr>
+      <tr><td>Summe</td><td colspan="2"></td><td rowspan="2">offen</td></tr>
+      <tr><td colspan="3">Hinweis: Beträge in EUR</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [0.8181, 0.8182], precision: [0.8999, 0.9001], recall: [0.75, 0.75]}

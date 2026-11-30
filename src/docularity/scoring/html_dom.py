@@ -32,7 +32,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from functools import cache
-from typing import Final, cast
+from typing import Final, SupportsIndex, cast
 from xml.etree.ElementTree import Element
 
 import html5lib
@@ -46,7 +46,7 @@ from docularity.scoring.normalize import normalize_text
 
 #: Bump when the parsed tree, the visible-text rules or the marker rules change
 #: for any input.
-MARKDOWN_PROJECTION_VERSION: Final = "2"
+MARKDOWN_PROJECTION_VERSION: Final = "3"
 
 #: Elements whose content a browser does not show by default.
 _INVISIBLE: Final = frozenset(
@@ -70,29 +70,37 @@ _BLOCK: Final = frozenset(
 )  # fmt: skip
 
 # Footnote reference markers (policy section 2: "The reference marker in the body
-# is optional and neither rewarded nor penalized"). An element is *marker-shaped*
-# if its markup and its text say so; bare text is never guessed to be a marker:
+# is optional and neither rewarded nor penalized"). Text is *marker-shaped* if
+# its markup or its characters say so:
 #   * a <sup> element whose whole text is a marker;
 #   * a link to a fragment of the same document (href="#...") whose whole text is
-#     a marker or a back-reference arrow.
-# Markdown footnote syntax ([^label]) renders to exactly these two shapes. A
-# marker's text is a number, a letter, a roman numeral or one to three of the
-# symbols * † ‡ § ¶, optionally in brackets or parentheses; a repeated Markdown
+#     a marker or a back-reference arrow;
+#   * a run of Unicode superscript digits, optionally in superscript parentheses,
+#     wherever it stands: the plain-text way of writing a marker.
+# Markdown footnote syntax ([^label]) renders to the first two shapes. A marker's
+# text is a number, a letter, a roman numeral or one to three of the symbols
+# * † ‡ § ¶, or several of these separated by commas, semicolons or hyphens
+# ("1,2", "1-3"), optionally in brackets or parentheses; a repeated Markdown
 # reference renders as "[1:1]". Class attributes play no part: raw HTML in an
-# output can set any class.
+# output can set any class. Ordinary digits and letters in running text are
+# never guessed to be markers.
 # Marker-shaped does not mean "is a marker": a table of contents links page
-# numbers the same way. So the text of such elements is never thrown away. It is
-# tagged, and the scorers decide with the ground truth in hand
-# (see docularity.scoring.metrics.text_f1).
-_MARKER_TEXT: Final = re.compile(
-    r"^[\[(]?(?:\d{1,3}(?::\d{1,3})?|[*†‡§¶]{1,3}|[A-Za-z]"
-    r"|[ivxlcdm]{1,7}|[IVXLCDM]{1,7})[\])]?$"
+# numbers the same way, and "m²" is a unit. So such text is never thrown away. It
+# is tagged, and the scorers decide with the ground truth in hand
+# (see docularity.scoring.metrics.text_f1 and docularity.scoring.pieces).
+_SUPERSCRIPT_DIGITS: Final = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+_ONE_MARKER: Final = (
+    r"(?:\d{1,3}(?::\d{1,3})?|[*†‡§¶]{1,3}|[A-Za-z]|[ivxlcdm]{1,7}|[IVXLCDM]{1,7}"
+    rf"|[{_SUPERSCRIPT_DIGITS}]{{1,3}})"
 )
+_MARKER_TEXT: Final = re.compile(rf"^[\[(]?{_ONE_MARKER}(?: ?[,;-] ?{_ONE_MARKER}){{0,7}}[\])]?$")
 _BACKREF_TEXT: Final = re.compile(r"^[↑↩↵⏎⤴^][\ufe0e\ufe0f]?$")
+_SUPERSCRIPT_RUN: Final = re.compile(rf"(⁽?[{_SUPERSCRIPT_DIGITS}]{{1,3}}⁾?)")
 
-#: No marker is longer than this many characters, so the text of a candidate
-#: element is read only this far.
+#: No marker is longer than this many characters or spread over more than this
+#: many nodes, so a candidate element is read only this far.
 _MARKER_TEXT_LIMIT: Final = 32
+_MARKER_NODE_LIMIT: Final = 32
 
 #: How deep Markdown block structure (quotes, list items, footnote definitions)
 #: may nest. The Markdown parser silently discards whatever lies deeper than its
@@ -100,26 +108,21 @@ _MARKER_TEXT_LIMIT: Final = 32
 #: partial text.
 MAX_BLOCK_NESTING: Final = 200
 
-#: How deep raw HTML elements may nest. HTML5 tree construction is quadratic in
-#: the depth of open elements, so the depth is bounded before parsing.
-MAX_HTML_NESTING: Final = 1000
+#: How deep elements may nest in the parsed document. HTML5 tree construction
+#: walks the stack of open elements for most tags, so its cost grows with the
+#: depth. Markdown nested as deep as :data:`MAX_BLOCK_NESTING` allows gives about
+#: 400 open elements; nothing a converter writes comes near this.
+MAX_HTML_NESTING: Final = 512
+
+#: The most work the parser may spend on depth: the sum, over all elements, of
+#: the depth at which each one is opened. A megabyte of ordinary markup stays
+#: below a tenth of this; a megabyte nested hundreds of levels deep exceeds it.
+MAX_NESTING_WORK: Final = 20_000_000
 
 #: Tokens that open a container whose content is parsed as blocks one level down.
 _CONTAINER_OPENERS: Final = frozenset(
     {"blockquote_open", "list_item_open", "footnote_reference_open"}
 )
-
-#: Tags that do not deepen the open-element stack: void elements, and elements
-#: whose end tag HTML lets an author omit (the parser closes them by itself).
-_NOT_NESTING: Final = frozenset(
-    {
-        "area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
-        "param", "source", "track", "wbr",
-        "caption", "colgroup", "dd", "dt", "li", "optgroup", "option", "p", "rb", "rp",
-        "rt", "rtc", "tbody", "td", "tfoot", "th", "thead", "tr",
-    }
-)  # fmt: skip
-_TAG: Final = re.compile(r"<(/?)([A-Za-z][A-Za-z0-9]*)")
 
 _BYTE_ORDER_MARK: Final = "\ufeff"
 
@@ -238,47 +241,72 @@ def _markdown_parser() -> MarkdownIt:
     return parser
 
 
-def _check_html_nesting(html: str) -> None:
-    """Refuse HTML whose open elements nest deeper than :data:`MAX_HTML_NESTING`.
-
-    A linear scan over the tags, counting those that deepen the parser's stack
-    of open elements. It can overestimate (it does not know which elements the
-    parser closes implicitly beyond the usual ones), never underestimate.
-    """
-    depth = 0
-    for match in _TAG.finditer(html):
-        if match.group(2).lower() in _NOT_NESTING:
-            continue
-        if match.group(1):
-            depth = max(0, depth - 1)
-            continue
-        depth += 1
-        if depth > MAX_HTML_NESTING:
-            raise ProjectionError(
-                f"HTML elements nest deeper than {MAX_HTML_NESTING} levels; "
-                "parsing would take time quadratic in the depth"
-            )
-
-
 def markdown_to_html(markdown: str) -> str:
-    """Render Markdown to HTML. Raises :class:`ProjectionError` at a nesting limit.
+    """Render Markdown to HTML. Raises :class:`ProjectionError` at the Markdown nesting limit.
 
     One leading U+FEFF is removed first: at the start of a text it is a byte
     order signature, not content, and left in place it would turn the first
     line's Markdown into literal text.
     """
-    html = _markdown_parser().render(markdown.removeprefix(_BYTE_ORDER_MARK))
-    _check_html_nesting(html)
-    return html
+    return _markdown_parser().render(markdown.removeprefix(_BYTE_ORDER_MARK))
+
+
+class _OpenElements(list[object]):
+    """The parser's stack of open elements, with a bound on depth and on depth-work.
+
+    The bound is exact: it sees every element the parser really opens, whatever
+    tags it closes or opens by itself. Counting tags in the source cannot do
+    that, because which elements stay open is decided during tree construction.
+    """
+
+    work = 0
+
+    def _admit(self) -> None:
+        if len(self) >= MAX_HTML_NESTING:
+            raise ProjectionError(
+                f"HTML elements nest deeper than {MAX_HTML_NESTING} levels; "
+                "parsing would take time that grows with the depth"
+            )
+        self.work += len(self)
+        if self.work > MAX_NESTING_WORK:
+            raise ProjectionError(
+                "the output nests too many elements too deeply to be parsed in reasonable time"
+            )
+
+    def append(self, item: object) -> None:
+        self._admit()
+        super().append(item)
+
+    def insert(self, index: SupportsIndex, item: object) -> None:
+        self._admit()
+        super().insert(index, item)
+
+
+@cache
+def _tree_builder() -> type:
+    """html5lib's ElementTree builder with :class:`_OpenElements` as its stack."""
+    base = cast("type", html5lib.getTreeBuilder("etree"))  # pyright: ignore[reportUnknownMemberType]
+
+    def reset(self: object) -> None:
+        base.reset(self)  # pyright: ignore[reportAttributeAccessIssue,reportUnknownMemberType]
+        # The one place where the parser creates its stack; it only ever pushes
+        # with append() and insert() afterwards.
+        setattr(self, "openElements", _OpenElements())  # noqa: B010
+
+    return type("BoundedTreeBuilder", (base,), {"reset": reset})
 
 
 def parse_markdown(markdown: str) -> Element:
     """Parse engine output and return the ``<body>`` element of the resulting document.
 
-    Raises :class:`ProjectionError` if the output cannot be interpreted faithfully.
+    The HTML is parsed the way a browser with scripting enabled parses it, so the
+    content of ``noscript`` is text nobody sees. Raises :class:`ProjectionError`
+    if the output cannot be interpreted faithfully.
     """
-    document = html5lib.parse(  # pyright: ignore[reportUnknownMemberType]  (stubs leave **kwargs untyped)
-        markdown_to_html(markdown), treebuilder="etree", namespaceHTMLElements=False
+    parser = html5lib.HTMLParser(tree=_tree_builder(), namespaceHTMLElements=False)  # pyright: ignore[reportUnknownMemberType]
+    document = cast(
+        "Element",
+        parser.parse(markdown_to_html(markdown), scripting=True),  # pyright: ignore[reportUnknownMemberType]
     )
     body = document.find("body")
     if body is None:
@@ -300,7 +328,11 @@ def tag_of(element: Element) -> str | None:
 
 
 def is_invisible(element: Element) -> bool:
-    """True if a browser does not show this element or anything inside it."""
+    """True if a browser does not show this element or anything inside it.
+
+    By default, that is: without style sheets (CSS is not interpreted) and
+    without any interaction.
+    """
     tag = tag_of(element)
     if tag is None or tag in _INVISIBLE:
         return True
@@ -309,25 +341,42 @@ def is_invisible(element: Element) -> bool:
     return tag == "dialog" and element.get("open") is None
 
 
+def is_collapsed(element: Element) -> bool:
+    """True for a ``details`` element that is not open: only its summary is shown."""
+    return tag_of(element) == "details" and element.get("open") is None
+
+
+def shown_children(element: Element) -> list[Element]:
+    """The children of a visible element that a browser shows by default."""
+    if is_collapsed(element):
+        return [child for child in element if tag_of(child) == "summary"][:1]
+    return list(element)
+
+
 def _visible_raw_text(element: Element, limit: int | None = None) -> str | None:
     """All visible text under an element, nested markers included.
 
     With ``limit``, reading stops as soon as the text is longer than that many
-    characters and None is returned: the caller only cares about short texts,
-    and must not pay for long ones.
+    characters, or spread over more than :data:`_MARKER_NODE_LIMIT` nodes, and
+    None is returned: the caller only cares about short texts, and must not pay
+    for long or deep ones.
     """
     pieces: list[str] = []
     length = 0
+    visited = 0
     stack: list[tuple[Element, bool]] = [(element, True)]
     while stack:
         current, entering = stack.pop()
         text: str | None
         if entering:
+            visited += 1
+            if limit is not None and visited > _MARKER_NODE_LIMIT:
+                return None
             stack.append((current, False))
             if is_invisible(current):
                 continue
-            text = current.text
-            stack.extend((child, True) for child in reversed(current))
+            text = None if is_collapsed(current) else current.text
+            stack.extend((child, True) for child in reversed(shown_children(current)))
         else:
             text = current.tail if current is not element else None
         if text:
@@ -373,6 +422,13 @@ def extract_segments(root: Element) -> list[Segment]:
     arbitrarily deep markup cannot exhaust the stack.
     """
     segments: list[Segment] = []
+
+    def add_text(text: str) -> None:
+        """Running text, with runs of superscript digits tagged as marker-shaped."""
+        for index, part in enumerate(_SUPERSCRIPT_RUN.split(text)):
+            if part:
+                segments.append(Segment(part, marker=index % 2 == 1))
+
     # Each stack entry is (element, entering): entering=True visits the element,
     # entering=False emits what follows it (its closing boundary and its tail).
     stack: list[tuple[Element, bool]] = [(root, True)]
@@ -383,7 +439,7 @@ def extract_segments(root: Element) -> list[Segment]:
             if is_block:
                 segments.append(Segment("\n", marker=False))
             if element is not root and element.tail:
-                segments.append(Segment(element.tail, marker=False))
+                add_text(element.tail)
             continue
         stack.append((element, False))
         if is_invisible(element):
@@ -393,9 +449,9 @@ def extract_segments(root: Element) -> list[Segment]:
             continue
         if is_block:
             segments.append(Segment("\n", marker=False))
-        if element.text:
-            segments.append(Segment(element.text, marker=False))
-        stack.extend((child, True) for child in reversed(element))
+        if element.text and not is_collapsed(element):
+            add_text(element.text)
+        stack.extend((child, True) for child in reversed(shown_children(element)))
     return segments
 
 

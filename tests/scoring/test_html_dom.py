@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from docularity.scoring.candidate import project_markdown
@@ -122,7 +124,8 @@ def test_footnote_markers_in_any_recognized_form_leave_no_tokens(markdown: str) 
         # Bare text is never guessed to be a marker.
         ("Body text.[1]", ["Body", "text", ".", "[", "1", "]"]),
         ("Body text 1", ["Body", "text", "1"]),
-        ("Body text¹", ["Body", "text¹"]),
+        ("Body text1", ["Body", "text1"]),
+        ("Body text[1]", ["Body", "text", "[", "1", "]"]),
         # A superscript that is not a marker is content.
         ("x<sup>n+1</sup>", ["xn+1"]),
         ("1<sup>st</sup>", ["1st"]),
@@ -188,32 +191,54 @@ def test_malformed_html_still_yields_its_text() -> None:
     assert tokens("<table><tr><td>a<td>b<tr><td>c") == ["a", "b", "c"]
 
 
-@pytest.mark.parametrize("depth", [50, 900])
+@pytest.mark.parametrize("depth", [50, 400])
 def test_deeply_nested_html_does_not_exhaust_the_stack(depth: int) -> None:
     nested_html = "<div>" * depth + "deep" + "</div>" * depth
     assert tokens(nested_html) == ["deep"]
-    marker = "<sup>" + "<span>" * depth + "1" + "</span>" * depth + "</sup>"
-    assert tokens(f"word{marker}") == ["word"]
     assert tokens("<b>" * depth + "x" + "</b>" * depth) == ["x"]
 
 
-@pytest.mark.parametrize("tag", ["div", "blockquote", "ul", "span", "sup", "table"])
-def test_html_nested_past_the_limit_is_refused(tag: str) -> None:
-    """HTML5 tree construction is quadratic in the depth of open elements."""
-    depth = MAX_HTML_NESTING + 1
+def test_a_marker_is_recognized_through_a_few_wrappers_only() -> None:
+    """A marker is a short text in little markup; a candidate is read only so far."""
+    shallow = "<sup>" + "<span>" * 5 + "1" + "</span>" * 5 + "</sup>"
+    assert tokens(f"word{shallow}") == ["word"]
+    deep = "<sup>" + "<span>" * 50 + "1" + "</span>" * 50 + "</sup>"
+    assert tokens(f"word{deep}") == ["word1"]
+
+
+@pytest.mark.parametrize(
+    "opening",
+    ["<div>", "<blockquote>", "<ul>", "<span>", "<sup>", "<li><dd>", "<table><tr><td>", "<dl><dt>"],
+)
+def test_html_nested_past_the_limit_is_refused(opening: str) -> None:
+    """Whatever the tags: the bound is on the elements the parser really has open."""
     with pytest.raises(ProjectionError, match="nest deeper"):
-        tokens(f"<{tag}>" * depth + "word")
-    assert tokens(f"<{tag}>" * 20 + "word") == ["word"]
+        tokens(opening * (MAX_HTML_NESTING + 1) + "word")
+    assert tokens(opening * 5 + "word") == ["word"]
 
 
-def test_many_elements_that_close_themselves_are_not_nesting() -> None:
-    """Paragraphs, list items and cells without end tags do not pile up, and
-    closed elements free their level again."""
+def test_the_bound_counts_open_elements_not_tags() -> None:
+    """The parser closes paragraphs, list items and cells by itself, and opens
+    elements nobody wrote (a table gets a tbody). Counting tags would get both wrong."""
     count = 5 * MAX_HTML_NESTING
     assert len(tokens("<p>word" * count)) == count
     assert len(tokens("<ul>" + "<li>item" * count + "</ul>")) == count
     assert len(tokens("<div>word</div>" * count)) == count
     assert len(tokens("a<br>" * count)) == count
+    assert tokens("<table>" * count + "word") == ["word"]  # a table closes the one before
+    per_level = 4  # table, tbody, tr, td
+    chain = "<table><tr><td>" * (MAX_HTML_NESTING // per_level + 1) + "word"
+    with pytest.raises(ProjectionError, match="nest deeper"):
+        tokens(chain)
+
+
+def test_much_content_at_great_depth_is_refused() -> None:
+    """Depth alone is bounded, and so is the work it causes for everything inside."""
+    inside = "<p>x</p>" * 100_000
+    deep = "<div>" * 400 + inside + "</div>" * 400
+    with pytest.raises(ProjectionError, match="too many elements too deeply"):
+        tokens(deep)
+    assert len(tokens("<div><div>" + inside + "</div></div>")) == 100_000
 
 
 @pytest.mark.parametrize("depth", [1, 9, 60, 99])
@@ -367,15 +392,22 @@ def test_a_class_attribute_does_not_make_text_a_marker(markup: str, expected: li
 
 @pytest.mark.parametrize(
     "marker",
-    ["1", "12", "[1]", "(1)", "[1:1]", "*", "**", "a", "B", "iv", "XII", "[a]", "(iv)"],
-)
+    [
+        "1", "12", "[1]", "(1)", "[1:1]", "*", "**", "a", "B", "iv", "XII", "[a]", "(iv)",
+        # Several footnotes referred to at one place.
+        "1,2", "1, 2", "1-3", "1\u20133", "[1,2]", "a;b", "*,\u2020", "\u00b9", "\u00b9\u00b2",
+    ],
+)  # fmt: skip
 def test_marker_texts(marker: str) -> None:
     for markup in (f"<sup>{marker}</sup>", f'<a href="#fn">{marker}</a>'):
         candidate = project_markdown(f"word{markup}")
         assert list(candidate.text_tokens) == ["word"], markup
 
 
-@pytest.mark.parametrize("text", ["1234", "st", "nd", "TM", "n+1", "1.", "note", "ab", "1-2"])
+@pytest.mark.parametrize(
+    "text",
+    ["1234", "st", "nd", "TM", "n+1", "1.", "note", "ab", "1.2", "1,", "1,,2", "1 2", "1/2"],
+)
 def test_texts_that_are_not_markers(text: str) -> None:
     candidate = project_markdown(f"word<sup>{text}</sup>")
     assert candidate.marker_tokens == ()
@@ -400,3 +432,75 @@ def test_a_footnote_definition_at_the_nesting_limit_is_refused() -> None:
         tokens(output)
     shallow = "x[^1]\n\n" + ">" * 20 + " [^1]: secret words here\n"
     assert tokens(shallow) == ["x", "secret", "words", "here"]
+
+
+# ---------------------------------------------------------------------------
+# Superscript digits are the plain-text way of writing a marker
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("markdown", "text", "markers"),
+    [
+        ("Aufbau\u00b9", ["Aufbau"], ["\u00b9"]),
+        ("Aufbau \u00b9 und", ["Aufbau", "und"], ["\u00b9"]),
+        ("Wert\u00b9\u00b2.", ["Wert", "."], ["\u00b9\u00b2"]),
+        ("Wert\u207d\u00b3\u207e", ["Wert"], ["\u207d", "\u00b3", "\u207e"]),
+        ("10 m\u00b2 Fl\u00e4che", ["10", "m", "Fl\u00e4che"], ["\u00b2"]),
+        ("a\u2074b", ["ab"], ["\u2074"]),
+    ],
+)
+def test_runs_of_superscript_digits_are_marker_shaped(
+    markdown: str, text: list[str], markers: list[str]
+) -> None:
+    candidate = project_markdown(markdown)
+    assert list(candidate.text_tokens) == text
+    assert list(candidate.marker_tokens) == markers
+
+
+def test_a_superscript_digit_kept_in_place_is_part_of_its_word() -> None:
+    """Marker-shaped is not "is a marker": the reading that keeps it is "m" + superscript two."""
+    (piece,) = project_markdown("m\u00b2").text
+    assert piece.read([True]) == (("m\u00b2",), ())
+    assert piece.read([False]) == (("m",), (("\u00b2",),))
+
+
+def test_ordinary_digits_are_never_guessed_to_be_markers() -> None:
+    candidate = project_markdown("Aufbau1 und Aufbau[2] und x^3^")
+    assert candidate.marker_tokens == ()
+
+
+# ---------------------------------------------------------------------------
+# More of what a browser does not show
+# ---------------------------------------------------------------------------
+
+
+def test_noscript_content_is_not_shown_wherever_it_stands() -> None:
+    """Parsed as a browser with scripting does: the content is text nobody sees,
+    so a heading written inside cannot escape into the document."""
+    body = parse_markdown("<p>davor <noscript><h2>Geheim</h2></noscript> danach</p>")
+    assert body.find(".//h2") is None
+    assert tokens("<p>davor <noscript><h2>Geheim</h2></noscript> danach</p>") == [
+        "davor",
+        "danach",
+    ]
+    assert tokens("<table><noscript><tr><td>x</td></tr></noscript><tr><td>y</td></tr></table>") == [
+        "y"
+    ]
+
+
+def test_a_collapsed_details_element_shows_only_its_summary() -> None:
+    collapsed = "<details>lose<summary>Mehr</summary><p>versteckt</p><h2>auch</h2></details>"
+    assert tokens(collapsed) == ["Mehr"]
+    assert project_markdown(collapsed).headings == ()
+    opened = "<details open><summary>Mehr</summary><p>sichtbar</p></details>"
+    assert tokens(opened) == ["Mehr", "sichtbar"]
+
+
+def test_a_superscript_over_much_empty_markup_is_not_scanned_whole() -> None:
+    """The scan for a marker stops after a few nodes, so nesting cannot multiply it."""
+    filler = "<i></i>" * 20_000
+    nested = "<sup>" * 300 + filler + "</sup>" * 300
+    started = time.perf_counter()
+    assert tokens(f"Kapitel{nested}") == ["Kapitel"]
+    assert time.perf_counter() - started < 5.0

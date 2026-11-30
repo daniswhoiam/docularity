@@ -1,0 +1,135 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 8 x 5 table (header row plus seven months), no spans, no empty cells,
+  no footnotes, no headings. Every cell's tokens occur in no other cell. Tree
+  1 + 8 + 40 = 49 nodes. A larger table with a few defects at once.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Monatsbericht."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Monat"}], is_header: true}
+            - {inlines: [{type: text, text: "Kunden"}], is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], is_header: true}
+            - {inlines: [{type: text, text: "Kosten"}], is_header: true}
+            - {inlines: [{type: text, text: "Bemerkung"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Januar"}]}
+            - {inlines: [{type: text, text: "120"}]}
+            - {inlines: [{type: text, text: "4300"}]}
+            - {inlines: [{type: text, text: "3100"}]}
+            - {inlines: [{type: text, text: "ruhig"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Februar"}]}
+            - {inlines: [{type: text, text: "135"}]}
+            - {inlines: [{type: text, text: "4720"}]}
+            - {inlines: [{type: text, text: "3350"}]}
+            - {inlines: [{type: text, text: "Grippewelle"}]}
+        - cells:
+            - {inlines: [{type: text, text: "März"}]}
+            - {inlines: [{type: text, text: "160"}]}
+            - {inlines: [{type: text, text: "5210"}]}
+            - {inlines: [{type: text, text: "3400"}]}
+            - {inlines: [{type: text, text: "Messe in Köln"}]}
+        - cells:
+            - {inlines: [{type: text, text: "April"}]}
+            - {inlines: [{type: text, text: "158"}]}
+            - {inlines: [{type: text, text: "5100"}]}
+            - {inlines: [{type: text, text: "3380"}]}
+            - {inlines: [{type: text, text: "Ostern"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Mai"}]}
+            - {inlines: [{type: text, text: "171"}]}
+            - {inlines: [{type: text, text: "5590"}]}
+            - {inlines: [{type: text, text: "3510"}]}
+            - {inlines: [{type: text, text: "Brückentage"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Juni"}]}
+            - {inlines: [{type: text, text: "180"}]}
+            - {inlines: [{type: text, text: "5800"}]}
+            - {inlines: [{type: text, text: "3600"}]}
+            - {inlines: [{type: text, text: "Rekord"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Juli"}]}
+            - {inlines: [{type: text, text: "149"}]}
+            - {inlines: [{type: text, text: "4980"}]}
+            - {inlines: [{type: text, text: "3290"}]}
+            - {inlines: [{type: text, text: "Sommerpause"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: Reference rendering as a pipe table. d = 0, teds = 1.
+    output: |
+      Monatsbericht.
+
+      | Monat | Kunden | Umsatz | Kosten | Bemerkung |
+      |---|---|---|---|---|
+      | Januar | 120 | 4300 | 3100 | ruhig |
+      | Februar | 135 | 4720 | 3350 | Grippewelle |
+      | März | 160 | 5210 | 3400 | Messe in Köln |
+      | April | 158 | 5100 | 3380 | Ostern |
+      | Mai | 171 | 5590 | 3510 | Brückentage |
+      | Juni | 180 | 5800 | 3600 | Rekord |
+      | Juli | 149 | 4980 | 3290 | Sommerpause |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: three-defects
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Three defects: the Juni row is missing (delete tr + 5 td = 6), "Messe in
+      Köln" -> "Messe in Bonn" (1 of 3 tokens: 1/3), Ostern emptied (1). Output
+      1 + 7 + 35 = 43 nodes. d = 6 + 1/3 + 1 = 22/3. Lower bound: d = (49 -
+      |M|) + (43 - |M|) + renames with |M| <= 43; at |M| = 43 every output node
+      is mapped, the Bonn cell costs >= 1/3 (only the Köln cell shares tokens)
+      and the empty cell costs 1 (the ground truth has no empty cell), so d >=
+      22/3; at |M| <= 42, d >= 8. teds = 1 - (22/3)/49 = 125/147 = 0.850340.
+    output: |
+      Monatsbericht.
+
+      | Monat | Kunden | Umsatz | Kosten | Bemerkung |
+      |---|---|---|---|---|
+      | Januar | 120 | 4300 | 3100 | ruhig |
+      | Februar | 135 | 4720 | 3350 | Grippewelle |
+      | März | 160 | 5210 | 3400 | Messe in Bonn |
+      | April | 158 | 5100 | 3380 |  |
+      | Mai | 171 | 5590 | 3510 | Brückentage |
+      | Juli | 149 | 4980 | 3290 | Sommerpause |
+    expect:
+      teds: {value: [0.85033, 0.85035]}
+
+  - id: column-dropped-row-duplicated
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Column Kosten missing and the Februar row repeated. Output 9 rows x 4 =
+      1 + 9 + 36 = 46 nodes. Script: map the 8 ground-truth rows in order (the
+      first Februar row to the original), delete the 8 Kosten cells (8), insert
+      the repeated row with its 4 cells (5): d = 13. Bound (savings = 2 per
+      0-cost pair, 1 per cost-1 pair; d = 95 - savings): with 8 row pairs the
+      extra output row's cells cannot map, so savings <= 2 + 16 + 32 * 2 = 82;
+      with 7 row pairs the one free ground-truth row and two free output rows
+      add at most 4 * 2 + 1 = 9 to 2 + 7 * 10 = 72, i.e. 81; fewer pairs lose
+      more. d >= 13. teds = 1 - 13/49 = 36/49 = 0.734694.
+    output: |
+      Monatsbericht.
+
+      | Monat | Kunden | Umsatz | Bemerkung |
+      |---|---|---|---|
+      | Januar | 120 | 4300 | ruhig |
+      | Februar | 135 | 4720 | Grippewelle |
+      | Februar | 135 | 4720 | Grippewelle |
+      | März | 160 | 5210 | Messe in Köln |
+      | April | 158 | 5100 | Ostern |
+      | Mai | 171 | 5590 | Brückentage |
+      | Juni | 180 | 5800 | Rekord |
+      | Juli | 149 | 4980 | Sommerpause |
+    expect:
+      teds: {value: [0.73469, 0.73470]}

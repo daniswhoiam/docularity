@@ -1,6 +1,7 @@
 # 0006 — Text scoring: normalization, tokenizer, projection and `text_f1`
 
-- **Status:** accepted for M0, revised after the independent M0 review (scorer 1.1.0, projection 2).
+- **Status:** accepted for M0, revised after the independent M0 review (scorer 1.1.0, projection 2)
+  and after the M1 review of the heading and table scorers (projection 3).
   Items marked **for the maintainer** read the representation policy where it leaves room
   (CLAUDE.md: ask-first); they are applied provisionally by the maintainer's decision of 2026-11-30
 - **Date:** 2026-11-30
@@ -38,18 +39,28 @@ that the policy does not call syntax, and both are corrected in the projection:
 - *Pipe-table cells beyond the header row's width.* GFM drops them. Policy §5 says to strip the
   pipes, not what stands between them, so the cells are kept and the row is simply longer.
 
-**What counts as visible** is what a browser shows by default: text in `head`, `script`, `style`,
-`template`, `title`, `noscript`, `iframe`, `canvas`, `datalist`, `noembed`, `noframes`, in a
-`dialog` that is not open, in any element with the `hidden` attribute, and in comments is left
-out. A frameset document shows no text. One leading U+FEFF is a byte order signature, not content.
+**What counts as visible** is what a browser shows by default, without style sheets and without
+interaction: text in `head`, `script`, `style`, `template`, `title`, `noscript`, `iframe`,
+`canvas`, `datalist`, `noembed`, `noframes`, in a `dialog` that is not open, in a `details`
+element that is not open (except its summary), in any element with the `hidden` attribute, and in
+comments is left out. The HTML is parsed the way a browser with scripting parses it, so the
+content of `noscript` is inert text wherever it stands. A frameset document shows no text. One
+leading U+FEFF is a byte order signature, not content.
 *For the maintainer:* the policy says "visible" without naming a renderer; CSS (`display:none`)
 is not interpreted.
+*Known limit:* the HTML parser in use does not implement the `template` element. A `template`
+standing directly in a table or a paragraph does not keep its content inert there, as a browser
+would; elsewhere its content is left out. No converter writes `template` elements.
 
 **Limits, refused loudly.** The Markdown parser silently discards text nested deeper than 200
-block levels, and HTML5 tree construction is quadratic in the depth of open elements. Output
-that nests Markdown blocks to the parser's limit, or raw HTML deeper than 1000 open elements, is
-refused with an error; scoring then stops and names the attempt. So does any unexpected failure
-inside the scorers. Nothing is scored on a guess and nothing is dropped.
+block levels, and HTML5 tree construction walks the stack of open elements for most tags. Output
+that nests Markdown blocks to the parser's limit, opens more than 512 elements inside one
+another, or puts so many elements at great depth that the sum of their depths exceeds 20
+million, is refused with an error; scoring then stops and names the attempt. So does any
+unexpected failure inside the scorers. Nothing is scored on a guess and nothing is dropped. The
+depth is measured on the parser's own stack while it parses. (Projection 2 counted tags in the
+source before parsing, which the M1 review showed to be wrong both ways: elements the parser
+leaves open were not counted, and elements it closes by itself were.)
 *For the maintainer:* whether such an attempt should instead be recorded as a failure (score 0)
 is a contract question; today the run stays unscored until someone looks.
 
@@ -84,12 +95,18 @@ rather than arithmetic:
    tokens singly; the independent reviewer's fixture showed that this forgave fragments.)
 2. **Flattened tables keep all their tokens,** so `text_f1` does not depend on table structure;
    the table metrics do.
-3. **Footnote reference markers (policy §2), for the maintainer.** An output element is
-   *marker-shaped* if its markup and text say so: a `<sup>`, or a link to a fragment of the same
-   document, whose whole text is a number, a letter, a roman numeral or a symbol such as `*` or
-   `†`, optionally bracketed, or (for links) a back arrow. Markdown footnote syntax renders to
-   exactly these shapes. Class attributes play no part, because raw HTML can set any class. Bare
-   text is never guessed to be a marker.
+3. **Footnote reference markers (policy §2), for the maintainer.** Output text is
+   *marker-shaped* if its markup or its characters say so: a `<sup>`, or a link to a fragment of
+   the same document, whose whole text is a number, a letter, a roman numeral or a symbol such as
+   `*` or `†`, or several of these separated by commas, semicolons or hyphens ("1,2", "1-3"),
+   optionally bracketed, or (for links) a back arrow; and, since projection 3, a run of Unicode
+   superscript digits wherever it stands ("Aufbau¹"), the plain-text way of writing a marker.
+   Markdown footnote syntax renders to the first two shapes. Class attributes play no part,
+   because raw HTML can set any class. Ordinary digits and letters in running text are never
+   guessed to be markers ("Aufbau1", "[1]").
+   *Superscript digits and combined markers were added on the recommendation of all three
+   independent reviewers of the M1 scorers; the reading stays open both ways, so "m²" as content
+   is not harmed, and in a document without footnotes such text is always content.*
    - Marker-shaped text is not thrown away: a table of contents links page numbers the same way.
      Each element is read both ways and the reading with the higher F1 is used (benefit of the
      doubt). The search is deterministic and local; a word's readings are tried exhaustively.
@@ -135,6 +152,7 @@ A second reviewer attacked the scorer and had 8 findings confirmed by a third ag
 - `text_f1` is a bag of tokens. A token of one header repetition can stand in for a missing token
   elsewhere, and a number read as content can stand in for a dropped number. Position-aware
   scoring is out of scope for slice 1.
+- A marker typed as ordinary text ("Aufbau1", "[1]", Pandoc's `^1^`) is content.
 - The Markdown dialect is what the parser implements: CommonMark, GFM tables, `~~` strikethrough
   (GFM also allows a single `~`, the parser does not), footnotes in the Pandoc style.
 - Unicode categories and NFC come from the interpreter's Unicode database, and parsing from

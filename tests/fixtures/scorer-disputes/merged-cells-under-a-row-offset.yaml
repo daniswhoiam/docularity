@@ -1,0 +1,65 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 5 x 4 table with a row span (Region, rows 0-1), a column span (Umsatz,
+  columns 1-2), a second row span (Notiz, rows 0-1) and a 2 x 2 span (keine
+  Daten, rows 3-4, columns 1-2). No footnotes, no headings. Anchored cells per
+  row: 3, 2, 4, 3, 2 = 14, so the tree has 1 + 5 + 14 = 20 nodes. Every
+  sanctioned merged-cell representation (policy 4.1) and four ways of getting
+  a merged cell wrong.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Quartalszahlen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Notiz"}], rowspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Q1"}], is_header: true}
+            - {inlines: [{type: text, text: "Q2"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "12"}]}
+            - {inlines: [{type: text, text: "stabil"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "keine Daten"}], rowspan: 2, colspan: 2}
+            - {inlines: [{type: text, text: "geschätzt"}]}
+        - cells:
+            - {inlines: [{type: text, text: "West"}]}
+            - {inlines: [{type: text, text: "offen"}]}
+cases:
+  - id: extra-row-above-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      (Added after the first run.) The same defect, one invented row on top,
+      on the sanctioned anchor-only spelling. Policy preamble and 4.1: the
+      representations are "equally correct", so the same defect should cost
+      the same as with spans: expected 0.8, as in extra-row-above-spans-html.
+      The written teds definition instead compares each merged area with the
+      output at the SAME coordinates; the extra row shifts every area by one
+      row, no area is rewritten, and all four merged cells count as wrong:
+      output 6 x 4 = 24 cells, 31 nodes; insert the extra row (5), row 0 three
+      span mismatches + one insert (4), row 1 two inserts (2), row 3 one span
+      mismatch + one insert (2), row 4 two inserts (2): d = 15 (bound: |B| -
+      |A| = 11 plus 1 for each of the 4 merged cells, none of which has a
+      partner with its spans), 16/31 = 0.516129. Left failing on purpose: see
+      the report (who is right: unclear).
+    output: |
+      Quartalszahlen.
+
+      | Jahr | 2024 | 2025 | Plan |
+      |---|---|---|---|
+      | Region | Umsatz |  | Notiz |
+      |  | Q1 | Q2 |  |
+      | Nord | 10 | 12 | stabil |
+      | Süd | keine Daten |  | geschätzt |
+      | West |  |  | offen |
+    expect:
+      teds: {value: [0.79999, 0.80001]}
