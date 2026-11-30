@@ -1,19 +1,33 @@
-# docularity run spec for milestone M0, the walking skeleton.
+# docularity run spec for milestone M1, "contract proven": two engines and the
+# two baseline adapters, all four metrics of slice 1.
 #
 # The corpus is not committed; it is reproduced from the generator and its seed:
 #
-#   docularity corpus generate --seed 2026 --size 5 --categories prose --out corpus
+#   docularity corpus generate --seed 2026 --size 25 --categories prose --out corpus
 #
 # The hash below pins the manifest that command writes. The run refuses to start
 # if the corpus on disk is any other.
+#
+# The prose category has headings but no tables, so the two table metrics apply
+# to no document of this corpus and are reported as not applicable. They are
+# exercised by the scorer fixtures until the table categories arrive with M2.
 spec_version: "0.1"
 corpus:
   manifest: corpus/corpus.json
-  sha256: "d888b0a66771c1dd46cac866a802375eaf51590df9ab9cabf3b56ed42fa7cb1b"
+  sha256: "37dab5bfcba070d2a1ff9dc925749fd6df24f0c551ad1b35dcb1a38bfa7f1634"
 engines:
   - adapter: markitdown
+    config: default
+  - adapter: docling
+    config: default
+  - adapter: empty
+    config: default
+  - adapter: raw-text
     config: default
 timeout_s: 60
 repetitions: 1
 metrics:
   - text_f1
+  - heading_f1
+  - table_cell_f1
+  - teds
