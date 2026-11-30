@@ -7,6 +7,11 @@ not back would mislead every per-tag breakdown built on it. Structural
 features are found wherever they occur: a list inside a table cell makes a
 document ``feature:lists``, an ordered sublist under a bulleted list makes it
 ``feature:ordered-lists``.
+
+Two tags name rare constructs, so that a breakdown by tag can show them:
+``feature:skipped-heading-level`` for a heading more than one level below the
+heading before it, and ``feature:covered-rows`` for a table row that has no
+cell of its own because row spans from above cover all of it.
 """
 
 from __future__ import annotations
@@ -118,6 +123,23 @@ def _structure(blocks: Sequence[AnyBlock]) -> Iterator[AnyBlock]:
                     yield from _structure(cell_blocks(cell))
 
 
+def heading_levels(blocks: Sequence[AnyBlock]) -> tuple[int, ...]:
+    """The levels of the headings among ``blocks``, in order."""
+    return tuple(block.level for block in blocks if isinstance(block, Heading))
+
+
+def level_skips(levels: Sequence[int]) -> tuple[int, ...]:
+    """Positions of the headings more than one level below the heading before them."""
+    return tuple(index for index in range(1, len(levels)) if levels[index] > levels[index - 1] + 1)
+
+
+def covered_rows(table: Table) -> tuple[int, ...]:
+    """Rows without a cell of their own: every position is covered by a row span from above."""
+    grid = table.grid()
+    anchored = {placed.row for placed in grid.cells}
+    return tuple(row for row in range(grid.n_rows) if row not in anchored)
+
+
 def _sublists(block: ListBlock) -> Iterator[ListBlock]:
     """``block`` and every list nested under it."""
     yield block
@@ -133,18 +155,14 @@ def document_tags(tree: DocTree) -> tuple[str, ...]:
     text = "\n".join(inline_text(run) for run in runs)
     blocks = list(_structure(tree.blocks))
     lists = [block for block in blocks if isinstance(block, ListBlock)]
-    cells = [
-        cell
-        for block in blocks
-        if isinstance(block, Table)
-        for row in block.rows
-        for cell in row.cells
-    ]
+    tables = [block for block in blocks if isinstance(block, Table)]
+    cells = [cell for table in tables for row in table.rows for cell in row.cells]
     kinds = {region.kind for region in tree.regions}
     tags = {language_tag(tree), length_tag(word_count(tree))}
     features = {
         "title-style": tree.render.title_style,
         "headings": any(isinstance(block, Heading) for block in tree.blocks),
+        "skipped-heading-level": bool(level_skips(heading_levels(tree.blocks))),
         "links": any(isinstance(inline, Link) for inline in inlines),
         "emphasis": any(isinstance(inline, Emphasis) for inline in inlines),
         "strong": any(isinstance(inline, Strong) for inline in inlines),
@@ -155,8 +173,9 @@ def document_tags(tree: DocTree) -> tuple[str, ...]:
         "lists": bool(lists),
         "ordered-lists": any(sub.ordered for block in lists for sub in _sublists(block)),
         "nested-lists": any(list_depth(block) >= 2 for block in lists),
-        "tables": any(isinstance(block, Table) for block in blocks),
+        "tables": bool(tables),
         "merged-cells": any(cell.rowspan > 1 or cell.colspan > 1 for cell in cells),
+        "covered-rows": any(covered_rows(table) for table in tables),
         "footnotes": bool(tree.footnotes),
         "header": "header" in kinds,
         "footer": "footer" in kinds,

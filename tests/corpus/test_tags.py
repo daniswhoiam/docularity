@@ -245,3 +245,50 @@ def test_everything_at_once_and_sorted() -> None:
     tags = document_tags(tree)
     assert set(tags) >= STRUCTURE
     assert list(tags) == sorted(tags)
+
+
+# --------------------------------------------------------------------------
+# Rare constructs
+# --------------------------------------------------------------------------
+
+SKIPPED: Final = "feature:skipped-heading-level"
+COVERED: Final = "feature:covered-rows"
+
+
+@pytest.mark.parametrize(
+    ("levels", "skips"),
+    [
+        ((), False),
+        ((3,), False),
+        ((1, 2, 3, 2, 3, 1, 2), False),
+        ((4, 1, 2), False),
+        ((1, 3), True),
+        ((1, 2, 3, 1, 2, 4), True),
+        ((2, 6), True),
+    ],
+)
+def test_a_heading_more_than_one_level_below_the_one_before_is_a_skip(
+    levels: tuple[int, ...], skips: bool
+) -> None:
+    """Going back up is no skip, whatever the distance, and neither is the first heading's level."""
+    tree = tree_of(*(heading(level, f"Abschnitt {number}") for number, level in enumerate(levels)))
+    assert (SKIPPED in document_tags(tree)) == skips
+
+
+def test_a_row_covered_entirely_from_above_is_tagged() -> None:
+    covered = table((cell("a", rows=2), cell("b", rows=2)), (), (cell("c"), cell("d")))
+    tags = document_tags(tree_of(covered))
+    assert COVERED in tags
+    assert "feature:merged-cells" in tags
+
+
+def test_a_row_with_a_cell_of_its_own_is_not_covered() -> None:
+    partly = table((cell("a", rows=2), cell("b")), (cell("c"),), (cell("d"), cell("e")))
+    tags = document_tags(tree_of(partly))
+    assert COVERED not in tags
+    assert "feature:merged-cells" in tags
+
+
+def test_a_plain_table_and_a_plain_outline_have_neither_tag() -> None:
+    tree = tree_of(heading(1, "Titel"), heading(2, "Abschnitt"), table((cell("a"), cell("b"))))
+    assert not {SKIPPED, COVERED} & set(document_tags(tree))
