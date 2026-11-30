@@ -1,0 +1,199 @@
+"""The adapter contract (SPEC 3.3): ``adapter.yaml`` and the result JSON.
+
+An adapter is one OCI image per engine. The harness invokes it as::
+
+    <image@digest> --config <name> /in/<file> /out/result.json
+
+with networking disabled, a read-only root filesystem, a tmpfs at ``/tmp``, the
+input directory mounted read-only at ``/in`` and a fresh, empty output directory
+mounted at ``/out``. The adapter writes exactly one file, ``/out/result.json``,
+matching :class:`AdapterResult`.
+
+Outcome rules applied by the harness (the harness's measurement is authoritative):
+
+* the attempt exceeded the timeout            -> ``timeout``
+* ``result.json`` is missing or invalid       -> ``malformed``
+* otherwise                                   -> the ``status`` in ``result.json``
+
+The container's exit code is recorded but does not change the status.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Annotated, Any, Literal, cast
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+
+ADAPTER_FILENAME = "adapter.yaml"
+
+#: Statuses an adapter may report in ``result.json``.
+ResultStatus = Literal["ok", "error", "unsupported"]
+
+#: Statuses an attempt can end with. ``timeout`` and ``malformed`` are assigned
+#: by the harness and can never be reported by an adapter.
+AttemptStatus = Literal["ok", "error", "unsupported", "timeout", "malformed"]
+
+ATTEMPT_STATUSES: tuple[AttemptStatus, ...] = ("ok", "error", "unsupported", "timeout", "malformed")
+
+#: The one status that counts as a success. Everything else is a failure, stays
+#: in every denominator and scores 0 (SPEC principle 2).
+OK_STATUS: AttemptStatus = "ok"
+
+_DIGEST_REF = re.compile(r"^(?P<repository>[^@\s]+)@(?P<digest>sha256:[0-9a-f]{64})$")
+
+AdapterName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
+ConfigName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]*$", max_length=64)]
+
+
+class _Model(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+# --------------------------------------------------------------------------
+# adapter.yaml
+# --------------------------------------------------------------------------
+
+
+class AdapterConfig(_Model):
+    """A named engine configuration. ``options`` documents it; the image applies it."""
+
+    description: Annotated[str, Field(min_length=1)]
+    options: dict[str, Any] = {}
+
+
+class AdapterSpec(_Model):
+    name: AdapterName
+    engine: Annotated[str, Field(min_length=1)]
+    engine_version: Annotated[str, Field(min_length=1)]
+    image: Annotated[str, Field(min_length=1)]
+    configs: dict[ConfigName, AdapterConfig]
+    supports: Annotated[tuple[str, ...], Field(min_length=1)]
+    nondeterministic: bool
+    license: Annotated[str, Field(min_length=1)]
+    maintainers: Annotated[tuple[str, ...], Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def _default_config_exists(self) -> AdapterSpec:
+        if "default" not in self.configs:
+            raise ValueError("an adapter must declare a 'default' config")
+        return self
+
+    @property
+    def image_repository(self) -> str:
+        """The image reference without its digest and without a tag."""
+        name = self.image.split("@", 1)[0]
+        if ":" in name.rsplit("/", 1)[-1]:  # a tag, not a registry port
+            name = name.rsplit(":", 1)[0]
+        return name
+
+    @property
+    def image_digest(self) -> str | None:
+        """The pinned ``sha256:...`` digest, or ``None`` if the image is not pinned."""
+        return image_digest(self.image)
+
+
+def image_digest(reference: str) -> str | None:
+    """Return the ``sha256:...`` digest of a ``repo@sha256:...`` reference, else ``None``."""
+    match = _DIGEST_REF.match(reference)
+    return match.group("digest") if match else None
+
+
+class AdapterError(Exception):
+    """An adapter directory is missing, unreadable or violates the contract."""
+
+
+def load_adapter(adapter_dir: Path) -> AdapterSpec:
+    """Read ``<adapter_dir>/adapter.yaml``. The directory name must equal ``name``."""
+    spec_path = adapter_dir / ADAPTER_FILENAME
+    if not spec_path.is_file():
+        raise AdapterError(f"no {ADAPTER_FILENAME} in {adapter_dir}")
+    try:
+        raw: object = yaml.safe_load(spec_path.read_text(encoding="utf-8"))
+        spec = AdapterSpec.model_validate(raw)
+    except (yaml.YAMLError, ValidationError) as exc:
+        raise AdapterError(f"{spec_path} is not a valid adapter description: {exc}") from exc
+    if spec.name != adapter_dir.name:
+        raise AdapterError(
+            f"{spec_path}: name {spec.name!r} must equal its directory name {adapter_dir.name!r}"
+        )
+    return spec
+
+
+# --------------------------------------------------------------------------
+# result.json
+# --------------------------------------------------------------------------
+
+
+class ResultOutput(_Model):
+    format: Literal["markdown"]
+    content: str
+
+
+class ResultEngine(_Model):
+    name: Annotated[str, Field(min_length=1)]
+    version: Annotated[str, Field(min_length=1)]
+
+
+class ResultError(_Model):
+    type: Annotated[str, Field(min_length=1)]
+    message: str
+
+
+class AdapterTimings(_Model):
+    """Self-reported timings. Informational only; the harness measures on its own."""
+
+    wall_ms: Annotated[float, Field(ge=0)]
+
+
+def _result_schema_extra(schema: dict[str, Any]) -> None:
+    """Express the status-dependent requirements in the published JSON Schema."""
+    schema["allOf"] = [
+        {
+            "if": {"properties": {"status": {"const": "ok"}}, "required": ["status"]},
+            "then": {"required": ["output"], "properties": {"output": {"type": "object"}}},
+        },
+        {
+            "if": {"properties": {"status": {"const": "error"}}, "required": ["status"]},
+            "then": {"required": ["error"], "properties": {"error": {"type": "object"}}},
+        },
+    ]
+
+
+class AdapterResult(BaseModel):
+    """``/out/result.json`` as written by an adapter."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True, json_schema_extra=_result_schema_extra)
+
+    schema_version: Literal["1"]
+    status: ResultStatus
+    output: ResultOutput | None = None
+    engine: ResultEngine
+    error: ResultError | None = None
+    adapter_timings: AdapterTimings | None = None
+
+    @model_validator(mode="after")
+    def _status_matches_payload(self) -> AdapterResult:
+        if self.status == "ok" and self.output is None:
+            raise ValueError("status 'ok' requires 'output'")
+        if self.status == "error" and self.error is None:
+            raise ValueError("status 'error' requires 'error'")
+        return self
+
+
+def parse_result(data: bytes) -> AdapterResult:
+    """Parse and validate ``result.json`` bytes. Raises ``ValueError`` if invalid."""
+    try:
+        return AdapterResult.model_validate_json(data)
+    except ValidationError as exc:
+        raise ValueError(_first_error(exc)) from exc
+
+
+def _first_error(exc: ValidationError) -> str:
+    errors = cast("list[dict[str, Any]]", exc.errors(include_url=False, include_input=False))
+    first = errors[0]
+    location = ".".join(str(part) for part in first.get("loc", ())) or "<root>"
+    suffix = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
+    return f"{location}: {first.get('msg', 'invalid')}{suffix}"

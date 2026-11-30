@@ -1,0 +1,531 @@
+{
+  "$defs": {
+    "Block": {
+      "discriminator": {
+        "mapping": {
+          "heading": "#/$defs/Heading",
+          "list": "#/$defs/ListBlock",
+          "paragraph": "#/$defs/Paragraph",
+          "table": "#/$defs/Table"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Heading"
+        },
+        {
+          "$ref": "#/$defs/Paragraph"
+        },
+        {
+          "$ref": "#/$defs/ListBlock"
+        },
+        {
+          "$ref": "#/$defs/Table"
+        }
+      ]
+    },
+    "CellBlock": {
+      "discriminator": {
+        "mapping": {
+          "list": "#/$defs/ListBlock",
+          "paragraph": "#/$defs/Paragraph"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Paragraph"
+        },
+        {
+          "$ref": "#/$defs/ListBlock"
+        }
+      ]
+    },
+    "Emphasis": {
+      "additionalProperties": false,
+      "properties": {
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "type": {
+          "const": "emphasis",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "inlines"
+      ],
+      "title": "Emphasis",
+      "type": "object"
+    },
+    "Footnote": {
+      "additionalProperties": false,
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Paragraph"
+          },
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "id": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "footnote",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id",
+        "blocks"
+      ],
+      "title": "Footnote",
+      "type": "object"
+    },
+    "FootnoteRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "footnote_ref",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "id"
+      ],
+      "title": "FootnoteRef",
+      "type": "object"
+    },
+    "Heading": {
+      "additionalProperties": false,
+      "properties": {
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "level": {
+          "maximum": 6,
+          "minimum": 1,
+          "title": "Level",
+          "type": "integer"
+        },
+        "type": {
+          "const": "heading",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "level",
+        "inlines"
+      ],
+      "title": "Heading",
+      "type": "object"
+    },
+    "Inline": {
+      "discriminator": {
+        "mapping": {
+          "emphasis": "#/$defs/Emphasis",
+          "footnote_ref": "#/$defs/FootnoteRef",
+          "link": "#/$defs/Link",
+          "strong": "#/$defs/Strong",
+          "text": "#/$defs/Text"
+        },
+        "propertyName": "type"
+      },
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Text"
+        },
+        {
+          "$ref": "#/$defs/Emphasis"
+        },
+        {
+          "$ref": "#/$defs/Strong"
+        },
+        {
+          "$ref": "#/$defs/Link"
+        },
+        {
+          "$ref": "#/$defs/FootnoteRef"
+        }
+      ]
+    },
+    "Link": {
+      "additionalProperties": false,
+      "properties": {
+        "href": {
+          "minLength": 1,
+          "title": "Href",
+          "type": "string"
+        },
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "type": {
+          "const": "link",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "href",
+        "inlines"
+      ],
+      "title": "Link",
+      "type": "object"
+    },
+    "ListBlock": {
+      "additionalProperties": false,
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/ListItem"
+          },
+          "minItems": 1,
+          "title": "Items",
+          "type": "array"
+        },
+        "ordered": {
+          "title": "Ordered",
+          "type": "boolean"
+        },
+        "type": {
+          "const": "list",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "ordered",
+        "items"
+      ],
+      "title": "ListBlock",
+      "type": "object"
+    },
+    "ListItem": {
+      "additionalProperties": false,
+      "description": "One list item: its own text, then any lists nested under it.",
+      "properties": {
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "sublists": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/ListBlock"
+          },
+          "title": "Sublists",
+          "type": "array"
+        }
+      },
+      "required": [
+        "inlines"
+      ],
+      "title": "ListItem",
+      "type": "object"
+    },
+    "Paragraph": {
+      "additionalProperties": false,
+      "properties": {
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "type": {
+          "const": "paragraph",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "inlines"
+      ],
+      "title": "Paragraph",
+      "type": "object"
+    },
+    "Region": {
+      "additionalProperties": false,
+      "description": "A page header or footer.\n\nRegions of one kind are assigned to page slots in order: the first is the\ndefault header/footer, the second (if any) is the first-page variant, the\nthird (if any) is the even-page variant.",
+      "properties": {
+        "blocks": {
+          "items": {
+            "$ref": "#/$defs/Paragraph"
+          },
+          "minItems": 1,
+          "title": "Blocks",
+          "type": "array"
+        },
+        "kind": {
+          "enum": [
+            "header",
+            "footer"
+          ],
+          "title": "Kind",
+          "type": "string"
+        },
+        "type": {
+          "const": "region",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "kind",
+        "blocks"
+      ],
+      "title": "Region",
+      "type": "object"
+    },
+    "RenderHints": {
+      "additionalProperties": false,
+      "description": "Producer hints. They affect appearance only and are never scored.",
+      "properties": {
+        "title_style": {
+          "default": false,
+          "title": "Title Style",
+          "type": "boolean"
+        }
+      },
+      "title": "RenderHints",
+      "type": "object"
+    },
+    "Strong": {
+      "additionalProperties": false,
+      "properties": {
+        "inlines": {
+          "items": {
+            "$ref": "#/$defs/Inline"
+          },
+          "minItems": 1,
+          "title": "Inlines",
+          "type": "array"
+        },
+        "type": {
+          "const": "strong",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "inlines"
+      ],
+      "title": "Strong",
+      "type": "object"
+    },
+    "Table": {
+      "additionalProperties": false,
+      "properties": {
+        "rows": {
+          "items": {
+            "$ref": "#/$defs/TableRow"
+          },
+          "minItems": 1,
+          "title": "Rows",
+          "type": "array"
+        },
+        "type": {
+          "const": "table",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "rows"
+      ],
+      "title": "Table",
+      "type": "object"
+    },
+    "TableCell": {
+      "additionalProperties": false,
+      "description": "A table cell, listed once at its top-left (anchor) position.\n\nExactly one of ``inlines`` (a single run of text) or ``blocks`` (several\nparagraphs or lists) is set. An empty cell is ``inlines: []``.",
+      "properties": {
+        "blocks": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/CellBlock"
+              },
+              "minItems": 1,
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Blocks"
+        },
+        "colspan": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Colspan",
+          "type": "integer"
+        },
+        "inlines": {
+          "anyOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Inline"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Inlines"
+        },
+        "is_header": {
+          "default": false,
+          "title": "Is Header",
+          "type": "boolean"
+        },
+        "rowspan": {
+          "default": 1,
+          "maximum": 64,
+          "minimum": 1,
+          "title": "Rowspan",
+          "type": "integer"
+        }
+      },
+      "title": "TableCell",
+      "type": "object"
+    },
+    "TableRow": {
+      "additionalProperties": false,
+      "description": "A table row. Positions covered by a span from another cell are omitted.",
+      "properties": {
+        "cells": {
+          "items": {
+            "$ref": "#/$defs/TableCell"
+          },
+          "title": "Cells",
+          "type": "array"
+        }
+      },
+      "required": [
+        "cells"
+      ],
+      "title": "TableRow",
+      "type": "object"
+    },
+    "Text": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "text",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "text"
+      ],
+      "title": "Text",
+      "type": "object"
+    }
+  },
+  "$id": "urn:docularity:schema:doctree.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "blocks": {
+      "items": {
+        "$ref": "#/$defs/Block"
+      },
+      "minItems": 1,
+      "title": "Blocks",
+      "type": "array"
+    },
+    "footnotes": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Footnote"
+      },
+      "title": "Footnotes",
+      "type": "array"
+    },
+    "regions": {
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/Region"
+      },
+      "title": "Regions",
+      "type": "array"
+    },
+    "render": {
+      "$ref": "#/$defs/RenderHints",
+      "default": {
+        "title_style": false
+      }
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "blocks"
+  ],
+  "title": "docularity canonical document tree, version 1",
+  "type": "object"
+}

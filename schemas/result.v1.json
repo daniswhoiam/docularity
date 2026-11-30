@@ -1,0 +1,190 @@
+{
+  "$defs": {
+    "AdapterTimings": {
+      "additionalProperties": false,
+      "description": "Self-reported timings. Informational only; the harness measures on its own.",
+      "properties": {
+        "wall_ms": {
+          "minimum": 0,
+          "title": "Wall Ms",
+          "type": "number"
+        }
+      },
+      "required": [
+        "wall_ms"
+      ],
+      "title": "AdapterTimings",
+      "type": "object"
+    },
+    "ResultEngine": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "minLength": 1,
+          "title": "Name",
+          "type": "string"
+        },
+        "version": {
+          "minLength": 1,
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "version"
+      ],
+      "title": "ResultEngine",
+      "type": "object"
+    },
+    "ResultError": {
+      "additionalProperties": false,
+      "properties": {
+        "message": {
+          "title": "Message",
+          "type": "string"
+        },
+        "type": {
+          "minLength": 1,
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "message"
+      ],
+      "title": "ResultError",
+      "type": "object"
+    },
+    "ResultOutput": {
+      "additionalProperties": false,
+      "properties": {
+        "content": {
+          "title": "Content",
+          "type": "string"
+        },
+        "format": {
+          "const": "markdown",
+          "title": "Format",
+          "type": "string"
+        }
+      },
+      "required": [
+        "format",
+        "content"
+      ],
+      "title": "ResultOutput",
+      "type": "object"
+    }
+  },
+  "$id": "urn:docularity:schema:result.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "ok"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "output": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "output"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "status": {
+            "const": "error"
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "then": {
+        "properties": {
+          "error": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      }
+    }
+  ],
+  "description": "``/out/result.json`` as written by an adapter.",
+  "properties": {
+    "adapter_timings": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AdapterTimings"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "engine": {
+      "$ref": "#/$defs/ResultEngine"
+    },
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResultError"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "output": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ResultOutput"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "status": {
+      "enum": [
+        "ok",
+        "error",
+        "unsupported"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "status",
+    "engine"
+  ],
+  "title": "docularity adapter result, version 1",
+  "type": "object"
+}

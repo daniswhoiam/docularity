@@ -1,0 +1,24 @@
+"""Version identifiers that get pinned into manifests, receipts and reports.
+
+Every result is keyed to these. Changing behaviour that one of them describes
+means bumping it in the same commit.
+"""
+
+from typing import Final
+
+#: Version of SPEC.md this harness implements.
+SPEC_VERSION: Final = "0.1"
+
+#: Version of docs/representation-policy.md the scorers implement. A test
+#: asserts this equals the version line in the policy document.
+POLICY_VERSION: Final = "0.1"
+
+DOCTREE_SCHEMA_VERSION: Final = "1"
+RESULT_SCHEMA_VERSION: Final = "1"
+MANIFEST_SCHEMA_VERSION: Final = "1"
+RECEIPT_SCHEMA_VERSION: Final = "1"
+REPORT_SCHEMA_VERSION: Final = "1"
+
+#: Bumped whenever the generator would emit different trees or documents for
+#: the same seed.
+GENERATOR_VERSION: Final = "0.1.0"
