@@ -16,19 +16,28 @@ from docularity.runner.receipt import read_receipt
 from docularity.scoring.metrics import text_f1
 from docularity.scoring.records import read_scores
 from support.fake_runtime import FakeRuntime
-from support.pipeline import DOCS, ENGINES, make_scored_run, mixed_behavior, read_jsonl
+from support.pipeline import (
+    DOCS,
+    ENGINES,
+    assert_passes,
+    make_scored_run,
+    mixed_behavior,
+    read_jsonl,
+)
 
 
-def test_a_healthy_run_passes_the_implemented_checks(tmp_path: Path) -> None:
+def test_a_healthy_run_passes_attempt_completeness_and_denominator_integrity(
+    tmp_path: Path,
+) -> None:
+    """The two checks a run on the hand-written test corpus can pass.
+
+    Its ground truth names no registered producer and it has no baselines, so
+    several other checks fail on it by design.
+    """
     run = make_scored_run(tmp_path)
     result = run.verify()
-    assert result.failed == ()
-    by_id = {check.id: check.status for check in result.results}
-    assert by_id["V3"] == "pass"
-    assert by_id["V4"] == "pass"
-    # A check that is not implemented is reported as such, never as a pass.
     assert [check.id for check in result.results] == [f"V{n}" for n in range(1, 13)]
-    assert all(status != "pass" for check, status in by_id.items() if check not in ("V3", "V4"))
+    assert_passes(result, "V3", "V4")
 
 
 def test_every_attempt_is_recorded_and_scored(tmp_path: Path) -> None:
@@ -126,7 +135,7 @@ def test_repetitions_are_averaged_per_document(tmp_path: Path) -> None:
     assert shaky.overall.n_attempts == 18
     assert shaky.overall.n_failed == 12
     assert shaky.overall.metrics["text_f1"].n_docs == 6
-    assert run.verify().failed == ()
+    assert_passes(run.verify(), "V3", "V4")
 
 
 def test_the_receipt_records_what_scored_the_run(tmp_path: Path) -> None:
