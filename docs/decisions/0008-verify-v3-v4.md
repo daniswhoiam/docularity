@@ -105,6 +105,15 @@ the designs below.
    round, and a baseline row with its verdict, bound or score changed or dropped.
    `tests/verify/test_damaged_runs.py` covers point 2.
 
+## After the M1 integrity audit
+
+ADR 0019 records the audit. Two of its findings changed these checks. V3 gained a sixth anchor:
+every evidence record names the container this execution created for its attempt (the name
+carries a token that `run.json` fixes when the run starts), and no container stands behind two
+attempts, so records copied in from another execution of the same run spec are found. V4 gained a
+fifth link: `report.json` has to be written in its one canonical form, so that no other reader of
+the file sees another report than the one compared.
+
 ## Not covered until M2
 
 - **Consistent forgery inside the run directory.** Every check reads only the run directory and
@@ -112,7 +121,9 @@ the designs below.
   and filters the attempt and evidence logs consistently is not caught by V3 or V4. The checks
   raise the cost from editing one file to editing all of them; they do not make the run
   tamper-proof. A real anchor has to live outside the run directory (see the open question
-  below).
+  below). The cheapest form needs no rewriting at all: delete the records of a failed attempt and
+  resume the run. The runner executes the attempt again, and every record of the retry is
+  genuine.
 - **Consistent rewrites of an attempt record together with its stored output or its evidence**
   (for example a success relabelled as a timeout with the harness note added to its evidence, or
   an output replaced by one that hashes to the edited record) are caught only for deterministic
@@ -129,10 +140,11 @@ the designs below.
 ## Open points for the maintainer
 
 - **An anchor outside the run directory.** Options: expose `verify_run`'s existing
-  `corpus_manifest` parameter on the command line, so the official manifest can be supplied;
-  add an option to compare the run spec with a committed `run.yaml` or an expected hash; publish
-  or sign the receipt hash. Recommendation: the first two together, which close all three
-  forgeries of review finding 8 without new infrastructure.
+  `corpus_manifest` parameter on the command line, so the official manifest can be supplied
+  (done: `--corpus-manifest` on `score`, `report` and `verify`); add an option to compare the run
+  spec with a committed `run.yaml` or an expected hash; publish or sign the receipt hash.
+  Recommendation: the second as well, which closes all three forgeries of review finding 8
+  without new infrastructure.
 - **The scoring receipt's policy version.** V4 compares the report's policy version with the
   scoring receipt's, and the scorer versions with this harness's. It does not require the scoring
   receipt's policy version to equal this harness's `POLICY_VERSION`, although the scores it
