@@ -1,0 +1,19 @@
+# docularity adapter description (SPEC 3.3) of the empty baseline (SPEC 3.7). See README.md
+# and docs/decisions/0009-baseline-adapters.md.
+name: empty
+engine: docularity empty baseline
+engine_version: "1.0.0"
+# 'docularity adapter build empty' pins this line to the digest of the image it builds.
+image: docularity/adapter-empty@sha256:da18baf9556aa03077df24bd575184ee6051caebc3f547424da6bcec0da2b1d5
+configs:
+  default:
+    description: >-
+      The only behaviour the baseline has: status ok with an empty output for every supported
+      input that is a file. The document's content is never read. Defined in
+      docs/decisions/0009-baseline-adapters.md.
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity maintainers
