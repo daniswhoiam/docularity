@@ -35,6 +35,17 @@ version.
    ones) is drawn deliberately; a small dose of Markdown-significant characters appears as literal
    text (about one sentence in forty).
 
+7. **One space after a footnote's automatic mark** (added in M2; *for the maintainer*, applied
+   provisionally, because it bends "the document holds exactly what the tree holds"). A footnote
+   in a rendered document starts with its automatic mark, followed by one plain space, followed
+   by the note's text. The tree holds neither the mark nor the space. Word processors write this
+   space whenever a footnote is inserted, so a document without it would show every note's
+   number glued to its first word, which no document people write does. The space is not a
+   token, so the text ground truth is the same with and without it. `corpus validate` and the
+   producer's tests accept exactly this one run and nothing else. *Alternatives:* no space (the
+   document then holds exactly the tree's characters, and is unlike any real one); a leading
+   space in the tree's footnote text (the ground truth would then describe the producer).
+
 ## Consequences
 
 - Stored packages are large: about 830 KB each, almost all of it the two style parts of the

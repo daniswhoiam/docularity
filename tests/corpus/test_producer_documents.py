@@ -234,6 +234,21 @@ MUTATIONS: Final[dict[str, tuple[str, Callable[[str], str]]]] = {
         "word/footnotes.xml",
         _once(r"(<w:footnoteRef/></w:r>)", r"\1" + _TYPED_RUN.format("1 ")),
     ),
+    "the space after a footnote's mark dropped": (
+        "word/footnotes.xml",
+        _once(r"(<w:footnoteRef/></w:r>)" + re.escape(_TYPED_RUN.format(" ")), r"\1"),
+    ),
+    "a second space after a footnote's mark": (
+        "word/footnotes.xml",
+        _once(r"(<w:footnoteRef/></w:r>)", r"\1" + _TYPED_RUN.format(" ")),
+    ),
+    "the space after a footnote's mark in bold": (
+        "word/footnotes.xml",
+        _once(
+            r"(<w:footnoteRef/></w:r>)<w:r>(<w:t xml:space=\"preserve\"> </w:t>)",
+            r"\1<w:r><w:rPr><w:b/></w:rPr>\2",
+        ),
+    ),
     "a footnote reference dropped": (
         "word/document.xml",
         _once(

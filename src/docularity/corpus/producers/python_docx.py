@@ -88,6 +88,13 @@ TABLE_STYLE: Final = "TableGrid"
 #: The built-in footnote styles. The python-docx template lacks them, so a
 #: document with footnotes gets them added, defined the way word processors do.
 FOOTNOTE_REFERENCE_STYLE: Final = "FootnoteReference"
+
+#: What stands between the automatic mark of a footnote and the note's text.
+#: Word processors write this one space when a footnote is inserted, so a
+#: document without it shows every note's number glued to its first word. It is
+#: the one thing in a rendered document that the tree does not hold: it belongs
+#: to the mark, which the tree does not hold either, and a space is no token.
+FOOTNOTE_MARK_SPACE: Final = " "
 FOOTNOTES_PARTNAME: Final = "/word/footnotes.xml"
 
 #: Bullet characters by list level, repeating every three levels.
@@ -353,6 +360,9 @@ class _Renderer:
             mark = paragraph.add_r()
             mark.style = FOOTNOTE_REFERENCE_STYLE
             mark.append(OxmlElement("w:footnoteRef"))
+            space = OxmlElement("w:t", attrs={qn("xml:space"): "preserve"})
+            space.text = FOOTNOTE_MARK_SPACE
+            paragraph.add_r().append(space)
         self.runs(paragraph, plan.segments, part)
 
     def number(self, paragraph: CT_P, numbering: Numbering) -> None:

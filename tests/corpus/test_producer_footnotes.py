@@ -31,6 +31,7 @@ from docularity.corpus.tree import (
 )
 from support.docx_text import (
     DocxPackage,
+    DocxRun,
     assert_matches_tree,
     footnote_id_mapping,
     iter_paragraphs,
@@ -102,6 +103,45 @@ def test_the_footnote_starts_with_the_automatic_mark_and_no_typed_number() -> No
     assert paragraph.runs[0].footnote_mark
     assert paragraph.text == "Jahresbericht 2025, S. 14."
     assert paragraph.style_name == "footnote text"
+
+
+def test_one_plain_space_separates_the_mark_from_the_text() -> None:
+    """As in every footnote a word processor inserts. It is no part of the note's text."""
+    package = render(SIMPLE)
+    (paragraph,) = package.normal_footnotes[1].paragraphs
+    mark, space, *text = paragraph.runs
+    assert mark.footnote_mark
+    assert space == DocxRun(text=" ", mark_space=True)
+    assert "".join(run.text for run in text) == "Jahresbericht 2025, S. 14."
+    assert not any(run.mark_space for run in text)
+    raw = entries(PRODUCER.render(SIMPLE))["word/footnotes.xml"].decode()
+    assert '<w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> </w:t></w:r>' in raw
+
+
+def test_only_the_first_paragraph_of_a_footnote_has_mark_and_space() -> None:
+    tree = tree_of(
+        para("Text", fn_ref("n"), "."),
+        footnotes=(note("n", para("Erster Absatz."), para("Zweiter Absatz.")),),
+    )
+    first, second = render(tree).normal_footnotes[1].paragraphs
+    assert [run.mark_space for run in first.runs] == [False, True, False]
+    assert not any(run.footnote_mark or run.mark_space for run in second.runs)
+    assert (first.text, second.text) == ("Erster Absatz.", "Zweiter Absatz.")
+
+
+def test_a_note_that_itself_begins_with_a_space_keeps_it_after_the_separating_one() -> None:
+    tree = tree_of(para("Text", fn_ref("n"), "."), footnotes=(note("n", para(" eingerückt")),))
+    (paragraph,) = render(tree).normal_footnotes[1].paragraphs
+    assert [run.text for run in paragraph.runs] == ["", " ", " eingerückt"]
+    assert paragraph.text == " eingerückt"
+    assert_matches_tree(tree, render(tree))
+
+
+def test_the_body_holds_no_separating_space() -> None:
+    package = render(SIMPLE)
+    assert not any(
+        run.mark_space for paragraph in iter_paragraphs(package.body) for run in paragraph.runs
+    )
 
 
 def test_reference_and_mark_use_the_superscript_reference_style() -> None:

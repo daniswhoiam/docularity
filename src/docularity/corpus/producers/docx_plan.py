@@ -115,7 +115,12 @@ class DocumentPlan:
     footnotes: tuple[tuple[ParagraphPlan, ...], ...]
     """Footnote bodies in reference order: entry ``i`` is DOCX footnote id ``i + 1``."""
     headers: tuple[tuple[ParagraphPlan, ...], ...]
-    """Header page slots in order: default, first page, even pages."""
+    """Header page slots in order: default, first page, even pages.
+
+    Only the slots the tree has a region for are filled. A document switches
+    first-page and even-page variants on for headers and footers together, so
+    a slot without a region is blank on its pages (ADR 0002): with a first-page
+    header and a single footer, the first page has no footer."""
     footers: tuple[tuple[ParagraphPlan, ...], ...]
 
 

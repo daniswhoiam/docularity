@@ -24,7 +24,7 @@ import posixpath
 import re
 import zipfile
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Final, Literal
 from xml.etree import ElementTree
 
@@ -124,6 +124,10 @@ class DocxRun:
     """Id of the footnote a ``w:footnoteReference`` in this run points at."""
     footnote_mark: bool = False
     """The run holds ``w:footnoteRef``: the automatic mark inside a footnote."""
+    mark_space: bool = False
+    """The run is the single plain space that follows the automatic mark. It
+    separates the mark from the note's text and is part of neither, so it is
+    left out of the paragraph's ``text``."""
     separator: str | None = None
     """``separator`` or ``continuationSeparator`` in a separator footnote."""
     style_id: str | None = None
@@ -521,10 +525,12 @@ class _Reader:
                     runs.append(self.read_run(run, rel.target))
             else:
                 raise DocxReadError(f"unexpected paragraph content {tag}")
+        if len(runs) > 1 and runs[0].footnote_mark and _is_mark_space(runs[1]):
+            runs[1] = replace(runs[1], mark_space=True)
         return DocxParagraph(
             style_id=style_id,
             style_name="" if effective is None else self.styles[effective].name,
-            text="".join(run.text for run in runs),
+            text="".join(run.text for run in runs if not run.mark_space),
             runs=tuple(runs),
             numbering=self.paragraph_numbering(properties, style_id),
         )
@@ -878,6 +884,11 @@ def _label(level: ListLevel, values: Sequence[int | None]) -> str:
 type Comparable = tuple[str, bool, bool, str | None, int | None]
 
 
+def _is_mark_space(run: DocxRun) -> bool:
+    """Exactly one space, with no formatting, style or link: what follows a footnote's mark."""
+    return run == DocxRun(text=" ")
+
+
 def _paragraphs_of(blocks: Iterator[DocxBlock]) -> Iterator[DocxParagraph]:
     """Draw paragraphs from ``blocks`` one at a time; a table where a paragraph belongs fails."""
     for block in blocks:
@@ -890,7 +901,7 @@ def _comparable(runs: Sequence[DocxRun]) -> list[Comparable]:
     formatting joined: two producers may split text into runs differently."""
     merged: list[Comparable] = []
     for run in runs:
-        if run.footnote_mark or run.separator is not None:
+        if run.footnote_mark or run.mark_space or run.separator is not None:
             raise AssertionError(f"unexpected run {run}")
         item: Comparable = (run.text, run.bold, run.italic, run.href, run.footnote_reference)
         previous = merged[-1] if merged else None
@@ -1116,8 +1127,10 @@ class _Comparison:
                 if index == 0:
                     assert runs, "the footnote does not start with its mark"
                     assert runs[0].footnote_mark, "the footnote does not start with its mark"
-                    runs = runs[1:]
-                assert not any(run.footnote_mark for run in runs)
+                    assert len(runs) > 1, "the mark is not followed by its space"
+                    assert runs[1].mark_space, "the mark is not followed by its space"
+                    runs = runs[2:]
+                assert not any(run.footnote_mark or run.mark_space for run in runs)
                 assert paragraph.numbering is None
                 assert "".join(run.text for run in runs) == inline_text(block.inlines)
                 assert _comparable(runs) == _comparable(_expected(block.inlines, {}))

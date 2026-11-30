@@ -52,6 +52,18 @@ per kind.
    region applies to. v1 assigns regions of one kind to slots by position: first = default,
    second = first-page variant, third = even-page variant. *Alternative:* an explicit `placement`
    field on the region, which is clearer but adds a field the SPEC does not list.
+   **A missing slot is blank** (added in M2, when the producer learned regions; *for the
+   maintainer*, applied provisionally). A word-processing document switches first-page and
+   even-page variants on for headers and footers together, so when one kind has fewer regions
+   than the other, its missing slot shows nothing: with a first-page header and a single footer,
+   page one has no footer. The producer writes exactly the regions the tree has and never copies
+   one into another slot, because the package would then hold a text twice that the tree holds
+   once. A generator that wants the same line on every page gives it as one region and no
+   variants. *Alternative:* fill a missing slot with the default region.
+   A consequence for generators: a default region is shown from page two on once there is a
+   first-page variant, and on odd pages from page three on once there is an even-page variant.
+   A document must be long enough for every region to be shown, or the tree holds text no page
+   shows; the `header-footer` category guarantees the length.
 3. **Levels are semantic depth, not style names.** Level 1 is the top of the document's hierarchy
    whatever style renders it. With `title_style` a document can use seven visible ranks in DOCX
    (Title + Heading 1 to 6) only if the tree had seven levels; v1 caps the tree at 6.
