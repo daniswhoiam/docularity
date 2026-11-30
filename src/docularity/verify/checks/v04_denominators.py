@@ -6,12 +6,14 @@
 The check rebuilds the chain from the bottom and compares each link with what
 is stored:
 
-1. every attempt's status and output hash follow from what is stored: for every
-   attempt except a timeout (which a stored file cannot show), classifying the
-   stored ``result.json`` the way the runner does gives exactly the status and
-   hash in the attempt record; and the evidence says who assigned the status,
-   because the harness notes why whenever it assigns ``timeout`` or
-   ``malformed`` itself and never otherwise;
+1. every attempt record follows from what is stored: for every attempt except a
+   timeout (which a stored file cannot show), classifying the stored
+   ``result.json`` the way the runner does gives exactly the status and hash in
+   the attempt record; the evidence says who assigned the status, because the
+   harness notes why whenever it assigns ``timeout`` or ``malformed`` itself
+   and never otherwise; and the whole record, measurements included, is the
+   one the runner derives from the attempt's evidence record and stored result
+   (:func:`docularity.runner.execute.attempt_from_evidence`);
 2. scoring the stored outputs again gives exactly the records in ``scores.jsonl``,
    one per attempt, failed attempts at 0;
 3. aggregating those scores gives exactly the numbers in ``report.json``: the
@@ -51,7 +53,7 @@ from docularity.jsonl import describe_error
 from docularity.report.model import BaselineCheck, Report
 from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
 from docularity.runner.context import RunContext
-from docularity.runner.execute import classify_result
+from docularity.runner.execute import attempt_from_evidence, classify_result
 from docularity.scoring.aggregate import DocRef, EngineKey
 from docularity.scoring.bootstrap import (
     BOOTSTRAP_RESAMPLES,
@@ -175,6 +177,7 @@ def _check_assigners(context: VerifyContext, run: RunContext, outcome: Outcome) 
     unconfirmed: list[str] = []
     unnoted: list[str] = []
     noted: list[str] = []
+    underived: list[str] = []
     for attempt in run.attempts:
         items = by_key.get(attempt.key, [])
         if len(items) != 1:
@@ -185,6 +188,14 @@ def _check_assigners(context: VerifyContext, run: RunContext, outcome: Outcome) 
             unnoted.append(f"{describe(attempt.key)} ({attempt.status})")
         elif attempt.status not in HARNESS_STATUSES and has_note:
             noted.append(f"{describe(attempt.key)} ({attempt.status})")
+        derived = attempt_from_evidence(items[0], run.layout.result_file(attempt.key))
+        differing = [
+            name
+            for name in type(attempt).model_fields
+            if getattr(attempt, name) != getattr(derived, name)
+        ]
+        if differing:
+            underived.append(f"{describe(attempt.key)} ({', '.join(differing)})")
     if unconfirmed:
         outcome.findings.append(
             summarize(
@@ -206,6 +217,14 @@ def _check_assigners(context: VerifyContext, run: RunContext, outcome: Outcome) 
                 "attempt(s) recorded with a status reported by the adapter but with a harness "
                 "note in their evidence",
                 noted,
+            )
+        )
+    if underived:
+        outcome.findings.append(
+            summarize(
+                "attempt record(s) that do not follow from their evidence and stored result "
+                "(differing fields in brackets)",
+                underived,
             )
         )
 

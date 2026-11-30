@@ -105,10 +105,11 @@ def _engines_section(report: Report) -> list[str]:
         "`(n=...)` appears where a metric applies to fewer documents than the group has.",
     ]
     if SECONDARY_METRIC in report.metrics:
-        notes.append(
+        notes += [
+            "",
             f"`{SECONDARY_METRIC}` is a secondary metric: it is shown next to the others, and "
-            "nothing should be ranked by it."
-        )
+            "nothing should be ranked by it.",
+        ]
     return ["## Engines", "", *notes, "", *table(header, rows)]
 
 

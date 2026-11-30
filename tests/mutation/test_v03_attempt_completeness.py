@@ -173,11 +173,8 @@ def flaky(request: ContainerRequest) -> FakeBehavior:
     return outcomes[repetition_of(request)]
 
 
-def test_keeping_the_best_repetition_with_a_re_pinned_spec_is_caught(tmp_path: Path) -> None:
-    run = make_scored_run(tmp_path, repetitions=3, behavior=flaky)
-    assert run.verify().failed == ()
-    best = 1
-
+def _keep_best_repetition(run: ScoredRun, best: int, *, evidence_too: bool) -> None:
+    """Pretend shaky ran once, with the outcome of its best repetition."""
     rewrite_run_spec(run, lambda spec: spec.replace("repetitions: 3", "repetitions: 1"))
 
     def keep_best(records: list[Json]) -> list[Json]:
@@ -189,15 +186,37 @@ def test_keeping_the_best_repetition_with_a_re_pinned_spec_is_caught(tmp_path: P
         ]
 
     edit_jsonl(run.layout.attempts, keep_best)
+    if evidence_too:
+        edit_jsonl(run.layout.evidence, keep_best)
     for doc_dir in (run.layout.outputs / "shaky" / "default").iterdir():
         shutil.rmtree(doc_dir / "rep-0")
         (doc_dir / f"rep-{best}").rename(doc_dir / "rep-0")
     run.rescore()
     run.rereport()
-    assert "V4" not in run.verify().failed_ids, "the forgery is meant to satisfy V4"
+
+
+def test_keeping_the_best_repetition_with_a_re_pinned_spec_is_caught(tmp_path: Path) -> None:
+    run = make_scored_run(tmp_path, repetitions=3, behavior=flaky)
+    assert run.verify().failed == ()
+    _keep_best_repetition(run, best=1, evidence_too=False)
 
     text = findings(run)
     assert "24 evidence record(s) without an attempt record" in text
+    assert "does not end with the first 8 hex characters of the SHA-256 of run.yaml" in text
+    # V4 objects as well: the kept records no longer follow from the evidence of
+    # the repetition they claim to be.
+    assert "V4" in run.verify().failed_ids
+
+
+def test_the_same_forgery_with_the_evidence_rewritten_too_is_still_caught(tmp_path: Path) -> None:
+    """Every log agrees with the forged spec, so V4 has nothing to object to.
+    What gives the forgery away is the run id, which was derived from the real spec."""
+    run = make_scored_run(tmp_path, repetitions=3, behavior=flaky)
+    _keep_best_repetition(run, best=1, evidence_too=True)
+    assert "V4" not in run.verify().failed_ids, "the forgery is meant to satisfy V4"
+
+    text = findings(run)
+    assert "evidence record(s) without an attempt record" not in text
     assert "does not end with the first 8 hex characters of the SHA-256 of run.yaml" in text
 
 

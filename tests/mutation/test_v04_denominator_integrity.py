@@ -571,6 +571,71 @@ def test_a_re_pinned_huge_repetition_count_costs_no_memory(run: ScoredRun) -> No
 
 
 # ---------------------------------------------------------------------------
+# An attempt record is a function of its evidence and its stored result
+#
+# The harness's own measurements are in the evidence (ADR 0004, rule 11), so
+# every field of an attempt record can be recomputed.
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("doc_id", "recorded", "relabelled"),
+    [("beta-doc-0", "timeout", "malformed"), ("beta-doc-1", "malformed", "timeout")],
+)
+def test_a_harness_failure_relabelled_as_the_other_harness_failure_is_caught(
+    run: ScoredRun, doc_id: str, recorded: str, relabelled: str
+) -> None:
+    """Both carry a harness note and both score 0, so only the whole record tells them apart."""
+
+    def relabel(records: list[Json]) -> list[Json]:
+        target = next(r for r in records if is_attempt(r, "shaky", doc_id))
+        assert target["status"] == recorded, "the fixture changed"
+        target["status"] = relabelled
+        return records
+
+    edit_jsonl(run.layout.attempts, relabel)
+    run.rescore()
+    run.rereport()
+    text = findings(run)
+    assert "do not follow from their evidence and stored result" in text
+    assert f"shaky/default/{doc_id}#0 (status)" in text
+
+
+def test_a_success_relabelled_as_a_timeout_with_a_forged_note_is_caught(run: ScoredRun) -> None:
+    """The note is forged, but the evidence still says the container was not killed."""
+    _relabel_and_launder(
+        run, "steady", "alpha-doc-0", status="timeout", output_sha256=None, exit_code=None
+    )
+    edit_attempt(run.layout.evidence, "steady", "alpha-doc-0", harness_note="timed out")
+    text = findings(run)
+    assert "do not follow from their evidence and stored result" in text
+    assert "steady/default/alpha-doc-0#0 (status, output_sha256, exit_code)" in text
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("wall_ms", 1.0),
+        ("exit_code", 3),
+        ("stderr_tail", "nothing to see"),
+        ("started_at", "2020-01-01T00:00:00Z"),
+        ("finished_at", "2020-01-01T00:00:01Z"),
+    ],
+)
+def test_a_measurement_changed_in_the_attempt_log_is_caught(
+    run: ScoredRun, field: str, value: object
+) -> None:
+    """SPEC 3.3: "The harness's own measurement is authoritative"."""
+    edit_attempt(run.layout.attempts, "steady", "alpha-doc-0", **{field: value})
+    assert f"steady/default/alpha-doc-0#0 ({field})" in findings(run)
+
+
+def test_a_measurement_changed_in_the_evidence_is_caught(run: ScoredRun) -> None:
+    edit_attempt(run.layout.evidence, "steady", "alpha-doc-0", wall_ms=0.5)
+    assert "steady/default/alpha-doc-0#0 (wall_ms)" in findings(run)
+
+
+# ---------------------------------------------------------------------------
 # Confidence intervals, pairwise differences and baseline rows
 # ---------------------------------------------------------------------------
 

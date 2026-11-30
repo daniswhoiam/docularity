@@ -57,7 +57,13 @@ the designs below.
       file classifies as `malformed`. A timeout cannot be confirmed from a file (a container may
       write a complete result and then hang), so the evidence decides who assigned each status:
       `timeout` and `malformed` must have an evidence record with a harness note, and `ok`,
-      `error` and `unsupported` one without;
+      `error` and `unsupported` one without. Since M1 the evidence also carries the harness's own
+      measurements (ADR 0004, rule 11), and the whole attempt record must be the one the runner
+      derives from its evidence record and the stored result
+      (`runner.execute.attempt_from_evidence`): status, output hash, wall time, exit code, stderr
+      tail and timestamps. That closes two relabels the notes alone could not see: `timeout`
+      against `malformed`, and a success turned into a timeout with a forged note. (A stricter
+      check, applied provisionally; both reviewers of the M0 fixes recommended it.);
    2. scoring the stored outputs again with the scorer versions in the receipt gives exactly the
       records in `scores.jsonl` (one per attempt, failures at 0);
    3. aggregating those scores gives exactly the numbers in `report.json`: engines, metrics,
@@ -86,7 +92,7 @@ the designs below.
    bootstrap) must equal the harness's, like the scorer versions.
 5. **Mutation tests** start from a healthy run built with the fake runtime (one perfect engine,
    one that shows every outcome), break it in exactly one way, and assert the check's id is among
-   the failures. V3 has 30, V4 has 80. Among them: the dropped failure, the retried attempt, the
+   the failures. V3 has 31, V4 has 89. Among them: the dropped failure, the retried attempt, the
    mean over successes only, the doctored score with a consistently regenerated report, the
    failure relabelled "not applicable", the edited stored output, a success relabelled as each
    kind of failure and then laundered through `score` and `report`, a failure relabelled as
