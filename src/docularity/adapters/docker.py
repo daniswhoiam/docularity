@@ -1,0 +1,465 @@
+"""The Docker implementation of :class:`ContainerRuntime`, driving the docker CLI.
+
+Every attempt is one container with the fixed isolation shape described in
+:mod:`docularity.adapters.runtime`. The flags are written out below and nothing
+can change them: there is no parameter for networking, a writable root
+filesystem or extra mounts.
+
+The CLI is driven through an ``execute`` seam so that argv construction and the
+parsing of docker's JSON can be tested without a daemon. What docker reports
+after a container ran (``docker inspect``) is authoritative for the outcome; the
+rule that separates an attempt's outcome from an infrastructure failure is:
+if inspect succeeds, whatever happened is an outcome; if inspect fails, the
+runtime failed and :class:`ContainerRuntimeError` is raised.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+import json
+import subprocess
+import sys
+import time
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import cast
+
+from docularity.adapters.runtime import (
+    IN_MOUNT,
+    NETWORK_NONE,
+    OUT_MOUNT,
+    TMPFS_MOUNT,
+    ContainerFacts,
+    ContainerOutcome,
+    ContainerRequest,
+    ContainerRuntimeError,
+    ImageInfo,
+    MountFact,
+    RuntimeInfo,
+)
+from docularity.runner.attempts import STDERR_TAIL_BYTES
+
+#: Timeout for commands that only talk to the daemon (create, inspect, rm, ...).
+CONTROL_TIMEOUT_S = 120.0
+
+
+@dataclass(frozen=True)
+class ExecResult:
+    returncode: int
+    stdout: bytes
+    stderr: bytes
+
+
+class ExecTimeout(Exception):  # noqa: N818 -- the name of the seam's contract
+    """A command did not finish within its timeout. The child process has been killed.
+
+    ``stderr`` holds what the command wrote to standard error before it was killed.
+    """
+
+    def __init__(self, message: str, stderr: bytes = b"") -> None:
+        super().__init__(message)
+        self.stderr = stderr
+
+
+#: Runs ``argv`` to completion and captures its output; raises :class:`ExecTimeout`.
+type Execute = Callable[[Sequence[str], float | None], ExecResult]
+
+#: Runs ``argv`` with its output going to the user's terminal; returns the exit status.
+type Stream = Callable[[Sequence[str]], int]
+
+
+def subprocess_execute(argv: Sequence[str], timeout: float | None) -> ExecResult:
+    """The default :data:`Execute`: ``subprocess.run`` with captured output."""
+    try:
+        completed = subprocess.run(
+            list(argv),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=timeout,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        # subprocess.run has already killed and reaped the child at this point.
+        partial = exc.stderr if isinstance(exc.stderr, bytes) else b""
+        raise ExecTimeout(f"{argv[0]} did not finish within {timeout} s", partial) from exc
+    except OSError as exc:
+        raise ContainerRuntimeError(f"cannot execute {argv[0]!r}: {exc}") from exc
+    return ExecResult(completed.returncode, completed.stdout, completed.stderr)
+
+
+def subprocess_stream(argv: Sequence[str]) -> int:
+    """The default :data:`Stream`: the command's output goes to our standard error.
+
+    Standard output stays free for whatever the caller prints as its result.
+    """
+    try:
+        completed = subprocess.run(
+            list(argv),
+            stdin=subprocess.DEVNULL,
+            stdout=sys.stderr,
+            stderr=sys.stderr,
+            check=False,
+        )
+    except OSError as exc:
+        raise ContainerRuntimeError(f"cannot execute {argv[0]!r}: {exc}") from exc
+    return completed.returncode
+
+
+def utc_timestamp(moment: datetime | None = None) -> str:
+    """UTC ISO 8601 with millisecond precision and a trailing ``Z``."""
+    value = (moment or datetime.now(UTC)).astimezone(UTC)
+    return value.strftime("%Y-%m-%dT%H:%M:%S.") + f"{value.microsecond // 1000:03d}Z"
+
+
+def stderr_tail(stderr: bytes) -> str:
+    """The last :data:`STDERR_TAIL_BYTES` bytes of ``stderr`` as text (SPEC 3.3)."""
+    return stderr[-STDERR_TAIL_BYTES:].decode("utf-8", errors="replace")
+
+
+class DockerRuntime:
+    """A :class:`ContainerRuntime` backed by the docker CLI."""
+
+    def __init__(
+        self,
+        binary: str = "docker",
+        *,
+        execute: Execute | None = None,
+        stream: Stream | None = None,
+    ) -> None:
+        self._binary = binary
+        self._execute: Execute = execute or subprocess_execute
+        self._stream: Stream = stream or subprocess_stream
+
+    # ------------------------------------------------------------------
+    # ContainerRuntime
+    # ------------------------------------------------------------------
+
+    def info(self) -> RuntimeInfo:
+        version = self._control(["version", "--format", "{{json .}}"])
+        if version.returncode != 0:
+            raise ContainerRuntimeError(_unreachable(version))
+        version_doc = _json_object(version.stdout, "docker version")
+        if version_doc.get("Server") is None:
+            raise ContainerRuntimeError(_unreachable(version))
+        client = _obj(version_doc, "Client", "docker version")
+        server = _obj(version_doc, "Server", "docker version")
+
+        details = self._control(["info", "--format", "{{json .}}"])
+        if details.returncode != 0:
+            raise ContainerRuntimeError(_unreachable(details))
+        info_doc = _json_object(details.stdout, "docker info")
+        server_errors = info_doc.get("ServerErrors")
+        if server_errors:
+            joined = "; ".join(str(error) for error in _as_list(server_errors, "ServerErrors"))
+            raise ContainerRuntimeError(f"the Docker daemon is not reachable: {joined}")
+        return RuntimeInfo(
+            runtime="docker",
+            client_version=_str(client, "Version", "docker version Client"),
+            server_version=_str(server, "Version", "docker version Server"),
+            os=_str(info_doc, "OperatingSystem", "docker info"),
+            arch=_str(info_doc, "Architecture", "docker info"),
+            cpus=_int(info_doc, "NCPU", "docker info"),
+            mem_bytes=_int(info_doc, "MemTotal", "docker info"),
+        )
+
+    def resolve_image(self, reference: str) -> ImageInfo | None:
+        found = self.inspect_image(reference)
+        if found is not None:
+            return found
+        self._call(["pull", reference], None)
+        found = self.inspect_image(reference)
+        if found is None:
+            # Tell "the image does not exist" apart from "the daemon is down":
+            # the latter is an infrastructure failure, not a missing image.
+            self.info()
+        return found
+
+    def run(self, request: ContainerRequest) -> ContainerOutcome:
+        input_dir = _mount_source(request.input_dir)
+        output_dir = _mount_source(request.output_dir)
+        self._best_effort(["rm", "-f", request.name])
+
+        created = self._control(create_argv(request, input_dir=input_dir, output_dir=output_dir))
+        if created.returncode != 0:
+            raise ContainerRuntimeError(
+                f"docker create failed for {request.name}: {_text(created.stderr)}"
+            )
+        container_id = created.stdout.decode("utf-8", errors="replace").strip()
+        if not container_id:
+            raise ContainerRuntimeError(f"docker create printed no container id for {request.name}")
+
+        try:
+            started_at = utc_timestamp()
+            begin = time.monotonic()
+            timed_out = False
+            try:
+                started = self._call(["start", "--attach", container_id], request.timeout_s)
+                stderr = started.stderr
+            except ExecTimeout as exc:
+                timed_out = True
+                stderr = exc.stderr
+            wall_ms = (time.monotonic() - begin) * 1000.0
+            finished_at = utc_timestamp()
+            if timed_out:
+                self._best_effort(["kill", container_id])
+            facts, exit_code = self._inspect_container(container_id)
+        except BaseException:
+            self._best_effort(["rm", "-f", container_id])
+            raise
+
+        removed = self._best_effort(["rm", "-f", container_id])
+        return ContainerOutcome(
+            timed_out=timed_out,
+            exit_code=None if timed_out else exit_code,
+            stderr_tail=stderr_tail(stderr),
+            wall_ms=wall_ms,
+            started_at=started_at,
+            finished_at=finished_at,
+            facts=dataclasses.replace(facts, removed=removed),
+        )
+
+    # ------------------------------------------------------------------
+    # Images
+    # ------------------------------------------------------------------
+
+    def inspect_image(self, reference: str) -> ImageInfo | None:
+        """Look ``reference`` up in the local image store only. None if it is not there."""
+        inspected = self._control(["image", "inspect", reference])
+        if inspected.returncode != 0:
+            return None
+        document = _single_object(inspected.stdout, "docker image inspect")
+        return ImageInfo(
+            reference=reference,
+            image_id=_str(document, "Id", "image"),
+            repo_digests=tuple(sorted(_str_list(document, "RepoDigests", "image"))),
+        )
+
+    def build_image(self, context_dir: Path, tag: str) -> None:
+        """Build ``context_dir`` as ``tag``; docker's progress goes to standard error."""
+        status = self._stream([self._binary, "build", "-t", tag, str(context_dir)])
+        if status != 0:
+            raise ContainerRuntimeError(
+                f"docker build of {context_dir} as {tag} failed with exit status {status}"
+            )
+
+    # ------------------------------------------------------------------
+    # Internals
+    # ------------------------------------------------------------------
+
+    def _call(self, args: Sequence[str], timeout: float | None) -> ExecResult:
+        return self._execute([self._binary, *args], timeout)
+
+    def _control(self, args: Sequence[str]) -> ExecResult:
+        """A command that only talks to the daemon; not answering in time is a runtime failure."""
+        try:
+            return self._call(args, CONTROL_TIMEOUT_S)
+        except ExecTimeout as exc:
+            raise ContainerRuntimeError(
+                f"docker {args[0]} did not answer within {CONTROL_TIMEOUT_S:g} s"
+            ) from exc
+
+    def _best_effort(self, args: Sequence[str]) -> bool:
+        """Run a cleanup command; report success instead of raising."""
+        try:
+            return self._call(args, CONTROL_TIMEOUT_S).returncode == 0
+        except (ExecTimeout, ContainerRuntimeError):
+            return False
+
+    def _inspect_container(self, container_id: str) -> tuple[ContainerFacts, int]:
+        inspected = self._control(["inspect", container_id])
+        if inspected.returncode != 0:
+            raise ContainerRuntimeError(
+                f"docker inspect {container_id} failed: {_text(inspected.stderr)}"
+            )
+        return parse_container_inspect(inspected.stdout)
+
+
+def create_argv(request: ContainerRequest, *, input_dir: str, output_dir: str) -> list[str]:
+    """The ``docker create`` arguments (after the binary) for one attempt.
+
+    The isolation flags are literals here; :class:`ContainerRequest` has no field
+    that could change them.
+    """
+    argv = ["create", "--name", request.name]
+    for key in sorted(request.labels):
+        argv += ["--label", f"{key}={request.labels[key]}"]
+    argv += [
+        "--network",
+        NETWORK_NONE,
+        "--read-only",
+        "--tmpfs",
+        TMPFS_MOUNT,
+        "-v",
+        f"{input_dir}:{IN_MOUNT}:ro",
+        "-v",
+        f"{output_dir}:{OUT_MOUNT}",
+        request.image_ref,
+        *request.args,
+    ]
+    return argv
+
+
+def parse_container_inspect(stdout: bytes) -> tuple[ContainerFacts, int]:
+    """Parse ``docker inspect <id>`` into facts plus the container's exit code.
+
+    ``removed`` is reported as False here; only a later successful removal sets it.
+    """
+    document = _single_object(stdout, "docker inspect")
+    config = _obj(document, "Config", "container")
+    host = _obj(document, "HostConfig", "container")
+    settings = _obj(document, "NetworkSettings", "container")
+    state = _obj(document, "State", "container")
+    mounts = [_mount(item) for item in _list(document, "Mounts", "container")]
+    oom_killed = state.get("OOMKilled")
+    if oom_killed is not None and not isinstance(oom_killed, bool):
+        raise ContainerRuntimeError("docker inspect: field 'State.OOMKilled' is not a boolean")
+    facts = ContainerFacts(
+        container_id=_str(document, "Id", "container"),
+        container_name=_str(document, "Name", "container").removeprefix("/"),
+        image_id=_str(document, "Image", "container"),
+        args=tuple(_str_list(config, "Cmd", "Config")),
+        network_mode=_str(host, "NetworkMode", "HostConfig"),
+        networks=tuple(sorted(_keys(settings, "Networks", "NetworkSettings"))),
+        readonly_rootfs=_bool(host, "ReadonlyRootfs", "HostConfig"),
+        mounts=tuple(sorted(mounts, key=lambda mount: (mount.destination, mount.source))),
+        tmpfs=tuple(sorted(_keys(host, "Tmpfs", "HostConfig"))),
+        oom_killed=oom_killed,
+        removed=False,
+    )
+    return facts, _int(state, "ExitCode", "State")
+
+
+# --------------------------------------------------------------------------
+# Defensive JSON access. Docker's output is untrusted input: every field is
+# checked for presence and type, and a violation names the field.
+# --------------------------------------------------------------------------
+
+type _Json = dict[str, object]
+
+
+def _parse(raw: bytes, what: str) -> object:
+    try:
+        value: object = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ContainerRuntimeError(f"{what}: output is not JSON: {exc}") from exc
+    return value
+
+
+def _json_object(raw: bytes, what: str) -> _Json:
+    return _as_obj(_parse(raw, what), what)
+
+
+def _single_object(raw: bytes, what: str) -> _Json:
+    """The one object in the JSON array that ``docker inspect`` prints."""
+    items = _as_list(_parse(raw, what), what)
+    if len(items) != 1:
+        raise ContainerRuntimeError(f"docker: {what} printed {len(items)} objects, expected 1")
+    return _as_obj(items[0], f"{what}[0]")
+
+
+def _as_obj(value: object, where: str) -> _Json:
+    if not isinstance(value, dict):
+        raise ContainerRuntimeError(f"docker: field '{where}' is not an object")
+    result: _Json = {}
+    for key, item in cast("dict[object, object]", value).items():
+        if not isinstance(key, str):
+            raise ContainerRuntimeError(f"docker: field '{where}' has a non-string key")
+        result[key] = item
+    return result
+
+
+def _as_list(value: object, where: str) -> list[object]:
+    if not isinstance(value, list):
+        raise ContainerRuntimeError(f"docker: field '{where}' is not an array")
+    return list(cast("list[object]", value))
+
+
+def _field(document: _Json, name: str, where: str) -> object:
+    if name not in document:
+        raise ContainerRuntimeError(f"docker: field '{where}.{name}' is missing")
+    return document[name]
+
+
+def _wrong_type(name: str, where: str, expected: str) -> ContainerRuntimeError:
+    return ContainerRuntimeError(f"docker: field '{where}.{name}' is not {expected}")
+
+
+def _obj(document: _Json, name: str, where: str) -> _Json:
+    return _as_obj(_field(document, name, where), f"{where}.{name}")
+
+
+def _str(document: _Json, name: str, where: str) -> str:
+    value = _field(document, name, where)
+    if not isinstance(value, str):
+        raise _wrong_type(name, where, "a string")
+    return value
+
+
+def _bool(document: _Json, name: str, where: str) -> bool:
+    value = _field(document, name, where)
+    if not isinstance(value, bool):
+        raise _wrong_type(name, where, "a boolean")
+    return value
+
+
+def _int(document: _Json, name: str, where: str) -> int:
+    value = _field(document, name, where)
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise _wrong_type(name, where, "an integer")
+    return value
+
+
+def _list(document: _Json, name: str, where: str) -> list[object]:
+    """A JSON array; docker writes ``null`` for an empty one in several places."""
+    value = _field(document, name, where)
+    if value is None:
+        return []
+    return _as_list(value, f"{where}.{name}")
+
+
+def _str_list(document: _Json, name: str, where: str) -> list[str]:
+    strings: list[str] = []
+    for item in _list(document, name, where):
+        if not isinstance(item, str):
+            raise _wrong_type(name, where, "an array of strings")
+        strings.append(item)
+    return strings
+
+
+def _keys(document: _Json, name: str, where: str) -> list[str]:
+    """The keys of a JSON object; ``null`` counts as an empty object."""
+    value = _field(document, name, where)
+    if value is None:
+        return []
+    return list(_as_obj(value, f"{where}.{name}"))
+
+
+def _mount(item: object) -> MountFact:
+    mount = _as_obj(item, "Mounts[]")
+    return MountFact(
+        source=_str(mount, "Source", "Mounts[]"),
+        destination=_str(mount, "Destination", "Mounts[]"),
+        read_write=_bool(mount, "RW", "Mounts[]"),
+        type=_str(mount, "Type", "Mounts[]"),
+    )
+
+
+def _mount_source(path: Path) -> str:
+    """An absolute host path that ``-v`` can carry unambiguously."""
+    resolved = str(path.resolve())
+    if ":" in resolved:
+        raise ContainerRuntimeError(
+            f"cannot mount {resolved}: docker's -v syntax cannot express a path containing ':'"
+        )
+    return resolved
+
+
+def _text(raw: bytes) -> str:
+    return raw.decode("utf-8", errors="replace").strip()
+
+
+def _unreachable(result: ExecResult) -> str:
+    detail = _text(result.stderr) or _text(result.stdout) or f"exit status {result.returncode}"
+    return f"the Docker daemon is not reachable (is Docker running?): {detail}"
