@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 
 import yaml
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, model_validator
 
 ADAPTER_FILENAME = "adapter.yaml"
 
@@ -129,17 +129,17 @@ def load_adapter(adapter_dir: Path) -> AdapterSpec:
 
 class ResultOutput(_Model):
     format: Literal["markdown"]
-    content: str
+    content: StrictStr
 
 
 class ResultEngine(_Model):
-    name: Annotated[str, Field(min_length=1)]
-    version: Annotated[str, Field(min_length=1)]
+    name: Annotated[str, Field(min_length=1, strict=True)]
+    version: Annotated[str, Field(min_length=1, strict=True)]
 
 
 class ResultError(_Model):
-    type: Annotated[str, Field(min_length=1)]
-    message: str
+    type: Annotated[str, Field(min_length=1, strict=True)]
+    message: StrictStr
 
 
 class AdapterTimings(_Model):

@@ -9,7 +9,14 @@ from __future__ import annotations
 from pathlib import Path, PurePosixPath
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    StrictInt,
+    field_validator,
+    model_validator,
+)
 
 from docularity.canonical import pretty_json, sha256_file, write_text_atomic
 
@@ -29,7 +36,7 @@ class Provenance(_Model):
     producer: Annotated[str, Field(min_length=1)]
     producer_version: Annotated[str, Field(min_length=1)]
     generator_version: Annotated[str, Field(min_length=1)]
-    seed: int
+    seed: StrictInt
     policy_version: Annotated[str, Field(min_length=1)]
 
 

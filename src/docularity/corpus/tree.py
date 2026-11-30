@@ -17,6 +17,9 @@ what it says: nothing in ``render`` is ever scored.
 Constraints that JSON Schema cannot express (table grids being rectangular,
 footnote references resolving, and so on) are enforced by the validators here
 and therefore by ``docularity corpus validate``.
+
+Scalars are validated strictly: a number written as a string, or a boolean
+written as a number, is an error here just as it is against the JSON Schema.
 """
 
 from __future__ import annotations
@@ -25,7 +28,7 @@ import unicodedata
 from collections.abc import Iterator, Sequence
 from typing import Annotated, Literal, NamedTuple
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
 
 from docularity.versions import DOCTREE_SCHEMA_VERSION
 
@@ -34,8 +37,26 @@ from docularity.versions import DOCTREE_SCHEMA_VERSION
 #: expressed by blocks, never by characters inside a text node.
 _FORBIDDEN_CATEGORIES = frozenset({"Cc", "Cs", "Zl", "Zp"})
 
-NodeId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$", max_length=64)]
-Span = Annotated[int, Field(ge=1, le=64)]
+#: The two noncharacters XML 1.0 cannot carry. A tree containing them could not
+#: be rendered to any XML-based document format.
+_FORBIDDEN_CHARACTERS = frozenset({"\ufffe", "\uffff"})
+
+#: How deep emphasis, strong and link may nest inside one another, and how deep
+#: lists may nest. Far beyond what documents use; the limits keep every valid
+#: tree checkable against the published JSON Schema.
+MAX_INLINE_DEPTH = 8
+MAX_LIST_DEPTH = 9
+
+NodeId = Annotated[str, Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9_-]*$", max_length=64, strict=True)]
+Span = Annotated[int, Field(ge=1, le=64, strict=True)]
+
+
+def forbidden_character(text: str) -> str | None:
+    """The first character of ``text`` that a tree may not contain, if any."""
+    for char in text:
+        if char in _FORBIDDEN_CHARACTERS or unicodedata.category(char) in _FORBIDDEN_CATEGORIES:
+            return char
+    return None
 
 
 class Node(BaseModel):
@@ -51,17 +72,17 @@ class Node(BaseModel):
 
 class Text(Node):
     type: Literal["text"]
-    text: Annotated[str, Field(min_length=1)]
+    text: Annotated[str, Field(min_length=1, strict=True)]
 
     @field_validator("text")
     @classmethod
     def _no_structural_characters(cls, value: str) -> str:
-        for char in value:
-            if unicodedata.category(char) in _FORBIDDEN_CATEGORIES:
-                raise ValueError(
-                    f"text contains U+{ord(char):04X} ({unicodedata.category(char)}); "
-                    "control characters and line separators are not allowed in text nodes"
-                )
+        char = forbidden_character(value)
+        if char is not None:
+            raise ValueError(
+                f"text contains U+{ord(char):04X} ({unicodedata.category(char)}); control "
+                "characters, line separators and XML-incompatible characters are not allowed"
+            )
         return value
 
 
@@ -77,8 +98,24 @@ class Strong(Node):
 
 class Link(Node):
     type: Literal["link"]
-    href: Annotated[str, Field(min_length=1)]
+    href: Annotated[str, Field(min_length=1, strict=True)]
     inlines: Annotated[tuple[Inline, ...], Field(min_length=1)]
+
+    @field_validator("href")
+    @classmethod
+    def _href_is_one_token(cls, value: str) -> str:
+        if any(char.isspace() for char in value) or forbidden_character(value) is not None:
+            raise ValueError(
+                "a link href may not contain whitespace, control characters or "
+                "XML-incompatible characters"
+            )
+        return value
+
+    @model_validator(mode="after")
+    def _links_do_not_nest(self) -> Link:
+        if any(isinstance(inline, Link) for inline in iter_inlines(self.inlines)):
+            raise ValueError("links may not contain links")
+        return self
 
 
 class FootnoteRef(Node):
@@ -99,7 +136,7 @@ type Inline = Annotated[
 
 class Heading(Node):
     type: Literal["heading"]
-    level: Annotated[int, Field(ge=1, le=6)]
+    level: Annotated[int, Field(ge=1, le=6, strict=True)]
     inlines: Annotated[tuple[Inline, ...], Field(min_length=1)]
 
 
@@ -117,7 +154,7 @@ class ListItem(Node):
 
 class ListBlock(Node):
     type: Literal["list"]
-    ordered: bool
+    ordered: StrictBool
     items: Annotated[tuple[ListItem, ...], Field(min_length=1)]
 
 
@@ -135,7 +172,7 @@ class TableCell(Node):
     blocks: Annotated[tuple[CellBlock, ...], Field(min_length=1)] | None = None
     rowspan: Span = 1
     colspan: Span = 1
-    is_header: bool = False
+    is_header: StrictBool = False
 
     @model_validator(mode="after")
     def _exactly_one_content_form(self) -> TableCell:
@@ -252,7 +289,7 @@ MAX_REGIONS_PER_KIND = 3
 class RenderHints(Node):
     """Producer hints. They affect appearance only and are never scored."""
 
-    title_style: bool = False
+    title_style: StrictBool = False
     """Render the single level-1 heading with the word processor's *Title*
     style and shift every deeper heading up by one built-in heading style.
     Requires exactly one level-1 heading, as the first block."""
@@ -289,6 +326,18 @@ class DocTree(Node):
             count = sum(1 for region in self.regions if region.kind == kind)
             if count > MAX_REGIONS_PER_KIND:
                 raise ValueError(f"at most {MAX_REGIONS_PER_KIND} {kind} regions are supported")
+
+        everything = (
+            *self.blocks,
+            *(block for footnote in self.footnotes for block in footnote.blocks),
+            *(block for region in self.regions for block in region.blocks),
+        )
+        if any(inline_depth(run) > MAX_INLINE_DEPTH for run in iter_inline_runs(everything)):
+            raise ValueError(
+                f"emphasis, strong and link may nest at most {MAX_INLINE_DEPTH} levels deep"
+            )
+        if any(list_depth(block) > MAX_LIST_DEPTH for block in _iter_lists(everything)):
+            raise ValueError(f"lists may nest at most {MAX_LIST_DEPTH} levels deep")
 
         if self.render.title_style:
             first = self.blocks[0]
@@ -373,6 +422,40 @@ def _iter_list_runs(block: ListBlock) -> Iterator[tuple[Inline, ...]]:
         yield item.inlines
         for sublist in item.sublists:
             yield from _iter_list_runs(sublist)
+
+
+def inline_depth(inlines: Sequence[Inline]) -> int:
+    """How many emphasis, strong or link nodes enclose the most deeply nested inline."""
+    deepest = 0
+    stack: list[tuple[Inline, int]] = [(inline, 0) for inline in inlines]
+    while stack:
+        inline, depth = stack.pop()
+        if isinstance(inline, Emphasis | Strong | Link):
+            deepest = max(deepest, depth + 1)
+            stack.extend((child, depth + 1) for child in inline.inlines)
+    return deepest
+
+
+def list_depth(block: ListBlock) -> int:
+    """Nesting depth of a list: 1 for a flat list."""
+    deepest = 0
+    stack: list[tuple[ListBlock, int]] = [(block, 1)]
+    while stack:
+        current, depth = stack.pop()
+        deepest = max(deepest, depth)
+        stack.extend((sublist, depth + 1) for item in current.items for sublist in item.sublists)
+    return deepest
+
+
+def _iter_lists(blocks: Sequence[AnyBlock]) -> Iterator[ListBlock]:
+    """Yield every top-level list under ``blocks``, lists inside table cells included."""
+    for block in blocks:
+        if isinstance(block, ListBlock):
+            yield block
+        elif isinstance(block, Table):
+            for row in block.rows:
+                for cell in row.cells:
+                    yield from _iter_lists(cell_blocks(cell))
 
 
 def _iter_footnote_refs_in_blocks(blocks: Sequence[AnyBlock]) -> Iterator[FootnoteRef]:
