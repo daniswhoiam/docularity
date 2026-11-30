@@ -1,0 +1,126 @@
+"""Scorer fixtures (SPEC 3.6): every declared expectation holds for the current scorers."""
+
+from __future__ import annotations
+
+from collections.abc import Sequence
+from pathlib import Path
+
+import pytest
+
+from docularity.scoring import fixtures as fx
+from docularity.scoring.metrics import text_f1
+from docularity.scoring.records import MetricScore
+from docularity.scoring.reference import TextReference
+
+FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
+
+_RESULTS = fx.run_fixtures(FIXTURE_ROOT)
+
+
+@pytest.mark.parametrize("result", _RESULTS, ids=[result.label for result in _RESULTS])
+def test_fixture_expectation_holds(result: fx.CaseResult) -> None:
+    assert result.passed, f"{result.label}: {result.detail}"
+
+
+def test_every_fixture_file_loads() -> None:
+    loaded = fx.load_fixtures(FIXTURE_ROOT)
+    assert loaded, "no scorer fixtures found"
+    assert len({fixture.name for fixture in loaded}) == len(loaded)
+
+
+def test_fixture_bounds_must_fit_the_kind(tmp_path: Path) -> None:
+    template = """
+schema_version: 1
+author: implementer
+description: d
+tree:
+  schema_version: "1"
+  blocks:
+    - {{type: paragraph, inlines: [{{type: text, text: "a b"}}]}}
+cases:
+  - id: c
+    kind: {kind}
+    policy: "5"
+    description: d
+    output: "a b"
+    expect:
+      text_f1: {{value: {value}}}
+"""
+    for kind, value in (
+        ("perfect", "[0.9, 1.0]"),
+        ("equivalence", "[0.5, 0.5]"),
+        ("known-bad", "[0.5, 1.0]"),
+        ("known-bad", "[0.6, 0.5]"),
+    ):
+        path = tmp_path / f"{kind}-{value.replace(' ', '')}.yaml"
+        path.write_text(template.format(kind=kind, value=value), encoding="utf-8")
+        with pytest.raises(fx.FixtureError):
+            fx.load_fixture(path, tmp_path)
+
+
+def test_a_missing_fixture_directory_is_an_error(tmp_path: Path) -> None:
+    with pytest.raises(fx.FixtureError):
+        fx.load_fixtures(tmp_path / "nowhere")
+
+
+def test_coverage_gaps_are_reported() -> None:
+    assert fx.coverage_gaps([], ["text_f1"]) == [
+        "text_f1: no perfect fixture",
+        "text_f1: no equivalence fixture",
+        "text_f1: no known-bad fixture",
+        "text_f1: no fixture written by the implementer",
+        "text_f1: no fixture written by the reviewer",
+    ]
+
+
+# ---------------------------------------------------------------------------
+# The fixtures have teeth: scorers made lenient in typical ways fail them.
+# (The mutation test of verify check V5 builds on the same idea.)
+# ---------------------------------------------------------------------------
+
+
+def _failures() -> list[str]:
+    return [result.label for result in fx.run_fixtures(FIXTURE_ROOT) if not result.passed]
+
+
+def test_current_scorers_pass_all_fixtures() -> None:
+    assert _failures() == []
+
+
+def test_a_scorer_that_always_returns_one_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def lenient(*_args: object, **_kwargs: object) -> MetricScore:
+        return MetricScore(value=1.0, precision=1.0, recall=1.0)
+
+    monkeypatch.setattr(text_f1, "score", lenient)
+    failed = _failures()
+    assert any("empty-output" in label for label in failed)
+    assert any("duplicated-content" in label for label in failed)
+
+
+def test_a_scorer_that_ignores_added_content_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    original = text_f1.score_tokens
+
+    def recall_only(
+        reference: TextReference, output_tokens: Sequence[str], marker_tokens: Sequence[str] = ()
+    ) -> MetricScore:
+        result = original(reference, output_tokens, marker_tokens)
+        if result.value is None:
+            return result
+        return MetricScore(value=result.recall, precision=1.0, recall=result.recall)
+
+    monkeypatch.setattr(text_f1, "score_tokens", recall_only)
+    failed = _failures()
+    assert any("duplicated-content" in label for label in failed)
+    assert any("url-leaked-into-text" in label for label in failed)
+
+
+def test_a_scorer_that_ignores_case_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    from docularity.scoring import candidate, reference
+
+    def folded(text: str) -> list[str]:
+        return [token.casefold() for token in original(text)]
+
+    original = candidate.tokenize
+    monkeypatch.setattr(candidate, "tokenize", folded)
+    monkeypatch.setattr(reference, "tokenize", folded)
+    assert any("uppercased" in label for label in _failures())

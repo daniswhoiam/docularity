@@ -1,0 +1,214 @@
+"""Engine output -> parsed document -> visible text (policy section 5, steps 1 and 2)."""
+
+from __future__ import annotations
+
+import pytest
+
+from docularity.scoring.candidate import project_markdown
+from docularity.scoring.html_dom import ProjectionError, parse_markdown, visible_text
+
+
+def tokens(markdown: str) -> list[str]:
+    return list(project_markdown(markdown).text_tokens)
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        # Markdown syntax is parsed away, never left behind as text.
+        ("# Title", ["Title"]),
+        ("Title\n=====", ["Title"]),
+        ("## Closed ##", ["Closed"]),
+        (
+            "**bold** and *italic* and __bold__ and _italic_",
+            ["bold", "and", "italic", "and", "bold", "and", "italic"],
+        ),
+        ("~~struck~~ text", ["struck", "text"]),
+        ("`code` span", ["code", "span"]),
+        ("> quoted line", ["quoted", "line"]),
+        ("- one\n- two\n  - three", ["one", "two", "three"]),
+        ("1. one\n2. two", ["one", "two"]),
+        ("* one\n+ two", ["one", "two"]),
+        ("line one  \nline two", ["line", "one", "line", "two"]),
+        ("a\n\n---\n\nb", ["a", "b"]),
+        # Links: the text is kept, the URL is not.
+        ("[link text](https://example.org/path?q=1)", ["link", "text"]),
+        ("[ref link][r]\n\n[r]: https://example.org", ["ref", "link"]),
+        ('[titled](https://example.org "a title")', ["titled"]),
+        ("![alt text](image.png) caption", ["caption"]),
+        # Escapes and entities are resolved.
+        (r"\*not emphasis\*", ["*", "not", "emphasis", "*"]),
+        (r"1\. not a list", ["1", ".", "not", "a", "list"]),
+        ("A &amp; B &lt;tag&gt; &quot;q&quot;", ["A", "&", "B", "<tag>", '"', "q", '"']),
+        ("10&nbsp;km", ["10", "km"]),
+        ("&#252;ber &#x00DF;", ["über", "ß"]),
+        # HTML is parsed too.
+        ("<p>para <b>bold</b></p>", ["para", "bold"]),
+        ("<div>one</div><div>two</div>", ["one", "two"]),
+        ("a<br>b", ["a", "b"]),
+        ("<!-- a comment -->visible", ["visible"]),
+        ("<style>p { color: red }</style>\n\nshown", ["shown"]),
+        ("<script>alert(1)</script>\n\nshown", ["shown"]),
+    ],
+)
+def test_syntax_is_parsed_away(markdown: str, expected: list[str]) -> None:
+    assert tokens(markdown) == expected
+
+
+def test_inline_elements_do_not_split_words_but_blocks_do() -> None:
+    assert tokens("un**believ**able") == ["unbelievable"]
+    assert tokens("<span>un</span>believable") == ["unbelievable"]
+    assert tokens("<p>one</p><p>two</p>") == ["one", "two"]
+    assert tokens("<ul><li>one</li><li>two</li></ul>") == ["one", "two"]
+
+
+def test_table_cells_are_separate_and_complete() -> None:
+    pipe = "| a | b |\n|---|---|\n| c d | e |\n"
+    html = "<table><tr><th>a</th><th>b</th></tr><tr><td>c d</td><td>e</td></tr></table>"
+    assert tokens(pipe) == ["a", "b", "c", "d", "e"]
+    assert tokens(html) == tokens(pipe)
+
+
+def test_html_table_survives_blank_lines() -> None:
+    html = "<table>\n<tr><td>a</td></tr>\n\n<tr><td>b</td></tr>\n</table>\n"
+    body = parse_markdown(html)
+    assert len(body.findall(".//table")) == 1
+    assert tokens(html) == ["a", "b"]
+
+
+def test_code_blocks_keep_their_text_literally() -> None:
+    assert tokens("```\n**not bold**\n```") == ["*", "*", "not", "bold", "*", "*"]
+
+
+def test_urls_shown_as_text_are_text() -> None:
+    assert tokens("<https://example.org>") == ["https", ":", "/", "/", "example", ".", "org"]
+
+
+# ---------------------------------------------------------------------------
+# Footnote reference markers: optional, neither rewarded nor penalized
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "markdown",
+    [
+        "Body text.[^1]\n\n[^1]: The note.",
+        "Body text.[^note]\n\n[^note]: The note.",
+        "Body text.<sup>1</sup>\n\nThe note.",
+        "Body text.<sup>[1]</sup>\n\nThe note.",
+        "Body text.<sup>(1)</sup>\n\nThe note.",
+        "Body text.<sup>*</sup>\n\nThe note.",
+        "Body text.<sup>†</sup>\n\nThe note.",
+        'Body text.<sup><a href="#fn1">1</a></sup>\n\nThe note.',
+        "Body text.[[1]](#footnote-1)\n\nThe note. [↑](#footnote-ref-1)",
+        "Body text.[1](#fn1)\n\nThe note. [↩](#fnref1)",
+        'Body text.<a href="#fn1">[1]</a>\n\nThe note. <a href="#fnref1">↩\ufe0e</a>',
+        "Body text.[^1]\n\n[^1]: The note.\n\n",
+        "Body text.\n\nThe note.",
+    ],
+)
+def test_footnote_markers_in_any_recognized_form_leave_no_tokens(markdown: str) -> None:
+    assert tokens(markdown) == ["Body", "text", ".", "The", "note", "."]
+
+
+@pytest.mark.parametrize(
+    ("markdown", "expected"),
+    [
+        # Bare text is never guessed to be a marker.
+        ("Body text.[1]", ["Body", "text", ".", "[", "1", "]"]),
+        ("Body text 1", ["Body", "text", "1"]),
+        ("Body text¹", ["Body", "text¹"]),
+        # A superscript that is not a marker is content.
+        ("x<sup>n+1</sup>", ["xn+1"]),
+        ("1<sup>st</sup>", ["1st"]),
+        ("E = mc<sup>2022</sup>", ["E", "=", "mc2022"]),
+        # A fragment link with real words is content.
+        ("See [the introduction](#intro).", ["See", "the", "introduction", "."]),
+        # An external link is content whatever its text.
+        ("[1](https://example.org)", ["1"]),
+        # An undefined Markdown footnote reference is literal text.
+        ("Body.[^x]", ["Body", ".", "[", "^x", "]"]),
+    ],
+)
+def test_text_that_only_resembles_a_marker_is_kept(markdown: str, expected: list[str]) -> None:
+    assert tokens(markdown) == expected
+
+
+@pytest.mark.parametrize(
+    ("markdown", "markers"),
+    [
+        ("Body.[^1]\n\n[^1]: Note.", ["[", "1", "]", "\u21a9\ufe0e"]),
+        ("Body.<sup>1</sup>", ["1"]),
+        ("Body.<sup>[12]</sup>", ["[", "12", "]"]),
+        ("Body.[[1]](#footnote-1)\n\nNote. [\u2191](#footnote-ref-1)", ["[", "1", "]", "\u2191"]),
+        ('Body.<sup><a href="#fn1">3</a></sup>', ["3"]),
+        ("[7](#page-7)", ["7"]),
+        ("Body.[1]", []),
+        ("x<sup>n+1</sup>", []),
+        ("[the introduction](#intro)", []),
+        ("[1](https://example.org)", []),
+    ],
+)
+def test_text_of_marker_shaped_elements_is_set_apart_not_thrown_away(
+    markdown: str, markers: list[str]
+) -> None:
+    assert list(project_markdown(markdown).marker_tokens) == markers
+
+
+def test_invisible_content_inside_a_marker_is_not_marker_text() -> None:
+    candidate = project_markdown("Body.<sup><style>x{}</style>1<!-- c --></sup>")
+    assert list(candidate.marker_tokens) == ["1"]
+
+
+# ---------------------------------------------------------------------------
+# Robustness
+# ---------------------------------------------------------------------------
+
+
+def test_empty_and_whitespace_output() -> None:
+    assert tokens("") == []
+    assert tokens("   \n\n\t\n") == []
+
+
+def test_full_html_document_is_read_from_its_body() -> None:
+    document = (
+        "<html><head><title>Hidden title</title><meta charset='utf-8'></head>"
+        "<body><h1>Shown</h1><p>text</p></body></html>"
+    )
+    assert tokens(document) == ["Shown", "text"]
+
+
+def test_malformed_html_still_yields_its_text() -> None:
+    assert tokens("<p>unclosed <b>bold <i>both</p><p>next") == ["unclosed", "bold", "both", "next"]
+    assert tokens("<table><tr><td>a<td>b<tr><td>c") == ["a", "b", "c"]
+
+
+@pytest.mark.parametrize("depth", [50, 5000])
+def test_deeply_nested_html_does_not_exhaust_the_stack(depth: int) -> None:
+    nested_html = "<div>" * depth + "deep" + "</div>" * depth
+    assert tokens(nested_html) == ["deep"]
+    marker = "<sup>" + "<span>" * depth + "1" + "</span>" * depth + "</sup>"
+    assert tokens(f"word{marker}") == ["word"]
+    assert tokens("<b>" * depth + "x" + "</b>" * depth) == ["x"]
+
+
+@pytest.mark.parametrize("depth", [1, 9, 60, 99])
+def test_nested_markdown_blocks_keep_all_their_text(depth: int) -> None:
+    assert tokens("> " * (2 * depth) + "quoted") == ["quoted"]
+    nested_list = "\n".join("  " * level + f"- item{level}" for level in range(depth))
+    assert tokens(nested_list) == [f"item{level}" for level in range(depth)]
+
+
+@pytest.mark.parametrize("depth", [200, 5000])
+def test_markdown_nested_past_the_parser_limit_is_refused_not_truncated(depth: int) -> None:
+    # The Markdown parser drops text beyond its nesting limit without a word.
+    # Scoring whatever is left would be wrong, so the projection refuses.
+    with pytest.raises(ProjectionError):
+        tokens("> " * depth + "quoted")
+    with pytest.raises(ProjectionError):
+        tokens("\n".join("  " * level + f"- item{level}" for level in range(depth)))
+
+
+def test_visible_text_separates_blocks_with_newlines() -> None:
+    body = parse_markdown("# A\n\nB *c*d\n")
+    assert visible_text(body).split() == ["A", "B", "cd"]

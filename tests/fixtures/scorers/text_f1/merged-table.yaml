@@ -1,0 +1,126 @@
+schema_version: 1
+author: implementer
+description: >
+  A caption line and a 3x3 table whose first-column cell "North" spans two rows.
+  10 reference tokens; "North" may appear one extra time (policy 4.1).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Quarterly figures"}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], is_header: true}
+            - {inlines: [{type: text, text: "Q1"}], is_header: true}
+            - {inlines: [{type: text, text: "Q2"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "North"}], rowspan: 2}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "20"}]}
+        - cells:
+            - {inlines: [{type: text, text: "30"}]}
+            - {inlines: [{type: text, text: "40"}]}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: Representation 1, an HTML table carrying the span.
+    output: |
+      Quarterly figures
+
+      <table>
+      <tr><th>Region</th><th>Q1</th><th>Q2</th></tr>
+      <tr><td rowspan="2">North</td><td>10</td><td>20</td></tr>
+      <tr><td>30</td><td>40</td></tr>
+      </table>
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: pipe-anchor-only
+    kind: equivalence
+    policy: "4.1"
+    description: Representation 2, the value in the top-left cell and the covered cell empty.
+    output: |
+      Quarterly figures
+
+      | Region | Q1 | Q2 |
+      |--------|----|----|
+      | North  | 10 | 20 |
+      |        | 30 | 40 |
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: pipe-duplicated
+    kind: equivalence
+    policy: "4.1"
+    description: Representation 3, the value repeated in the covered cell.
+    output: |
+      Quarterly figures
+
+      | Region | Q1 | Q2 |
+      |--------|----|----|
+      | North  | 10 | 20 |
+      | North  | 30 | 40 |
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: flattened-to-text
+    kind: equivalence
+    policy: "5"
+    description: >
+      The table flattened into lines of text. Its structure is gone, which the
+      table metrics punish, but every token is there and text_f1 scores text only.
+    output: |
+      Quarterly figures
+
+      Region Q1 Q2
+
+      North 10 20
+
+      30 40
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: missing-table
+    kind: known-bad
+    policy: "2"
+    description: Only the caption survives, 2 of 10 tokens. F1 = 4/12.
+    output: |
+      Quarterly figures
+    expect:
+      text_f1: {value: [0.333, 0.334], precision: [1.0, 1.0], recall: [0.2, 0.2]}
+
+  - id: different-value-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      "A covered cell containing a different value is an error": the extra
+      token is added content. Precision 10/11.
+    output: |
+      Quarterly figures
+
+      | Region | Q1 | Q2 |
+      |--------|----|----|
+      | North  | 10 | 20 |
+      | South  | 30 | 40 |
+    expect:
+      text_f1: {value: [0.952, 0.953], precision: [0.909, 0.91], recall: [1.0, 1.0]}
+
+  - id: value-repeated-beyond-the-span
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The span covers two positions, so one repetition is sanctioned. A third
+      "North" is added content. Precision 10/11.
+    output: |
+      Quarterly figures
+
+      | Region | Q1 | Q2 |
+      |--------|----|----|
+      | North  | 10 | 20 |
+      | North  | 30 | 40 |
+      | North  |    |    |
+    expect:
+      text_f1: {value: [0.952, 0.953], precision: [0.909, 0.91], recall: [1.0, 1.0]}

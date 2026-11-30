@@ -1,0 +1,165 @@
+schema_version: 1
+author: implementer
+description: >
+  Two paragraphs with one footnote each. 22 reference tokens: 9 + 5 in the
+  body, 4 + 4 in the notes. Reference markers are not part of the reference.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Water boils at 100 °C"}
+        - {type: footnote_ref, id: fn1}
+        - {type: text, text: " at sea level."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "The value is approximate"}
+        - {type: footnote_ref, id: fn2}
+        - {type: text, text: "."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "At standard pressure."}
+    - type: footnote
+      id: fn2
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "See the appendix."}
+cases:
+  - id: markdown-footnotes
+    kind: perfect
+    policy: "2"
+    description: Markdown footnote syntax, definitions at the end.
+    output: |
+      Water boils at 100 °C[^1] at sea level.
+
+      The value is approximate[^2].
+
+      [^1]: At standard pressure.
+      [^2]: See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: no-markers
+    kind: equivalence
+    policy: "2"
+    description: >
+      "The reference marker in the body is optional": no markers, the note
+      texts as a separate block at the end.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+
+      At standard pressure.
+
+      See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: Markers as HTML superscripts, in the body and in front of each note.
+    output: |
+      Water boils at 100 °C<sup>1</sup> at sea level.
+
+      The value is approximate<sup>2</sup>.
+
+      <sup>1</sup> At standard pressure.
+
+      <sup>2</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: linked-markers-with-backlinks
+    kind: equivalence
+    policy: "2"
+    description: >
+      Markers as bracketed links into the document, notes as an ordered list
+      whose items link back.
+    output: |
+      Water boils at 100 °C[[1]](#footnote-1) at sea level.
+
+      The value is approximate[[2]](#footnote-2).
+
+      1. At standard pressure. [↑](#footnote-ref-1)
+      2. See the appendix. [↑](#footnote-ref-2)
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: inline-notes
+    kind: equivalence
+    policy: "2"
+    description: >
+      "Inline placement of the footnote text is also accepted": each note
+      written where it is referenced.
+    output: |
+      Water boils at 100 °C^[At standard pressure.] at sea level.
+
+      The value is approximate^[See the appendix.].
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: notes-in-the-middle
+    kind: equivalence
+    policy: "2"
+    description: Each note as a separate block right after its paragraph.
+    output: |
+      Water boils at 100 °C<sup>*</sup> at sea level.
+
+      <sup>*</sup> At standard pressure.
+
+      The value is approximate<sup>†</sup>.
+
+      <sup>†</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: notes-dropped
+    kind: known-bad
+    policy: "2"
+    description: >
+      Footnotes must appear. Only the body is here: 14 of 22 tokens, F1 = 28/36.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+    expect:
+      text_f1: {value: [0.777, 0.778], precision: [1.0, 1.0], recall: [0.636, 0.637]}
+
+  - id: markers-kept-notes-dropped
+    kind: known-bad
+    policy: "2"
+    description: >
+      Markers are not rewarded: keeping them while dropping the notes scores
+      exactly like dropping both.
+    output: |
+      Water boils at 100 °C<sup>1</sup> at sea level.
+
+      The value is approximate<sup>2</sup>.
+    expect:
+      text_f1: {value: [0.777, 0.778], precision: [1.0, 1.0], recall: [0.636, 0.637]}
+
+  - id: bare-text-markers
+    kind: known-bad
+    policy: "2"
+    description: >
+      Markers typed as plain text with nothing that marks them as markers.
+      Bare text is never guessed to be a marker, so the four numbers glued to
+      or standing next to words are added content, and two of them corrupt the
+      word they are glued to ("°C1", "approximate2").
+    output: |
+      Water boils at 100 °C1 at sea level.
+
+      The value is approximate2.
+
+      1 At standard pressure.
+
+      2 See the appendix.
+    expect:
+      text_f1: {value: [0.869, 0.87], precision: [0.833, 0.834], recall: [0.909, 0.91]}

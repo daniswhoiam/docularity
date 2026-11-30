@@ -1,0 +1,77 @@
+"""The scorer registry: metric name -> versioned scorer (SPEC 3.5, "Versioning").
+
+A run spec names metrics; this is where those names resolve. The versions
+recorded in a receipt come from here.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass
+from typing import Final
+
+from docularity.scoring.candidate import Candidate
+from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
+from docularity.scoring.metrics import text_f1
+from docularity.scoring.normalize import NORMALIZER_VERSION
+from docularity.scoring.records import MetricScore, failed_metric_score
+from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
+from docularity.scoring.tokens import TOKENIZER_VERSION
+
+
+@dataclass(frozen=True)
+class Scorer:
+    name: str
+    version: str
+    applies: Callable[[Reference], bool]
+    """Whether the metric applies to a document. Decided by the reference alone."""
+    score: Callable[[Reference, Candidate], MetricScore]
+
+
+SCORERS: Final[Mapping[str, Scorer]] = {
+    text_f1.NAME: Scorer(
+        name=text_f1.NAME,
+        version=text_f1.VERSION,
+        applies=lambda reference: text_f1.applies(reference.text),
+        score=lambda reference, candidate: text_f1.score(reference.text, candidate.text),
+    ),
+}
+
+
+class UnknownMetricError(ValueError):
+    """A run spec names a metric that has no scorer."""
+
+
+def resolve(metrics: Sequence[str]) -> list[Scorer]:
+    unknown = [name for name in metrics if name not in SCORERS]
+    if unknown:
+        raise UnknownMetricError(f"unknown metric(s) {unknown}; available: {sorted(SCORERS)}")
+    return [SCORERS[name] for name in metrics]
+
+
+def scorer_versions(metrics: Sequence[str]) -> dict[str, str]:
+    return {scorer.name: scorer.version for scorer in resolve(metrics)}
+
+
+def component_versions() -> dict[str, str]:
+    """Versions of the shared pieces every scorer depends on."""
+    return {
+        "markdown_projection": MARKDOWN_PROJECTION_VERSION,
+        "normalizer": NORMALIZER_VERSION,
+        "reference_projection": REFERENCE_PROJECTION_VERSION,
+        "tokenizer": TOKENIZER_VERSION,
+    }
+
+
+def score_output(
+    metrics: Sequence[str], reference: Reference, candidate: Candidate
+) -> dict[str, MetricScore]:
+    """Score one successful attempt on every metric."""
+    return {scorer.name: scorer.score(reference, candidate) for scorer in resolve(metrics)}
+
+
+def score_failure(metrics: Sequence[str], reference: Reference) -> dict[str, MetricScore]:
+    """Scores of a failed attempt: 0 on every metric that applies (SPEC principle 2)."""
+    return {
+        scorer.name: failed_metric_score(scorer.applies(reference)) for scorer in resolve(metrics)
+    }

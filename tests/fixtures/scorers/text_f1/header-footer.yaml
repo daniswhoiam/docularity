@@ -1,0 +1,157 @@
+schema_version: 1
+author: implementer
+description: >
+  Two body paragraphs, a page header and a page footer. 19 reference tokens:
+  7 + 4 in the body, 4 in the header, 4 in the footer.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Dieser Bericht fasst die Ergebnisse zusammen."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Details folgen."}
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "ACME GmbH – Vertraulich"}
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Stand: März 2025"}
+cases:
+  - id: header-top-footer-bottom
+    kind: perfect
+    policy: "2"
+    description: Header first, footer last.
+    output: |
+      ACME GmbH – Vertraulich
+
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+
+      Stand: März 2025
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: both-at-the-end
+    kind: equivalence
+    policy: "2"
+    description: 'Placement is "anywhere (top, bottom, or a marked block)".'
+    output: |
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+
+      ACME GmbH – Vertraulich
+
+      Stand: März 2025
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: marked-blocks
+    kind: equivalence
+    policy: "2"
+    description: Header and footer in marked blocks.
+    output: |
+      <div class="header">ACME GmbH – Vertraulich</div>
+
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+
+      > Stand: März 2025
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: repeated-on-every-page
+    kind: equivalence
+    policy: "2"
+    description: >
+      "Each distinct header/footer text counts once, even if the engine repeats
+      it": the header three times, the footer twice.
+    output: |
+      ACME GmbH – Vertraulich
+
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Stand: März 2025
+
+      ACME GmbH – Vertraulich
+
+      Die Details folgen.
+
+      Stand: März 2025
+
+      ACME GmbH – Vertraulich
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: header-dropped
+    kind: known-bad
+    policy: "2"
+    description: Headers must appear. 15 of 19 tokens remain, F1 = 30/34.
+    output: |
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+
+      Stand: März 2025
+    expect:
+      text_f1: {value: [0.882, 0.883], precision: [1.0, 1.0], recall: [0.789, 0.79]}
+
+  - id: both-dropped
+    kind: known-bad
+    policy: "2"
+    description: Neither header nor footer. 11 of 19 tokens remain, F1 = 22/30.
+    output: |
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+    expect:
+      text_f1: {value: [0.733, 0.734], precision: [1.0, 1.0], recall: [0.578, 0.579]}
+
+  - id: body-paragraph-repeated
+    kind: known-bad
+    policy: "2"
+    description: >
+      Only header and footer text may be repeated for free. A repeated body
+      paragraph is added content: 4 extra tokens, precision 19/23.
+    output: |
+      ACME GmbH – Vertraulich
+
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      Die Details folgen.
+
+      Die Details folgen.
+
+      Stand: März 2025
+    expect:
+      text_f1: {value: [0.904, 0.905], precision: [0.826, 0.827], recall: [1.0, 1.0]}
+
+  - id: fragment-of-header-repeated
+    kind: known-bad
+    policy: "2"
+    description: >
+      Only a whole repetition of the header text is forgiven. Two stray words
+      of it are added content: precision 19/21.
+    output: |
+      ACME GmbH – Vertraulich
+
+      Dieser Bericht fasst die Ergebnisse zusammen.
+
+      ACME GmbH
+
+      Die Details folgen.
+
+      Stand: März 2025
+    expect:
+      text_f1: {value: [0.95, 0.95], precision: [0.904, 0.905], recall: [1.0, 1.0]}

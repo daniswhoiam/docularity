@@ -1,0 +1,236 @@
+schema_version: 1
+author: implementer
+description: >
+  A short German/English report: two headings, two paragraphs, emphasis, strong,
+  one link, typographic quotes, an en dash and a no-break space. 38 reference
+  tokens (2 + 17 + 1 + 18).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Jahresbericht 2025"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Umsatz stieg um 12\u00a0% – so die Geschäftsführung: „Wir sind zufrieden.“"}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Outlook"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Next year’s plan is "}
+        - type: strong
+          inlines:
+            - {type: text, text: "ambitious"}
+        - {type: text, text: ", but "}
+        - type: emphasis
+          inlines:
+            - {type: text, text: "realistic"}
+        - {type: text, text: ". See the "}
+        - type: link
+          href: "https://example.org/plan"
+          inlines:
+            - {type: text, text: "full plan"}
+        - {type: text, text: " for details."}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: Typographic characters kept as in the document, ATX headings, asterisk emphasis.
+    output: "# Jahresbericht 2025\n\nDer Umsatz stieg um 12\u00a0% – so die Geschäftsführung: „Wir sind zufrieden.“\n\n## Outlook\n\nNext year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.\n"
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: ascii-typography
+    kind: equivalence
+    policy: "5.4"
+    description: >
+      Straight quotes, a hyphen for the en dash and a regular space for the
+      no-break space. Step 4 maps the typographic forms to exactly these.
+    output: |
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % - so die Geschäftsführung: "Wir sind zufrieden."
+
+      ## Outlook
+
+      Next year's plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: alternative-markdown-syntax
+    kind: equivalence
+    policy: "5.1"
+    description: >
+      Setext headings, underscore emphasis, a reference-style link with a title,
+      entities for the no-break space and the dash, backslash escapes that
+      change nothing.
+    output: |
+      Jahresbericht 2025
+      ==================
+
+      Der Umsatz stieg um 12&nbsp;% &ndash; so die Geschäftsführung\: „Wir sind zufrieden\.“
+
+      Outlook
+      -------
+
+      Next year’s plan is __ambitious__, but _realistic_. See the [full plan][plan] for details.
+
+      [plan]: https://example.org/plan "The plan"
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: html-markup
+    kind: equivalence
+    policy: "5.1"
+    description: The same content written as HTML elements inside the Markdown.
+    output: |
+      <h1>Jahresbericht 2025</h1>
+
+      <p>Der Umsatz stieg um 12&#160;% – so die Geschäftsführung: „Wir sind zufrieden.“</p>
+
+      <h2>Outlook</h2>
+
+      <p>Next year’s plan is <b>ambitious</b>, but <i>realistic</i>. See the <a href="https://example.org/plan">full plan</a> for details.</p>
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: headings-as-bold-paragraphs
+    kind: equivalence
+    policy: "3"
+    description: >
+      Headings rendered as bold paragraphs. Policy 3: that is a missing heading
+      for heading_f1, "but its text still counts in text_f1".
+    output: |
+      **Jahresbericht 2025**
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+
+      **Outlook**
+
+      Next year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: hard-wrapped-lines
+    kind: equivalence
+    policy: "5.5"
+    description: Paragraphs wrapped over several lines, with trailing spaces and a hard break.
+    output: "# Jahresbericht 2025\n\nDer Umsatz stieg um 12 %\n– so die Geschäftsführung:  \n„Wir sind zufrieden.“\n\n## Outlook\n\nNext year’s plan is\n**ambitious**, but *realistic*.\nSee the [full\nplan](https://example.org/plan) for details.   \n"
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: reordered-blocks
+    kind: equivalence
+    policy: "5"
+    description: >
+      Blocks in a different order. text_f1 is defined over the multiset of
+      tokens (SPEC 3.5); reading order is out of scope for slice 1.
+    output: |
+      ## Outlook
+
+      Next year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Nothing at all.
+    output: ""
+    expect:
+      text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+
+  - id: dropped-section
+    kind: known-bad
+    policy: "1"
+    description: >
+      The second heading and its paragraph are missing: 19 of 38 tokens remain.
+      Recall 19/38, precision 1, F1 = 38/57.
+    output: |
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+    expect:
+      text_f1: {value: [0.666, 0.667], precision: [1.0, 1.0], recall: [0.5, 0.5]}
+
+  - id: duplicated-content
+    kind: known-bad
+    policy: "1"
+    description: The whole document twice. Recall 1, precision 38/76, F1 = 76/114.
+    output: |
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+
+      ## Outlook
+
+      Next year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+
+      ## Outlook
+
+      Next year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+    expect:
+      text_f1: {value: [0.666, 0.667], precision: [0.5, 0.5], recall: [1.0, 1.0]}
+
+  - id: url-leaked-into-text
+    kind: known-bad
+    policy: "5.1"
+    description: >
+      The link target printed as text next to the link text. The URL is not
+      visible in the document, so its 11 tokens are added content: precision
+      38/49, F1 = 76/87.
+    output: |
+      # Jahresbericht 2025
+
+      Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“
+
+      ## Outlook
+
+      Next year’s plan is **ambitious**, but *realistic*. See the full plan (https://example.org/plan) for details.
+    expect:
+      text_f1: {value: [0.873, 0.874], precision: [0.775, 0.776], recall: [1.0, 1.0]}
+
+  - id: uppercased
+    kind: known-bad
+    policy: "5.6"
+    description: >
+      All text in capitals. Comparisons are case-sensitive, so only the 12
+      tokens without letters still match (digits and punctuation).
+    output: |
+      # JAHRESBERICHT 2025
+
+      DER UMSATZ STIEG UM 12 % – SO DIE GESCHÄFTSFÜHRUNG: „WIR SIND ZUFRIEDEN.“
+
+      ## OUTLOOK
+
+      NEXT YEAR’S PLAN IS **AMBITIOUS**, BUT *REALISTIC*. SEE THE [FULL PLAN](https://example.org/plan) FOR DETAILS.
+    expect:
+      text_f1: {value: [0.315, 0.316], precision: [0.315, 0.316], recall: [0.315, 0.316]}
+
+  - id: unescaped-markdown-swallows-text
+    kind: known-bad
+    policy: "5.1"
+    description: >
+      Raw Markdown in the output is syntax, not text. Here an engine wrapped the
+      whole first paragraph in an HTML comment, which hides its 17 tokens.
+    output: |
+      # Jahresbericht 2025
+
+      <!-- Der Umsatz stieg um 12 % – so die Geschäftsführung: „Wir sind zufrieden.“ -->
+
+      ## Outlook
+
+      Next year’s plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.
+    expect:
+      text_f1: {value: [0.711, 0.712], precision: [1.0, 1.0], recall: [0.552, 0.553]}
