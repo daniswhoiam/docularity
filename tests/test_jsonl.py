@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import os
+import time
+import tracemalloc
 from pathlib import Path
 
 import pytest
@@ -10,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 
 from docularity.canonical import sha256_bytes
 from docularity.jsonl import (
+    MAX_RECORD_BYTES,
     FileReadError,
     JsonlError,
     describe_error,
@@ -147,3 +150,84 @@ def test_undecodable_bytes_are_described_by_position() -> None:
     with pytest.raises(UnicodeDecodeError) as caught:
         (b"ok" + SENTINEL.encode() + b"\xff").decode("utf-8")
     assert describe_error(caught.value) == f"not valid UTF-8 (byte {2 + len(SENTINEL)})"
+
+
+# ---------------------------------------------------------------------------
+# Size: a file of any size in place of a run file is refused, not read
+# ---------------------------------------------------------------------------
+
+#: One pebibyte. As a sparse file it takes no space and would take days to read.
+HUGE = 1 << 50
+
+
+def sparse_file(path: Path, size: int = HUGE) -> Path:
+    with path.open("wb") as handle:
+        handle.truncate(size)
+    return path
+
+
+def test_a_file_at_the_limit_is_read_and_one_byte_more_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "data.bin"
+    path.write_bytes(b"x" * 10)
+    assert read_regular_file(path, limit=10) == b"x" * 10
+    assert sha256_regular_file(path, limit=10) == sha256_bytes(b"x" * 10)
+    with pytest.raises(FileReadError, match="is larger than 9 bytes"):
+        read_regular_file(path, limit=9)
+    with pytest.raises(FileReadError, match="is larger than 9 bytes"):
+        sha256_regular_file(path, limit=9)
+
+
+def test_a_huge_file_is_refused_before_it_is_read_or_hashed(tmp_path: Path) -> None:
+    path = sparse_file(tmp_path / "huge.json")
+    started = time.perf_counter()
+    with pytest.raises(FileReadError, match="is larger than"):
+        read_regular_file(path)
+    with pytest.raises(FileReadError, match="is larger than"):
+        sha256_regular_file(path)
+    assert time.perf_counter() - started < 1.0
+
+
+def test_reading_a_small_file_does_not_reserve_the_limit(tmp_path: Path) -> None:
+    path = tmp_path / "small.json"
+    path.write_bytes(b"{}")
+    tracemalloc.start()
+    try:
+        assert read_regular_file(path) == b"{}"
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert peak < 4 * 1024 * 1024, f"reading two bytes peaked at {peak} bytes"
+
+
+def test_a_huge_file_in_place_of_a_log_is_refused_after_one_record_of_reading(
+    tmp_path: Path,
+) -> None:
+    path = sparse_file(tmp_path / "items.jsonl")
+    started = time.perf_counter()
+    tracemalloc.start()
+    try:
+        with pytest.raises(JsonlError, match=f":1: record is larger than {MAX_RECORD_BYTES} bytes"):
+            read_records(path, Item)
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert time.perf_counter() - started < 2.0
+    assert peak < 16 * 1024 * 1024, f"refusing the file peaked at {peak} bytes"
+
+
+def test_a_record_at_the_limit_is_read_and_one_byte_more_is_refused(tmp_path: Path) -> None:
+    path = tmp_path / "items.jsonl"
+    frame = len(b'{"name":"","count":1}\n')
+    fits = "n" * (MAX_RECORD_BYTES - frame)
+    path.write_bytes(b'{"name":"a","count":1}\n' + f'{{"name":"{fits}","count":1}}\n'.encode())
+    assert [item.name for item in read_records(path, Item)] == ["a", fits]
+    path.write_bytes(b'{"name":"a","count":1}\n' + f'{{"name":"{fits}n","count":1}}\n'.encode())
+    with pytest.raises(JsonlError, match=":2: record is larger than"):
+        read_records(path, Item)
+
+
+def test_a_torn_tail_after_good_records_is_still_reported(tmp_path: Path) -> None:
+    path = tmp_path / "items.jsonl"
+    path.write_bytes(b'{"name":"a","count":1}\n{"name":"b","cou')
+    with pytest.raises(JsonlError, match="last line is incomplete"):
+        read_records(path, Item)

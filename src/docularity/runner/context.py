@@ -15,7 +15,6 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-import yaml
 from pydantic import BaseModel, ValidationError
 
 from docularity.canonical import sha256_bytes
@@ -101,20 +100,7 @@ def read_run_spec(path: Path) -> LoadedRunSpec:
     try:
         return parse_run_spec(data, path)
     except RunSpecError as exc:
-        raise RunLoadError(f"{path} is not a valid run spec: {_spec_problem(exc)}") from exc
-
-
-def _spec_problem(exc: RunSpecError) -> str:
-    """Why a run spec was refused, from the error underneath: its message quotes the file."""
-    cause = exc.__cause__
-    if isinstance(cause, ValidationError | UnicodeDecodeError):
-        return describe_error(cause)
-    if isinstance(cause, yaml.MarkedYAMLError) and cause.problem_mark is not None:
-        mark = cause.problem_mark
-        return f"not valid YAML (line {mark.line + 1}, column {mark.column + 1})"
-    if isinstance(cause, yaml.YAMLError):
-        return "not valid YAML"
-    return "refused"
+        raise RunLoadError(str(exc)) from exc
 
 
 def manifest_location(layout: RunLayout, state: RunState) -> Path:

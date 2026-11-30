@@ -20,11 +20,12 @@ from pathlib import Path
 from pydantic import ValidationError
 
 from docularity.adapters.contract import OK_STATUS, parse_result
-from docularity.canonical import sha256_file, sha256_text
+from docularity.canonical import sha256_bytes, sha256_text
 from docularity.corpus.tree import DocTree
-from docularity.jsonl import write_records
+from docularity.jsonl import MAX_DOCUMENT_BYTES, FileReadError, read_regular_file, write_records
 from docularity.runner.attempts import AttemptRecord
 from docularity.runner.context import RunContext, RunLoadError, load_run
+from docularity.runner.execute import MAX_RESULT_BYTES
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import ScoringEnvironment, ScoringReceipt, write_receipt
 from docularity.scoring.candidate import Candidate, project_markdown
@@ -71,17 +72,31 @@ def check_attempts_complete(context: RunContext) -> None:
         raise ScoreError("attempt log is not complete: " + "; ".join(problems))
 
 
+def _stored(path: Path, what: str, limit: int) -> bytes:
+    """The bytes of a file scoring depends on, which must be a regular file within ``limit``.
+
+    These files are read again long after they were written, from directories
+    that may have changed since, so nothing is assumed about what is there now.
+    """
+    try:
+        data = read_regular_file(path, limit=limit)
+    except FileReadError as exc:
+        raise ScoreError(f"{what} cannot be read: {exc}") from exc
+    if data is None:
+        raise ScoreError(f"{what} is missing: {path}")
+    return data
+
+
 def load_references(context: RunContext) -> dict[str, Reference]:
     """Build the reference views of every document, checking each ground-truth pin."""
     references: dict[str, Reference] = {}
     for entry in context.manifest.manifest.documents:
         path = context.manifest.gt_path(entry)
-        if not path.is_file():
-            raise ScoreError(f"ground truth of {entry.id} is missing: {path}")
-        if sha256_file(path) != entry.gt_sha256:
+        data = _stored(path, f"ground truth of {entry.id}", MAX_DOCUMENT_BYTES)
+        if sha256_bytes(data) != entry.gt_sha256:
             raise ScoreError(f"ground truth of {entry.id} does not match its manifest hash")
         try:
-            tree = DocTree.model_validate_json(path.read_bytes())
+            tree = DocTree.model_validate_json(data)
         except ValidationError as exc:
             raise ScoreError(f"ground truth of {entry.id} is not a valid tree: {exc}") from exc
         references[entry.id] = build_reference(tree)
@@ -91,10 +106,9 @@ def load_references(context: RunContext) -> dict[str, Reference]:
 def read_output(context: RunContext, attempt: AttemptRecord) -> str:
     """The Markdown an ok attempt produced, checked against the hash in its record."""
     path = context.layout.result_file(attempt.key)
-    if not path.is_file():
-        raise ScoreError(f"stored output of {tuple(attempt.key)} is missing: {path}")
+    data = _stored(path, f"stored output of {tuple(attempt.key)}", MAX_RESULT_BYTES)
     try:
-        result = parse_result(path.read_bytes())
+        result = parse_result(data)
     except ValueError as exc:
         raise ScoreError(f"stored output of {tuple(attempt.key)} is invalid: {exc}") from exc
     if result.output is None or sha256_text(result.output.content) != attempt.output_sha256:

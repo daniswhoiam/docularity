@@ -25,6 +25,15 @@ from docularity.canonical import canonical_json, write_text_atomic
 
 _CHUNK_BYTES = 1 << 20
 
+#: A file that holds one document (a JSON file of a run, a run spec, a corpus
+#: manifest, a ground-truth tree, a corpus document) is never read or hashed
+#: beyond this size. The largest honest one is a few megabytes.
+MAX_DOCUMENT_BYTES = 256 * 1024 * 1024
+
+#: One record of a log. The longest honest one is an evidence record with 4 KB
+#: of standard error, which JSON may spend six characters per byte on.
+MAX_RECORD_BYTES = 1024 * 1024
+
 
 class JsonlError(ValueError):
     """A JSON Lines file is corrupt (bad line or torn tail) or cannot be read."""
@@ -56,17 +65,31 @@ def describe_error(exc: Exception) -> str:
     return str(exc)
 
 
-def read_regular_file(path: Path) -> bytes | None:
+def read_regular_file(path: Path, *, limit: int = MAX_DOCUMENT_BYTES) -> bytes | None:
     """The bytes of ``path``, or None if nothing exists there.
 
     Raises :class:`FileReadError` if ``path`` is not a regular file (a directory,
-    a FIFO, a device) or cannot be read (permissions, a NUL byte in the path).
-    Opening never blocks, so a FIFO put in place of a file cannot hang a reader.
+    a FIFO, a device), cannot be read (permissions, a NUL byte in the path) or
+    is larger than ``limit`` bytes. Opening never blocks, so a FIFO put in place
+    of a file cannot hang a reader, and a file of any size put there cannot make
+    one read without end.
     """
-    return _with_regular_file(path, lambda handle: handle.read())
+
+    def read(handle: BinaryIO) -> bytes:
+        # In chunks: asking for the whole limit at once would reserve that much memory.
+        chunks: list[bytes] = []
+        remaining = limit
+        while chunk := handle.read(min(_CHUNK_BYTES, remaining + 1)):
+            if len(chunk) > remaining:
+                raise FileReadError(_too_large(path, limit))
+            remaining -= len(chunk)
+            chunks.append(chunk)
+        return b"".join(chunks)
+
+    return _with_regular_file(path, read, limit)
 
 
-def sha256_regular_file(path: Path) -> str | None:
+def sha256_regular_file(path: Path, *, limit: int = MAX_DOCUMENT_BYTES) -> str | None:
     """The SHA-256 of ``path``, read in chunks; None if nothing exists there.
 
     Raises :class:`FileReadError` like :func:`read_regular_file`. This lets a
@@ -75,14 +98,29 @@ def sha256_regular_file(path: Path) -> str | None:
 
     def digest(handle: BinaryIO) -> str:
         hasher = hashlib.sha256()
-        while chunk := handle.read(_CHUNK_BYTES):
+        remaining = limit
+        while chunk := handle.read(min(_CHUNK_BYTES, remaining + 1)):
+            if len(chunk) > remaining:
+                raise FileReadError(_too_large(path, limit))
+            remaining -= len(chunk)
             hasher.update(chunk)
         return hasher.hexdigest()
 
-    return _with_regular_file(path, digest)
+    return _with_regular_file(path, digest, limit)
 
 
-def _with_regular_file[T](path: Path, use: Callable[[BinaryIO], T]) -> T | None:
+def _too_large(path: Path, limit: int) -> str:
+    return f"{path} is larger than {limit} bytes"
+
+
+def _with_regular_file[T](
+    path: Path, use: Callable[[BinaryIO], T], limit: int | None = None
+) -> T | None:
+    """``use`` on the open file. With ``limit``, a file the system says is larger is refused.
+
+    The size the system reports is checked before anything is read. ``use``
+    still has to stop at the limit itself: a file can grow while it is read.
+    """
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
     except FileNotFoundError:
@@ -90,8 +128,11 @@ def _with_regular_file[T](path: Path, use: Callable[[BinaryIO], T]) -> T | None:
     except (OSError, ValueError) as exc:
         raise FileReadError(f"{path} cannot be read: {describe_error(exc)}") from exc
     try:
-        if not stat.S_ISREG(os.fstat(fd).st_mode):
+        status = os.fstat(fd)
+        if not stat.S_ISREG(status.st_mode):
             raise FileReadError(f"{path} is not a regular file")
+        if limit is not None and status.st_size > limit:
+            raise FileReadError(_too_large(path, limit))
         with os.fdopen(fd, "rb", closefd=False) as handle:
             return use(handle)
     except OSError as exc:
@@ -147,23 +188,34 @@ def read_records[T: BaseModel](path: Path, model: type[T]) -> list[T]:
     """Read every record strictly. A missing file is an empty list.
 
     Raises :class:`JsonlError` on a torn tail, a blank line, an invalid record,
-    or a path that is not a regular file or cannot be read: nothing is ever
-    skipped silently.
+    a record larger than :data:`MAX_RECORD_BYTES`, or a path that is not a
+    regular file or cannot be read: nothing is ever skipped silently.
+
+    The file is read record by record, so what is held in memory is the records
+    and never the file: something huge put in place of a log is refused after
+    one record's worth of reading.
     """
+
+    def parse(handle: BinaryIO) -> list[T]:
+        records: list[T] = []
+        number = 0
+        while raw := handle.readline(MAX_RECORD_BYTES + 1):
+            number += 1
+            if len(raw) > MAX_RECORD_BYTES:
+                raise JsonlError(f"{path}:{number}: record is larger than {MAX_RECORD_BYTES} bytes")
+            if not raw.endswith(b"\n"):
+                raise JsonlError(f"{path}: last line is incomplete (interrupted write)")
+            if not raw.strip():
+                raise JsonlError(f"{path}:{number}: blank line")
+            try:
+                records.append(model.model_validate_json(raw))
+            except ValidationError as exc:
+                problem = validation_problem(exc)
+                raise JsonlError(f"{path}:{number}: invalid record: {problem}") from exc
+        return records
+
     try:
-        data = read_regular_file(path)
+        records = _with_regular_file(path, parse)
     except FileReadError as exc:
         raise JsonlError(str(exc)) from exc
-    if data is None:
-        return []
-    if data and not data.endswith(b"\n"):
-        raise JsonlError(f"{path}: last line is incomplete (interrupted write)")
-    records: list[T] = []
-    for number, raw in enumerate(data.split(b"\n")[:-1], start=1):
-        if not raw.strip():
-            raise JsonlError(f"{path}:{number}: blank line")
-        try:
-            records.append(model.model_validate_json(raw))
-        except ValidationError as exc:
-            raise JsonlError(f"{path}:{number}: invalid record: {validation_problem(exc)}") from exc
-    return records
+    return [] if records is None else records

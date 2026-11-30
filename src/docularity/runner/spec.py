@@ -5,12 +5,13 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Annotated, Literal
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from docularity.adapters.contract import AdapterName, ConfigName
 from docularity.canonical import sha256_bytes
 from docularity.corpus.manifest import Sha256
+from docularity.jsonl import validation_problem
+from docularity.yamlio import YamlError, parse_yaml
 
 DEFAULT_TIMEOUT_S = 60.0
 
@@ -82,11 +83,19 @@ class LoadedRunSpec(BaseModel):
 
 
 def parse_run_spec(raw: bytes, path: Path) -> LoadedRunSpec:
+    """The run spec in ``raw``, which was read from ``path``.
+
+    A refusal names the place and the reason and never renders the offending
+    value: a run spec is also read from run directories under verification,
+    where the file may be anything, and rendering a value can cost far more
+    than reading it did.
+    """
     try:
-        data: object = yaml.safe_load(raw.decode("utf-8"))
-        spec = RunSpec.model_validate(data)
-    except (UnicodeDecodeError, RecursionError, yaml.YAMLError, ValidationError) as exc:
+        spec = RunSpec.model_validate(parse_yaml(raw))
+    except YamlError as exc:
         raise RunSpecError(f"{path} is not a valid run spec: {exc}") from exc
+    except ValidationError as exc:
+        raise RunSpecError(f"{path} is not a valid run spec: {validation_problem(exc)}") from exc
     return LoadedRunSpec(spec=spec, path=path.resolve(), raw=raw, sha256=sha256_bytes(raw))
 
 

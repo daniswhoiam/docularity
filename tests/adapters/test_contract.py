@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 import re
+import time
 from pathlib import Path
 
 import pytest
@@ -90,3 +91,36 @@ def test_the_name_must_equal_the_directory_name(tmp_path: Path) -> None:
     path.parent.rename(renamed)
     with pytest.raises(AdapterError, match="must equal its directory name 'beta'"):
         load_adapter(renamed)
+
+
+def test_an_adapter_description_that_expands_without_end_is_refused_at_once(
+    tmp_path: Path,
+) -> None:
+    """Aliases let a few hundred bytes describe 9 ** 12 values. None is ever rendered."""
+    adapter_dir = tmp_path / "bomb"
+    adapter_dir.mkdir()
+    lines = ["name: bomb", "l0: &l0 [" + ", ".join(["secret-value"] * 9) + "]"]
+    for level in range(1, 12):
+        lines.append(f"l{level}: &l{level} [" + ", ".join([f"*l{level - 1}"] * 9) + "]")
+    lines.append("configs: [*l11]")
+    (adapter_dir / ADAPTER_FILENAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    started = time.perf_counter()
+    with pytest.raises(AdapterError) as refusal:
+        load_adapter(adapter_dir)
+    assert time.perf_counter() - started < 2.0
+    assert "aliases are not allowed (line 3, column" in str(refusal.value)
+
+
+def test_an_invalid_adapter_description_is_located_not_quoted(tmp_path: Path) -> None:
+    adapter_dir = tmp_path / "alpha"
+    adapter_dir.mkdir()
+    text = adapter_yaml("alpha", image=pinned_reference("alpha")).replace(
+        "license: MIT", "license: [" + ", ".join(["secret-value"] * 500) + "]"
+    )
+    (adapter_dir / ADAPTER_FILENAME).write_text(text, encoding="utf-8")
+    with pytest.raises(AdapterError) as refusal:
+        load_adapter(adapter_dir)
+    message = str(refusal.value)
+    assert "license" in message
+    assert "secret-value" not in message
+    assert len(message) < 500

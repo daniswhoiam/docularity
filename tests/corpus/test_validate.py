@@ -11,6 +11,7 @@ from __future__ import annotations
 import dataclasses
 import json
 import shutil
+import time
 from pathlib import Path
 from typing import Any
 
@@ -20,7 +21,12 @@ from pydantic import ValidationError
 from docularity.canonical import pretty_json, sha256_file
 from docularity.corpus.generator import generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME, Manifest, ManifestEntry, write_manifest
-from docularity.corpus.producers import get_producer
+from docularity.corpus.producers import (
+    REGISTERED_PRODUCERS,
+    Producer,
+    UnsupportedNodeError,
+    get_producer,
+)
 from docularity.corpus.tree import DocTree
 from docularity.corpus.validate import CorpusProblem, validate_corpus
 
@@ -244,15 +250,38 @@ def test_rerender_mismatch(corpus: Path) -> None:
     assert _validate(corpus, rerender=False) == []
 
 
-def test_rerender_mismatch_when_the_producer_cannot_render_the_tree(corpus: Path) -> None:
-    tree = _ground_truth(corpus)
-    tree["blocks"].append(
-        {"type": "list", "ordered": False, "items": [{"inlines": [{"type": "text", "text": "x"}]}]}
-    )
-    _rewrite_ground_truth(corpus, tree)
+class _RefusingProducer:
+    """The registered producer, except that it cannot render anything."""
+
+    def __init__(self, registered: Producer) -> None:
+        self._registered = registered
+
+    @property
+    def name(self) -> str:
+        return self._registered.name
+
+    @property
+    def format(self) -> str:
+        return self._registered.format
+
+    def version(self) -> str:
+        return self._registered.version()
+
+    def render(self, tree: DocTree) -> bytes:
+        raise UnsupportedNodeError("this producer does not write paragraphs")
+
+
+def test_rerender_mismatch_when_the_producer_cannot_render_the_tree(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A producer that cannot write a tree cannot be where the document came from."""
+    registered = get_producer(_first(corpus).provenance.producer)
+    monkeypatch.setitem(REGISTERED_PRODUCERS, registered.name, _RefusingProducer(registered))
     problems = _validate(corpus)
     assert _codes(problems) == {"rerender-mismatch"}
+    assert {problem.doc_id for problem in problems} == {"prose-000", "prose-001"}
     assert "cannot render" in problems[0].message
+    assert "does not write paragraphs" in problems[0].message
 
 
 def test_ground_truth_that_xml_cannot_carry_is_invalid(corpus: Path) -> None:
@@ -306,6 +335,54 @@ def test_rerender_skipped_for_another_producer_version(corpus: Path) -> None:
     assert _codes(problems) == {"rerender-skipped"}
     assert problems[0].severity == "warning"
     assert _validate(corpus, rerender=False) == []
+
+
+# --------------------------------------------------------------------------
+# Files that are there but cannot be what the manifest pins
+# --------------------------------------------------------------------------
+
+#: One pebibyte. As a sparse file it takes no space and would take days to read.
+HUGE = 1 << 50
+
+
+def _make_huge(path: Path) -> None:
+    path.unlink()
+    with path.open("wb") as handle:
+        handle.truncate(HUGE)
+
+
+@pytest.mark.parametrize(("kind", "field"), [("doc", "path"), ("gt", "gt_path")])
+def test_a_huge_file_in_place_of_a_corpus_file_is_refused_unread(
+    corpus: Path, kind: str, field: str
+) -> None:
+    _make_huge(corpus / getattr(_first(corpus), field))
+    started = time.perf_counter()
+    problems = _validate(corpus, regenerate=True)
+    assert time.perf_counter() - started < 10.0
+    assert _codes(problems) == {f"{kind}-unreadable"}
+    assert "is larger than" in problems[0].message
+
+
+@pytest.mark.parametrize(("kind", "field"), [("doc", "path"), ("gt", "gt_path")])
+def test_a_directory_in_place_of_a_corpus_file_is_unreadable_not_missing(
+    corpus: Path, kind: str, field: str
+) -> None:
+    path = corpus / getattr(_first(corpus), field)
+    path.unlink()
+    path.mkdir()
+    problems = _validate(corpus)
+    assert _codes(problems) == {f"{kind}-unreadable"}
+    assert "is not a regular file" in problems[0].message
+    assert str(corpus) not in problems[0].message
+
+
+def test_a_huge_file_in_place_of_the_manifest_is_refused_unread(corpus: Path) -> None:
+    _make_huge(corpus / MANIFEST_FILENAME)
+    started = time.perf_counter()
+    problems = _validate(corpus)
+    assert time.perf_counter() - started < 10.0
+    assert _codes(problems) == {"manifest-invalid"}
+    assert "is larger than" in problems[0].message
 
 
 # --------------------------------------------------------------------------

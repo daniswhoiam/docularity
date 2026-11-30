@@ -5,14 +5,17 @@ from __future__ import annotations
 
 import json
 import os
+import time
+import tracemalloc
 from collections.abc import Callable
 from pathlib import Path
 
 import pytest
 
+from docularity.runner.attempts import AttemptKey
 from docularity.verify.model import VerifyReport
 from docularity.verify.run import verify_run
-from support.pipeline import ScoredRun, edit_json, make_scored_run
+from support.pipeline import ScoredRun, edit_json, make_scored_run, read_jsonl
 
 SENTINEL = "SENTINEL-9f8e7d6c5b4a"
 
@@ -176,3 +179,112 @@ def test_an_undecodable_attempt_log_fails_instead_of_crashing(run: ScoredRun) ->
         handle.write(b'{"run_id": "\xff' + SENTINEL.encode() + b'"}\n')
     report = assert_fails_without_echo(run, "V3", "V4")
     assert "attempts.jsonl:13: invalid record" in findings_of(report)
+
+
+# ---------------------------------------------------------------------------
+# Size and expansion: nothing in a run directory decides what verify costs
+# ---------------------------------------------------------------------------
+
+#: One pebibyte. As a sparse file it takes no space and would take days to read.
+HUGE = 1 << 50
+
+#: What verify may take on a run whose files were built to make it slow.
+SECONDS = 10.0
+
+
+def make_huge(path: Path) -> None:
+    path.unlink(missing_ok=True)
+    with path.open("wb") as handle:
+        handle.truncate(HUGE)
+
+
+def verify_within_budget(run: ScoredRun, *ids: str) -> VerifyReport:
+    started = time.perf_counter()
+    report = assert_fails_without_echo(run, *ids)
+    elapsed = time.perf_counter() - started
+    assert elapsed < SECONDS, f"verify took {elapsed:.1f} s"
+    return report
+
+
+@pytest.mark.parametrize(
+    ("name", "ids"),
+    [
+        ("run.json", ("V3", "V4")),
+        ("run.yaml", ("V3", "V4")),
+        ("receipt.json", ("V3", "V4")),
+        ("report.json", ("V4",)),
+    ],
+)
+def test_a_huge_file_in_place_of_a_run_document_is_refused_unread(
+    run: ScoredRun, name: str, ids: tuple[str, ...]
+) -> None:
+    make_huge(run.run_dir / name)
+    report = verify_within_budget(run, *ids)
+    assert f"{name} is larger than" in findings_of(report)
+
+
+@pytest.mark.parametrize(
+    ("name", "ids"),
+    [("attempts.jsonl", ("V3", "V4")), ("evidence.jsonl", ("V3", "V4")), ("scores.jsonl", ("V4",))],
+)
+def test_a_huge_file_in_place_of_a_log_is_refused_after_one_record(
+    run: ScoredRun, name: str, ids: tuple[str, ...]
+) -> None:
+    make_huge(run.run_dir / name)
+    report = verify_within_budget(run, *ids)
+    assert f"{name}:1: record is larger than" in findings_of(report)
+
+
+def test_a_manifest_location_that_leads_to_a_huge_file_is_refused_unhashed(
+    run: ScoredRun,
+) -> None:
+    make_huge(run.run_dir / "decoy.json")
+    edit_json(run.layout.state, lambda state: state.update(corpus_manifest="decoy.json"))
+    report = verify_within_budget(run, "V3", "V4")
+    assert "decoy.json is larger than" in findings_of(report)
+
+
+def test_huge_ground_truth_fails_v4_unread(run: ScoredRun) -> None:
+    entry = run.env.corpus.manifest.documents[0]
+    make_huge(run.env.corpus.gt_path(entry))
+    report = verify_within_budget(run, "V4")
+    assert "is larger than" in findings_of(report)
+
+
+def test_a_huge_file_in_place_of_a_stored_output_fails_v4_unread(run: ScoredRun) -> None:
+    attempt = next(record for record in read_jsonl(run.layout.attempts) if record["status"] == "ok")
+    key = AttemptKey(attempt["engine"], attempt["config"], attempt["doc_id"], attempt["repetition"])
+    make_huge(run.layout.result_file(key))
+    verify_within_budget(run, "V4")
+
+
+def alias_bomb(levels: int, width: int = 9) -> bytes:
+    """A run spec of about 54 bytes per level whose expansion has ``width ** levels`` leaves."""
+    lines = ['spec_version: "0.1"', "engines: [{adapter: steady}]"]
+    lines.append("l0: &l0 [" + ", ".join([SENTINEL] * width) + "]")
+    for level in range(1, levels):
+        lines.append(f"l{level}: &l{level} [" + ", ".join([f"*l{level - 1}"] * width) + "]")
+    lines.append(f"metrics: [*l{levels - 1}]")
+    return ("\n".join(lines) + "\n").encode()
+
+
+def test_a_run_spec_that_expands_without_end_is_refused_at_once(run: ScoredRun) -> None:
+    """Twelve levels would be 9 ** 12 values to render. With aliases refused, none is."""
+    run.layout.spec.write_bytes(alias_bomb(12))
+    tracemalloc.start()
+    try:
+        report = verify_within_budget(run, "V3", "V4")
+        _, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+    assert "run.yaml is not a valid run spec: aliases are not allowed" in findings_of(report)
+    assert peak < 32 * 1024 * 1024, f"verify peaked at {peak} bytes"
+
+
+def test_a_run_spec_with_huge_values_in_the_wrong_places_is_not_rendered(run: ScoredRun) -> None:
+    """No aliases, half a megabyte of values where names belong: located, never quoted."""
+    wrong = ", ".join([SENTINEL * 20] * 2000)
+    run.layout.spec.write_text(f"engines: [[{wrong}]]\nmetrics: [[{wrong}]]\n", encoding="utf-8")
+    report = verify_within_budget(run, "V3", "V4")
+    longest = max(len(finding) for result in report.results for finding in result.findings)
+    assert longest < 2000

@@ -9,8 +9,10 @@ code                      severity  meaning
 ========================  ========  ==============================================
 manifest-invalid          error     the manifest is missing, unreadable or invalid
 doc-missing               error     a document file does not exist
+doc-unreadable            error     a document is no regular file, unreadable or huge
 doc-hash-mismatch         error     a document's SHA-256 differs from the manifest
 gt-missing                error     a ground-truth file does not exist
+gt-unreadable             error     ground truth is no regular file, unreadable or huge
 gt-hash-mismatch          error     a ground-truth SHA-256 differs from the manifest
 gt-schema-invalid         error     ground truth fails the published JSON Schema
 gt-invalid                error     ground truth fails the tree model's rules
@@ -47,6 +49,7 @@ from docularity.corpus.generator import build_tree, manifest_tags
 from docularity.corpus.manifest import Manifest, ManifestEntry
 from docularity.corpus.producers import REGISTERED_PRODUCERS, Producer, UnsupportedNodeError
 from docularity.corpus.tree import DocTree
+from docularity.jsonl import FileReadError, read_regular_file
 from docularity.schemas import schema_for
 from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
 
@@ -98,9 +101,13 @@ def _check_file(
         (entry.path, entry.sha256) if kind == "doc" else (entry.gt_path, entry.gt_sha256)
     )
     path = root / PurePosixPath(relative)
-    if not path.is_file():
+    try:
+        data = read_regular_file(path)
+    except FileReadError as exc:
+        reason = str(exc).removeprefix(f"{path} ")
+        return [_error(entry.id, f"{kind}-unreadable", f"{relative} {reason}")], None
+    if data is None:
         return [_error(entry.id, f"{kind}-missing", f"{relative} does not exist")], None
-    data = path.read_bytes()
     actual = sha256_bytes(data)
     if actual != expected:
         message = f"{relative} has SHA-256 {actual}, the manifest says {expected}"
@@ -270,9 +277,15 @@ def _load_manifest(path: Path) -> Manifest | CorpusProblem:
     example, a seed written as a string, which the published contract forbids.
     """
     try:
-        document: Any = json.loads(path.read_bytes().decode("utf-8"))
+        data = read_regular_file(path)
+        if data is None:
+            return _error(None, "manifest-invalid", f"{path.name} does not exist")
+        document: Any = json.loads(data.decode("utf-8"))
         errors = _schema_errors("manifest.v1.json", document)
-    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+    except FileReadError as exc:
+        reason = str(exc).removeprefix(f"{path} ")
+        return _error(None, "manifest-invalid", f"{path.name} {reason}")
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         return _error(None, "manifest-invalid", f"{path.name} cannot be read as JSON: {exc}")
     except RecursionError:
         return _error(None, "manifest-invalid", f"{path.name} is nested too deeply to be checked")

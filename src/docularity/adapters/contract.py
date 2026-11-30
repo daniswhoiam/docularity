@@ -24,8 +24,10 @@ import re
 from pathlib import Path
 from typing import Annotated, Any, Literal, cast
 
-import yaml
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, model_validator
+
+from docularity.jsonl import validation_problem
+from docularity.yamlio import YamlError, parse_yaml
 
 ADAPTER_FILENAME = "adapter.yaml"
 
@@ -115,11 +117,14 @@ def load_adapter(adapter_dir: Path) -> AdapterSpec:
         data = spec_path.read_bytes()
     except OSError as exc:
         raise AdapterError(f"cannot read {spec_path}: {exc}") from exc
+    # A refusal names the place and the reason and never renders the offending value.
     try:
-        raw: object = yaml.safe_load(data.decode("utf-8"))
-        spec = AdapterSpec.model_validate(raw)
-    except (UnicodeDecodeError, RecursionError, yaml.YAMLError, ValidationError) as exc:
+        spec = AdapterSpec.model_validate(parse_yaml(data))
+    except YamlError as exc:
         raise AdapterError(f"{spec_path} is not a valid adapter description: {exc}") from exc
+    except ValidationError as exc:
+        problem = validation_problem(exc)
+        raise AdapterError(f"{spec_path} is not a valid adapter description: {problem}") from exc
     if spec.name != adapter_dir.name:
         raise AdapterError(
             f"{spec_path}: name {spec.name!r} must equal its directory name {adapter_dir.name!r}"
