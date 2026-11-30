@@ -1,0 +1,19 @@
+# docularity run spec for milestone M0, the walking skeleton.
+#
+# The corpus is not committed; it is reproduced from the generator and its seed:
+#
+#   docularity corpus generate --seed 2026 --size 5 --categories prose --out corpus
+#
+# The hash below pins the manifest that command writes. The run refuses to start
+# if the corpus on disk is any other.
+spec_version: "0.1"
+corpus:
+  manifest: corpus/corpus.json
+  sha256: "d888b0a66771c1dd46cac866a802375eaf51590df9ab9cabf3b56ed42fa7cb1b"
+engines:
+  - adapter: markitdown
+    config: default
+timeout_s: 60
+repetitions: 1
+metrics:
+  - text_f1
