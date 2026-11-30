@@ -106,6 +106,11 @@ def build_tree(seed: int, category: str, index: int) -> tuple[DocTree, tuple[str
     return reloaded, built.tags
 
 
+def manifest_tags(tags: Sequence[str], producer: str) -> tuple[str, ...]:
+    """The tags a manifest entry carries: those of the tree plus the producer's."""
+    return tuple(sorted({*tags, f"producer:{producer}"}))
+
+
 def _remove_generated(out_dir: Path) -> None:
     """Remove exactly the entries the generator writes, and nothing else."""
     for name in GENERATED_ENTRIES:
@@ -147,7 +152,7 @@ def _write_document(
         format=renderer.format,
         license=CORPUS_LICENSE,
         category=planned.category,
-        tags=tuple(sorted({*tags, f"producer:{renderer.name}"})),
+        tags=manifest_tags(tags, renderer.name),
         gt_path=gt_path,
         gt_sha256=sha256_file(out_dir / gt_path),
         provenance=provenance,

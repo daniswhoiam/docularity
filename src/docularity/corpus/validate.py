@@ -19,7 +19,15 @@ policy-version-mismatch   error     provenance names another policy version
 format-mismatch           error     format, producer format and extension disagree
 rerender-mismatch         error     rendering the ground truth does not give the doc
 rerender-skipped          warning   installed producer version differs; not re-rendered
+regenerate-mismatch       error     the generator does not write this ground truth
+regenerate-skipped        warning   installed generator version differs; not regenerated
 ========================  ========  ==============================================
+
+The last four are the provenance of a document (SPEC principle 3). Re-rendering
+shows that the document comes from its ground truth. Regenerating shows that
+the ground truth comes from the registered generator and nowhere else: the
+generator is run again for the document's seed, category and index, and must
+write the same tree, byte for byte, and the same tags.
 """
 
 from __future__ import annotations
@@ -34,12 +42,13 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError as SchemaError
 from pydantic import ValidationError
 
-from docularity.canonical import sha256_bytes
+from docularity.canonical import pretty_json, sha256_bytes
+from docularity.corpus.generator import build_tree, manifest_tags
 from docularity.corpus.manifest import Manifest, ManifestEntry
 from docularity.corpus.producers import REGISTERED_PRODUCERS, Producer, UnsupportedNodeError
 from docularity.corpus.tree import DocTree
 from docularity.schemas import schema_for
-from docularity.versions import POLICY_VERSION
+from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
 
 type Severity = Literal["error", "warning"]
 
@@ -173,7 +182,58 @@ def _check_rerender(entry: ManifestEntry, producer: Producer, tree: DocTree) -> 
     return []
 
 
-def _check_entry(root: Path, entry: ManifestEntry, *, rerender: bool) -> list[CorpusProblem]:
+def _generated_index(entry: ManifestEntry) -> int | None:
+    """The index the generator gave this document, if its id is one the generator assigns.
+
+    Those ids are the category, a hyphen and the index in at least three digits.
+    """
+    prefix = f"{entry.category}-"
+    digits = entry.id.removeprefix(prefix)
+    if not entry.id.startswith(prefix) or not digits.isascii() or not digits.isdigit():
+        return None
+    index = int(digits)
+    return index if entry.id == f"{entry.category}-{index:03d}" else None
+
+
+def _check_regenerate(entry: ManifestEntry, data: bytes) -> list[CorpusProblem]:
+    """The ground truth must be exactly what the generator writes for this document."""
+    provenance = entry.provenance
+    if provenance.generator_version != GENERATOR_VERSION:
+        message = (
+            f"made by generator {provenance.generator_version}, installed is "
+            f"{GENERATOR_VERSION}; the ground truth was not regenerated"
+        )
+        return [CorpusProblem(entry.id, "regenerate-skipped", "warning", message)]
+    index = _generated_index(entry)
+    if index is None:
+        message = (
+            f"{entry.id!r} is not an id the generator assigns to a document of category "
+            f"{entry.category!r}, so the generator cannot have written its ground truth"
+        )
+        return [_error(entry.id, "regenerate-mismatch", message)]
+    try:
+        tree, tags = build_tree(provenance.seed, entry.category, index)
+    except (ValueError, NotImplementedError) as exc:
+        message = f"the generator cannot build this document: {exc}"
+        return [_error(entry.id, "regenerate-mismatch", message)]
+    problems: list[CorpusProblem] = []
+    regenerated = sha256_bytes(pretty_json(tree).encode("utf-8"))
+    if regenerated != sha256_bytes(data):
+        message = (
+            f"for seed {provenance.seed} the generator writes a ground truth with SHA-256 "
+            f"{regenerated}, {entry.gt_path} is another: it did not come from the generator, "
+            "or it was changed afterwards"
+        )
+        problems.append(_error(entry.id, "regenerate-mismatch", message))
+    if entry.tags != manifest_tags(tags, provenance.producer):
+        message = "the tags in the manifest are not the ones the generator derives from the tree"
+        problems.append(_error(entry.id, "regenerate-mismatch", message))
+    return problems
+
+
+def _check_entry(
+    root: Path, entry: ManifestEntry, *, rerender: bool, regenerate: bool
+) -> list[CorpusProblem]:
     doc_problems, _ = _check_file(root, entry, kind="doc")
     gt_problems, gt_data = _check_file(root, entry, kind="gt")
     problems = doc_problems + gt_problems
@@ -181,6 +241,8 @@ def _check_entry(root: Path, entry: ManifestEntry, *, rerender: bool) -> list[Co
     if gt_data is not None:
         tree_problems, tree = _check_ground_truth(entry, gt_data)
         problems += tree_problems
+        if regenerate:
+            problems += _check_regenerate(entry, gt_data)
 
     provenance = entry.provenance
     producer = REGISTERED_PRODUCERS.get(provenance.producer)
@@ -223,12 +285,17 @@ def _load_manifest(path: Path) -> Manifest | CorpusProblem:
         return _error(None, "manifest-invalid", f"{path.name} is not a valid manifest: {exc}")
 
 
-def validate_corpus(manifest_path: Path, *, rerender: bool = True) -> list[CorpusProblem]:
+def validate_corpus(
+    manifest_path: Path, *, rerender: bool = True, regenerate: bool = True
+) -> list[CorpusProblem]:
     """All problems found in the corpus described by ``manifest_path``.
 
     An empty list means the corpus is valid. With ``rerender`` (the default)
     every ground-truth tree is rendered again and must reproduce its document
-    byte for byte, which proves the document comes from its tree.
+    byte for byte, which proves the document comes from its tree. With
+    ``regenerate`` (the default) the generator is run again for every document
+    and must reproduce the ground truth byte for byte, which proves the tree
+    comes from the generator.
     """
     manifest = _load_manifest(manifest_path)
     if isinstance(manifest, CorpusProblem):
@@ -236,5 +303,5 @@ def validate_corpus(manifest_path: Path, *, rerender: bool = True) -> list[Corpu
     root = manifest_path.parent
     problems: list[CorpusProblem] = []
     for entry in manifest.documents:
-        problems += _check_entry(root, entry, rerender=rerender)
+        problems += _check_entry(root, entry, rerender=rerender, regenerate=regenerate)
     return problems

@@ -20,6 +20,8 @@ from pydantic import ValidationError
 from docularity.canonical import pretty_json, sha256_file
 from docularity.corpus.generator import generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME, Manifest, ManifestEntry, write_manifest
+from docularity.corpus.producers import get_producer
+from docularity.corpus.tree import DocTree
 from docularity.corpus.validate import CorpusProblem, validate_corpus
 
 SEED = 31
@@ -79,8 +81,16 @@ def _codes(problems: list[CorpusProblem]) -> set[str]:
     return {problem.code for problem in problems}
 
 
-def _validate(corpus: Path, *, rerender: bool = True) -> list[CorpusProblem]:
-    return validate_corpus(corpus / MANIFEST_FILENAME, rerender=rerender)
+def _validate(
+    corpus: Path, *, rerender: bool = True, regenerate: bool = False
+) -> list[CorpusProblem]:
+    """The problems of ``corpus``.
+
+    Regeneration is off unless a test asks for it: nearly every breakage of a
+    ground-truth file is also something the generator does not write, and each
+    test here shows one check firing on its own.
+    """
+    return validate_corpus(corpus / MANIFEST_FILENAME, rerender=rerender, regenerate=regenerate)
 
 
 # --------------------------------------------------------------------------
@@ -89,6 +99,8 @@ def _validate(corpus: Path, *, rerender: bool = True) -> list[CorpusProblem]:
 
 
 def test_a_generated_corpus_has_no_problems(corpus: Path) -> None:
+    assert validate_corpus(corpus / MANIFEST_FILENAME) == []
+    assert _validate(corpus, regenerate=True) == []
     assert _validate(corpus) == []
     assert _validate(corpus, rerender=False) == []
 
@@ -294,6 +306,90 @@ def test_rerender_skipped_for_another_producer_version(corpus: Path) -> None:
     assert _codes(problems) == {"rerender-skipped"}
     assert problems[0].severity == "warning"
     assert _validate(corpus, rerender=False) == []
+
+
+# --------------------------------------------------------------------------
+# The ground truth comes from the generator
+# --------------------------------------------------------------------------
+
+
+def _forge_consistently(corpus: Path) -> None:
+    """Change the first tree, render the document from it again and pin both anew.
+
+    Hashes, schema and re-rendering all agree afterwards. Only the generator
+    knows that it never wrote this tree.
+    """
+    tree = _ground_truth(corpus)
+    paragraph = next(block for block in tree["blocks"] if block["type"] == "paragraph")
+    paragraph["inlines"].append({"type": "text", "text": " A sentence nobody generated."})
+    entry = _first(corpus)
+    validated = DocTree.model_validate(tree)
+    (corpus / entry.gt_path).write_text(pretty_json(validated), encoding="utf-8")
+    (corpus / entry.path).write_bytes(get_producer(entry.provenance.producer).render(validated))
+    _replace_first(
+        corpus,
+        sha256=sha256_file(corpus / entry.path),
+        gt_sha256=sha256_file(corpus / entry.gt_path),
+    )
+
+
+def test_a_consistent_forgery_is_caught_only_by_regenerating(corpus: Path) -> None:
+    _forge_consistently(corpus)
+    assert _validate(corpus) == []
+    problems = _validate(corpus, regenerate=True)
+    assert [(problem.doc_id, problem.code, problem.severity) for problem in problems] == [
+        ("prose-000", "regenerate-mismatch", "error")
+    ]
+    assert "did not come from the generator" in problems[0].message
+
+
+def test_another_seed_than_the_one_recorded_is_a_regenerate_mismatch(corpus: Path) -> None:
+    _replace_first_provenance(corpus, seed=SEED + 1)
+    assert _validate(corpus) == []
+    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch"}
+
+
+def test_tags_the_generator_does_not_derive_are_a_regenerate_mismatch(corpus: Path) -> None:
+    _replace_first(corpus, tags=[*_first(corpus).tags, "feature:tables"])
+    assert _validate(corpus) == []
+    problems = _validate(corpus, regenerate=True)
+    assert _codes(problems) == {"regenerate-mismatch"}
+    assert "tags" in problems[0].message
+
+
+@pytest.mark.parametrize("new_id", ["prose-777", "prose-0", "prose-0000", "prose", "essay-000"])
+def test_an_id_the_generator_does_not_assign_is_a_regenerate_mismatch(
+    corpus: Path, new_id: str
+) -> None:
+    """Index 777 gives another tree; the other ids are not of the generator's form at all."""
+    _replace_first(corpus, id=new_id)
+    assert _validate(corpus) == []
+    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch"}
+
+
+@pytest.mark.parametrize("category", ["poetry", "mixed-long-b"])
+def test_a_category_the_generator_does_not_know_is_a_regenerate_mismatch(
+    corpus: Path, category: str
+) -> None:
+    _replace_first(corpus, id=f"{category}-000", category=category)
+    assert _validate(corpus) == []
+    problems = _validate(corpus, regenerate=True)
+    assert _codes(problems) == {"regenerate-mismatch"}
+    assert "cannot build" in problems[0].message
+
+
+def test_regenerate_skipped_for_another_generator_version(corpus: Path) -> None:
+    _replace_first_provenance(corpus, generator_version="0.0.1")
+    problems = _validate(corpus, regenerate=True)
+    assert [(problem.code, problem.severity) for problem in problems] == [
+        ("regenerate-skipped", "warning")
+    ]
+    assert _validate(corpus) == []
+
+
+def test_ground_truth_that_cannot_be_read_is_not_regenerated(corpus: Path) -> None:
+    (corpus / _first(corpus).gt_path).unlink()
+    assert _codes(_validate(corpus, regenerate=True)) == {"gt-missing"}
 
 
 # --------------------------------------------------------------------------
