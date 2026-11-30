@@ -1,0 +1,30 @@
+# docularity adapter description (SPEC 3.3). See README.md and
+# docs/decisions/0010-docling-adapter.md for the sources behind every value.
+name: docling
+engine: Docling
+engine_version: "2.155.0"
+# 'docularity adapter build docling' pins this line to the digest of the image it builds.
+image: docularity/adapter-docling@sha256:95d867d51be0fabe275dde072949b6ed01c01f9ed8bc9e27b028c04a73c2c893
+configs:
+  default:
+    description: >-
+      The documented basic usage (docling-project.github.io/docling/usage, the GitHub
+      README and the PyPI page, read 2026-11-30): DocumentConverter() with no
+      arguments, then convert() on the input path as a str, and the result's
+      document.export_to_markdown() with no arguments, passed through unmodified.
+      Installed as docling==2.155.0 with the CPU-only PyTorch index the installation
+      guide gives for Linux. No format, pipeline or backend option, artifacts path,
+      enrichment or remote service is configured.
+    options:
+      install: "docling==2.155.0"
+      extra_index_url: "https://download.pytorch.org/whl/cpu"
+      constructor: {}
+      method: convert
+      source: input file path (str)
+      result: document.export_to_markdown()
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity maintainers
