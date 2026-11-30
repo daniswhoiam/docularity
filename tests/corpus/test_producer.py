@@ -578,35 +578,121 @@ def test_package_entries_carry_the_fixed_timestamp() -> None:
 # --------------------------------------------------------------------------
 
 
-def _list_tree() -> DocTree:
-    item = ListItem(inlines=(Text(type="text", text="Punkt"),))
-    return DocTree(
-        schema_version="1", blocks=(ListBlock(type="list", ordered=False, items=(item,)),)
-    )
-
-
-def _table_tree() -> DocTree:
-    cell = TableCell(inlines=(Text(type="text", text="Zelle"),))
-    return DocTree(
+def _unvalidated(
+    *blocks: Paragraph | ListBlock | Table,
+    footnotes: tuple[Footnote, ...] = (),
+    regions: tuple[Region, ...] = (),
+) -> DocTree:
+    """A tree the model would reject, so the producer's own guard is what fires."""
+    return DocTree.model_construct(
         schema_version="1",
-        blocks=(Table(type="table", rows=(TableRow(cells=(cell,)),)),),
+        blocks=blocks,
+        footnotes=footnotes,
+        regions=regions,
+        render=RenderHints(),
     )
 
 
-def _footnote_tree() -> DocTree:
-    return DocTree(
-        schema_version="1",
-        blocks=(para("Text", fn_ref("fn1")),),
-        footnotes=(Footnote(type="footnote", id="fn1", blocks=(para("Fußnote"),)),),
+def _note(identifier: str, *blocks: Paragraph) -> Footnote:
+    return Footnote.model_construct(type="footnote", id=identifier, blocks=blocks)
+
+
+def _footnote_referenced_twice_tree() -> DocTree:
+    return _unvalidated(
+        para("Zweimal", fn_ref("fn1"), " dieselbe", fn_ref("fn1"), "."),
+        footnotes=(_note("fn1", para("Fußnote")),),
     )
 
 
-def _region_tree() -> DocTree:
-    return DocTree(
-        schema_version="1",
-        blocks=(para("Text"),),
-        regions=(Region(type="region", kind="header", blocks=(para("Kopfzeile"),)),),
+def _duplicate_footnote_ids_tree() -> DocTree:
+    return _unvalidated(
+        para("Text", fn_ref("fn1")),
+        footnotes=(_note("fn1", para("eins")), _note("fn1", para("zwei"))),
     )
+
+
+def _footnote_never_referenced_tree() -> DocTree:
+    return _unvalidated(para("Ohne Verweis."), footnotes=(_note("fn1", para("Fußnote")),))
+
+
+def _reference_inside_a_footnote_tree() -> DocTree:
+    return _unvalidated(
+        para("Text", fn_ref("fn1")),
+        footnotes=(_note("fn1", para("Fußnote", fn_ref("fn1"))),),
+    )
+
+
+def _reference_inside_a_header_tree() -> DocTree:
+    return _unvalidated(
+        para("Text", fn_ref("fn1")),
+        footnotes=(_note("fn1", para("Fußnote")),),
+        regions=(
+            Region.model_construct(
+                type="region", kind="header", blocks=(para("Kopf", fn_ref("fn1")),)
+            ),
+        ),
+    )
+
+
+def _four_headers_tree() -> DocTree:
+    header = Region(type="region", kind="header", blocks=(para("Kopfzeile"),))
+    return _unvalidated(para("Text"), regions=(header,) * 4)
+
+
+def _ten_levels_of_lists_tree() -> DocTree:
+    block = ListBlock(type="list", ordered=True, items=(ListItem(inlines=(_text("tief"),)),))
+    for _ in range(9):
+        block = ListBlock.model_construct(
+            type="list",
+            ordered=False,
+            items=(ListItem.model_construct(inlines=(_text("Ebene"),), sublists=(block,)),),
+        )
+    return _unvalidated(block)
+
+
+def _ragged_table_tree() -> DocTree:
+    def cell(value: str) -> TableCell:
+        return TableCell(inlines=(_text(value),))
+
+    rows = (TableRow(cells=(cell("a"), cell("b"))), TableRow(cells=(cell("c"),)))
+    return _unvalidated(Table.model_construct(type="table", rows=rows))
+
+
+def _text(value: str) -> Text:
+    return Text(type="text", text=value)
+
+
+def _forbidden(value: str) -> Text:
+    return Text.model_construct(type="text", text=value + chr(0xFFFF))
+
+
+def _xml_incompatible_footnote_tree() -> DocTree:
+    return _unvalidated(
+        para("Text", fn_ref("fn1")),
+        footnotes=(
+            _note("fn1", Paragraph.model_construct(type="paragraph", inlines=(_forbidden("x"),))),
+        ),
+    )
+
+
+def _xml_incompatible_header_tree() -> DocTree:
+    paragraph = Paragraph.model_construct(type="paragraph", inlines=(_forbidden("Kopf"),))
+    return _unvalidated(
+        para("Text"),
+        regions=(Region.model_construct(type="region", kind="footer", blocks=(paragraph,)),),
+    )
+
+
+def _xml_incompatible_cell_tree() -> DocTree:
+    cell = TableCell.model_construct(
+        inlines=(_forbidden("Zelle"),), blocks=None, rowspan=1, colspan=1, is_header=False
+    )
+    return _unvalidated(Table.model_construct(type="table", rows=(TableRow(cells=(cell,)),)))
+
+
+def _xml_incompatible_list_item_tree() -> DocTree:
+    item = ListItem.model_construct(inlines=(_forbidden("Punkt"),), sublists=())
+    return _unvalidated(ListBlock.model_construct(type="list", ordered=False, items=(item,)))
 
 
 def _nested_link_tree() -> DocTree:
@@ -653,7 +739,7 @@ def _xml_incompatible_href_tree() -> DocTree:
 
 def _footnote_ref_without_footnotes_tree() -> DocTree:
     """Invalid as a tree, so built unvalidated: the producer's own guard must fire,
-    not the tree-level footnote check that ``_footnote_tree`` trips first."""
+    not the tree-level footnote check."""
     paragraph = Paragraph.model_construct(
         type="paragraph", inlines=(Text(type="text", text="Text"), fn_ref("fn1"))
     )
@@ -665,14 +751,22 @@ def _footnote_ref_without_footnotes_tree() -> DocTree:
 @pytest.mark.parametrize(
     ("make_tree", "fragment"),
     [
-        (_list_tree, "lists"),
-        (_table_tree, "tables"),
-        (_footnote_tree, "footnotes are not supported"),
-        (_footnote_ref_without_footnotes_tree, "footnote references are not supported"),
-        (_region_tree, "headers and footers"),
+        (_footnote_ref_without_footnotes_tree, "unknown footnote 'fn1'"),
+        (_footnote_referenced_twice_tree, "footnote 'fn1' is referenced more than once"),
+        (_footnote_never_referenced_tree, "footnote 'fn1' is never referenced"),
+        (_duplicate_footnote_ids_tree, "footnote ids must be unique"),
+        (_reference_inside_a_footnote_tree, "footnote references inside footnotes"),
+        (_reference_inside_a_header_tree, "footnote references inside headers and footers"),
+        (_four_headers_tree, "at most 3 header regions"),
+        (_ten_levels_of_lists_tree, "nine levels"),
+        (_ragged_table_tree, "table is not rectangular"),
         (_nested_link_tree, "link inside a link"),
         (_xml_incompatible_tree, r"text contains U\+FFFF"),
         (_xml_incompatible_href_tree, r"link href contains U\+FFFE"),
+        (_xml_incompatible_footnote_tree, r"text contains U\+FFFF"),
+        (_xml_incompatible_header_tree, r"text contains U\+FFFF"),
+        (_xml_incompatible_cell_tree, r"text contains U\+FFFF"),
+        (_xml_incompatible_list_item_tree, r"text contains U\+FFFF"),
     ],
 )
 def test_unsupported_content_raises(make_tree: Callable[[], DocTree], fragment: str) -> None:

@@ -5,47 +5,70 @@ Faithfulness rules:
 * every character of the tree's text ends up in exactly one ``w:t`` element,
   with ``xml:space="preserve"`` on all of them so that leading, trailing and
   repeated spaces survive; nothing is ever skipped (unsupported nodes raise);
-* links are real ``w:hyperlink`` elements backed by external relationships,
-  one relationship per distinct href;
+* structure is real WordprocessingML, never a look-alike: list items are
+  paragraphs with ``w:numPr`` whose bullets and numbers come from numbering
+  definitions, tables are ``w:tbl`` with ``w:gridSpan`` and ``w:vMerge``,
+  footnotes live in a footnotes part with a ``w:footnoteReference`` in the
+  body and the automatic ``w:footnoteRef`` mark, and headers and footers
+  are header and footer parts in the section's page slots;
+* nothing is visible that the tree does not hold: no typed numbers or
+  bullets, no captions or labels, no fields (page numbers), no template
+  header text, and table header cells are not restyled;
+* links are real ``w:hyperlink`` elements backed by external relationships of
+  the part they appear in, one relationship per distinct href and part;
 * the package carries no host- or time-dependent metadata: core properties
-  are fixed and the ZIP container is repacked canonically (see ``zipdet``).
+  are fixed, every id (relationships, part names, numbering, footnotes) is a
+  function of the tree, and the ZIP container is repacked canonically (see
+  ``zipdet``).
+
+The tree is checked and laid out first (:mod:`.docx_plan`); rendering here
+only translates that plan into the parts of a python-docx document.
 """
 
 from __future__ import annotations
 
 import io
-import itertools
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from importlib.metadata import version as installed_version
-from typing import Final
+from typing import TYPE_CHECKING, Final, cast
 
 import docx
 from docx.document import Document
 from docx.enum.style import WD_STYLE_TYPE
-from docx.opc.constants import RELATIONSHIP_TYPE
-from docx.oxml import OxmlElement
-from docx.oxml.ns import qn
-from docx.shared import RGBColor
-from docx.text.paragraph import Paragraph as DocxParagraph
-from docx.text.run import Run
+from docx.opc.constants import CONTENT_TYPE, RELATIONSHIP_TYPE
+from docx.opc.packuri import PackURI
+from docx.opc.part import Part, XmlPart
+from docx.oxml import OxmlElement, parse_xml
+from docx.oxml.document import CT_Document
+from docx.oxml.ns import nsdecls, qn
+from docx.oxml.table import CT_Tbl
+from docx.oxml.text.paragraph import CT_P
+from docx.shared import Length, RGBColor
+from docx.text.font import Font
+from lxml import etree
 
-from docularity.corpus.producers.base import UnsupportedNodeError
-from docularity.corpus.tree import (
-    DocTree,
-    Emphasis,
-    FootnoteRef,
-    Heading,
-    Inline,
-    Link,
-    ListBlock,
-    Paragraph,
-    Strong,
-    Table,
-    Text,
+from docularity.corpus.producers.docx_plan import (
+    WORD_LIST_LEVELS,
+    BlockPlan,
+    DocumentPlan,
+    Numbering,
+    ParagraphPlan,
+    Segment,
+    TablePlan,
+    plan_document,
 )
+from docularity.corpus.tree import DocTree
 from docularity.corpus.zipdet import repack
+
+if TYPE_CHECKING:
+    from docx.package import Package
+
+#: lxml's element type, which lxml names with a leading underscore although it
+#: is its public one. python-docx builds registered elements (``w:p``) as its
+#: own subclasses and the rest (``w:footnote``, ``w:tblHeader``) as plain lxml
+#: elements; everything here only needs what both have.
+type XmlElement = etree._Element  # pyright: ignore[reportPrivateUsage]
 
 DISTRIBUTION: Final = "python-docx"
 
@@ -60,123 +83,174 @@ FIXED_TIMESTAMP: Final = datetime(2026, 1, 1, tzinfo=UTC)
 HYPERLINK_COLOR: Final = RGBColor(0x05, 0x63, 0xC1)
 HYPERLINK_STYLE: Final = "Hyperlink"
 
-_XML_FORBIDDEN: Final = frozenset({0xFFFE, 0xFFFF})
+#: The template's bordered table style ("Table Grid").
+TABLE_STYLE: Final = "TableGrid"
+#: The built-in footnote styles. The python-docx template lacks them, so a
+#: document with footnotes gets them added, defined the way word processors do.
+FOOTNOTE_REFERENCE_STYLE: Final = "FootnoteReference"
+FOOTNOTES_PARTNAME: Final = "/word/footnotes.xml"
+
+#: Bullet characters by list level, repeating every three levels.
+BULLETS: Final = ("•", "◦", "▪")
+#: Indentation of list level 0, and the step per level, in twentieths of a point.
+LIST_INDENT: Final = 720
+LIST_HANGING: Final = 360
+
+_FOOTNOTE_STYLES: Final = (
+    f'<w:style {nsdecls("w")} w:type="paragraph" w:styleId="FootnoteText">'
+    '<w:name w:val="footnote text"/><w:basedOn w:val="Normal"/>'
+    '<w:uiPriority w:val="99"/><w:unhideWhenUsed/>'
+    '<w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+    '<w:rPr><w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr>'
+    "</w:style>",
+    f'<w:style {nsdecls("w")} w:type="character" w:styleId="{FOOTNOTE_REFERENCE_STYLE}">'
+    '<w:name w:val="footnote reference"/><w:basedOn w:val="DefaultParagraphFont"/>'
+    '<w:uiPriority w:val="99"/><w:unhideWhenUsed/>'
+    '<w:rPr><w:vertAlign w:val="superscript"/></w:rPr>'
+    "</w:style>",
+)
+
+#: The footnotes part as word processors start it: the separator and continuation
+#: separator footnotes, which the settings part names.
+_SEPARATOR_SPACING: Final = '<w:pPr><w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>'
+_FOOTNOTES_PART: Final = (
+    f"<w:footnotes {nsdecls('w', 'r')}>"
+    f'<w:footnote w:type="separator" w:id="-1"><w:p>{_SEPARATOR_SPACING}'
+    "<w:r><w:separator/></w:r></w:p></w:footnote>"
+    f'<w:footnote w:type="continuationSeparator" w:id="0"><w:p>{_SEPARATOR_SPACING}'
+    "<w:r><w:continuationSeparator/></w:r></w:p></w:footnote>"
+    "</w:footnotes>"
+)
+_FOOTNOTE_SETTINGS: Final = (
+    f'<w:footnotePr {nsdecls("w")}><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr>'
+)
+
+#: Elements that follow ``w:footnotePr`` in ``w:settings``, ``w:numPr`` in
+#: ``w:pPr``, ``w:tblHeader`` in ``w:trPr`` and ``w:abstractNum`` / ``w:num``
+#: in ``w:numbering`` (ECMA-376 schema order).
+_AFTER_FOOTNOTE_PR: Final = (
+    "w:endnotePr",
+    "w:compat",
+    "w:docVars",
+    "w:rsids",
+    "m:mathPr",
+    "w:attachedSchema",
+    "w:themeFontLang",
+    "w:clrSchemeMapping",
+    "w:doNotIncludeSubdocsInStats",
+    "w:doNotAutoCompressPictures",
+    "w:forceUpgrade",
+    "w:captions",
+    "w:readModeInkLockDown",
+    "w:smartTagType",
+    "sl:schemaLibrary",
+    "w:shapeDefaults",
+    "w:doNotEmbedSmartTags",
+    "w:decimalSymbol",
+    "w:listSeparator",
+)
+_AFTER_NUM_PR: Final = (
+    "w:suppressLineNumbers",
+    "w:pBdr",
+    "w:shd",
+    "w:tabs",
+    "w:suppressAutoHyphens",
+    "w:kinsoku",
+    "w:wordWrap",
+    "w:overflowPunct",
+    "w:topLinePunct",
+    "w:autoSpaceDE",
+    "w:autoSpaceDN",
+    "w:bidi",
+    "w:adjustRightInd",
+    "w:snapToGrid",
+    "w:spacing",
+    "w:ind",
+    "w:contextualSpacing",
+    "w:mirrorIndents",
+    "w:suppressOverlap",
+    "w:jc",
+    "w:textDirection",
+    "w:textAlignment",
+    "w:textboxTightWrap",
+    "w:outlineLvl",
+    "w:divId",
+    "w:cnfStyle",
+    "w:rPr",
+    "w:sectPr",
+    "w:pPrChange",
+)
+_AFTER_TBL_HEADER: Final = (
+    "w:tblCellSpacing",
+    "w:jc",
+    "w:hidden",
+    "w:ins",
+    "w:del",
+    "w:trPrChange",
+)
+_AFTER_ABSTRACT_NUM: Final = ("w:num", "w:numIdMacAtCleanup")
+_AFTER_NUM: Final = ("w:numIdMacAtCleanup",)
 
 
-@dataclass(frozen=True, slots=True)
-class _Segment:
-    """A maximal piece of text with one formatting: what becomes one ``w:r``."""
-
-    text: str
-    bold: bool
-    italic: bool
-    link: int | None
-    """Occurrence number of the enclosing link, or None outside links."""
-    href: str | None
-
-
-def _check_text(value: str, *, what: str = "text") -> None:
-    """Raise for characters the tree allows but XML 1.0 (and therefore DOCX) cannot carry.
-
-    Hrefs need the check as much as text: they end up in an XML attribute of
-    the relationships part, and lxml would otherwise fail with a bare
-    ``ValueError`` at save time instead of an :class:`UnsupportedNodeError`.
-    """
-    for char in value:
-        if ord(char) in _XML_FORBIDDEN:
-            raise UnsupportedNodeError(
-                f"{what} contains U+{ord(char):04X}, "
-                "which XML 1.0 (and therefore DOCX) cannot carry"
-            )
-
-
-def _segments(
-    inlines: Sequence[Inline],
-    counter: Iterator[int],
-    *,
-    bold: bool = False,
-    italic: bool = False,
-    link: int | None = None,
-    href: str | None = None,
-) -> Iterator[_Segment]:
-    for inline in inlines:
-        if isinstance(inline, Text):
-            _check_text(inline.text)
-            yield _Segment(inline.text, bold, italic, link, href)
-        elif isinstance(inline, Emphasis):
-            yield from _segments(
-                inline.inlines, counter, bold=bold, italic=True, link=link, href=href
-            )
-        elif isinstance(inline, Strong):
-            yield from _segments(
-                inline.inlines, counter, bold=True, italic=italic, link=link, href=href
-            )
-        elif isinstance(inline, Link):
-            if link is not None:
-                raise UnsupportedNodeError(
-                    "a link inside a link cannot be rendered: DOCX hyperlinks do not nest"
-                )
-            _check_text(inline.href, what="link href")
-            yield from _segments(
-                inline.inlines,
-                counter,
-                bold=bold,
-                italic=italic,
-                link=next(counter),
-                href=inline.href,
-            )
-        else:
-            assert isinstance(inline, FootnoteRef)
-            raise UnsupportedNodeError(
-                "footnote references are not supported by the python-docx producer yet (M0)"
-            )
-
-
-def _plan(tree: DocTree) -> list[tuple[str | None, list[_Segment]]]:
-    """(paragraph style name, runs) per block, or UnsupportedNodeError.
-
-    Everything is checked before anything is rendered.
-    """
-    if tree.footnotes:
-        raise UnsupportedNodeError(
-            "footnotes are not supported by the python-docx producer yet (M0)"
-        )
-    if tree.regions:
-        raise UnsupportedNodeError(
-            "headers and footers are not supported by the python-docx producer yet (M0)"
-        )
-    counter = itertools.count(1)
-    planned: list[tuple[str | None, list[_Segment]]] = []
-    for block in tree.blocks:
-        if isinstance(block, Heading):
-            style = _heading_style(block.level, title_style=tree.render.title_style)
-            planned.append((style, list(_segments(block.inlines, counter))))
-        elif isinstance(block, Paragraph):
-            planned.append((None, list(_segments(block.inlines, counter))))
-        elif isinstance(block, ListBlock):
-            raise UnsupportedNodeError(
-                "lists are not supported by the python-docx producer yet (M0)"
-            )
-        else:
-            assert isinstance(block, Table)
-            raise UnsupportedNodeError(
-                "tables are not supported by the python-docx producer yet (M0)"
-            )
-    return planned
-
-
-def _heading_style(level: int, *, title_style: bool) -> str:
-    """Built-in style for a heading level, shifted by one under ``title_style``."""
-    if not title_style:
-        return f"Heading {level}"
-    return "Title" if level == 1 else f"Heading {level - 1}"
-
-
-def _has_hyperlink_style(document: Document) -> bool:
-    return any(
-        style.type == WD_STYLE_TYPE.CHARACTER and style.name == HYPERLINK_STYLE
-        for style in document.styles
+def _level_xml(level: int, *, ordered: bool) -> str:
+    """One numbering level: decimal ``1.`` (its own counter only) or a bullet."""
+    number_format, text = (
+        ("decimal", f"%{level + 1}.") if ordered else ("bullet", BULLETS[level % len(BULLETS)])
     )
+    return (
+        f'<w:lvl w:ilvl="{level}"><w:start w:val="1"/><w:numFmt w:val="{number_format}"/>'
+        f'<w:lvlText w:val="{text}"/><w:lvlJc w:val="left"/>'
+        f'<w:pPr><w:ind w:left="{LIST_INDENT * (level + 1)}" w:hanging="{LIST_HANGING}"/>'
+        "</w:pPr></w:lvl>"
+    )
+
+
+def _abstract_num_xml(abstract_num_id: int, *, ordered: bool) -> str:
+    levels = "".join(_level_xml(level, ordered=ordered) for level in range(WORD_LIST_LEVELS))
+    return (
+        f'<w:abstractNum {nsdecls("w")} w:abstractNumId="{abstract_num_id}">'
+        f'<w:multiLevelType w:val="hybridMultilevel"/>{levels}</w:abstractNum>'
+    )
+
+
+def _num_xml(num_id: int, abstract_num_id: int) -> str:
+    return (
+        f'<w:num {nsdecls("w")} w:numId="{num_id}">'
+        f'<w:abstractNumId w:val="{abstract_num_id}"/></w:num>'
+    )
+
+
+def _insert(parent: XmlElement, element: XmlElement, successors: Sequence[str]) -> None:
+    """Insert ``element`` before the first of ``successors`` that ``parent`` has
+    (the elements the schema puts after it), or append it."""
+    for tag in successors:
+        successor = parent.find(qn(tag))
+        if successor is not None:
+            successor.addprevious(element)
+            return
+    parent.append(element)
+
+
+def _place(container: XmlElement, block: XmlElement) -> None:
+    """Add a block to the end of a story: a body (before its section properties),
+    a table cell, a footnote, a header or a footer."""
+    _insert(container, block, ("w:sectPr",))
+
+
+def _hyperlink_style_id(document: Document) -> str | None:
+    for style in document.styles:
+        if style.type == WD_STYLE_TYPE.CHARACTER and style.name == HYPERLINK_STYLE:
+            return style.style_id
+    return None
+
+
+def _block_width(document: Document) -> Length:
+    """The width between the page margins, which a new table spans."""
+    section = document.sections[-1]
+    width, left, right = section.page_width, section.left_margin, section.right_margin
+    if width is None or left is None or right is None:
+        raise RuntimeError("the template's section defines no page width or margins")
+    return Length(width - left - right)
 
 
 def _set_core_properties(document: Document) -> None:
@@ -197,45 +271,213 @@ def _set_core_properties(document: Document) -> None:
     props.version = ""
 
 
-def _add_run(paragraph: DocxParagraph, segment: _Segment) -> Run:
-    run = paragraph.add_run()
-    text = OxmlElement("w:t", attrs={qn("xml:space"): "preserve"})
-    text.text = segment.text
-    run.element.append(text)
-    if segment.bold:
-        run.bold = True
-    if segment.italic:
-        run.italic = True
-    return run
+class _Renderer:
+    """Translates a :class:`DocumentPlan` into a python-docx document.
 
+    The order of the steps is fixed, because relationship ids and part names
+    are handed out in the order parts are related: styles, numbering, body
+    (with its hyperlinks), footnotes, then headers and footers.
+    """
 
-def _render_paragraph(
-    document: Document,
-    paragraph: DocxParagraph,
-    segments: Sequence[_Segment],
-    *,
-    hyperlink_style: bool,
-) -> None:
-    open_link: int | None = None
-    hyperlink = None
-    for segment in segments:
-        run = _add_run(paragraph, segment)
-        if segment.link is None or segment.href is None:
-            open_link = None
-            continue
-        if hyperlink_style:
-            run.style = HYPERLINK_STYLE
-        else:
-            run.font.color.rgb = HYPERLINK_COLOR
-            run.font.underline = True
-        if hyperlink is None or segment.link != open_link:
-            relationship = document.part.relate_to(
-                segment.href, RELATIONSHIP_TYPE.HYPERLINK, is_external=True
+    def __init__(self, document: Document, plan: DocumentPlan) -> None:
+        self.document = document
+        self.plan = plan
+        self.hyperlink_style = _hyperlink_style_id(document)
+        self.block_width = _block_width(document)
+        self.num_ids: tuple[int, ...] = ()
+
+    def render(self) -> None:
+        if self.plan.footnotes:
+            styles = self.document.styles.element
+            for style in _FOOTNOTE_STYLES:
+                styles.append(parse_xml(style))
+        if self.plan.lists:
+            self.num_ids = self.add_numbering()
+        body = cast(CT_Document, self.document.element).body
+        for block in self.plan.body:
+            self.block(body, block, self.document.part)
+        if self.plan.footnotes:
+            self.add_footnotes()
+        if self.plan.headers or self.plan.footers:
+            self.add_regions()
+
+    # -- numbering -------------------------------------------------------------
+
+    def add_numbering(self) -> tuple[int, ...]:
+        """One abstract definition and one ``w:num`` per list, after the template's own.
+
+        A definition of its own (rather than a shared one restarted with
+        ``w:startOverride``) makes every list count from 1 whether a reader
+        keeps counters per ``w:num`` or per abstract definition.
+        """
+        numbering = self.document.part.numbering_part.element
+        taken_abstract = cast(list[str], numbering.xpath("./w:abstractNum/@w:abstractNumId"))
+        taken_nums = cast(list[str], numbering.xpath("./w:num/@w:numId"))
+        first_abstract = 1 + max((int(value) for value in taken_abstract), default=-1)
+        first_num = 1 + max((int(value) for value in taken_nums), default=0)
+        num_ids: list[int] = []
+        for index, ordered in enumerate(self.plan.lists):
+            abstract_id, num_id = first_abstract + index, first_num + index
+            _insert(
+                numbering,
+                parse_xml(_abstract_num_xml(abstract_id, ordered=ordered)),
+                _AFTER_ABSTRACT_NUM,
             )
-            hyperlink = OxmlElement("w:hyperlink", attrs={qn("r:id"): relationship})
-            run.element.addprevious(hyperlink)
-            open_link = segment.link
-        hyperlink.append(run.element)
+            _insert(numbering, parse_xml(_num_xml(num_id, abstract_id)), _AFTER_NUM)
+            num_ids.append(num_id)
+        return tuple(num_ids)
+
+    # -- stories ----------------------------------------------------------------
+
+    def block(self, container: XmlElement, block: BlockPlan, part: Part) -> None:
+        if isinstance(block, ParagraphPlan):
+            self.paragraph(container, block, part)
+        else:
+            self.table(container, block, part)
+
+    def paragraph(
+        self,
+        container: XmlElement,
+        plan: ParagraphPlan,
+        part: Part,
+        *,
+        footnote_mark: bool = False,
+    ) -> None:
+        paragraph = cast(CT_P, OxmlElement("w:p"))
+        _place(container, paragraph)
+        if plan.style is not None:
+            paragraph.style = plan.style
+        if plan.numbering is not None:
+            self.number(paragraph, plan.numbering)
+        if footnote_mark:
+            mark = paragraph.add_r()
+            mark.style = FOOTNOTE_REFERENCE_STYLE
+            mark.append(OxmlElement("w:footnoteRef"))
+        self.runs(paragraph, plan.segments, part)
+
+    def number(self, paragraph: CT_P, numbering: Numbering) -> None:
+        num_pr = OxmlElement("w:numPr")
+        num_pr.append(OxmlElement("w:ilvl", attrs={qn("w:val"): str(numbering.level)}))
+        num_id = self.num_ids[numbering.list_index]
+        num_pr.append(OxmlElement("w:numId", attrs={qn("w:val"): str(num_id)}))
+        _insert(paragraph.get_or_add_pPr(), num_pr, _AFTER_NUM_PR)
+
+    def runs(self, paragraph: CT_P, segments: Sequence[Segment], part: Part) -> None:
+        """One ``w:r`` per segment; consecutive segments of one link share a ``w:hyperlink``."""
+        open_link: int | None = None
+        hyperlink: XmlElement | None = None
+        for segment in segments:
+            run = paragraph.add_r()
+            font = Font(run)
+            if segment.footnote is None:
+                text = OxmlElement("w:t", attrs={qn("xml:space"): "preserve"})
+                text.text = segment.text
+                run.append(text)
+            else:
+                run.style = FOOTNOTE_REFERENCE_STYLE
+                reference = {qn("w:id"): str(segment.footnote)}
+                run.append(OxmlElement("w:footnoteReference", attrs=reference))
+            if segment.bold:
+                font.bold = True
+            if segment.italic:
+                font.italic = True
+            if segment.link is None or segment.href is None:
+                open_link = None
+                continue
+            if segment.footnote is None:
+                if self.hyperlink_style is not None:
+                    run.style = self.hyperlink_style
+                else:
+                    font.color.rgb = HYPERLINK_COLOR
+                    font.underline = True
+            if hyperlink is None or segment.link != open_link:
+                relationship = part.relate_to(
+                    segment.href, RELATIONSHIP_TYPE.HYPERLINK, is_external=True
+                )
+                hyperlink = OxmlElement("w:hyperlink", attrs={qn("r:id"): relationship})
+                run.addprevious(hyperlink)
+                open_link = segment.link
+            hyperlink.append(run)
+
+    def table(self, container: XmlElement, plan: TablePlan, part: Part) -> None:
+        """A bordered ``w:tbl``: python-docx lays out the grid and merges the spans
+        (``w:gridSpan`` across, ``w:vMerge`` restart/continue down, continuation
+        cells left with one empty paragraph); then every anchor gets its content."""
+        table = CT_Tbl.new_tbl(plan.n_rows, plan.n_cols, self.block_width)
+        table.tblStyle_val = TABLE_STYLE
+        _place(container, table)
+        rows = table.tr_lst
+        for cell in plan.cells:
+            if cell.rowspan > 1 or cell.colspan > 1:
+                last_row = rows[cell.row + cell.rowspan - 1]
+                corner = last_row.tc_at_grid_offset(cell.col + cell.colspan - 1)
+                rows[cell.row].tc_at_grid_offset(cell.col).merge(corner)
+        for row, is_header in zip(rows, plan.header_rows, strict=True):
+            if is_header:
+                _insert(row.get_or_add_trPr(), OxmlElement("w:tblHeader"), _AFTER_TBL_HEADER)
+        for cell in plan.cells:
+            if not cell.paragraphs:
+                continue
+            anchor = rows[cell.row].tc_at_grid_offset(cell.col)
+            for placeholder in anchor.p_lst:
+                anchor.remove(placeholder)
+            for paragraph in cell.paragraphs:
+                self.paragraph(anchor, paragraph, part)
+
+    # -- footnotes ----------------------------------------------------------------
+
+    def add_footnotes(self) -> None:
+        """The footnotes part, related from the document, named in the settings."""
+        document_part = self.document.part
+        package = cast("Package", document_part.package)
+        part = XmlPart(
+            PackURI(FOOTNOTES_PARTNAME),
+            CONTENT_TYPE.WML_FOOTNOTES,
+            parse_xml(_FOOTNOTES_PART),
+            package,
+        )
+        document_part.relate_to(part, RELATIONSHIP_TYPE.FOOTNOTES)
+        for footnote_id, paragraphs in enumerate(self.plan.footnotes, start=1):
+            footnote = OxmlElement("w:footnote", attrs={qn("w:id"): str(footnote_id)})
+            part.element.append(footnote)
+            for index, paragraph in enumerate(paragraphs):
+                self.paragraph(footnote, paragraph, part, footnote_mark=index == 0)
+        _insert(self.document.settings.element, parse_xml(_FOOTNOTE_SETTINGS), _AFTER_FOOTNOTE_PR)
+
+    # -- headers and footers --------------------------------------------------------
+
+    def add_regions(self) -> None:
+        """Regions fill the slots default, first page, even pages, in that order.
+
+        The section enables the first-page slot (``w:titlePg``) and the settings
+        the even-page slot (``w:evenAndOddHeaders``) exactly when some region
+        occupies it. Each part's template paragraph is replaced, so a part holds
+        the region's paragraphs and nothing else.
+        """
+        section = self.document.sections[0]
+        slots = (
+            (
+                self.plan.headers,
+                (section.header, section.first_page_header, section.even_page_header),
+            ),
+            (
+                self.plan.footers,
+                (section.footer, section.first_page_footer, section.even_page_footer),
+            ),
+        )
+        for regions, proxies in slots:
+            for paragraphs, proxy in zip(regions, proxies, strict=False):
+                proxy.is_linked_to_previous = False
+                part = proxy.part
+                for template_paragraph in list(part.element):
+                    part.element.remove(template_paragraph)
+                for paragraph in paragraphs:
+                    self.paragraph(part.element, paragraph, part)
+        slot_counts = (len(self.plan.headers), len(self.plan.footers))
+        if max(slot_counts) >= 2:
+            section.different_first_page_header_footer = True
+        if max(slot_counts) >= 3:
+            self.document.settings.odd_and_even_pages_header_footer = True
 
 
 class PythonDocxProducer:
@@ -253,13 +495,10 @@ class PythonDocxProducer:
         return installed_version(DISTRIBUTION)
 
     def render(self, tree: DocTree) -> bytes:
-        planned = _plan(tree)
+        plan = plan_document(tree)
         document = docx.Document()
         _set_core_properties(document)
-        hyperlink_style = _has_hyperlink_style(document)
-        for style, segments in planned:
-            paragraph = document.add_paragraph(style=style)
-            _render_paragraph(document, paragraph, segments, hyperlink_style=hyperlink_style)
+        _Renderer(document, plan).render()
         buffer = io.BytesIO()
         document.save(buffer)
         return repack(buffer.getvalue())

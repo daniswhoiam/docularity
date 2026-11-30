@@ -3,12 +3,15 @@
 Tags describe the *finished* tree, never the builder's plan: a document is
 tagged ``feature:links`` only if its tree really contains a link, and its
 language and length tags are measured on its text. A tag that the tree does
-not back would mislead every per-tag breakdown built on it.
+not back would mislead every per-tag breakdown built on it. Structural
+features are found wherever they occur: a list inside a table cell makes a
+document ``feature:lists``, an ordered sublist under a bulleted list makes it
+``feature:ordered-lists``.
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -26,10 +29,14 @@ from docularity.corpus.tree import (
     Heading,
     Inline,
     Link,
+    ListBlock,
     Strong,
+    Table,
+    cell_blocks,
     inline_text,
     iter_inline_runs,
     iter_inlines,
+    list_depth,
 )
 from docularity.rng import Rng
 
@@ -101,11 +108,39 @@ def language_tag(tree: DocTree) -> str:
             raise ValueError("the document's language cannot be determined from its text")
 
 
+def _structure(blocks: Sequence[AnyBlock]) -> Iterator[AnyBlock]:
+    """Every block under ``blocks``, the paragraphs and lists inside table cells included."""
+    for block in blocks:
+        yield block
+        if isinstance(block, Table):
+            for row in block.rows:
+                for cell in row.cells:
+                    yield from _structure(cell_blocks(cell))
+
+
+def _sublists(block: ListBlock) -> Iterator[ListBlock]:
+    """``block`` and every list nested under it."""
+    yield block
+    for item in block.items:
+        for sublist in item.sublists:
+            yield from _sublists(sublist)
+
+
 def document_tags(tree: DocTree) -> tuple[str, ...]:
     """Sorted tags for ``tree``: language, length and the features it really has."""
     runs = list(_all_runs(tree))
     inlines = [inline for run in runs for inline in iter_inlines(run)]
     text = "\n".join(inline_text(run) for run in runs)
+    blocks = list(_structure(tree.blocks))
+    lists = [block for block in blocks if isinstance(block, ListBlock)]
+    cells = [
+        cell
+        for block in blocks
+        if isinstance(block, Table)
+        for row in block.rows
+        for cell in row.cells
+    ]
+    kinds = {region.kind for region in tree.regions}
     tags = {language_tag(tree), length_tag(word_count(tree))}
     features = {
         "title-style": tree.render.title_style,
@@ -117,6 +152,14 @@ def document_tags(tree: DocTree) -> tuple[str, ...]:
         "nbsp": contains_no_break_space(text),
         "typographic-quotes": contains_typographic_quote(text),
         "markdown-chars": contains_markdown_char(text),
+        "lists": bool(lists),
+        "ordered-lists": any(sub.ordered for block in lists for sub in _sublists(block)),
+        "nested-lists": any(list_depth(block) >= 2 for block in lists),
+        "tables": any(isinstance(block, Table) for block in blocks),
+        "merged-cells": any(cell.rowspan > 1 or cell.colspan > 1 for cell in cells),
+        "footnotes": bool(tree.footnotes),
+        "header": "header" in kinds,
+        "footer": "footer" in kinds,
     }
     tags.update(f"feature:{name}" for name, present in features.items() if present)
     return tuple(sorted(tags))
