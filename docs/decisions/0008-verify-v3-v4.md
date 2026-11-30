@@ -114,7 +114,7 @@ attempts, so records copied in from another execution of the same run spec are f
 fifth link: `report.json` has to be written in its one canonical form, so that no other reader of
 the file sees another report than the one compared.
 
-## Not covered until M2
+## Not covered by V3 and V4
 
 - **Consistent forgery inside the run directory.** Every check reads only the run directory and
   the corpus. Someone who rewrites the run spec, the manifest, the receipt, the run id everywhere,
@@ -127,7 +127,9 @@ the file sees another report than the one compared.
 - **Consistent rewrites of an attempt record together with its stored output or its evidence**
   (for example a success relabelled as a timeout with the harness note added to its evidence, or
   an output replaced by one that hashes to the edited record) are caught only for deterministic
-  adapters, by V11's sampled re-run.
+  adapters, and only for the attempts V11 converts again: one document per category and engine
+  by default. The sample follows from the run unless the verifier names a seed of their own
+  (ADR 0020).
 - **A relabelling between `timeout` and `malformed`.** Both are assigned by the harness and carry a
   note, and neither changes a score or a failure rate; only the status counts differ. The note's
   wording is not compared, because it holds operating-system messages and paths. Once evidence
