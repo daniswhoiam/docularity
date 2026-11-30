@@ -102,6 +102,26 @@ def read_output(context: RunContext, attempt: AttemptRecord) -> str:
     return result.output.content
 
 
+def _project(attempt: AttemptRecord, content: str) -> Candidate:
+    """Project one output, turning any failure into a refusal that names the attempt.
+
+    An output the scorers cannot interpret is never scored on a guess and never
+    dropped: scoring stops, loudly, until the cause is resolved. That includes
+    failures nobody anticipated, so that no parser error surfaces as a traceback.
+    """
+    try:
+        return project_markdown(content)
+    except ProjectionError as exc:
+        raise ScoreError(
+            f"output of {tuple(attempt.key)} cannot be interpreted by the scorers: {exc}"
+        ) from exc
+    except Exception as exc:
+        raise ScoreError(
+            f"the scorers failed on the output of {tuple(attempt.key)} "
+            f"({type(exc).__name__}: {exc}); this is a defect in docularity, not in the engine"
+        ) from exc
+
+
 def compute_scores(context: RunContext) -> list[ScoreRecord]:
     """Score every attempt of a run, in run-spec order. Writes nothing."""
     metrics = context.spec.spec.metrics
@@ -123,15 +143,7 @@ def compute_scores(context: RunContext) -> list[ScoreRecord]:
             content = read_output(context, attempt)
             digest = sha256_text(content)
             if digest not in candidates:
-                try:
-                    candidates[digest] = project_markdown(content)
-                except ProjectionError as exc:
-                    # Never scored on a guess and never dropped: the run stays
-                    # unscored until this is resolved.
-                    raise ScoreError(
-                        f"output of {tuple(attempt.key)} cannot be interpreted by the "
-                        f"scorers: {exc}"
-                    ) from exc
+                candidates[digest] = _project(attempt, content)
             scores = score_output(metrics, reference, candidates[digest])
         else:
             scores = score_failure(metrics, reference)

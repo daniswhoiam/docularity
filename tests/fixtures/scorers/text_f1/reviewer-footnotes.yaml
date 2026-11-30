@@ -1,0 +1,118 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). Policy 2, footnotes and reference markers. Body 16 tokens (P1 10, P2 6), footnote texts 7 ('Müller 2020, S. 4.') and 2 ('Vorläufig.'). Reference 25 tokens; footnote references contribute none. P2 contains a '2', the same text as the second marker."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Studie war eindeutig"}
+        - {type: footnote_ref, id: a}
+        - {type: text, text: ". Weitere Daten folgen 2025"}
+        - {type: footnote_ref, id: b}
+        - {type: text, text: "."}
+    - {type: paragraph, inlines: [{type: text, text: "Siehe Abschnitt 2 für Details."}]}
+  footnotes:
+    - {type: footnote, id: a, blocks: [{type: paragraph, inlines: [{type: text, text: "Müller 2020, S. 4."}]}]}
+    - {type: footnote, id: b, blocks: [{type: paragraph, inlines: [{type: text, text: "Vorläufig."}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: "Markdown footnote syntax: markers in the body, definitions at the end. Markers are neither rewarded nor penalized. 25 of 25."
+    output: |
+      Die Studie war eindeutig[^1]. Weitere Daten folgen 2025[^2].
+
+      Siehe Abschnitt 2 für Details.
+
+      [^1]: Müller 2020, S. 4.
+      [^2]: Vorläufig.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: sup-markers-and-numbered-list
+    kind: equivalence
+    policy: "2"
+    description: "Markers as <sup> elements glued to the preceding word; the footnotes as an ordered list after a rule (the list numbers are syntax). 25 of 25."
+    output: |
+      Die Studie war eindeutig<sup>1</sup>. Weitere Daten folgen 2025<sup>2</sup>.
+
+      Siehe Abschnitt 2 für Details.
+
+      ---
+
+      1. Müller 2020, S. 4.
+      2. Vorläufig.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: inline-footnote-syntax
+    kind: equivalence
+    policy: "2"
+    description: "The footnote texts placed inline with inline-footnote syntax ('Inline placement of the footnote text is also accepted'). 25 of 25. (A reading: '^[...]' is a footnote extension, not GFM; see the reviewer's questions.)"
+    output: |
+      Die Studie war eindeutig^[Müller 2020, S. 4.]. Weitere Daten folgen 2025^[Vorläufig.].
+
+      Siehe Abschnitt 2 für Details.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: fragment-link-markers-block-in-the-middle
+    kind: equivalence
+    policy: "2"
+    description: "Markers as links to fragments; the footnotes as a separate block between the paragraphs, labelled with back-links and ending in a return arrow. 25 of 25."
+    output: "Die Studie war eindeutig[1](#fn1). Weitere Daten folgen 2025[2](#fn2).\n\n> <a id=\"fn1\"></a>[1](#ref1) Müller 2020, S. 4.  \n> <a id=\"fn2\"></a>[2](#ref2) Vorläufig. [↩](#ref2)\n\nSiehe Abschnitt 2 für Details.\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: symbol-markers
+    kind: equivalence
+    policy: "2"
+    description: "Symbol markers '*' and '†' in superscript, in the body and as labels of the footnote block. 25 of 25."
+    output: |
+      Die Studie war eindeutig<sup>*</sup>. Weitere Daten folgen 2025<sup>†</sup>.
+
+      Siehe Abschnitt 2 für Details.
+
+      <sup>*</sup> Müller 2020, S. 4.<br>
+      <sup>†</sup> Vorläufig.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: bracketed-sup-markers
+    kind: equivalence
+    policy: "2"
+    description: "Bracketed and parenthesized numbers in superscript ('<sup>[1]</sup>', '<sup>(2)</sup>'), in the body and as labels of the footnote block. Set apart, their tokens '[' '1' ']' and '(' '2' ')' are markers that match nothing still open (P2's own '2' already matches the reference's only '2') and are ignored because the document has footnotes. Running text 16 + 9 = 25 of 25."
+    output: |
+      Die Studie war eindeutig<sup>[1]</sup>. Weitere Daten folgen 2025<sup>(2)</sup>.
+
+      Siehe Abschnitt 2 für Details.
+
+      <sup>[1]</sup> Müller 2020, S. 4.<br>
+      <sup>(2)</sup> Vorläufig.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: definitions-without-body-markers
+    kind: equivalence
+    policy: "2"
+    description: "The body markers omitted (the marker is optional, neither rewarded nor penalized) while the footnote texts are given at the end in footnote-definition syntax. Stripping that syntax (policy 5 step 1) leaves both texts, at the end of the document as policy 2 asks. 25 of 25. REVIEWER DISAGREEMENT, escalated to the maintainer: text_f1 1.0.0 scores 16/25 recall (F1 0.780488) because the Markdown footnote extension drops every definition that no marker references, so omitting an optional marker deletes the whole footnote text."
+    output: |
+      Die Studie war eindeutig. Weitere Daten folgen 2025.
+
+      Siehe Abschnitt 2 für Details.
+
+      [^1]: Müller 2020, S. 4.
+      [^2]: Vorläufig.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: markers-without-footnote-text
+    kind: known-bad
+    policy: "2"
+    description: "Markers present, footnote texts missing. Markers earn nothing: '1' matches no reference token and the second marker's '2' is not needed because P2's '2' already matches the reference's only '2'. 16 counted output tokens, all matched; 9 missed. Derivation: reference 25 tokens, output 16 counted, 16 matched; P = 16/16 = 1.000000, R = 16/25 = 0.640000, F1 = 2*16/(16+25) = 0.780488."
+    output: |
+      Die Studie war eindeutig<sup>1</sup>. Weitere Daten folgen 2025<sup>2</sup>.
+
+      Siehe Abschnitt 2 für Details.
+    expect: {text_f1: {value: [0.7799, 0.781], precision: [1.0, 1.0], recall: [0.6395, 0.6405]}}
+  - id: footnote-text-twice
+    kind: known-bad
+    policy: "2"
+    description: "The footnote texts both inline and in the footnote block. Either placement is accepted; both at once duplicate 9 tokens. 34 output tokens, 25 matched. Derivation: reference 25 tokens, output 34 counted, 25 matched; P = 25/34 = 0.735294, R = 25/25 = 1.000000, F1 = 2*25/(34+25) = 0.847458."
+    output: |
+      Die Studie war eindeutig[^1] <small>Müller 2020, S. 4.</small>. Weitere Daten folgen 2025[^2] <small>Vorläufig.</small>.
+
+      Siehe Abschnitt 2 für Details.
+
+      [^1]: Müller 2020, S. 4.
+      [^2]: Vorläufig.
+    expect: {text_f1: {value: [0.8469, 0.848], precision: [0.7347, 0.7358], recall: [1.0, 1.0]}}

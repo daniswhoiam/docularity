@@ -1,0 +1,187 @@
+schema_version: 1
+author: implementer
+description: >
+  A lead-in line, a bulleted list whose first item has a nested numbered list,
+  and a numbered list. 13 reference tokens: 3 + (1 + 2 + 2 + 1) + (2 + 2).
+  List markers are syntax and carry no tokens; nesting is not scored (policy 2).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Zum Mitnehmen:"}
+    - type: list
+      ordered: false
+      items:
+        - inlines:
+            - {type: text, text: "Äpfel"}
+          sublists:
+            - type: list
+              ordered: true
+              items:
+                - inlines:
+                    - {type: text, text: "erst waschen"}
+                - inlines:
+                    - {type: text, text: "dann schneiden"}
+        - inlines:
+            - {type: text, text: "Brot"}
+    - type: list
+      ordered: true
+      items:
+        - inlines:
+            - {type: text, text: "Tür abschließen"}
+        - inlines:
+            - {type: text, text: "Schlüssel abgeben"}
+cases:
+  - id: hyphen-bullets-and-dotted-numbers
+    kind: perfect
+    policy: "2"
+    description: Hyphen bullets, numbers with a dot, nesting by indentation.
+    output: |
+      Zum Mitnehmen:
+
+      - Äpfel
+        1. erst waschen
+        2. dann schneiden
+      - Brot
+
+      1. Tür abschließen
+      2. Schlüssel abgeben
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: star-bullets-and-parenthesis-numbers
+    kind: equivalence
+    policy: "2"
+    description: '"Markers (-, *, 1.) are free": asterisks and numbers with a parenthesis.'
+    output: |
+      Zum Mitnehmen:
+
+      * Äpfel
+          1) erst waschen
+          2) dann schneiden
+      * Brot
+
+      1) Tür abschließen
+      2) Schlüssel abgeben
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: nesting-flattened
+    kind: equivalence
+    policy: "2"
+    description: >
+      "Nesting is not scored in slice 1": the nested items written at the top
+      level, with plus signs, and the numbered list starting at 7.
+    output: |
+      Zum Mitnehmen:
+
+      + Äpfel
+      + erst waschen
+      + dann schneiden
+      + Brot
+
+      7. Tür abschließen
+      8. Schlüssel abgeben
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: loose-lists
+    kind: equivalence
+    policy: "2"
+    description: Blank lines between the items, which makes each item a paragraph.
+    output: |
+      Zum Mitnehmen:
+
+      - Äpfel
+
+        1. erst waschen
+
+        2. dann schneiden
+
+      - Brot
+
+      1. Tür abschließen
+
+      2. Schlüssel abgeben
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: html-lists
+    kind: equivalence
+    policy: "5.1"
+    description: The same lists as HTML elements.
+    output: |
+      <p>Zum Mitnehmen:</p>
+      <ul>
+      <li>Äpfel
+      <ol><li>erst waschen</li><li>dann schneiden</li></ol>
+      </li>
+      <li>Brot</li>
+      </ul>
+      <ol><li>Tür abschließen</li><li>Schlüssel abgeben</li></ol>
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: lists-as-plain-paragraphs
+    kind: equivalence
+    policy: "2"
+    description: >
+      The items as plain paragraphs without any marker. List structure is not
+      scored in slice 1 and every token is there.
+    output: |
+      Zum Mitnehmen:
+
+      Äpfel
+
+      erst waschen
+
+      dann schneiden
+
+      Brot
+
+      Tür abschließen
+
+      Schlüssel abgeben
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: item-dropped
+    kind: known-bad
+    policy: "1"
+    description: The item "Brot" is missing. 12 of 13 tokens, F1 = 24/25.
+    output: |
+      Zum Mitnehmen:
+
+      - Äpfel
+        1. erst waschen
+        2. dann schneiden
+
+      1. Tür abschließen
+      2. Schlüssel abgeben
+    expect:
+      text_f1: {value: [0.96, 0.96], precision: [1.0, 1.0], recall: [0.923, 0.924]}
+
+  - id: labels-typed-as-text
+    kind: known-bad
+    policy: "2"
+    description: >
+      Labels typed into the text instead of written as list syntax: two bullet
+      characters and the labels "a)" and "b)". They are not Markdown markers,
+      so their 6 tokens are added content: precision 13/19, F1 = 26/32. (Whether
+      typed labels should be free is an open question for the maintainer.)
+    output: |
+      Zum Mitnehmen:
+
+      • Äpfel
+
+      a) erst waschen
+
+      b) dann schneiden
+
+      • Brot
+
+      1. Tür abschließen
+      2. Schlüssel abgeben
+    expect:
+      text_f1: {value: [0.8125, 0.8125], precision: [0.684, 0.685], recall: [1.0, 1.0]}

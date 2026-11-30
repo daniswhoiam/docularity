@@ -1,7 +1,8 @@
 # 0006 — Text scoring: normalization, tokenizer, projection and `text_f1`
 
-- **Status:** accepted for M0; items marked **for the maintainer** read the representation policy
-  where it leaves room (CLAUDE.md: ask-first)
+- **Status:** accepted for M0, revised after the independent M0 review (scorer 1.1.0, projection 2).
+  Items marked **for the maintainer** read the representation policy where it leaves room
+  (CLAUDE.md: ask-first); they are applied provisionally by the maintainer's decision of 2026-11-30
 - **Date:** 2026-11-30
 - **Code:** `src/docularity/scoring/` (`normalize.py`, `tokens.py`, `html_dom.py`, `reference.py`,
   `candidate.py`, `metrics/text_f1.py`, `reference_markdown.py`, `fixtures.py`)
@@ -28,9 +29,29 @@ every scorer. Text in `head`, `script`, `style`, `template`, `title` and comment
 and is left out; image alt text is left out (policy §2: images are not in slice 1). Block
 elements separate words; inline elements do not (`un**believ**able` is one token).
 
-The Markdown parser silently discards text nested deeper than its limit (200 levels). Output that
-reaches the limit is refused with an error instead of being scored on partial text; scoring then
-stops and names the attempt. Nothing is scored on a guess and nothing is dropped.
+**Rendering must not lose text the output contains.** A stock renderer hides text in two places
+that the policy does not call syntax, and both are corrected in the projection:
+
+- *Footnote definitions nobody refers to.* The footnote extension deletes them (and all but the
+  last of several definitions sharing a label). The policy makes the reference marker optional,
+  so every definition is rendered where it stands, referenced or not.
+- *Pipe-table cells beyond the header row's width.* GFM drops them. Policy §5 says to strip the
+  pipes, not what stands between them, so the cells are kept and the row is simply longer.
+
+**What counts as visible** is what a browser shows by default: text in `head`, `script`, `style`,
+`template`, `title`, `noscript`, `iframe`, `canvas`, `datalist`, `noembed`, `noframes`, in a
+`dialog` that is not open, in any element with the `hidden` attribute, and in comments is left
+out. A frameset document shows no text. One leading U+FEFF is a byte order signature, not content.
+*For the maintainer:* the policy says "visible" without naming a renderer; CSS (`display:none`)
+is not interpreted.
+
+**Limits, refused loudly.** The Markdown parser silently discards text nested deeper than 200
+block levels, and HTML5 tree construction is quadratic in the depth of open elements. Output
+that nests Markdown blocks to the parser's limit, or raw HTML deeper than 1000 open elements, is
+refused with an error; scoring then stops and names the attempt. So does any unexpected failure
+inside the scorers. Nothing is scored on a guess and nothing is dropped.
+*For the maintainer:* whether such an attempt should instead be recorded as a failure (score 0)
+is a contract question; today the run stays unscored until someone looks.
 
 ### Normalization (policy §5 steps 3 to 6), normalizer version 1
 
@@ -49,26 +70,34 @@ emoji) are *not* boundaries, following the policy's wording "Unicode punctuation
 `C++`, `a<b` and an emoji glued to a word are single tokens. The alternative, splitting on symbols
 as well, would localize the damage when an engine drops an emoji that is glued to a word.
 
-### `text_f1` (scorer version 1.0.0)
+### `text_f1` (scorer version 1.1.0)
 
 The full definition is the docstring of `metrics/text_f1.py`. The parts that implement policy
 rather than arithmetic:
 
-1. **Repeated headers and footers (policy §2).** Each distinct header or footer text is in the
-   reference once. Whole repetitions of its token sequence in the output, beyond the number of its
-   occurrences in the reference, are absorbed: neither correct nor wrong.
-2. **Duplicated merged-cell values (policy §4.1).** A cell covering k positions makes each of its
-   tokens optional k − 1 more times. Flattened tables keep all their tokens, so `text_f1` does not
-   depend on table structure; the table metrics do.
-3. **Footnote reference markers (policy §2), for the maintainer.** "Optional and neither rewarded
-   nor penalized" needs a definition of what a marker is. An output element is *marker-shaped* if
-   its markup says so: Markdown footnote syntax; a `<sup>` whose whole text is a number or a
-   symbol such as `*` or `†`, optionally bracketed; or a link to a fragment of the same document
-   whose whole text is such a marker or a back arrow. Bare text is never guessed to be a marker.
-   Marker-shaped text is not thrown away, because a table of contents links page numbers the same
-   way. It is read both ways and the reading that scores better is used, element by element
-   (benefit of the doubt). Marker text that matches nothing is ignored if the document has
-   footnotes, and counts as added content if it has none.
+1. **Sanctioned repetition is whole texts.** The reference lists the texts an output may repeat:
+   each distinct header or footer text, any number of times (policy §2, "counts once, even if
+   the engine repeats it"), and the value of a merged cell covering k positions, k − 1 more times
+   (policy §4.1, "duplicated"). Whole occurrences of such a token sequence beyond the reference's
+   own are absorbed: neither correct nor wrong. A fragment is not a repetition, so a covered cell
+   holding part of the value is "a different value", an error. (Version 1.0.0 allowed merged-cell
+   tokens singly; the independent reviewer's fixture showed that this forgave fragments.)
+2. **Flattened tables keep all their tokens,** so `text_f1` does not depend on table structure;
+   the table metrics do.
+3. **Footnote reference markers (policy §2), for the maintainer.** An output element is
+   *marker-shaped* if its markup and text say so: a `<sup>`, or a link to a fragment of the same
+   document, whose whole text is a number, a letter, a roman numeral or a symbol such as `*` or
+   `†`, optionally bracketed, or (for links) a back arrow. Markdown footnote syntax renders to
+   exactly these shapes. Class attributes play no part, because raw HTML can set any class. Bare
+   text is never guessed to be a marker.
+   - Marker-shaped text is not thrown away: a table of contents links page numbers the same way.
+     Each element is read both ways and the reading with the higher F1 is used (benefit of the
+     doubt). The search is deterministic and local; a word's readings are tried exhaustively.
+   - Text set apart as a marker never matches a reference token (version 1.0.0 let it; the
+     reviewer showed a marker could then hide a dropped number).
+   - A document with n footnotes may carry 3·n marker elements for free (reference, label in
+     front of the note, link back). Further ones, and all of them in a document without
+     footnotes, count as added content.
    *Consequence:* an engine that types markers as plain text (`word1`, `[1]`) is penalized a
    little; see the `bare-text-markers` fixture. *Alternative:* also forgive bare bracketed numbers
    next to footnote positions, which needs positional alignment with the ground truth.
@@ -92,9 +121,22 @@ Property testing changed the scorer three times before M0 closed: an early heade
 deleted tokens and let a deletion raise recall; dropping marker-shaped text lost real content; and
 a marker-shaped element glued to a word changes tokenization. Each is now a regression test.
 
+**Independent review (SPEC §3.6, fixture authorship).** A scorer-reviewer who had not written the
+scorer wrote 77 cases in eight `reviewer-*.yaml` files, deriving every expectation by hand before
+running anything. 75 agreed with version 1.0.0 down to the internal counts; 2 did not and were
+right (unreferenced footnote definitions vanished; fragments of merged values were forgiven).
+A second reviewer attacked the scorer and had 8 findings confirmed by a third agent. Version
+1.1.0 and projection 2 are the result; all 77 reviewer cases and the implementer's cases pass.
+
 ## Known limits
 
 - The choice of reading for marker-shaped elements is a deterministic local search (two starts,
-  one pass each), not an exhaustive one.
-- Unicode categories and NFC come from the interpreter's Unicode database; its version is in the
-  receipt.
+  one pass each, exhaustive within a word of up to six such elements), not a global optimum.
+- `text_f1` is a bag of tokens. A token of one header repetition can stand in for a missing token
+  elsewhere, and a number read as content can stand in for a dropped number. Position-aware
+  scoring is out of scope for slice 1.
+- The Markdown dialect is what the parser implements: CommonMark, GFM tables, `~~` strikethrough
+  (GFM also allows a single `~`, the parser does not), footnotes in the Pandoc style.
+- Unicode categories and NFC come from the interpreter's Unicode database, and parsing from
+  markdown-it-py, mdit-py-plugins and html5lib. Their versions are recorded in the scoring part
+  of the receipt, and V4 names them when a re-scoring does not reproduce the stored scores.

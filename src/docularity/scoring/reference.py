@@ -7,8 +7,7 @@ function of the ground truth alone.
 
 from __future__ import annotations
 
-from collections import Counter
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -24,7 +23,25 @@ from docularity.scoring.normalize import normalize_text
 from docularity.scoring.tokens import tokenize
 
 #: Bump when a reference view would differ for any tree.
-REFERENCE_PROJECTION_VERSION: Final = "1"
+REFERENCE_PROJECTION_VERSION: Final = "2"
+
+
+@dataclass(frozen=True)
+class Repeatable:
+    """A text the policy lets an output repeat as a whole.
+
+    * A header or footer text may be repeated any number of times and still
+      counts once (policy section 2): ``extra`` is None.
+    * The value of a merged cell covering k grid positions may be written into
+      each of them (policy 4.1, "duplicated"): ``extra`` is k - 1, added up over
+      all merged cells holding the same value.
+    """
+
+    tokens: tuple[str, ...]
+    extra: int | None
+    """How many occurrences beyond the reference's own are allowed; None for any number."""
+    in_reference: int
+    """How often the token sequence occurs in the reference tokens."""
 
 
 @dataclass(frozen=True)
@@ -35,18 +52,12 @@ class TextReference:
     """Every token that must appear, in document order: body, then footnotes,
     then each distinct header or footer text once."""
 
-    optional: Mapping[str, int]
-    """Tokens that may appear this many extra times at no cost. A merged cell
-    covering k grid positions may have its value repeated in each of them
-    (policy 4.1, "duplicated"), so its tokens are optional k - 1 more times."""
+    repeatable: tuple[Repeatable, ...]
+    """Texts an output may repeat as a whole, longest first."""
 
-    repeatable: tuple[tuple[str, ...], ...]
-    """The distinct header and footer texts as token sequences. An engine may
-    repeat one any number of times; it counts once (policy section 2)."""
-
-    has_footnotes: bool
-    """Whether the document has footnotes, and with them reference markers that
-    an engine may or may not render (policy section 2)."""
+    n_footnotes: int
+    """How many footnotes the document has. Each comes with reference markers
+    that an engine may or may not render (policy section 2)."""
 
 
 @dataclass(frozen=True)
@@ -62,23 +73,41 @@ def run_tokens(inlines: Sequence[Inline]) -> list[str]:
     return tokenize(normalize_text(inline_text(inlines)))
 
 
+def count_occurrences(tokens: Sequence[str], pattern: Sequence[str]) -> int:
+    """How often ``pattern`` occurs in ``tokens``, not overlapping, left to right."""
+    size = len(pattern)
+    if size == 0:
+        return 0
+    wanted = tuple(pattern)
+    count = 0
+    index = 0
+    last = len(tokens) - size
+    while index <= last:
+        if tuple(tokens[index : index + size]) == wanted:
+            count += 1
+            index += size
+        else:
+            index += 1
+    return count
+
+
 def build_text_reference(tree: DocTree) -> TextReference:
     tokens: list[str] = []
-    optional: Counter[str] = Counter()
+    #: token sequence -> extra occurrences allowed (None: any number)
+    allowances: dict[tuple[str, ...], int | None] = {}
 
     for block in tree.blocks:
         if isinstance(block, Table):
             for placed in block.grid().cells:
-                cell_tokens = [
+                cell_tokens = tuple(
                     token
                     for run in iter_inline_runs(cell_blocks(placed.cell))
                     for token in run_tokens(run)
-                ]
+                )
                 tokens.extend(cell_tokens)
                 covered = placed.cell.rowspan * placed.cell.colspan - 1
-                if covered:
-                    for token in cell_tokens:
-                        optional[token] += covered
+                if covered and cell_tokens:
+                    allowances[cell_tokens] = (allowances.get(cell_tokens) or 0) + covered
         else:
             for run in iter_inline_runs((block,)):
                 tokens.extend(run_tokens(run))
@@ -87,20 +116,23 @@ def build_text_reference(tree: DocTree) -> TextReference:
         for run in iter_inline_runs(footnote.blocks):
             tokens.extend(run_tokens(run))
 
-    repeatable: list[tuple[str, ...]] = []
+    regions_seen: set[tuple[str, ...]] = set()
     for region in tree.regions:
         region_tokens = tuple(
             token for run in iter_inline_runs(region.blocks) for token in run_tokens(run)
         )
-        if region_tokens and region_tokens not in repeatable:
-            repeatable.append(region_tokens)
-            tokens.extend(region_tokens)
+        if not region_tokens or region_tokens in regions_seen:
+            continue  # each distinct header or footer text counts once
+        regions_seen.add(region_tokens)
+        tokens.extend(region_tokens)
+        allowances[region_tokens] = None
 
+    repeatable = tuple(
+        Repeatable(tokens=pattern, extra=extra, in_reference=count_occurrences(tokens, pattern))
+        for pattern, extra in sorted(allowances.items(), key=lambda item: -len(item[0]))
+    )
     return TextReference(
-        tokens=tuple(tokens),
-        optional=dict(sorted(optional.items())),
-        repeatable=tuple(repeatable),
-        has_footnotes=len(tree.footnotes) > 0,
+        tokens=tuple(tokens), repeatable=repeatable, n_footnotes=len(tree.footnotes)
     )
 
 

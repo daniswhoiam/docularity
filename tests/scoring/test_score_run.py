@@ -119,3 +119,24 @@ def test_output_the_scorers_cannot_interpret_is_refused_loudly(tmp_path: Path) -
 def test_not_a_run_directory_is_refused(tmp_path: Path) -> None:
     with pytest.raises(ScoreError, match="not a run directory"):
         score_run(tmp_path)
+
+
+def test_an_unexpected_scorer_failure_names_the_attempt_instead_of_crashing(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from docularity.scoring import run as scoring_run
+
+    def broken(_markdown: str) -> object:
+        raise RuntimeError("parser exploded")
+
+    env = make_run_env(tmp_path, docs=1)
+    outcome = env.execute(FakeRuntime(ok_by_doc))
+    monkeypatch.setattr(scoring_run, "project_markdown", broken)
+    with pytest.raises(ScoreError, match="defect in docularity, not in the engine"):
+        score_run(outcome.run_dir)
+
+
+def test_a_frameset_output_is_scored_as_showing_nothing(tmp_path: Path) -> None:
+    env = make_run_env(tmp_path, docs=1)
+    outcome = env.execute(FakeRuntime(lambda _request: ok_markdown("<frameset>")))
+    assert score_run(outcome.run_dir).n_records == 1

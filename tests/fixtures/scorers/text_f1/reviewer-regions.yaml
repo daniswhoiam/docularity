@@ -1,0 +1,79 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). Policy 2, headers and footers. Body 14 tokens (8 + 6). Three header regions: default 'ACME GmbH \u2013 Vertraulich' (4 tokens), first page 'ACME GmbH' (2), even pages 'Entwurf 3' (2); a footer with the same text as the even-page header. Distinct header/footer texts: 3, with 8 tokens, each counted once (the shared 'Entwurf 3' once). Reference 22 tokens. The first-page header is a prefix of the default header, which tests that the two are told apart. Multiset facts: 'ACME' x2, 'GmbH' x2, '-' x1, '1' x1."
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Der Vertrag beginnt am 1. Januar."}]}
+    - {type: paragraph, inlines: [{type: text, text: "Die Laufzeit beträgt zwei Jahre."}]}
+  regions:
+    - type: region
+      kind: header
+      blocks: [{type: paragraph, inlines: [{type: text, text: "ACME GmbH \u2013 Vertraulich"}]}]
+    - {type: region, kind: header, blocks: [{type: paragraph, inlines: [{type: text, text: "ACME GmbH"}]}]}
+    - {type: region, kind: header, blocks: [{type: paragraph, inlines: [{type: text, text: "Entwurf 3"}]}]}
+    - {type: region, kind: footer, blocks: [{type: paragraph, inlines: [{type: text, text: "Entwurf 3"}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: "First-page header on top, default header at the page break, the shared header/footer text once at the end. 22 of 22."
+    output: "ACME GmbH\n\nDer Vertrag beginnt am 1. Januar.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nEntwurf 3\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: repeated-on-every-page
+    kind: equivalence
+    policy: "2"
+    description: "As an engine emits three pages: first-page header once, default header twice, 'Entwurf 3' three times. Each distinct text counts once: the second default header (4 tokens) and two 'Entwurf 3' (4 tokens) are absorbed. The default header contains the first-page header's text, which must not make either count twice. 30 output tokens, 8 absorbed, 22 matched of 22."
+    output: "ACME GmbH\n\nEntwurf 3\n\nDer Vertrag beginnt am 1. Januar.\n\nEntwurf 3\n\nACME GmbH \u2013 Vertraulich\n\nEntwurf 3\n\nDie Laufzeit beträgt zwei Jahre.\n\nACME GmbH \u2013 Vertraulich\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: marked-blocks-at-end
+    kind: equivalence
+    policy: "2"
+    description: "Body first, then the headers in an HTML <header> block and the footer in a <footer> element ('anywhere (top, bottom, or a marked block)'). 'Entwurf 3' appears as header and as footer and counts once. 24 output tokens, 2 absorbed, 22 of 22."
+    output: "Der Vertrag beginnt am 1. Januar.\n\nDie Laufzeit beträgt zwei Jahre.\n\n<header>\n<p>ACME GmbH \u2013 Vertraulich</p>\n<p>ACME GmbH</p>\n<p>Entwurf 3</p>\n</header>\n<footer>Entwurf 3</footer>\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: default-header-missing
+    kind: known-bad
+    policy: "2"
+    description: "The default header is never output. Its 'ACME GmbH' is not covered by the first-page header, which has its own occurrence in the reference. 18 output tokens, all matched; 4 missed. Derivation: reference 22 tokens, output 18 counted, 18 matched; P = 18/18 = 1.000000, R = 18/22 = 0.818182, F1 = 2*18/(18+22) = 0.900000."
+    output: |
+      ACME GmbH
+
+      Der Vertrag beginnt am 1. Januar.
+
+      Die Laufzeit beträgt zwei Jahre.
+
+      Entwurf 3
+    expect: {text_f1: {value: [0.8995, 0.9005], precision: [1.0, 1.0], recall: [0.8176, 0.8187]}}
+  - id: partial-repetition
+    kind: known-bad
+    policy: "2"
+    description: "A later page repeats only part of the default header ('Vertraulich') and the footer in full. The full repetition is absorbed (2 tokens); the fragment is no header text, so it is added content. 25 output tokens, 2 absorbed, 23 counted, 22 matched. Derivation: reference 22 tokens, output 23 counted, 22 matched; P = 22/23 = 0.956522, R = 22/22 = 1.000000, F1 = 2*22/(23+22) = 0.977778."
+    output: "ACME GmbH\n\nDer Vertrag beginnt am 1. Januar.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nEntwurf 3\n\nVertraulich\n\nEntwurf 3\n"
+    expect: {text_f1: {value: [0.9772, 0.9783], precision: [0.956, 0.9571], recall: [1.0, 1.0]}}
+  - id: footer-missing-header-repeated
+    kind: known-bad
+    policy: "2"
+    description: "'Entwurf 3' (even-page header and footer) is missing; the default header appears three times. Repetitions are absorbed (8 tokens), never matched, so they cannot make up for the missing text. 28 output tokens, 8 absorbed, 20 counted, 20 matched. Derivation: reference 22 tokens, output 20 counted, 20 matched; P = 20/20 = 1.000000, R = 20/22 = 0.909091, F1 = 2*20/(20+22) = 0.952381."
+    output: "ACME GmbH\n\nACME GmbH \u2013 Vertraulich\n\nDer Vertrag beginnt am 1. Januar.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nACME GmbH \u2013 Vertraulich\n"
+    expect: {text_f1: {value: [0.9518, 0.9529], precision: [1.0, 1.0], recall: [0.9085, 0.9096]}}
+  - id: body-repeated-not-absorbed
+    kind: known-bad
+    policy: "2"
+    description: "A body paragraph repeated: only header and footer texts may repeat for free. 28 output tokens, 22 matched. Derivation: reference 22 tokens, output 28 counted, 22 matched; P = 22/28 = 0.785714, R = 22/22 = 1.000000, F1 = 2*22/(28+22) = 0.880000."
+    output: "ACME GmbH\n\nDer Vertrag beginnt am 1. Januar.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nEntwurf 3\n\nDie Laufzeit beträgt zwei Jahre.\n"
+    expect: {text_f1: {value: [0.8795, 0.8805], precision: [0.7852, 0.7863], recall: [1.0, 1.0]}}
+  - id: repetition-with-changed-case
+    kind: known-bad
+    policy: "2"
+    description: "A repeated default header in capitals is not the same text (comparison is case-sensitive, policy 5 step 6), so it is not absorbed: 'ACME' and '-' exceed their reference counts, 'GMBH' and 'VERTRAULICH' match nothing. 26 output tokens, 22 matched. Derivation: reference 22 tokens, output 26 counted, 22 matched; P = 22/26 = 0.846154, R = 22/22 = 1.000000, F1 = 2*22/(26+22) = 0.916667."
+    output: "ACME GmbH\n\nDer Vertrag beginnt am 1. Januar.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nEntwurf 3\n\nACME GMBH \u2013 VERTRAULICH\n"
+    expect: {text_f1: {value: [0.9161, 0.9172], precision: [0.8456, 0.8467], recall: [1.0, 1.0]}}
+  - id: stray-marker-without-footnotes
+    kind: known-bad
+    policy: "2"
+    description: "A footnote-marker-shaped '<sup>1</sup>' in a document that has no footnotes is added content. Set apart it is a surplus '1' (the reference's only '1' is matched by '1.'); kept in place it would turn 'Januar' into 'Januar1' and lose a match. 23 counted, 22 matched. Derivation: reference 22 tokens, output 23 counted, 22 matched; P = 22/23 = 0.956522, R = 22/22 = 1.000000, F1 = 2*22/(23+22) = 0.977778."
+    output: "ACME GmbH\n\nDer Vertrag beginnt am 1. Januar<sup>1</sup>.\n\nACME GmbH \u2013 Vertraulich\n\nDie Laufzeit beträgt zwei Jahre.\n\nEntwurf 3\n"
+    expect: {text_f1: {value: [0.9772, 0.9783], precision: [0.956, 0.9571], recall: [1.0, 1.0]}}

@@ -9,6 +9,10 @@ from docularity.scoring.html_dom import Segment, extract_segments, parse_markdow
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.tokens import tokenize
 
+#: A piece read one way: the tokens of its running text, and the token groups of
+#: the marker-shaped elements set apart from it (one group per element).
+type Reading = tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]
+
 
 def _tokens(text: str) -> tuple[str, ...]:
     return tuple(tokenize(normalize_text(text)))
@@ -27,9 +31,9 @@ class TextPiece:
     text set apart from the word, or kept in place. ``tokens`` is the reading
     with every marker-shaped element set apart; :meth:`read` gives any other.
 
-    For ``word<sup>1</sup>`` the readings are ``("word",)`` plus the marker
-    ``("1",)``, and ``("word1",)`` with no marker. The scorer picks a reading
-    with the ground truth in hand.
+    For ``word<sup>1</sup>`` the readings are ``("word",)`` with the marker
+    ``("1",)`` set apart, and ``("word1",)`` with nothing set apart. The scorer
+    picks a reading with the ground truth in hand.
     """
 
     tokens: tuple[str, ...]
@@ -42,18 +46,20 @@ class TextPiece:
     @property
     def marker_tokens(self) -> tuple[str, ...]:
         """Tokens of every marker-shaped element in the piece."""
-        return self.read([False] * self.n_markers)[1]
+        return tuple(
+            token for element in self.read([False] * self.n_markers)[1] for token in element
+        )
 
-    def read(self, inline: Sequence[bool]) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    def read(self, inline: Sequence[bool]) -> Reading:
         """Read the word with some marker-shaped elements kept in place.
 
         ``inline[k]`` says whether the k-th marker-shaped element's text stays in
-        the word. Returns the word's tokens and the tokens set apart as markers.
+        the word. Returns the word's tokens and, per element set apart, its tokens.
         """
         if not self.parts:
             return self.tokens, ()
         kept: list[str] = []
-        apart: list[str] = []
+        apart: list[tuple[str, ...]] = []
         marker_index = 0
         for part in self.parts:
             if not part.marker:
@@ -62,7 +68,7 @@ class TextPiece:
             if inline[marker_index]:
                 kept.append(part.text)
             else:
-                apart.extend(_tokens(part.text))
+                apart.append(_tokens(part.text))
             marker_index += 1
         return _tokens("".join(kept)), tuple(apart)
 

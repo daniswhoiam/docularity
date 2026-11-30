@@ -163,3 +163,52 @@ cases:
       2 See the appendix.
     expect:
       text_f1: {value: [0.869, 0.87], precision: [0.833, 0.834], recall: [0.909, 0.91]}
+
+  - id: definitions-without-references
+    kind: equivalence
+    policy: "2"
+    description: >
+      Markdown footnote definitions with no reference in the body. The marker
+      is optional, so the definitions are still the footnotes' text.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+
+      [^1]: At standard pressure.
+      [^2]: See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: letter-and-roman-markers
+    kind: equivalence
+    policy: "2"
+    description: Superscript markers numbered with a letter and with a roman numeral.
+    output: |
+      Water boils at 100 °C<sup>a</sup> at sea level.
+
+      The value is approximate<sup>ii</sup>.
+
+      <sup>a</sup> At standard pressure.
+
+      <sup>ii</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: more-markers-than-footnotes-allow
+    kind: known-bad
+    policy: "2"
+    description: >
+      Two footnotes allow six marker elements (reference, label and link back
+      for each). This output has eight superscript numbers; the last two count
+      as added content. Precision 22/24, F1 = 44/46.
+    output: |
+      Water<sup>1</sup> boils<sup>1</sup> at 100 °C<sup>1</sup> at sea level.
+
+      The<sup>2</sup> value<sup>2</sup> is approximate<sup>2</sup>.
+
+      <sup>1</sup> At standard pressure.
+
+      <sup>2</sup> See the appendix.
+    expect:
+      text_f1: {value: [0.956, 0.957], precision: [0.916, 0.917], recall: [1.0, 1.0]}

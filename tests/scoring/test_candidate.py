@@ -9,25 +9,27 @@ from docularity.scoring.candidate import TextPiece, project_markdown
 from docularity.scoring.metrics import text_f1
 from docularity.scoring.reference import TextReference, build_text_reference
 
+BACK_ARROW = "\u21a9\ufe0e"
+
+type Words = tuple[str, ...]
+
 
 def pieces(markdown: str) -> list[TextPiece]:
     return list(project_markdown(markdown).text)
 
 
-def reference(tokens: str, *, has_footnotes: bool) -> TextReference:
-    return TextReference(
-        tokens=tuple(tokens.split()), optional={}, repeatable=(), has_footnotes=has_footnotes
-    )
+def reference(tokens: str, *, n_footnotes: int) -> TextReference:
+    return TextReference(tokens=tuple(tokens.split()), repeatable=(), n_footnotes=n_footnotes)
 
 
-def readings(markdown: str) -> list[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]]:
-    """Per piece: tokens with markers set apart, the markers, tokens with markers in place."""
-    result: list[tuple[tuple[str, ...], tuple[str, ...], tuple[str, ...]]] = []
+def readings(markdown: str) -> list[tuple[Words, tuple[Words, ...], Words]]:
+    """Per piece: tokens with markers apart, the marker elements, tokens with markers in place."""
+    result: list[tuple[Words, tuple[Words, ...], Words]] = []
     for piece in pieces(markdown):
         apart, markers = piece.read([False] * piece.n_markers)
         inline, none = piece.read([True] * piece.n_markers)
         assert apart == piece.tokens
-        assert markers == piece.marker_tokens
+        assert tuple(token for element in markers for token in element) == piece.marker_tokens
         assert none == ()
         result.append((apart, markers, inline))
     return result
@@ -40,30 +42,30 @@ def test_plain_text_is_one_piece() -> None:
 def test_a_marker_glued_to_a_word_gives_that_word_two_readings() -> None:
     assert readings("before word<sup>1</sup> after") == [
         (("before",), (), ("before",)),
-        (("word",), ("1",), ("word1",)),
+        (("word",), (("1",),), ("word1",)),
         (("after",), (), ("after",)),
     ]
 
 
 def test_a_marker_after_punctuation_reads_the_same_either_way() -> None:
     assert readings("word.[^1]\n\n[^1]: note") == [
-        (("word", "."), ("[", "1", "]"), ("word", ".", "[", "1", "]")),
+        (("word", "."), (("[", "1", "]"),), ("word", ".", "[", "1", "]")),
         (("note",), (), ("note",)),
-        ((), ("\u21a9\ufe0e",), ("\u21a9\ufe0e",)),
+        ((), ((BACK_ARROW,),), (BACK_ARROW,)),
     ]
 
 
 def test_a_marker_standing_alone_is_a_piece_without_running_text() -> None:
     assert readings("Intro [3](#page-3)") == [
         (("Intro",), (), ("Intro",)),
-        ((), ("3",), ("3",)),
+        ((), (("3",),), ("3",)),
     ]
 
 
 def test_whitespace_inside_markup_still_separates_words() -> None:
     assert readings("word <sup>1</sup>next") == [
         (("word",), (), ("word",)),
-        (("next",), ("1",), ("1next",)),
+        (("next",), (("1",),), ("1next",)),
     ]
     assert readings("word<sup> 1 </sup>next")[0] == (("word",), (), ("word",))
 
@@ -71,16 +73,16 @@ def test_whitespace_inside_markup_still_separates_words() -> None:
 def test_block_boundaries_separate_words() -> None:
     assert readings("<p>end</p><p><sup>1</sup>start</p>") == [
         (("end",), (), ("end",)),
-        (("start",), ("1",), ("1start",)),
+        (("start",), (("1",),), ("1start",)),
     ]
 
 
 def test_each_marker_shaped_element_in_a_word_is_read_on_its_own() -> None:
     (piece,) = pieces("a<sup>1</sup>b<sup>2</sup>")
     assert piece.n_markers == 2
-    assert piece.read([False, False]) == (("ab",), ("1", "2"))
-    assert piece.read([True, False]) == (("a1b",), ("2",))
-    assert piece.read([False, True]) == (("ab2",), ("1",))
+    assert piece.read([False, False]) == (("ab",), (("1",), ("2",)))
+    assert piece.read([True, False]) == (("a1b",), (("2",),))
+    assert piece.read([False, True]) == (("ab2",), (("1",),))
     assert piece.read([True, True]) == (("a1b2",), ())
 
 
@@ -90,58 +92,104 @@ def test_each_marker_shaped_element_in_a_word_is_read_on_its_own() -> None:
 
 
 def test_footnote_marker_glued_to_a_word_is_read_as_a_marker() -> None:
-    ref = reference("some word here", has_footnotes=True)
+    ref = reference("some word here", n_footnotes=1)
     text, markers = text_f1.resolve_markers(ref, pieces("some word<sup>1</sup> here"))
-    assert (text, markers) == (["some", "word", "here"], ["1"])
+    assert (text, markers) == (["some", "word", "here"], [("1",)])
     assert text_f1.score(ref, pieces("some word<sup>1</sup> here")).value == 1.0
 
 
 def test_marker_shaped_content_glued_to_a_word_is_read_as_content() -> None:
     # The ground truth really says "x2": the element is content, not a marker.
-    for has_footnotes in (False, True):
-        ref = reference("see x2 now", has_footnotes=has_footnotes)
+    for n_footnotes in (0, 1):
+        ref = reference("see x2 now", n_footnotes=n_footnotes)
         text, markers = text_f1.resolve_markers(ref, pieces("see x[2](#eq2) now"))
         assert (text, markers) == (["see", "x2", "now"], [])
 
 
+def test_a_page_number_linked_like_a_marker_is_read_as_content() -> None:
+    for n_footnotes in (0, 2):
+        ref = reference("Intro 3 Method 7", n_footnotes=n_footnotes)
+        output = "Intro [3](#p3)\n\nMethod [7](#p7)"
+        text, markers = text_f1.resolve_markers(ref, pieces(output))
+        assert (text, markers) == (["Intro", "3", "Method", "7"], [])
+        assert text_f1.score(ref, pieces(output)).value == 1.0
+
+
 def test_a_tie_keeps_the_marker_reading() -> None:
-    ref = reference("word .", has_footnotes=True)
+    ref = reference("word .", n_footnotes=1)
     text, markers = text_f1.resolve_markers(ref, pieces("word.<sup>[1]</sup>"))
-    assert (text, markers) == (["word", "."], ["[", "1", "]"])
+    assert (text, markers) == (["word", "."], [("[", "1", "]")])
 
 
 def test_readings_are_chosen_piece_by_piece() -> None:
     # One real footnote marker and one real page-number link in the same document.
-    ref = reference("claim made see p3", has_footnotes=True)
+    ref = reference("claim made see p3", n_footnotes=1)
     output = "claim<sup>1</sup> made see p[3](#page3)"
     text, markers = text_f1.resolve_markers(ref, pieces(output))
-    assert (text, markers) == (["claim", "made", "see", "p3"], ["1"])
+    assert (text, markers) == (["claim", "made", "see", "p3"], [("1",)])
     assert text_f1.score(ref, pieces(output)).value == 1.0
 
 
 def test_the_reference_multiset_limits_how_often_content_reading_wins() -> None:
     # "00" is wanted once. The second glued pair cannot match it again.
-    ref = reference("00 0", has_footnotes=False)
+    ref = reference("00 0", n_footnotes=0)
     text, markers = text_f1.resolve_markers(ref, pieces("0[0](#a) 0[0](#b)"))
     assert text == ["00", "0"]
-    assert markers == ["0"]
+    assert markers == [("0",)]
 
 
 def test_a_marker_and_marker_shaped_content_in_the_same_word() -> None:
     # A real footnote marker and real content, both marker-shaped, glued together.
-    ref = reference("00 0", has_footnotes=True)
+    ref = reference("00 0", n_footnotes=1)
     output = "[^n]0[0](#anchor)\n\n[^n]: 0"
     text, markers = text_f1.resolve_markers(ref, pieces(output))
     assert text == ["00", "0"]
-    assert markers == ["[", "1", "]", "\u21a9\ufe0e"]
+    assert markers == [("[", "1", "]"), (BACK_ARROW,)]
     assert text_f1.score(ref, pieces(output)).value == 1.0
 
 
+def test_a_word_whose_elements_need_different_readings_is_searched_exhaustively() -> None:
+    """Two content links and two footnote markers in one word: every reading that
+    changes a single element from either all-markers or all-content matches nothing."""
+    ref = reference("Seite12 erste zweite", n_footnotes=2)
+    output = (
+        'Seite<a href="#s1">1</a><a href="#s2">2</a><sup>1</sup><sup>2</sup>\n\n'
+        "<sup>1</sup> erste\n\n<sup>2</sup> zweite"
+    )
+    text, markers = text_f1.resolve_markers(ref, pieces(output))
+    assert text == ["Seite12", "erste", "zweite"]
+    assert markers == [("1",), ("2",), ("1",), ("2",)]
+    assert text_f1.score(ref, pieces(output)).value == 1.0
+
+
+def test_a_marker_is_not_read_as_content_just_because_its_digit_is_missing_elsewhere() -> None:
+    """Reading '[2]' in place adds two brackets for one matched digit: the score
+    drops, so the marker stays a marker and the dropped '2' stays missing."""
+    ref = reference("Siehe Abschnitt 2 . Text", n_footnotes=1)
+    output = "Siehe Abschnitt. Text[^2]\n\n[^2]: x"
+    result = text_f1.score(reference("Siehe Abschnitt 2 . Text x", n_footnotes=1), pieces(output))
+    assert result.recall == pytest.approx(5 / 6)
+    assert result.precision == 1.0
+    assert ref.n_footnotes == 1
+
+
 def test_junk_glued_to_a_word_never_costs_the_word() -> None:
-    ref = reference("plain word", has_footnotes=False)
+    ref = reference("plain word", n_footnotes=0)
     result = text_f1.score(ref, pieces("plain word<sup>9</sup>"))
     assert result.recall == 1.0
     assert result.precision == pytest.approx(2 / 3)  # the "9" is added content here
+
+
+def test_many_markers_do_not_make_scoring_slow() -> None:
+    words = [f"w{index % 500}" for index in range(6000)]
+    output = " ".join(
+        word + (f"<sup>{index % 90 + 1}</sup>" if index % 4 == 0 else "")
+        for index, word in enumerate(words)
+    )
+    ref = TextReference(tokens=tuple(words), repeatable=(), n_footnotes=500)
+    result = text_f1.score(ref, pieces(output))
+    assert result.value == 1.0
+    assert result.counts["markers_ignored"] == 1500
 
 
 def test_toc_page_numbers_count_as_content_end_to_end() -> None:

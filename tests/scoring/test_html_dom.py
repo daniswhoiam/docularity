@@ -5,7 +5,12 @@ from __future__ import annotations
 import pytest
 
 from docularity.scoring.candidate import project_markdown
-from docularity.scoring.html_dom import ProjectionError, parse_markdown, visible_text
+from docularity.scoring.html_dom import (
+    MAX_HTML_NESTING,
+    ProjectionError,
+    parse_markdown,
+    visible_text,
+)
 
 
 def tokens(markdown: str) -> list[str]:
@@ -183,13 +188,32 @@ def test_malformed_html_still_yields_its_text() -> None:
     assert tokens("<table><tr><td>a<td>b<tr><td>c") == ["a", "b", "c"]
 
 
-@pytest.mark.parametrize("depth", [50, 5000])
+@pytest.mark.parametrize("depth", [50, 900])
 def test_deeply_nested_html_does_not_exhaust_the_stack(depth: int) -> None:
     nested_html = "<div>" * depth + "deep" + "</div>" * depth
     assert tokens(nested_html) == ["deep"]
     marker = "<sup>" + "<span>" * depth + "1" + "</span>" * depth + "</sup>"
     assert tokens(f"word{marker}") == ["word"]
     assert tokens("<b>" * depth + "x" + "</b>" * depth) == ["x"]
+
+
+@pytest.mark.parametrize("tag", ["div", "blockquote", "ul", "span", "sup", "table"])
+def test_html_nested_past_the_limit_is_refused(tag: str) -> None:
+    """HTML5 tree construction is quadratic in the depth of open elements."""
+    depth = MAX_HTML_NESTING + 1
+    with pytest.raises(ProjectionError, match="nest deeper"):
+        tokens(f"<{tag}>" * depth + "word")
+    assert tokens(f"<{tag}>" * 20 + "word") == ["word"]
+
+
+def test_many_elements_that_close_themselves_are_not_nesting() -> None:
+    """Paragraphs, list items and cells without end tags do not pile up, and
+    closed elements free their level again."""
+    count = 5 * MAX_HTML_NESTING
+    assert len(tokens("<p>word" * count)) == count
+    assert len(tokens("<ul>" + "<li>item" * count + "</ul>")) == count
+    assert len(tokens("<div>word</div>" * count)) == count
+    assert len(tokens("a<br>" * count)) == count
 
 
 @pytest.mark.parametrize("depth", [1, 9, 60, 99])
@@ -212,3 +236,167 @@ def test_markdown_nested_past_the_parser_limit_is_refused_not_truncated(depth: i
 def test_visible_text_separates_blocks_with_newlines() -> None:
     body = parse_markdown("# A\n\nB *c*d\n")
     assert visible_text(body).split() == ["A", "B", "cd"]
+
+
+# ---------------------------------------------------------------------------
+# Text a stock renderer would drop, although the output contains it
+# ---------------------------------------------------------------------------
+
+
+def test_pipe_table_cells_beyond_the_header_width_are_kept() -> None:
+    """GFM drops them; "strip ... pipes" (policy section 5) keeps what stands between."""
+    table = "| Region |\n|---|\n| North | 10 | 20 |\n| South | 30 |\n"
+    assert tokens(table) == ["Region", "North", "10", "20", "South", "30"]
+    body = parse_markdown(table)
+    assert [len(row.findall("td")) for row in body.findall(".//tbody/tr")] == [3, 2]
+
+
+def test_overflow_cells_are_kept_inside_quotes_and_lists_too() -> None:
+    quoted = "> | a |\n> |---|\n> | 1 | 2 |\n"
+    assert tokens(quoted) == ["a", "1", "2"]
+    listed = "- item\n\n  | a |\n  |---|\n  | 1 | 2 | 3 |\n"
+    assert tokens(listed) == ["item", "a", "1", "2", "3"]
+
+
+def test_well_formed_and_short_rows_are_unchanged() -> None:
+    table = "| a | b |\n|---|---|\n| 1 | 2 |\n| 3 |\n"
+    body = parse_markdown(table)
+    assert [len(row.findall("td")) for row in body.findall(".//tbody/tr")] == [2, 2]
+    assert tokens(table) == ["a", "b", "1", "2", "3"]
+
+
+def test_escaped_pipes_do_not_create_cells() -> None:
+    table = "| a |\n|---|\n| x \\| y |\n"
+    assert tokens(table) == ["a", "x", "|", "y"]
+    assert len(parse_markdown(table).findall(".//tbody/tr/td")) == 1
+
+
+def test_footnote_definitions_are_kept_without_references() -> None:
+    """The reference marker is optional (policy section 2), so a definition that
+    nothing refers to is still the footnote's text."""
+    assert tokens("Body.\n\n[^1]: First note.\n[^2]: Second note.") == [
+        "Body", ".", "First", "note", ".", "Second", "note", ".",
+    ]  # fmt: skip
+
+
+def test_footnote_definitions_are_kept_when_only_some_are_referenced() -> None:
+    output = "Body.[^1]\n\n[^1]: First note.\n[^2]: Second note."
+    assert tokens(output) == ["Body", ".", "First", "note", ".", "Second", "note", "."]
+
+
+def test_footnote_definitions_sharing_a_label_are_all_kept() -> None:
+    output = "Body.[^1]\n\n[^1]: One.\n\n[^1]: Two."
+    assert tokens(output) == ["Body", ".", "One", ".", "Two", "."]
+
+
+def test_multi_paragraph_footnote_definitions_are_kept_whole() -> None:
+    output = "Body.\n\n[^n]: First paragraph.\n\n    Second paragraph.\n"
+    assert tokens(output) == ["Body", ".", "First", "paragraph", ".", "Second", "paragraph", "."]
+
+
+def test_a_leading_byte_order_mark_is_not_content() -> None:
+    bom = "\ufeff"
+    assert tokens(bom + "# Title\n\ntext") == ["Title", "text"]
+    assert parse_markdown(bom + "# Title").find("h1") is not None
+    # Only one, and only at the very start.
+    assert tokens("a" + bom + "b") == ["a" + bom + "b"]
+
+
+# ---------------------------------------------------------------------------
+# What a browser does not show is not visible
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "hidden",
+    [
+        "<div hidden>secret words</div>",
+        '<p hidden="hidden">secret words</p>',
+        "<noscript>secret words</noscript>",
+        "<iframe>secret words</iframe>",
+        "<canvas>secret words</canvas>",
+        "<datalist><option>secret words</option></datalist>",
+        "<dialog>secret words</dialog>",
+        "<template>secret words</template>",
+        "<span hidden>secret words</span>",
+    ],
+)
+def test_content_a_browser_hides_is_not_text(hidden: str) -> None:
+    assert tokens(f"shown\n\n{hidden}\n\nalso shown") == ["shown", "also", "shown"]
+
+
+def test_an_open_dialog_is_shown() -> None:
+    assert tokens("<dialog open>visible words</dialog>") == ["visible", "words"]
+
+
+@pytest.mark.parametrize(
+    "document",
+    [
+        "<frameset>",
+        "<html><frameset>",
+        "<head><title>T</title></head><frameset></frameset>",
+        "<frameset>\n\nHallo Welt\n",
+    ],
+)
+def test_a_frameset_document_shows_no_text_and_does_not_crash(document: str) -> None:
+    assert tokens(document) == []
+
+
+# ---------------------------------------------------------------------------
+# Marker shape comes from markup and text, never from a class attribute
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("markup", "expected"),
+    [
+        (
+            '<sup class="footnote-ref">free made-up text</sup>',
+            ["wordfree", "made", "-", "up", "text"],
+        ),
+        ('<a class="footnote-backref" href="#x">more free text</a>', ["wordmore", "free", "text"]),
+        ('<a class="footnote-backref" href="https://example.org">1</a>', ["word1"]),
+        ('<span class="footnote-ref">1</span>', ["word1"]),
+    ],
+)
+def test_a_class_attribute_does_not_make_text_a_marker(markup: str, expected: list[str]) -> None:
+    candidate = project_markdown(f"word{markup}")
+    assert list(candidate.text_tokens) == expected
+    assert candidate.marker_tokens == ()
+
+
+@pytest.mark.parametrize(
+    "marker",
+    ["1", "12", "[1]", "(1)", "[1:1]", "*", "**", "a", "B", "iv", "XII", "[a]", "(iv)"],
+)
+def test_marker_texts(marker: str) -> None:
+    for markup in (f"<sup>{marker}</sup>", f'<a href="#fn">{marker}</a>'):
+        candidate = project_markdown(f"word{markup}")
+        assert list(candidate.text_tokens) == ["word"], markup
+
+
+@pytest.mark.parametrize("text", ["1234", "st", "nd", "TM", "n+1", "1.", "note", "ab", "1-2"])
+def test_texts_that_are_not_markers(text: str) -> None:
+    candidate = project_markdown(f"word<sup>{text}</sup>")
+    assert candidate.marker_tokens == ()
+
+
+def test_a_repeated_markdown_reference_is_a_marker_each_time() -> None:
+    candidate = project_markdown("First[^1] and again[^1].\n\n[^1]: Note.")
+    assert list(candidate.text_tokens) == ["First", "and", "again", ".", "Note", "."]
+
+
+def test_a_long_superscript_is_not_scanned_as_a_marker() -> None:
+    long_text = "x" * 200_000
+    candidate = project_markdown(f"word<sup>{long_text}</sup>")
+    assert candidate.marker_tokens == ()
+    assert list(candidate.text_tokens) == ["word" + long_text]
+
+
+def test_a_footnote_definition_at_the_nesting_limit_is_refused() -> None:
+    """Its content would be parsed one level past the limit and dropped."""
+    output = "x[^1]\n\n" + ">" * 199 + " [^1]: secret words here\n"
+    with pytest.raises(ProjectionError):
+        tokens(output)
+    shallow = "x[^1]\n\n" + ">" * 20 + " [^1]: secret words here\n"
+    assert tokens(shallow) == ["x", "secret", "words", "here"]

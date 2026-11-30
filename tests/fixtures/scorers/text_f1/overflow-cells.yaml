@@ -1,0 +1,82 @@
+schema_version: 1
+author: implementer
+description: >
+  A table whose header cell "Umsatz" spans both columns, above two rows of two
+  cells. 5 reference tokens; "Umsatz" may appear one extra time (policy 4.1).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "20"}]}
+cases:
+  - id: html-colspan
+    kind: perfect
+    policy: "4.1"
+    description: An HTML table carrying the span.
+    output: |
+      <table>
+      <tr><th colspan="2">Umsatz</th></tr>
+      <tr><td>Nord</td><td>10</td></tr>
+      <tr><td>Süd</td><td>20</td></tr>
+      </table>
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: pipe-anchor-only
+    kind: equivalence
+    policy: "4.1"
+    description: The value in the first header cell, the covered header cell empty.
+    output: |
+      | Umsatz |    |
+      |--------|----|
+      | Nord   | 10 |
+      | Süd    | 20 |
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: pipe-duplicated
+    kind: equivalence
+    policy: "4.1"
+    description: The value repeated in the covered header cell.
+    output: |
+      | Umsatz | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | Süd    | 20     |
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0]}
+
+  - id: one-header-cell-and-longer-rows
+    kind: equivalence
+    policy: "5.1"
+    description: >
+      One header cell for the span, and body rows that are longer than the
+      header row. A GFM renderer would drop the second cell of each row; the
+      text between the pipes is not syntax, so it is kept.
+    output: |
+      | Umsatz |
+      |--------|
+      | Nord | 10 |
+      | Süd | 20 |
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: second-column-missing
+    kind: known-bad
+    policy: "1"
+    description: The second column is really gone. 3 of 5 tokens, F1 = 6/8.
+    output: |
+      | Umsatz |
+      |--------|
+      | Nord |
+      | Süd |
+    expect:
+      text_f1: {value: [0.75, 0.75], precision: [1.0, 1.0], recall: [0.6, 0.6]}

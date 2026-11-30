@@ -1,0 +1,121 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). HTML inside the Markdown output: whole documents, blocks, entities, comments, and document text that looks like a tag. Reference 20 tokens: heading 2, P1 8, P2 10. '<tr>' is ONE token ('<' and '>' are math symbols, not punctuation); '<' alone is one token. Multiset facts: '&' x1, '.' x2."
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 2, inlines: [{type: text, text: "Bericht 2024"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Umsatz & Gewinn stiegen um 5 %."}]}
+    - {type: paragraph, inlines: [{type: text, text: "Die Tabelle <tr> und a < b sind Text."}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: "Markdown, '<tr>' escaped as '\\<tr>'. 20 of 20."
+    output: |
+      ## Bericht 2024
+
+      Umsatz & Gewinn stiegen um 5 %.
+
+      Die Tabelle \<tr> und a < b sind Text.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: html-document
+    kind: equivalence
+    policy: "5"
+    description: "A complete HTML document: doctype, head with title, style and script, a comment, and the body. Only the body is rendered; title, style and script content and comments are not visible text, although the title repeats the heading and the script contains 'Umsatz & Gewinn'. 20 of 20. (A reading: visible text as rendered; see the reviewer's questions.)"
+    output: |
+      <!DOCTYPE html>
+      <html lang="de">
+      <head>
+      <meta charset="utf-8">
+      <title>Bericht 2024</title>
+      <style>p { margin: 0 }</style>
+      <script>var umsatz = "Umsatz & Gewinn";</script>
+      </head>
+      <body>
+      <h2>Bericht 2024</h2>
+      <!-- Seite 1 von 1 -->
+      <p>Umsatz &amp; Gewinn stiegen um 5&#160;%.</p>
+      <p>Die Tabelle &lt;tr&gt; und a &lt; b sind Text.</p>
+      </body>
+      </html>
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: html-blocks-and-numeric-entities
+    kind: equivalence
+    policy: "5"
+    description: "Raw HTML blocks with attributes; named, decimal and hexadecimal entities for '&', '%', '<', '>' and the no-break space; inline <em> and <span>. 20 of 20."
+    output: |
+      <h2 id="bericht">Bericht&nbsp;2024</h2>
+
+      <div class="absatz">Umsatz &#38; Gewinn stiegen um 5 &#x25;.</div>
+
+      <p>Die <em>Tabelle</em> &lt;tr&gt; und a &#60; b sind <span class="x">Text</span>.</p>
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: code-span-shows-tag-literally
+    kind: equivalence
+    policy: "5"
+    description: "'<tr>' inside a code span is shown literally (code spans are not parsed for HTML). 20 of 20."
+    output: |
+      ## Bericht 2024
+
+      Umsatz & Gewinn stiegen um 5 %.
+
+      Die Tabelle `<tr>` und a < b sind Text.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: unescaped-tag-swallowed
+    kind: known-bad
+    policy: "5"
+    description: "The document's literal '<tr>' written unescaped is an HTML tag, i.e. syntax, and is stripped (step 1), so the text '<tr>' is missing ('a < b' is not a tag and stays). 19 output tokens, all matched. Derivation: reference 20 tokens, output 19 counted, 19 matched; P = 19/19 = 1.000000, R = 19/20 = 0.950000, F1 = 2*19/(19+20) = 0.974359."
+    output: |
+      ## Bericht 2024
+
+      Umsatz & Gewinn stiegen um 5 %.
+
+      Die Tabelle <tr> und a < b sind Text.
+    expect: {text_f1: {value: [0.9738, 0.9749], precision: [1.0, 1.0], recall: [0.9495, 0.9505]}}
+  - id: double-escaped-entities
+    kind: known-bad
+    policy: "5"
+    description: "Entities escaped twice show the entity text: '&amp;amp;' shows '&amp;' = '&' 'amp' ';' and '&amp;lt;tr&amp;gt;' shows '&lt;tr&gt;' = '&' 'lt' ';' 'tr' '&' 'gt' ';'. One '&' matches the reference's only '&'; everything else is surplus and '<tr>' is missed. Output 2 + 10 + 16 = 28 tokens, 19 matched. Derivation: reference 20 tokens, output 28 counted, 19 matched; P = 19/28 = 0.678571, R = 19/20 = 0.950000, F1 = 2*19/(28+20) = 0.791667."
+    output: |
+      ## Bericht 2024
+
+      Umsatz &amp;amp; Gewinn stiegen um 5 %.
+
+      Die Tabelle &amp;lt;tr&amp;gt; und a < b sind Text.
+    expect: {text_f1: {value: [0.7911, 0.7922], precision: [0.678, 0.6791], recall: [0.9495, 0.9505]}}
+  - id: entities-in-code-span
+    kind: known-bad
+    policy: "5"
+    description: "Entities are not decoded inside code spans: the text is '&lt;tr&gt;', 7 tokens instead of '<tr>'. The reference's only '&' is matched by P1. 20 - 1 + 7 = 26 output tokens, 19 matched. Derivation: reference 20 tokens, output 26 counted, 19 matched; P = 19/26 = 0.730769, R = 19/20 = 0.950000, F1 = 2*19/(26+20) = 0.826087."
+    output: |
+      ## Bericht 2024
+
+      Umsatz & Gewinn stiegen um 5 %.
+
+      Die Tabelle `&lt;tr&gt;` und a < b sind Text.
+    expect: {text_f1: {value: [0.8255, 0.8266], precision: [0.7302, 0.7313], recall: [0.9495, 0.9505]}}
+  - id: markdown-inside-html-block
+    kind: known-bad
+    policy: "5"
+    description: "Markdown is not interpreted inside an HTML block, so '**5 %**' shows its asterisks: 4 surplus '*' (a reading: CommonMark rendering; see the reviewer's questions). 24 output tokens, 20 matched. Derivation: reference 20 tokens, output 24 counted, 20 matched; P = 20/24 = 0.833333, R = 20/20 = 1.000000, F1 = 2*20/(24+20) = 0.909091."
+    output: |
+      ## Bericht 2024
+
+      <div>Umsatz & Gewinn stiegen um **5 %**.</div>
+
+      Die Tabelle \<tr> und a < b sind Text.
+    expect: {text_f1: {value: [0.9085, 0.9096], precision: [0.8328, 0.8339], recall: [1.0, 1.0]}}
+  - id: content-hidden-in-comment
+    kind: known-bad
+    policy: "5"
+    description: "P1 inside an HTML comment. Comments are syntax, not visible content, so P1's 8 tokens are missing although its characters are in the output. 12 output tokens, all matched. Derivation: reference 20 tokens, output 12 counted, 12 matched; P = 12/12 = 1.000000, R = 12/20 = 0.600000, F1 = 2*12/(12+20) = 0.750000."
+    output: |
+      ## Bericht 2024
+
+      <!-- Umsatz & Gewinn stiegen um 5 %. -->
+
+      Die Tabelle \<tr> und a < b sind Text.
+    expect: {text_f1: {value: [0.7495, 0.7505], precision: [1.0, 1.0], recall: [0.5995, 0.6005]}}

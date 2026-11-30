@@ -1,0 +1,23 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). A valid tree without a single reference token: a paragraph whose only text is a no-break space and an em space (both map to a space, policy 5 step 4) and a table of two empty cells. text_f1 applies only where the reference has tokens, and applicability is decided by the ground truth alone (ADR 0007)."
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "\u00a0\u2003"}]}
+    - {type: table, rows: [{cells: [{inlines: []}, {inlines: []}]}]}
+cases:
+  - id: empty-output
+    kind: perfect
+    policy: "5"
+    description: "Nothing to measure and nothing output: not applicable."
+    output: ""
+    expect: {text_f1: {applicable: false}}
+  - id: added-text
+    kind: known-bad
+    policy: "1"
+    description: "Added text cannot be measured against an empty reference; the metric still does not apply, because applicability never depends on the output."
+    output: "Hallo Welt\n"
+    expect: {text_f1: {applicable: false}}

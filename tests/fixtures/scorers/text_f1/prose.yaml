@@ -139,6 +139,16 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0]}
 
+  - id: leading-byte-order-mark
+    kind: equivalence
+    policy: "5"
+    description: >
+      The output starts with U+FEFF, as files written with a byte order
+      signature do. At the start of a text it is a signature, not content.
+    output: "\ufeff# Jahresbericht 2025\n\nDer Umsatz stieg um 12 % - so die Gesch\u00e4ftsf\u00fchrung: \"Wir sind zufrieden.\"\n\n## Outlook\n\nNext year's plan is **ambitious**, but *realistic*. See the [full plan](https://example.org/plan) for details.\n"
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
   - id: empty-output
     kind: known-bad
     policy: "1"
