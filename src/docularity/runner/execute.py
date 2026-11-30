@@ -144,6 +144,22 @@ def run_token(run_dir: Path) -> str:
     return sha256_text(str(run_dir.resolve()))[:8]
 
 
+def attempt_labels(run_id: str, key: AttemptKey) -> dict[str, str]:
+    """The labels that say which attempt a container belongs to."""
+    return {
+        "docularity.run_id": run_id,
+        "docularity.engine": key.engine,
+        "docularity.config": key.config,
+        "docularity.doc_id": key.doc_id,
+        "docularity.repetition": str(key.repetition),
+    }
+
+
+#: Label of a container that converts a document again for ``verify``. It is not
+#: an attempt of the run and leaves no record there.
+RERUN_LABEL = "docularity.rerun"
+
+
 def container_name(run_id: str, token: str, key: AttemptKey) -> str:
     """The name of the container that runs ``key``: unique per attempt.
 
@@ -560,13 +576,7 @@ class _Attempts:
             output_dir=output_dir,
             timeout_s=self._plan.loaded.spec.timeout_s,
             name=container_name(self._run_id, run_token(self._layout.root), key),
-            labels={
-                "docularity.run_id": self._run_id,
-                "docularity.engine": key.engine,
-                "docularity.config": key.config,
-                "docularity.doc_id": key.doc_id,
-                "docularity.repetition": str(key.repetition),
-            },
+            labels=attempt_labels(self._run_id, key),
         )
         try:
             outcome = self._runtime.run(request)
@@ -698,8 +708,9 @@ def attempt_from_evidence(evidence: ContainerEvidence, result_file: Path) -> Att
 
 def rerun_attempt(
     *,
+    run_id: str,
+    key: AttemptKey,
     image_ref: str,
-    config: str,
     document: Path,
     sha256: str,
     fmt: str,
@@ -708,14 +719,15 @@ def rerun_attempt(
     work_dir: Path,
     name: str,
 ) -> tuple[AttemptStatus, str | None]:
-    """Convert one document with one adapter again, outside any run.
+    """Convert the document of attempt ``key`` again, outside the run.
 
-    The container is asked for exactly as an attempt of a run asks for it: the
+    The container is asked for exactly as the attempt asked for it: the
     document alone in its own input directory under the neutral file name, a
-    fresh output directory, the shared command line, the same outcome rules
-    (timeout first, then the result file). ``verify`` uses this to re-run a
-    sample of a run's attempts (check V11). Returns the status and the output
-    hash an attempt record would carry.
+    fresh output directory, the shared command line, the labels of the attempt
+    (plus :data:`RERUN_LABEL`), and the same outcome rules (timeout first, then
+    the result file). ``verify`` uses this to re-run a sample of a run's
+    attempts (check V11). Returns the status and the output hash an attempt
+    record would carry. Nothing is written to the run directory.
 
     ``work_dir`` must not exist yet or be empty; the input copy and the output
     directory are created inside it. Raises :class:`RunError` if the document
@@ -739,12 +751,12 @@ def rerun_attempt(
     outcome = runtime.run(
         ContainerRequest(
             image_ref=image_ref,
-            args=adapter_args(config, input_filename(fmt)),
+            args=adapter_args(key.config, input_filename(fmt)),
             input_dir=input_dir,
             output_dir=output_dir,
             timeout_s=timeout_s,
             name=name,
-            labels={"docularity.rerun": name},
+            labels={**attempt_labels(run_id, key), RERUN_LABEL: "1"},
         )
     )
     if outcome.timed_out:

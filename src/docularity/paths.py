@@ -49,6 +49,21 @@ class RepoRootError(RuntimeError):
     """The repository checkout could not be located."""
 
 
+def core_package() -> Path:
+    """The directory of the running ``docularity`` package: the code that is the core."""
+    return Path(__file__).resolve().parent
+
+
+def adapters_of(checkout: Path) -> Path:
+    """Where a checkout keeps its adapters, one directory per engine."""
+    return checkout / "adapters"
+
+
+def scorer_fixtures_of(checkout: Path) -> Path:
+    """Where a checkout keeps the declared scorer fixtures (SPEC 3.6)."""
+    return checkout / "tests" / "fixtures" / "scorers"
+
+
 def _is_root(candidate: Path) -> bool:
     return all((candidate / marker).exists() for marker in _MARKERS)
 

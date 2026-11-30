@@ -13,7 +13,7 @@ from docularity.paths import harness_checkout
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import Receipt
 from support.conformance_fakes import FakeAdapter, Flaw
-from support.factories import write_adapter
+from support.factories import write_adapter, write_corpus
 from support.fake_runtime import FakeRuntime, runtime_failure
 from support.pipeline import make_scored_run
 
@@ -115,6 +115,18 @@ def test_verify_exits_non_zero_when_a_check_fails(tmp_path: Path) -> None:
     result = runner.invoke(app, ["verify", str(run.run_dir)])
     assert result.exit_code == EXIT_NOT_OK
     assert "verify FAILED" in result.output
+
+
+def test_verify_can_be_pointed_at_the_corpus_manifest_and_the_adapters(tmp_path: Path) -> None:
+    run = make_scored_run(tmp_path / "run")
+    arguments = ["verify", str(run.run_dir), "--adapters-dir", str(run.env.adapters_dir)]
+    pinned = runner.invoke(app, [*arguments, "--corpus-manifest", str(run.env.corpus.path)])
+    assert pinned.exit_code == 0, pinned.output
+
+    another = write_corpus(tmp_path / "another-corpus", 2)
+    refused = runner.invoke(app, [*arguments, "--corpus-manifest", str(another.path)])
+    assert refused.exit_code == EXIT_NOT_OK
+    assert "verify FAILED" in refused.output
 
 
 @pytest.mark.parametrize("command", ["score", "report", "verify"])

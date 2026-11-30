@@ -8,7 +8,8 @@ import pytest
 
 from docularity.adapters.runtime import IN_MOUNT, ContainerRequest, adapter_args
 from docularity.canonical import sha256_bytes, sha256_text
-from docularity.runner.execute import RunError, rerun_attempt
+from docularity.runner.attempts import AttemptKey
+from docularity.runner.execute import RERUN_LABEL, RunError, attempt_labels, rerun_attempt
 from support.fake_runtime import (
     FakeBehavior,
     FakeRuntime,
@@ -22,6 +23,8 @@ from support.fake_runtime import (
 
 DOCUMENT = b"not really a docx\n"
 IMAGE = "example/adapter@sha256:" + "a" * 64
+RUN_ID = "20261130T120000Z-0123abcd"
+KEY = AttemptKey("alpha", "default", "doc-7", 0)
 
 
 def rerun(
@@ -32,8 +35,9 @@ def rerun(
     document.write_bytes(DOCUMENT)
     runtime = FakeRuntime(lambda _request: behavior)
     result = rerun_attempt(
+        run_id=RUN_ID,
+        key=KEY,
         image_ref=IMAGE,
-        config="default",
         document=document,
         sha256=sha256 if sha256 is not None else sha256_bytes(DOCUMENT),
         fmt="docx",
@@ -59,6 +63,8 @@ def test_the_container_is_asked_for_exactly_as_the_runner_asks(tmp_path: Path) -
     assert request.args[2] == f"{IN_MOUNT}/input.docx"
     assert request.timeout_s == 30.0
     assert request.name == "docularity.verify.sample"
+    # The labels say which attempt is repeated, and that this is not that attempt.
+    assert request.labels == {**attempt_labels(RUN_ID, KEY), RERUN_LABEL: "1"}
     # The document is alone in its input directory, under the neutral name.
     assert [path.name for path in request.input_dir.iterdir()] == ["input.docx"]
     assert (request.input_dir / "input.docx").read_bytes() == DOCUMENT

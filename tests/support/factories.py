@@ -230,7 +230,9 @@ class RunEnv:
         jobs: int = 1,
         now: Callable[[], datetime] | None = None,
         progress: Progress | None = None,
+        repo: Path | None = None,
     ) -> RunOutcome:
+        """Execute the run. ``repo`` is the checkout the receipt pins the harness to."""
         return execute_run(
             self.spec_path,
             adapters_dir=self.adapters_dir,
@@ -240,6 +242,7 @@ class RunEnv:
             jobs=jobs,
             now=now if now is not None else fixed_clock(),
             progress=progress,
+            repo=repo,
         )
 
     def only_run_dir(self) -> Path:

@@ -8,6 +8,7 @@ because its evidence is missing.
 
 from __future__ import annotations
 
+import importlib
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
@@ -29,20 +30,40 @@ class Check:
     and never as a pass."""
 
 
-def all_checks() -> tuple[Check, ...]:
-    from docularity.verify.checks import v03_attempts, v04_denominators
+#: Every check of SPEC 3.8, in order: its id, its title, and the module of this
+#: package that implements it.
+_CHECKS: tuple[tuple[str, str, str], ...] = (
+    ("V1", "Corpus files and ground truth match their hashes and schema", "v01_corpus"),
+    ("V2", "Adapter images are pinned by digest and ran as pinned", "v02_images"),
+    ("V3", "Attempt completeness", "v03_attempts"),
+    ("V4", "Denominator integrity", "v04_denominators"),
+    ("V5", "Scorer fixtures pass for the recorded scorer versions", "v05_fixtures"),
+    ("V6", "Baselines are within their bounds", "v06_baselines"),
+    ("V7", "Adapters ran with networking disabled", "v07_network"),
+    ("V8", "Isolation: fresh container and output directory per attempt", "v08_isolation"),
+    ("V9", "Receipt is complete and the report regenerates byte-identically", "v09_receipt"),
+    ("V10", "Ground-truth provenance", "v10_provenance"),
+    ("V11", "Determinism of adapters declared deterministic", "v11_determinism"),
+    ("V12", "Neutrality lint", "v12_neutrality"),
+)
 
-    return (
-        Check("V1", "Corpus files and ground truth match their hashes and schema", None),
-        Check("V2", "Adapter images are pinned by digest and ran as pinned", None),
-        Check("V3", "Attempt completeness", v03_attempts.check),
-        Check("V4", "Denominator integrity", v04_denominators.check),
-        Check("V5", "Scorer fixtures pass for the recorded scorer versions", None),
-        Check("V6", "Baselines are within their bounds", None),
-        Check("V7", "Adapters ran with networking disabled", None),
-        Check("V8", "Isolation: fresh container and output directory per attempt", None),
-        Check("V9", "Receipt is complete and the report regenerates byte-identically", None),
-        Check("V10", "Ground-truth provenance", None),
-        Check("V11", "Determinism of adapters declared deterministic", None),
-        Check("V12", "Neutrality lint", None),
-    )
+
+def _implementation(module: str) -> Callable[[VerifyContext], Outcome] | None:
+    """The ``check`` function of ``module``, or None while that module does not exist.
+
+    Only the absence of the module itself counts as "not implemented": a module
+    that exists and fails to import is a defect and raises.
+    """
+    name = f"{__name__}.{module}"
+    try:
+        loaded = importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name == name:
+            return None
+        raise
+    check: Callable[[VerifyContext], Outcome] = loaded.check
+    return check
+
+
+def all_checks() -> tuple[Check, ...]:
+    return tuple(Check(id, title, _implementation(module)) for id, title, module in _CHECKS)

@@ -4,9 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from docularity.verify.checks import all_checks
+import pytest
+
+import docularity
+from docularity.verify import checks
+from docularity.verify.checks import Check, Outcome, all_checks
+from docularity.verify.context import UnavailableError, VerifyContext
 from docularity.verify.model import VerifyReport, summarize
-from docularity.verify.run import render_text, verify_run
+from docularity.verify.run import CRASH_PREFIX, render_text, run_check, verify_run
+from support.fake_runtime import FakeRuntime, ok_by_doc
 from support.pipeline import make_scored_run
 
 
@@ -71,3 +77,85 @@ def test_a_run_without_receipt_fails_and_v3_still_judges_the_log(tmp_path: Path)
 def test_long_lists_of_offenders_are_summarized() -> None:
     text = summarize("thing(s) wrong", [f"item{n}" for n in range(8)])
     assert text == "8 thing(s) wrong: item0, item1, item2, item3, item4, and 3 more"
+
+
+# ---------------------------------------------------------------------------
+# The harness around a run, and checks that break
+# ---------------------------------------------------------------------------
+
+
+def test_a_check_is_not_implemented_exactly_while_its_module_does_not_exist(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(checks, "_CHECKS", (("V3", "Attempt completeness", "v03_attempts"),))
+    (implemented,) = checks.all_checks()
+    assert implemented.run is not None
+    monkeypatch.setattr(checks, "_CHECKS", (("V99", "No such check", "v99_does_not_exist"),))
+    (missing,) = checks.all_checks()
+    assert missing.run is None
+
+
+def test_a_check_module_that_fails_to_import_is_a_defect_not_an_unimplemented_check(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    broken = tmp_path / "v98_broken.py"
+    broken.write_text("import a_module_that_does_not_exist_anywhere\n", encoding="utf-8")
+    monkeypatch.setattr(checks, "__path__", [*checks.__path__, str(tmp_path)])
+    monkeypatch.setattr(checks, "_CHECKS", (("V98", "Broken", "v98_broken"),))
+    with pytest.raises(ModuleNotFoundError, match="a_module_that_does_not_exist_anywhere"):
+        checks.all_checks()
+
+
+def _crashing(_context: VerifyContext) -> Outcome:
+    raise RuntimeError("secret detail that must not be echoed")
+
+
+def test_a_check_that_breaks_propagates_by_default(tmp_path: Path) -> None:
+    context = VerifyContext(run_dir=tmp_path)
+    with pytest.raises(RuntimeError):
+        run_check(Check("V0", "Crashes", _crashing), context)
+
+
+def test_a_contained_crash_is_a_failure_that_cannot_be_taken_for_a_finding(tmp_path: Path) -> None:
+    context = VerifyContext(run_dir=tmp_path)
+    result = run_check(Check("V0", "Crashes", _crashing), context, contain_crashes=True)
+    assert result.status == "fail"
+    (finding,) = result.findings
+    assert finding.startswith(CRASH_PREFIX)
+    assert "RuntimeError" in finding
+    assert "secret detail" not in finding
+
+
+def test_the_harness_locations_default_to_the_checkout(tmp_path: Path) -> None:
+    context = VerifyContext(run_dir=tmp_path, repo=tmp_path / "checkout")
+    assert context.adapters() == tmp_path / "checkout" / "adapters"
+    assert context.scorer_fixtures() == tmp_path / "checkout" / "tests" / "fixtures" / "scorers"
+    assert context.core() == Path(docularity.__file__).resolve().parent
+
+
+def test_explicit_harness_locations_win(tmp_path: Path) -> None:
+    context = VerifyContext(
+        run_dir=tmp_path,
+        repo=tmp_path / "checkout",
+        adapters_dir=tmp_path / "a",
+        fixtures_dir=tmp_path / "f",
+        core_dir=tmp_path / "c",
+    )
+    assert context.adapters() == tmp_path / "a"
+    assert context.scorer_fixtures() == tmp_path / "f"
+    assert context.core() == tmp_path / "c"
+
+
+def test_without_a_checkout_the_harness_locations_are_unavailable(tmp_path: Path) -> None:
+    context = VerifyContext(run_dir=tmp_path)
+    with pytest.raises(UnavailableError, match="does not run from a checkout"):
+        context.adapters()
+    with pytest.raises(UnavailableError, match="does not run from a checkout"):
+        context.scorer_fixtures()
+    with pytest.raises(UnavailableError, match="no container runtime"):
+        context.container_runtime()
+
+
+def test_a_given_runtime_is_handed_to_the_checks(tmp_path: Path) -> None:
+    runtime = FakeRuntime(ok_by_doc)
+    assert VerifyContext(run_dir=tmp_path, runtime=runtime).container_runtime() is runtime

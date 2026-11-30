@@ -4,18 +4,43 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.canonical import pretty_json, write_text_atomic
 from docularity.verify.checks import Check, all_checks
 from docularity.verify.context import UnavailableError, VerifyContext
 from docularity.verify.model import CheckResult, VerifyReport
 
+#: How a finding starts when a check did not find something but broke.
+CRASH_PREFIX = "internal error"
 
-def run_check(check: Check, context: VerifyContext) -> CheckResult:
+
+def run_check(
+    check: Check, context: VerifyContext, *, contain_crashes: bool = False
+) -> CheckResult:
+    """Run one check.
+
+    A check is written never to raise. If one does anyway, that is a defect of
+    the harness and not a statement about the run. With ``contain_crashes`` it
+    is reported as a failure of that check, worded so that it cannot be taken
+    for a finding, and the other checks still run; without it the exception
+    propagates, which is what the tests of the checks want.
+    """
     if check.run is None:
         return CheckResult(
             id=check.id, title=check.title, status="not-implemented", checked="", findings=()
         )
-    outcome = check.run(context)
+    try:
+        outcome = check.run(context)
+    except Exception as exc:
+        if not contain_crashes:
+            raise
+        crash = (
+            f"{CRASH_PREFIX}: the check stopped with {type(exc).__name__} before it could "
+            "finish. This is a defect of the harness; the check did not pass."
+        )
+        return CheckResult(
+            id=check.id, title=check.title, status="fail", checked="", findings=(crash,)
+        )
     return CheckResult(
         id=check.id,
         title=check.title,
@@ -30,15 +55,31 @@ def verify_run(
     *,
     repo: Path | None = None,
     corpus_manifest: Path | None = None,
+    adapters_dir: Path | None = None,
+    fixtures_dir: Path | None = None,
+    core_dir: Path | None = None,
+    runtime: ContainerRuntime | None = None,
     write: bool = True,
+    contain_crashes: bool = False,
 ) -> VerifyReport:
     """Run every integrity check on ``run_dir`` and return the results.
 
+    The optional arguments say where the harness is (see :class:`VerifyContext`).
     With ``write`` (the default) the results are also stored as ``verify.json``
     in the run directory, if that directory exists.
     """
-    context = VerifyContext(run_dir=run_dir, repo=repo, corpus_manifest=corpus_manifest)
-    results = tuple(run_check(check, context) for check in all_checks())
+    context = VerifyContext(
+        run_dir=run_dir,
+        repo=repo,
+        corpus_manifest=corpus_manifest,
+        adapters_dir=adapters_dir,
+        fixtures_dir=fixtures_dir,
+        core_dir=core_dir,
+        runtime=runtime,
+    )
+    results = tuple(
+        run_check(check, context, contain_crashes=contain_crashes) for check in all_checks()
+    )
     try:
         run_id: str | None = context.state().run_id
     except UnavailableError:

@@ -17,8 +17,10 @@ from pathlib import Path
 
 from pydantic import BaseModel
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.corpus.manifest import LoadedManifest
 from docularity.jsonl import describe_error
+from docularity.paths import adapters_of, core_package, scorer_fixtures_of
 from docularity.report.model import Report
 from docularity.runner.attempts import (
     AttemptKey,
@@ -71,9 +73,27 @@ def _jsonl[T](path: Path, read: Callable[[Path], list[T]], hint: str = "") -> li
 
 @dataclass
 class VerifyContext:
+    """A run directory and what else the checks may look at.
+
+    Everything besides ``run_dir`` is optional and says where the harness
+    itself is: the checkout it runs from, its adapters, its scorer fixtures, its
+    own source, and a container runtime. A check that needs one of them and
+    does not get it fails with that as its finding.
+    """
+
     run_dir: Path
     repo: Path | None = None
+    """The checkout the running harness was imported from, if it runs from one."""
     corpus_manifest: Path | None = None
+    """The corpus manifest to use instead of the one ``run.json`` points at."""
+    adapters_dir: Path | None = None
+    """The adapters of the harness. Default: the ``adapters`` directory of ``repo``."""
+    fixtures_dir: Path | None = None
+    """The declared scorer fixtures. Default: those of ``repo``."""
+    core_dir: Path | None = None
+    """The source of the core package. Default: the package that is running."""
+    runtime: ContainerRuntime | None = None
+    """A container runtime, for the check that converts documents again."""
     _cache: dict[str, object] = field(default_factory=dict[str, object], repr=False)
 
     @property
@@ -143,6 +163,39 @@ class VerifyContext:
         return self._once(
             "run", lambda: load_run(self.run_dir, corpus_manifest=self.corpus_manifest)
         )
+
+    # ---------------------------------------------------------- the harness
+
+    def adapters(self) -> Path:
+        """The directory that holds the adapters of the harness."""
+        if self.adapters_dir is not None:
+            return self.adapters_dir
+        if self.repo is not None:
+            return adapters_of(self.repo)
+        raise UnavailableError(
+            "the adapters of the harness are unknown: it does not run from a checkout "
+            "and no adapters directory was given"
+        )
+
+    def scorer_fixtures(self) -> Path:
+        """The directory that holds the declared scorer fixtures."""
+        if self.fixtures_dir is not None:
+            return self.fixtures_dir
+        if self.repo is not None:
+            return scorer_fixtures_of(self.repo)
+        raise UnavailableError(
+            "the scorer fixtures are unknown: the harness does not run from a checkout "
+            "and no fixtures directory was given"
+        )
+
+    def core(self) -> Path:
+        """The directory that holds the source of the core package."""
+        return self.core_dir if self.core_dir is not None else core_package()
+
+    def container_runtime(self) -> ContainerRuntime:
+        if self.runtime is None:
+            raise UnavailableError("no container runtime is available")
+        return self.runtime
 
     # -------------------------------------------------------------- derived
 

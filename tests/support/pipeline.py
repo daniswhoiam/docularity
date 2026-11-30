@@ -113,20 +113,42 @@ def structured_baseline_behavior(request: ContainerRequest) -> FakeBehavior:
     return ok_markdown("" if engine_of(request) == "empty" else markdown_for(doc_of(request)))
 
 
+#: The declared scorer fixtures of this checkout (SPEC 3.6).
+SCORER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
+
+
 @dataclass(frozen=True)
 class ScoredRun:
     env: RunEnv
     layout: RunLayout
+    behavior: Behavior = mixed_behavior
+    """What the pretend containers of the run did, by request."""
+    repo: Path | None = None
+    """The checkout the run's receipt pins the harness to, if any."""
 
     @property
     def run_dir(self) -> Path:
         return self.layout.root
 
-    def verify(self) -> VerifyReport:
-        return verify_run(self.run_dir, write=False)
+    def verify(self, **overrides: Any) -> VerifyReport:
+        """``verify`` as the command line runs it, with the fake harness around the run.
+
+        The checks get the run's own adapters, the real scorer fixtures and a
+        runtime whose containers behave as they did during the run. Any
+        argument of :func:`verify_run` can be overridden.
+        """
+        arguments: dict[str, Any] = {
+            "repo": self.repo,
+            "adapters_dir": self.env.adapters_dir,
+            "fixtures_dir": SCORER_FIXTURES,
+            "runtime": FakeRuntime(self.behavior),
+            "write": False,
+        }
+        arguments.update(overrides)
+        return verify_run(self.run_dir, **arguments)
 
     def rescore(self) -> None:
-        score_run(self.run_dir)
+        score_run(self.run_dir, repo=self.repo)
 
     def rereport(self) -> None:
         report_run(self.run_dir)
@@ -140,14 +162,19 @@ def make_scored_run(
     repetitions: int = 1,
     behavior: Behavior = mixed_behavior,
     metrics: Sequence[str] = ("text_f1",),
+    repo: Path | None = None,
 ) -> ScoredRun:
-    """Execute, score and report a run under ``root``."""
+    """Execute, score and report a run under ``root``.
+
+    ``repo`` is the checkout the receipt pins the harness to (see
+    :mod:`support.checkouts`); without one the receipt says the commit is unknown.
+    """
     env = make_run_env(root, docs=docs, engines=engines, repetitions=repetitions, metrics=metrics)
-    outcome = env.execute(FakeRuntime(behavior))
+    outcome = env.execute(FakeRuntime(behavior), repo=repo)
     assert outcome.complete
-    score_run(outcome.run_dir)
+    score_run(outcome.run_dir, repo=repo)
     report_run(outcome.run_dir)
-    return ScoredRun(env=env, layout=RunLayout(outcome.run_dir))
+    return ScoredRun(env=env, layout=RunLayout(outcome.run_dir), behavior=behavior, repo=repo)
 
 
 # ---------------------------------------------------------------------------

@@ -293,11 +293,30 @@ def report(
 @app.command("verify")
 def verify(
     run_dir: Annotated[Path, typer.Argument(help="A run directory.")],
+    corpus_manifest: Annotated[
+        Path | None,
+        typer.Option(
+            help="The corpus manifest (corpus.json). Default: the one the run recorded. "
+            "It must have the hash the run spec pins."
+        ),
+    ] = None,
+    adapters_dir: Annotated[
+        Path | None,
+        typer.Option(help="Directory holding the adapters. Default: those of the harness."),
+    ] = None,
 ) -> None:
     """Run the integrity checks V1 to V12 on a run."""
     if not run_dir.is_dir():
         _fail(f"not a directory: {run_dir}")
-    result = verify_run(run_dir, repo=_harness(), write=False)
+    result = verify_run(
+        run_dir,
+        repo=_harness(),
+        corpus_manifest=corpus_manifest,
+        adapters_dir=adapters_dir,
+        runtime=DockerRuntime(),
+        write=False,
+        contain_crashes=True,
+    )
     # The results are shown whether or not they can be stored.
     sys.stdout.write(render_text(result))
     try:
