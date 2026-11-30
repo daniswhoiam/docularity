@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from docularity.report.model import Report
+from docularity.verify import checks
 from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
@@ -31,6 +32,24 @@ from support.pipeline import (
     rewrite_run_spec,
     structured_baseline_behavior,
 )
+
+
+@pytest.fixture(autouse=True)
+def v3_and_v4_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """verify runs V3 and V4 alone, found through the registry as always.
+
+    The two are tested together because each reports what the other also
+    notices from its side. The other checks have tests of their own; here they
+    would only cost time and make these tests depend on code they do not test.
+    """
+    monkeypatch.setattr(
+        checks,
+        "_CHECKS",
+        (
+            ("V3", "Attempt completeness", "v03_attempts"),
+            ("V4", "Denominator integrity", "v04_denominators"),
+        ),
+    )
 
 
 @pytest.fixture
@@ -853,3 +872,48 @@ def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1
     assert FORM in v4.findings[0]
+
+
+LOG_FORM = "holds records that are not written the way the harness writes them"
+
+
+def edit_log_text(path: Path, old: str, new: str) -> None:
+    """Change the text of a log in exactly one place, without re-writing the rest."""
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) >= 1, f"{old!r} does not occur"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def test_a_score_written_twice_under_one_key_is_caught(run: ScoredRun) -> None:
+    """The last value is the honest one, so every recomputation agrees. A reader that
+    takes the first sees full marks for a failed attempt."""
+    edit_log_text(run.layout.scores, '"value":0.0', '"value":1.0,"value":0.0')
+    text = findings(run)
+    assert f"scores.jsonl {LOG_FORM}" in text
+    assert "1 line(s)" in text
+
+
+def test_a_status_under_a_repeated_key_in_the_attempt_log_is_caught(run: ScoredRun) -> None:
+    edit_log_text(run.layout.attempts, '"status":"error"', '"status":"ok","status":"error"')
+    assert f"attempts.jsonl {LOG_FORM}" in findings(run)
+
+
+def test_a_number_written_as_text_in_the_evidence_is_caught(run: ScoredRun) -> None:
+    edit_log_text(run.layout.evidence, '"repetition":0', '"repetition":"0"')
+    assert f"evidence.jsonl {LOG_FORM}" in findings(run)
+
+
+def test_a_log_in_another_layout_is_caught_and_nothing_else_is_said(run: ScoredRun) -> None:
+    """The same records with a space after every comma: nothing about the run differs."""
+    path = run.layout.attempts
+    records = [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+    path.write_text(
+        "".join(
+            json.dumps(record, sort_keys=True, ensure_ascii=False) + "\n" for record in records
+        ),
+        encoding="utf-8",
+    )
+    result = run.verify()
+    (v4,) = (check for check in result.results if check.id == "V4")
+    assert len(v4.findings) == 1
+    assert f"attempts.jsonl {LOG_FORM} (12 line(s)" in v4.findings[0]

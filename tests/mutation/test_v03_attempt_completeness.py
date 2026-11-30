@@ -21,6 +21,7 @@ from docularity.runner.attempts import AttemptKey
 from docularity.runner.execute import RunError
 from docularity.runner.layout import RunLayout, RunState
 from docularity.scoring.run import score_run
+from docularity.verify import checks
 from docularity.verify.run import verify_run
 from support.factories import fixed_clock, make_run_env
 from support.fake_runtime import (
@@ -49,6 +50,24 @@ from support.pipeline import (
     repetition_of,
     rewrite_run_spec,
 )
+
+
+@pytest.fixture(autouse=True)
+def v3_and_v4_alone(monkeypatch: pytest.MonkeyPatch) -> None:
+    """verify runs V3 and V4 alone, found through the registry as always.
+
+    The two are tested together because each reports what the other also
+    notices from its side. The other checks have tests of their own; here they
+    would only cost time and make these tests depend on code they do not test.
+    """
+    monkeypatch.setattr(
+        checks,
+        "_CHECKS",
+        (
+            ("V3", "Attempt completeness", "v03_attempts"),
+            ("V4", "Denominator integrity", "v04_denominators"),
+        ),
+    )
 
 
 @pytest.fixture

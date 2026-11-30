@@ -24,8 +24,10 @@ is stored:
 4. what ``report.json`` says those numbers mean follows from the run: run id,
    spec and policy versions, repetitions, timeout, the corpus summary, each
    engine's identity as pinned in the receipt, and the receipt it embeds;
-5. ``report.json`` is written in the one canonical form, so that no other
-   reader of the file sees a report that differs from the one compared here.
+5. ``report.json`` and every record of ``attempts.jsonl``, ``evidence.jsonl``
+   and ``scores.jsonl`` are written in their one canonical form, so that no
+   other reader of these files sees values that differ from the ones compared
+   here.
 
 Step 3 uses an aggregation written here, on purpose not shared with
 :mod:`docularity.scoring.aggregate`: two implementations of one definition have
@@ -52,7 +54,7 @@ from typing import get_args
 from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS, ResultStatus
 from docularity.baselines import baseline_bounds
 from docularity.canonical import pretty_json
-from docularity.jsonl import describe_error
+from docularity.jsonl import JsonlError, describe_error, lines_not_as_written
 from docularity.report.model import BaselineCheck, Report
 from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
 from docularity.runner.context import RunContext
@@ -254,6 +256,23 @@ def _check_form(context: VerifyContext, report: Report, outcome: Outcome) -> Non
             "of another type, a repeated key or other text that another reader may take "
             "differently from this check"
         )
+    layout = context.layout
+    for path, model in (
+        (layout.attempts, AttemptRecord),
+        (layout.evidence, ContainerEvidence),
+        (layout.scores, ScoreRecord),
+    ):
+        try:
+            numbers = lines_not_as_written(path, model)
+        except JsonlError:
+            continue  # Unreadable logs are findings of the links that read them.
+        if numbers:
+            lines = summarize("line(s)", [str(number) for number in numbers])
+            outcome.findings.append(
+                f"{path.name} holds records that are not written the way the harness writes "
+                f"them ({lines}): a value of another type, a repeated key or other text that "
+                "another reader may take differently from this check"
+            )
 
 
 def _check_statements(run: RunContext, report: Report, outcome: Outcome) -> None:

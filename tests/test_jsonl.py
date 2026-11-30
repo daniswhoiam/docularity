@@ -15,7 +15,9 @@ from docularity.jsonl import (
     MAX_RECORD_BYTES,
     FileReadError,
     JsonlError,
+    append_record,
     describe_error,
+    lines_not_as_written,
     read_records,
     read_regular_file,
     sha256_regular_file,
@@ -230,4 +232,51 @@ def test_a_torn_tail_after_good_records_is_still_reported(tmp_path: Path) -> Non
     path = tmp_path / "items.jsonl"
     path.write_bytes(b'{"name":"a","count":1}\n{"name":"b","cou')
     with pytest.raises(JsonlError, match="last line is incomplete"):
+        read_records(path, Item)
+
+
+# ---------------------------------------------------------------------------
+# The one way a record is written
+# ---------------------------------------------------------------------------
+
+
+def test_records_as_written_have_no_other_form(tmp_path: Path) -> None:
+    path = tmp_path / "items.jsonl"
+    for item in (Item(name="a", count=1), Item(name="ä", count=2)):
+        append_record(path, item)
+    assert lines_not_as_written(path, Item) == []
+    assert lines_not_as_written(tmp_path / "missing.jsonl", Item) == []
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        b'{"count":1,"name":"a","name":"a"}',
+        b'{"count":"1","name":"a"}',
+        b'{"name":"a","count":1}',
+        b'{"count": 1, "name": "a"}',
+        b'{"count":1,"name":"\\u0061"}',
+        b'{"count":1,"name":"a"}\r',
+    ],
+    ids=[
+        "repeated key",
+        "number as text",
+        "another key order",
+        "spaces",
+        "escape",
+        "carriage return",
+    ],
+)
+def test_a_record_in_any_other_form_is_named_by_its_line(tmp_path: Path, line: bytes) -> None:
+    path = tmp_path / "items.jsonl"
+    path.write_bytes(b'{"count":1,"name":"a"}\n' + line + b"\n")
+    assert [item.count for item in read_records(path, Item)] == [1, 1]
+    assert lines_not_as_written(path, Item) == [2]
+
+
+def test_lines_that_do_not_parse_are_left_to_the_reader(tmp_path: Path) -> None:
+    path = tmp_path / "items.jsonl"
+    path.write_bytes(b'{"count":1,"name":"a"}\nnot json\n')
+    assert lines_not_as_written(path, Item) == []
+    with pytest.raises(JsonlError, match=":2: invalid record"):
         read_records(path, Item)

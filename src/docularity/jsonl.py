@@ -184,6 +184,41 @@ def drop_torn_tail(path: Path) -> bool:
     return True
 
 
+def lines_not_as_written(path: Path, model: type[BaseModel]) -> list[int]:
+    """Numbers (from 1) of the lines that are not what :func:`append_record` writes.
+
+    A record is written as the one canonical JSON text of its value. A line
+    that parses to a record and is any other text (a number as text, a key
+    twice, another order, spaces, an escape) reads the same to this harness
+    and may read differently to another program. Lines that do not parse are
+    not listed: :func:`read_records` refuses the file because of them.
+
+    A missing file has no such lines. Raises :class:`JsonlError` like
+    :func:`read_records` if the file cannot be read.
+    """
+
+    def scan(handle: BinaryIO) -> list[int]:
+        numbers: list[int] = []
+        number = 0
+        while raw := handle.readline(MAX_RECORD_BYTES + 1):
+            number += 1
+            if len(raw) > MAX_RECORD_BYTES:
+                break
+            try:
+                record = model.model_validate_json(raw)
+            except ValidationError:
+                continue
+            if raw != (canonical_json(record) + "\n").encode("utf-8"):
+                numbers.append(number)
+        return numbers
+
+    try:
+        numbers = _with_regular_file(path, scan)
+    except FileReadError as exc:
+        raise JsonlError(str(exc)) from exc
+    return [] if numbers is None else numbers
+
+
 def read_records[T: BaseModel](path: Path, model: type[T]) -> list[T]:
     """Read every record strictly. A missing file is an empty list.
 
