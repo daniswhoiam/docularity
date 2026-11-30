@@ -1,7 +1,7 @@
 # 0016 — Apache Tika adapter
 
-- **Status:** accepted for M2; the release line and the projection of XHTML are open points for
-  the maintainer (see the end)
+- **Status:** accepted for M2 as built, on release 4.2.0. The choice of release is
+  **provisional** until the maintainer confirms it (see "Options for the maintainer").
 - **Date:** 2026-11-30
 - **Scope:** `adapters/tika/` only. No core code depends on this decision.
 
@@ -15,9 +15,16 @@ filesystem and a tmpfs at `/tmp`, writing one `result.json`. Slice 1 runs only `
 configs, meaning the engine's documented basic usage with no tuning.
 
 Tika differs from the first two engines in three ways. It is a Java program, not a Python
-library. Its command-line application prints XHTML, not Markdown; the maintainer decided on
-2026-11-30 that the adapter passes that XHTML through as it is. And it reports failures through
-its exit status and standard error, not through exceptions the entrypoint could catch.
+library, and since 4.0 its command-line application ships as a directory (a launcher jar with
+`lib/` and `plugins/` beside it) rather than as one jar. It reports failures through its exit
+status and standard error, not through exceptions the entrypoint could catch. And its default
+output changed between release lines: XHTML in 3.x, Markdown in 4.x.
+
+The adapter was first built on the 3.x line, 3.4.0, whose application prints XHTML by default
+(commit `c1b277b`). Its builder and its independent reviewer found that this output cannot be
+scored as it is (see "The 3.x line, built first and set aside"). The orchestrator then decided,
+provisionally and subject to the maintainer's confirmation, to move the adapter to the latest
+release, 4.2.0, run with no option. This record describes the adapter as it now is.
 
 ## Sources
 
@@ -27,131 +34,199 @@ All were read on 2026-11-30.
    - "The latest release is Apache Tika 4.2.0. The 3.x line (3.4.0) remains supported and
      continues to receive bug fixes and dependency upgrades".
    - "Tika 4.x ships zip distributions, not runnable jars. tika-app, tika-server-standard and
-     tika-eval-app are zip archives containing a thin launcher jar and an adjacent lib/
-     directory."
-   - "Tika 3.4.0 is the current release of the 3.x line, which remains supported.
-     tika-server requires Java 17 or later (since 3.4.0); tika-core, tika-app and the parsers
-     run on Java 11 or later. It ships the traditional runnable jars rather than zip
-     distributions."
-   - Links to `tika-app-3.4.0.jar` ("runnable jar") with its `.asc` and `.sha512` on
-     `downloads.apache.org`; previous releases are kept at <https://archive.apache.org/dist/tika/>.
+     tika-eval-app are zip archives containing a thin launcher jar and an adjacent `lib/`
+     directory. [...] Unpack the zip and run from inside it:" `unzip tika-app-4.2.0.zip -d
+     tika-app-4.2.0`, `cd tika-app-4.2.0`, `java -jar tika-app-4.2.0.jar --help`.
+   - "Tika 4.x requires **Java 17 or later**."
+   - Links to `tika-app-4.2.0.zip` ("command-line application distribution") with its `.asc`
+     and `.sha512` on `downloads.apache.org`; previous releases are kept at
+     <https://archive.apache.org/dist/tika/>.
    - "Apache Tika releases are available under the Apache License, Version 2.0."
-2. **Getting Started, 3.4.0:** <https://tika.apache.org/3.4.0/gettingstarted.html>, "Using
-   Tika as a command line utility":
-   - "The Tika application jar (tika-app-*.jar) can be used as a command line utility for
-     extracting text content and metadata from all sorts of files. This runnable jar contains all
-     the dependencies it needs".
-   - `usage: java -jar tika-app.jar [option...] [file|port...]`, with
-     `-x  or --xml  Output XHTML content (default)`, `-V  or --version  Print the Apache Tika
-     version number` and `-eX or --encoding=X  Use output encoding X`.
-   - "Apache Tika will parse the file(s) specified on the command line and output the extracted
-     text content or metadata to standard output. [...] If no file name or URL is specified (or
-     the special name "-" is used), then the standard input stream is parsed."
-3. **Configuring Tika, 3.4.0:** <https://tika.apache.org/3.4.0/configuring.html>. "Out of the
-   box, Apache Tika will attempt to start with all available Detectors and Parsers, running with
-   sensible defaults." It names no setting about network access.
-4. **Release files:** <https://downloads.apache.org/tika/3.4.0/tika-app-3.4.0.jar.sha512> and
-   the identical <https://archive.apache.org/dist/tika/3.4.0/tika-app-3.4.0.jar.sha512>
-   (`023e7cd7…30857e81`); <https://downloads.apache.org/tika/3.4.0/CHANGES-3.4.0.txt>, which
-   lists every release: "Release 3.4.0 - 11/20/2026"; under 3.3.2, "Port the 4.x SAX-based OOXML
-   parsers to 3.x and make SAX default. The docx/pptx/xlsx/vsdx SAX parsers gain [...] inlined
-   footnotes/endnotes/comments"; under 3.3.0, "Extract macros by default in tika-app's
-   commandline and gui (TIKA-4472)". Both still apply to 3.4.0.
-5. **Command line, 4.2.x:** <https://tika.apache.org/docs/4.2.x/using-tika/cli/index.html>,
-   read only for the open point on the release line: "tika-app is distributed as a zip. The bare
-   tika-app-<version>.jar is a thin launcher"; `--md  Output Markdown content (body). Default.`;
-   `-x, --xml  Output XHTML content.`; "The tika-app command line interface is still in flux
-   for 4.x; options and behavior may change between 4.x releases."
-6. **Eclipse Temurin image documentation:**
+2. **Command line, 4.2.x:** <https://tika.apache.org/docs/4.2.x/using-tika/cli/index.html>.
+   - "The tika-app command line interface is still in flux for 4.x; options and behavior may
+     change between 4.x releases."
+   - "The authoritative option list is `java -jar tika-app.jar --help`; this page mirrors that
+     output and adds usage context. If the two disagree, `--help` wins".
+   - "Standard — parse a single file, URL, or stdin and write the result to stdout."
+   - Installation: "`tika-app` is distributed as a zip. The bare `tika-app-<version>.jar` is a
+     thin launcher and fails with `NoClassDefFoundError` on its own — the parsers and supporting
+     modules (including the Tika Pipes processor) live in the adjacent `lib/` directory, with
+     `plugins/` beside it. The zip has no top-level directory, so unzip it into one and run from
+     inside": `unzip -d tika-app-<version> tika-app-<version>.zip`, `cd tika-app-<version>`,
+     `java -jar tika-app-<version>.jar [option...] [file...]`.
+   - Output Formatting: "`--md` Output Markdown content (body). Default."; "`-t`, `--text`
+     Output plain text content (body)."; "`-x`, `--xml` Output XHTML content."; "`-h`,
+     `--html` Output HTML content."
+   - Pipes mode is entered on "Two positional arguments [...] and the first is an existing
+     directory", "A single `.json` argument", or any of `-i`, `-o`, `--fileList`, `-z`,
+     `--extract`, `--extract-dir`, `-Z`, `-a`; "Anything else — a single file, a URL, stdin,
+     `--gui` — stays in standard single-document mode."
+   - Fork mode: "`-f`, `--fork` Run parsing in a forked JVM process." It is an option.
+3. **Migration guide:** <https://tika.apache.org/docs/4.2.x/migration-to-4x/migrating-to-4x.html>.
+   - "Java 17 or later (3.x required Java 11)."
+   - "In 3.x, `tika-app-<version>.jar` was a self-contained fat jar [...] In 4.x it is a thin
+     launcher that depends on the parsers, the Tika Pipes processor, and other modules living in
+     an adjacent `lib/` directory." "Download `tika-app-<version>.zip` and run from inside the
+     unzipped directory so `lib/` (and `plugins/`) sit alongside the jar." "If you have build
+     scripts or container images that drop in just the jar, update them to unpack the zip and
+     run from inside it."
+   - "In 3.x the default content handler produced XHTML/XML. In 4.x the default is **Markdown**
+     everywhere: `tika-app` outputs Markdown by default (was XHTML). Pass `-x`/`--xml`,
+     `-h`/`--html`, or `-t`/`--text` to choose another format."
+4. **FAQ:** <https://tika.apache.org/docs/4.2.x/faq.html>: "Markdown is the default content
+   handler in 4.x, in `tika-app`, `tika-server`, and the pipes CLI alike."
+5. **4.2.0 changes page:** <https://tika.apache.org/4.2.0/index.html>: "Tika 4.2.0 is the second
+   minor release of the 4.x line." Its breaking changes concern unpack output, configuration,
+   limits, dates, tika-server, OCR engines, pipes plugins and a few parsers; none changes the
+   standard-mode command line or its default output.
+6. **CHANGES-4.2.0.txt:** <https://downloads.apache.org/tika/4.2.0/CHANGES-4.2.0.txt>: "Release
+   4.2.0 - 10/25/2026". Under 4.0.0: "Tika 4.x requires Java 17 or later [...] All published
+   artifacts are compiled with --release 17 (TIKA-4685)"; "tika-app and tika-server-standard now
+   ship as zip distributions with an adjacent lib/ directory [...] unzip the distribution and
+   run from inside it (TIKA-4733)"; "The default content handler is now Markdown. tika-app,
+   tika-server (the /tika and /rmeta endpoints) and the async/pipes CLI emit Markdown content by
+   default instead of XHTML/XML [...] Request the previous format explicitly: tika-app -x/--xml
+   [...] (TIKA-4663)."
+7. **Release files:** <https://downloads.apache.org/tika/4.2.0/tika-app-4.2.0.zip.sha512> and the
+   identical <https://archive.apache.org/dist/tika/4.2.0/tika-app-4.2.0.zip.sha512>
+   (`a9966e23…652bf0f`). The zip downloaded from both hosts is byte-identical (56,034,717 bytes,
+   that SHA-512, the same `Last-Modified` and `ETag`).
+8. **The application's own `--help`** (4.2.0, run in the image): `usage: java -jar tika-app.jar
+   [option...] [file...]`; `--md  Output Markdown content (body) (default)`; `-x  or --xml
+   Output XHTML content`; `-V  or --version  Print the Apache Tika version number`; "If no file
+   name or URL is specified (or the special name "-" is used), then the standard input stream is
+   parsed. If no arguments were given and no input data is available, the GUI is started
+   instead."
+9. **Eclipse Temurin image documentation:**
    <https://github.com/docker-library/docs/blob/master/eclipse-temurin/content.md>, "Using a
    different base Image": `ENV JAVA_HOME=/opt/java/openjdk`,
    `COPY --from=eclipse-temurin:25 $JAVA_HOME $JAVA_HOME`.
-7. **Image digests**, read with `docker buildx imagetools inspect` against Docker Hub:
-   `eclipse-temurin:21.0.13_9-jre` is the index
-   `sha256:ca73b4d3961703d6d7830a4361f49ef0478f8f28b39defc07bb72f4cc7f834f6` with
-   `21.0.13_9-jre-resolute` for linux/amd64 and linux/arm64/v8. The floating `21-jre` tag points
-   linux/amd64 at `21.0.13.1_2` and linux/arm64 at `21.0.13_9`; `21.0.13.1_2` has no arm64
-   image. The Python base is the `python:3.12.16-slim-trixie` index digest of ADR 0005.
-8. **The engine's own files**, read from the jar to explain what it printed: `META-INF/MANIFEST.MF`
-   (`Main-Class: org.apache.tika.cli.TikaCLI`, `Implementation-Version: 3.4.0`,
-   `Java-Version: 11`), `log4j2.xml` (one console appender on standard error) and
-   `tika-config-default-single-file.xml`, the configuration the command line applies to every
-   run (for the OOXML parser `includeDeletedContent`, `includeMoveFromContent` and
-   `extractMacros` set to true). This is the engine under test, not a benchmark harness. No
-   benchmark harness, benchmark result or evaluation script was read.
+10. **Image digests**, read with `docker buildx imagetools inspect` against Docker Hub:
+    `eclipse-temurin:21.0.13_9-jre` is the index
+    `sha256:ca73b4d3961703d6d7830a4361f49ef0478f8f28b39defc07bb72f4cc7f834f6` with
+    `21.0.13_9-jre-resolute` for linux/amd64 and linux/arm64/v8. The floating `21-jre` tag points
+    linux/amd64 at `21.0.13.1_2` and linux/arm64 at `21.0.13_9`; `21.0.13.1_2` has no arm64
+    image. The Python base is the `python:3.12.16-slim-trixie` index digest of ADR 0005.
+11. **The engine's own files**, read from the zip to explain what it does: the launcher's
+    `META-INF/MANIFEST.MF` (`Main-Class: org.apache.tika.cli.TikaCLI`, `Implementation-Version:
+    4.2.0`, `Java-Version: 17`, a `Class-Path` of `lib/...` entries); class file version 61
+    (Java 17) in the launcher, `tika-core` and the Microsoft parser module; `log4j2.xml` (one
+    console appender on standard error, root level `info`); `tika-config-default-single-file.json`,
+    the configuration the command line applies to every run (for `ooxml-parser`
+    `includeDeletedContent`, `includeMoveFromContent` and `extractMacros` set to true); and
+    `plugins/`, which holds the file-system pipes plugin both zipped and already unpacked, with a
+    `.tika-extraction-complete` marker. This is the engine under test, not a benchmark harness.
+    No benchmark harness, benchmark result or evaluation script was read.
+12. **For the 3.x history:** <https://tika.apache.org/3.4.0/gettingstarted.html> ("Using Tika as
+    a command line utility": `-x  or --xml  Output XHTML content (default)`),
+    <https://tika.apache.org/3.4.0/configuring.html>, and
+    <https://downloads.apache.org/tika/3.4.0/tika-app-3.4.0.jar.sha512> (`023e7cd7…30857e81`),
+    all read for commit `c1b277b`.
 
 ## Decision
 
-1. **Release 3.4.0, the application jar.** The brief and the maintainer's decision describe the
-   Tika application as a runnable jar whose documented default output is XHTML. That is the 3.x
-   application; 3.4.0 (2026-11-20) is the current release of that line, which the project
-   supports. The latest release, 4.2.0, ships the application as a zip with a launcher jar and
-   documents Markdown as its default output (source 5). Choosing between them is left to the
-   maintainer (open point 1).
-2. **Default config = the documented command line with no option:**
-   `java -jar tika-app.jar /in/<file>`. Without `-x` the output is still XHTML, because that is
-   the default; passing no option at all is the plainest reading of "documented defaults". The
-   path is the single argument, so the application parses that file and never standard input,
-   which is `/dev/null` anyway.
+1. **Release 4.2.0, provisionally.** It is the release a user gets today (source 1); the rule
+   for every adapter is the engine's documented default usage at its current release; with no
+   option passed, nothing about the output is chosen by us; and its documented default output is
+   the format slice 1 benchmarks, read by the scorers like every other engine's output, with no
+   engine-specific handling in the core. The maintainer's earlier decision ("pass the engine's
+   XHTML through as-is") was made when XHTML was understood to be the application's default
+   output; its substance, pass the default output through unmodified, is kept. The orchestrator
+   took this decision on 2026-11-30; it stands until the maintainer confirms or overrules it.
+2. **Default config = the documented standard-mode command line with no option, run from inside
+   the distribution:** `cd /opt/tika/tika-app-4.2.0 && java -jar tika-app-4.2.0.jar /in/<file>`
+   (sources 1 to 3). The output is Markdown because that is the default; `--md` is not passed,
+   because naming it would be an option we chose (its output is byte-identical, checked), and
+   `-x` is not passed, because choosing a non-default output is tuning. The application gets
+   exactly one argument, the absolute path of a `.docx` file, so it stays in standard mode: no
+   Pipes-mode trigger can occur (the format gate admits only `.docx`), it never reads standard
+   input (which is `/dev/null` anyway) and never starts the GUI.
 3. **Pass the output through exactly.** `output.content` is the application's standard output
-   decoded as UTF-8, with `format: "markdown"`, as the maintainer decided. Nothing is converted,
-   stripped or reformatted. Output that is not valid UTF-8 cannot be passed through exactly, so
-   it becomes `status: error` (`UnicodeDecodeError`) rather than a repaired text. Strict decoding
-   also guarantees that the result is valid JSON for any output: control characters are escaped
-   by the JSON writer, and strict UTF-8 never yields a lone surrogate.
+   decoded as UTF-8, with `format: "markdown"`. Nothing is converted, stripped or reformatted.
+   Output that is not valid UTF-8 cannot be passed through exactly, so it becomes
+   `status: error` (`UnicodeDecodeError`) rather than a repaired text. Strict decoding also
+   guarantees valid JSON for any output: control characters are escaped by the JSON writer, and
+   strict UTF-8 never yields a lone surrogate.
 4. **Java runtime settings that are packaging, not tuning:** `-Djava.awt.headless=true` (no
    display), `-Djava.io.tmpdir=/tmp` (the JVM default on Linux, stated because the root is
-   read-only) and `-Duser.home=/tmp` (the container user's home, `/nonexistent`, does not exist
-   and Java keeps caches and preferences there). Outputs with and without them were
-   byte-identical on seven documents. No heap size, locale, encoding or Tika option is set. No
-   setting forbids network access, because neither the Tika documentation (sources 2 and 3) nor
-   the Java runtime offers one; the harness's `--network none` does, and tracing shows that the
-   conversion needs no network (see "Verification").
-5. **Java runtime: Eclipse Temurin 21.0.13+9 JRE**, an LTS release that tika-app 3.4.0 supports
-   (Java 11 or later, source 1), copied into the Python base as Temurin's documentation shows
-   (source 6). The exact tag `21.0.13_9-jre` is pinned because the floating `21-jre` tag
-   resolves to different Java builds on amd64 and arm64 (source 7).
-6. **A Python entrypoint.** It keeps the template's structure, result writing and tests, and
+   read-only) and `-Duser.home=/tmp` (the container user's home, `/nonexistent`, does not exist).
+   Outputs with and without them were byte-identical on fifteen documents. No heap size, locale,
+   encoding or Tika option is set. No setting forbids network access, because neither the Tika
+   documentation nor the Java runtime offers one; the harness's `--network none` does, and
+   tracing shows that the conversion needs no network.
+5. **Java runtime: Eclipse Temurin 21.0.13+9 JRE**, the pin of the 3.x build. 4.2.0 requires
+   Java 17 or later and is compiled with `--release 17` (sources 1, 3, 6; class file version 61,
+   source 11); 21 is an LTS release above that floor, and `java -version` in the image reports
+   `Temurin-21.0.13+9`. It is copied into the Python base as Temurin's documentation shows
+   (source 9). The exact tag `21.0.13_9-jre` is pinned because the floating `21-jre` tag resolves
+   to different Java builds on amd64 and arm64 (source 10).
+6. **The distribution, unpacked at build time.** A build stage downloads `tika-app-4.2.0.zip`
+   from the Apache archive (which keeps every release, unlike `downloads.apache.org`), checks it
+   against the published SHA-512 written into the Dockerfile, and only then unpacks it with
+   Python's standard `zipfile` module into `/opt/tika/tika-app-4.2.0`: the launcher jar with
+   `lib/` and `plugins/` beside it and the licence files, as the documentation describes. The
+   slim base has no `unzip`, and installing one would bring an unpinned package into the build.
+   The runtime stage copies that directory and runs nothing.
+7. **Working directory.** By experiment, the launcher finds `lib/` through its manifest's
+   `Class-Path`, which Java resolves relative to the jar: run from `/tmp` it printed the same
+   bytes as from inside the distribution, on eight documents. The documentation says to run
+   from inside the directory, so the entrypoint starts the application with that working
+   directory; the image's `WORKDIR` stays `/tmp`. Because of it, the input is passed as an
+   absolute path, which also keeps a name beginning with `-` from reading as an option. Nothing
+   is written into the distribution directory (see "Verification").
+8. **A Python entrypoint.** It keeps the template's structure, result writing and tests, and
    handles everything the contract asks: atomic result file with mode 0644, exit code 0 whenever
    it was written, valid JSON for any bytes, the config and format gates before the engine runs.
    A POSIX shell entrypoint could not produce valid JSON from arbitrary bytes without a JSON
    encoder; a Java entrypoint could not be tested without a Java runtime on the host.
-7. **Failure mapping.** A non-zero exit status is an engine failure and never yields output, even
-   if the application printed part of a document. When the Java runtime printed its report of an
-   uncaught exception (`Exception in thread "main" <class>: <message>`, followed by `Caused by:`
-   lines), `error.type` is the exception's class name without package (`TikaException`,
-   `ZeroByteFileException`) and `error.message` is the report without stack frames, cut at 2000
-   characters. Otherwise the type is `exit_status_<n>` or `signal_<n>`. An exception in the
-   entrypoint itself (for example no Java runtime) is named after its class, as in the
-   templates.
-8. **`engine.version` comes from the application** (`--version`, which prints
-   `Apache Tika 3.4.0`; the documented prefix is removed). It is asked on every run, also for
-   unknown configs and unsupported formats, so every invocation starts Java twice. Printed text
-   of another form is reported as printed, so a mismatch with `adapter.yaml` shows what ran.
-9. **Standard error is relayed as it arrives** and also kept to name the failure, so the harness
-   keeps the engine's log even when it stops a conversion at the timeout.
-10. **`wall_ms` covers the conversion process**, Java start-up included; it is informational.
-11. **Lock.** Both base images are pinned by index digest; the jar is downloaded from the Apache
-    archive (which keeps every release, unlike `downloads.apache.org`) and the build fails unless
-    it matches the published SHA-512, which the Dockerfile carries. The jar bundles all of the
-    engine's dependencies, so nothing else is resolved at build time and no package manager runs.
-12. **No models.** Converting a DOCX with the application loads no model and fetches nothing
-    (see "Verification"), so nothing beyond the jar is baked in.
-13. **Runtime environment.** `HOME`, `TMPDIR` and `XDG_CACHE_HOME` are `/tmp`, the container
+9. **Failure mapping**, checked against 4.2.0's real failures. A non-zero exit status is an
+   engine failure and never yields output (4.2.0 prints a lone newline on standard output when it
+   fails). When the Java runtime printed its report of an uncaught exception (`Exception in thread
+   "main" <class>: <message>`, followed by `Caused by:` lines), `error.type` is the exception's
+   class name without package (`TikaException`, `ZeroByteFileException`) and `error.message` is
+   the report without stack frames, cut at 2000 characters. Otherwise the type is
+   `exit_status_<n>` or `signal_<n>`. An exception in the entrypoint itself (for example no Java
+   runtime) is named after its class, as in the templates.
+10. **`engine.version` comes from the application** (`--version`, which prints
+    `Apache Tika 4.2.0`; the documented prefix is removed). It is asked on every run, also for
+    unknown configs and unsupported formats, so every invocation starts Java twice. Printed text
+    of another form is reported as printed, so a mismatch with `adapter.yaml` shows what ran.
+11. **Standard error is relayed as it arrives** and also kept to name the failure, so the harness
+    keeps the engine's log even when it stops a conversion at the timeout.
+12. **`wall_ms` covers the conversion process**, Java start-up included; it is informational.
+13. **Lock.** Both base images are pinned by index digest and the distribution by its SHA-512.
+    The distribution carries all of the engine's dependencies in `lib/`, so nothing else is
+    resolved at build time and no package manager runs.
+14. **No models.** Converting a DOCX with the application loads no model and fetches nothing, so
+    nothing beyond the distribution is baked in. The application looks for the OCR program
+    `tesseract` when it loads its parsers; it is not installed, which leaves OCR of embedded
+    images off and does not touch a DOCX's text.
+15. **Runtime environment.** `HOME`, `TMPDIR` and `XDG_CACHE_HOME` are `/tmp`, the container
     runs as `nobody` (65534:65534), there is no `VOLUME`, and the entrypoint is in exec form.
-14. **`nondeterministic: false`**, from the runs below; the documentation makes no claim.
+16. **`nondeterministic: false`**, from the runs below; the documentation makes no claim.
 
 ## Alternatives considered
 
-- **Release 4.2.0** with its documented default (Markdown). It is the latest release, but it is
-  not the runnable jar with an XHTML default that the brief and the maintainer's decision
-  describe, and its command-line interface is documented as "still in flux". Open point 1.
-- **4.2.0 with `-x`** to keep XHTML. Rejected: choosing a non-default output is tuning.
-- **Converting the XHTML to Markdown, or removing its head.** Rejected by the maintainer's
-  decision and by the rule against post-processing.
+- **Stay on 3.4.0**, the runnable jar with an XHTML default. Built and conformant, then set
+  aside because its output reads as empty in the projection; see the section on the 3.x line
+  and option (b) below.
+- **4.2.0 with `-x`** to keep XHTML. Rejected: choosing a non-default output is tuning
+  (option (c) below).
+- **Passing `--md` explicitly.** Rejected: it is the default, and the rule is no option at all.
+  Its output is byte-identical.
+- **Running the launcher from `/tmp` without changing directory.** It works (the `Class-Path`
+  is resolved relative to the jar) but is not the documented way; the working directory is set
+  for the application only, so the image keeps `WORKDIR /tmp` like every other adapter.
+- **`unzip` from the base image's package manager.** Rejected: an unpinned package; Python's
+  `zipfile` is part of the pinned base.
+- **Keeping the zip in the image and unpacking it at run time.** Rejected: the root filesystem
+  is read-only, and every run would repeat work the build can verify once.
+- **Fork mode (`-f`).** Rejected: an option, not the default.
+- **Converting or cleaning the output** (for example removing the trailing link list or the
+  encoded spaces). Rejected by the rule against post-processing.
 - **Reading the version from the jar's manifest** (`Implementation-Version`) instead of asking
-  the application. It would save one Java start per run, but the brief asks for the
-  application's documented option.
+  the application. It would save one Java start per run, but `--version` is the application's
+  documented option.
 - **`ADD --checksum=sha512:...`.** BuildKit could verify the download itself, but an explicit
   `sha512sum --check` against the published value is visible in the Dockerfile and works with
   any builder.
@@ -160,166 +235,205 @@ All were read on 2026-11-30.
   `downloads.apache.org` and matches the archive's copy. Left as a possible hardening step.
 - **`eclipse-temurin` as the base image with Python installed from its package manager.**
   Rejected: the packages could not be pinned the way two image digests are.
-- **Suppressing the logging library's host-name lookup** (for example with a hosts file for the
-  Java runtime). Rejected: it fails at once offline, changes nothing in the output, and the
-  settings for it are not part of the documented usage.
+- **Suppressing the logging library's host-name lookup.** Rejected: it fails at once offline,
+  changes nothing in the output, and the settings for it are not part of the documented usage.
 - **Running as root.** Not needed; see ADR 0004 rule 18.
 
 ## Verification
 
-Docker 29.8.0 (Docker Desktop, containerd image store, linux/arm64).
+Docker 29.8.0 (Docker Desktop, containerd image store, linux/arm64). Inputs: the 25 corpus
+documents as they stood at the time (`prose-000` to `prose-024`, checked against their manifest
+entries), and probes written with python-docx for this purpose: a Title paragraph and Heading 1
+to 6, bold, italic, bold italic, formatting inside a word, an italic run ending in a space, a
+hyperlink in a paragraph and in a heading, a bold paragraph; bulleted and numbered lists nested
+through `w:numPr`/`w:ilvl` and lists numbered only by style; tables with a marked header row,
+without one, with a horizontal, a vertical and a two-by-two merge, with an empty row, with a `|`,
+two paragraphs and bold text in cells; a header, a footer and two footnotes added to the package
+by hand; German text with typographic quotes, U+00A0, U+202F, soft hyphen, U+200B and emoji with
+skin tone, ZWJ and flags; Markdown-significant characters at paragraph starts and inside words,
+leading spaces, a tab and two consecutive line breaks; a 10,743-word document of 20 sections with
+lists and tables (about twenty pages); an embedded picture; an empty document; a title property.
 
-- `docularity adapter build tika` built and pinned
-  `docularity/adapter-tika@sha256:8f3a3fb24a743a2767436fd6ef99bd3617ff6f48d45c7ed2bc161cb9e0972ebb`;
-  the build checked the jar (`/tika-app.jar: OK`). `docker image inspect` reports 541,331,790
-  bytes: the Java runtime is 159 MB, the jar 62 MB, Python's library 31 MB. Inside the image the
-  jar's SHA-512 is the published one and `/opt/adapter/entrypoint.py` is byte-identical to
-  `entrypoint.py` here.
-- **Conformance:** `docularity adapter test tika` passed all ten checks on the pinned image.
+- **Build.** `docularity adapter build tika` built and pinned
+  `docularity/adapter-tika@sha256:bc70d19ac7be7c9415dd314fcc4c88756b7dfb9bc94a5fdc6261965c40f842d3`;
+  the build checked the zip (`/tika-app-4.2.0.zip: OK`). An earlier build of the same Dockerfile
+  (before two comment changes) was pinned as `sha256:bef5467d…`; both have the same image
+  manifest (`sha256:deb8e9d5…`) and config (`sha256:3e248293…`) and differ only in the
+  attestation manifest, which carries build timestamps, so every rebuild gets a new pin.
+  `docker image inspect` reports 538,292,770 bytes: the Java runtime 165 MB, the distribution
+  61 MB, Python's library 28 MB. Inside the image all 123 files under `/opt/tika/tika-app-4.2.0`
+  are byte-identical to the zip's entries, `/opt/adapter/entrypoint.py` is byte-identical to
+  `entrypoint.py` here, and the user is 65534.
+- **Conformance:** `docularity adapter test tika` passed all ten checks on both pins.
 - **Runs by hand**, each exactly as the harness runs them (`docker run --rm --network none
   --read-only --tmpfs /tmp -v <in>:/in:ro -v <out>:/out <image@digest> --config <name>
   /in/<file> /out/result.json`, the input staged alone as `input.<ext>`, mode 0444, the output
-  directory fresh with mode 0777). Every `result.json` validated with
-  `docularity.adapters.contract.parse_result`, had mode 0644 and was the only file in `/out`, and
-  every container exited 0.
-  - Inputs: the five corpus documents; probes written with python-docx covering a Title
-    paragraph and Heading 1 to 9, Subtitle and Quote, bold, italic, a hyperlink (also in a
-    heading and a table cell), bulleted and numbered lists nested through `w:ilvl` and through
-    `List Bullet 2`/`3` and `List Number 2`, a table with a marked header row, one without,
-    horizontal, vertical and block merges, an empty row and an empty column, paragraphs inside a
-    cell, a header and a footer, two footnotes added to the package by hand, German text with
-    typographic quotes, U+00A0, U+202F, emoji with skin tone and ZWJ, Markdown-significant
-    characters at paragraph starts and inside words, two consecutive line breaks, a table as the
-    first block, an empty document and one with a title property; a 34,826-word document of 60
-    sections with lists and tables.
-  - Failures: a truncated DOCX gave `error`/`TikaException` ("Couldn't find core part."), 4 KB
-    of random bytes `error`/`TikaException` ("Error creating OOXML extractor", caused by
-    `NotOfficeXmlFileException`), an empty file `error`/`ZeroByteFileException`. A plain-text
-    file named `input.docx` gave `ok` (the engine detects text and wraps it in one `<p>`).
-    `input.xyz` gave `unsupported`/`unsupported_format`, config `fancy` `error`/`unknown_config`,
-    an upper-case `INPUT.DOCX` `ok`.
-  - The adapter's `output.content` was byte-identical to what `java -jar` printed for the same
-    documents run directly in the image, without the entrypoint and without the `-D` settings.
-- **Network and filesystem**, traced with `strace -f` in a throw-away image built on the pinned
-  one (harness flags plus `SYS_PTRACE`), through both Java runs of the entrypoint:
-  - Offline, the only network system calls are the host-name lookup of the logging library
-    (`org.apache.logging.log4j.core.util.NetUtils.getHostname`): two attempts on the name-service
-    cache socket (`ENOENT`) and two DNS `connect` calls to the resolver (`ENETUNREACH`), per Java
-    start, plus socket creations without a connection (Java probing IPv4 and IPv6 support). No
-    TCP connection is attempted. With networking enabled, the host name is found in
-    `/etc/hosts`, no DNS query is made, and there is no other network call; the output was
-    identical.
-  - Files written: `/tmp/hsperfdata_nobody/<pid>` (the Java runtime's performance data), a
-    temporary copy of the embedded thumbnail `/tmp/apache-tika-<random>.jpeg` (deleted again),
-    and the result file in `/out`. No write was attempted anywhere else and no call failed with
-    `EROFS` or `EACCES`.
-- **Determinism.** Fifteen documents (five corpus documents, five probes, three edge probes, the
-  long document and the plain-text file) each ran in three fresh containers on the pinned image,
-  and on a first build that differed only in the entrypoint three more times each (the edge
-  probes once): one output per document, the same on both builds. The head
-  carries only the document's own properties (`dcterms:created` and `modified` come from the
-  DOCX), the input's name and size, and parser class names; the temporary file's random name
-  does not reach the output. Every run of the conformance suite's C10 agreed.
+  directory fresh with mode 0777): 41 inputs, three times on each pin, 246 containers. Every
+  container exited 0, every `result.json` validated with
+  `docularity.adapters.contract.parse_result`, had mode 0644 and was the only file in `/out`,
+  and every result named `Apache Tika` `4.2.0`.
+  - Failures: 4 KB of random bytes gave `error`/`TikaException` ("Error opening OOXML file",
+    caused by `NotOfficeXmlFileException` and `ZipException`), an empty file
+    `error`/`ZeroByteFileException`. Unlike 3.4.0, the first 2000 bytes of a valid DOCX gave `ok`
+    with an empty output (one newline), and a plain-text file named `input.docx` gave `ok`.
+    `input.xyz` gave `unsupported`/`unsupported_format`, config `fancy` `error`/`unknown_config`.
+  - The adapter's `output.content` was byte-identical to what the bare application printed in the
+    image for the same document, without the entrypoint and without the `-D` settings: on the
+    pinned image for seven documents, run from the distribution directory and from `/tmp`; on a
+    scratch build of the same Dockerfile for thirteen, run from the distribution directory (and
+    `prose-000` also from `/tmp`, and with `--md`). Fifteen distinct documents in all.
+- **Network, processes and filesystem**, traced with `strace -f` in a throw-away image built on
+  the pinned one (harness flags plus `SYS_PTRACE`), through both Java runs of the entrypoint:
+  - Offline, the only network system calls are the host-name lookup of the logging library: four
+    attempts on the name-service cache socket (`ENOENT`) and two DNS `connect` calls to the
+    resolver (`ENETUNREACH`) per Java start, plus socket creations without a connection. With
+    networking enabled (Docker's default bridge) the host name is found in `/etc/hosts` and the
+    only `connect` calls are to the absent name-service cache socket: no TCP or UDP connection is
+    attempted, also for documents with hyperlinks and with a picture, and the outputs equal the
+    offline ones.
+  - Processes: the entrypoint starts `java` twice (version, conversion). Neither starts another
+    Java runtime or a server. The conversion's runtime once starts the JDK's `jspawnhelper` to
+    run `tesseract`, which is not on `PATH` (seven `execve` attempts, all `ENOENT`); the helper
+    exits 255 and the application logs that no text recognizer was found.
+  - Files written: `/tmp/hsperfdata_nobody/<pid>` (the Java runtime's performance data, removed
+    at exit), `/tmp/tika-config-<random>.json` (the built-in configuration, written, read and
+    removed), and the result file in `/out` (a temporary file, then a rename). No write was
+    attempted anywhere else and no call failed with `EROFS`, `EACCES` or `EPERM`. A container run
+    with a writable root showed nothing in `docker diff` but the `/in` and `/out` mount points.
+- **Determinism.** Each of the 41 inputs gave one result in all six containers (three per pin).
+  Every run of the conformance suite's C10 agreed.
 - **linux/amd64.** The same Dockerfile built for linux/amd64 (both index digests have amd64
-  images, and the jar is platform-neutral); its image ran five documents under emulation and gave
-  the same output bytes as linux/arm64. Under emulation a container took 5.8 to 10.1 s.
-- **Time** (linux/arm64, from `docker run` to exit, both Java starts included): 1.4 to 1.8 s for
-  the corpus documents, one outlier of 3.0 s; `prose-003`, the largest corpus document (6,972
-  words), 1.4 to 1.6 s; the 34,826-word document (about 70 pages) 1.4 to 1.9 s; an unknown
-  config or format 0.6 to 0.7 s. `wall_ms` (the conversion process) was 0.6 to 1.3 s. A
-  twenty-page document is far inside the 60 s timeout.
-- `adapters/tika/tests/test_entrypoint.py` (54 tests) checks the entrypoint with the application
+  images, the zip is platform-neutral); its image ran seven inputs (`prose-000`, `prose-003`,
+  `prose-022` and four probes, the twenty-page one among them) under emulation and gave the same
+  output bytes as linux/arm64. Under emulation a container took 6.6 to 6.7 s.
+- **Time** (linux/arm64, final pin, from `docker run` to exit, both Java starts included):
+  conversions 1.74 to 2.79 s, median 2.05 s; `prose-003`, the largest corpus document, 1.96 to
+  2.18 s; the twenty-page probe 1.94 to 2.44 s; failing inputs 1.73 to 1.95 s; an unknown config
+  or format 0.61 to 0.82 s. `wall_ms` (the conversion process) was 1.09 to 1.61 s. On the first
+  pin, while other work ran on the host, conversions took up to 3.97 s. All far inside the 60 s
+  timeout.
+- **Independent review** (same day, own probes written with python-docx: letter and roman list
+  levels, a two-by-two merge, an empty row, a footnote part added to the package, a PDF header
+  named `input.docx`). On the pinned image: 43 inputs three times each (129 containers, 0.69 to
+  2.79 s, median 1.91 s), all valid, all identical across runs; `output.content` byte-identical
+  to the bare `java -jar tika-app-4.2.0.jar` output on 38 documents, and on 5 also with a
+  completely empty environment (no `LANG`, no `HOME`), so neither the `-D` settings nor the
+  base image's `LANG=C.UTF-8` change the output; the 123 distribution files identical to the
+  zip, the entrypoint identical to its source; `strace` and `docker diff` as above; the
+  conformance suite 10 of 10. A linux/amd64 build gave identical results on 7 inputs.
+- `adapters/tika/tests/test_entrypoint.py` (62 tests) checks the entrypoint with the application
   replaced in-process and, for the process handling, by a fake `java` executable: the exact
-  command line, `/dev/null` as standard input (with the test process's own standard input a
-  pipe), relayed standard error, bytes that are not UTF-8, a process killed by a signal, a 3 MB
-  output with a 3 MB log, the failure mapping, the version, the atomic result and the exit codes.
-  A sweep of twelve mutations of the entrypoint (inherited standard input, repaired output, kept
-  version prefix, dropped `-D` settings, ignored exit status, full class name, unsanitised
-  message, kept stack frames, non-atomic write, standard error not relayed, failed version call
-  ignored, signal not named) was killed completely. The tests also tie the entrypoint's
-  constants, `adapter.yaml` and the Dockerfile together.
-- **Independent review, same day, on the pinned image.**
-  - The quoted documentation (sources 1, 2 and 5) says what is quoted. The SHA-512 in the
-    Dockerfile equals both published copies. Both base image index digests resolve on Docker
-    Hub as stated, and the floating `21-jre` tag does point amd64 and arm64 at different builds.
-    Inside the image, the jar's SHA-512 is the published one, `/opt/adapter/entrypoint.py` is
-    byte-identical to `entrypoint.py` here, and the user is 65534. The Java runtime lacks only
-    the X11 and ALSA libraries, which a headless parse never loads.
-  - `docularity adapter test tika` passed all ten checks.
-  - Thirteen inputs ran three times each in fresh containers with the harness's flags: four new
-    python-docx probes (headings, lists nested through `w:ilvl`, Markdown-significant characters
-    including `<!--`, `<script>` and `]]>`; tables with a marked header row, an empty row and
-    horizontal, vertical and block merges; header, footer and a footnote; a title property
-    containing `</title>`, `&` and quotes), a probe with an embedded picture and external targets,
-    a 25-section document, `prose-003`, four broken inputs, an unknown config and a `.png`. Every
-    container exited 0, every result validated and had mode 0644 and was alone in `/out`, and
-    each input gave one output. The output of the bare `java -jar /opt/tika/tika-app.jar
-    /in/input.docx` (no `-D` settings, no entrypoint) was byte-identical to `output.content` on
-    four probes.
-  - Nothing is fetched: with networking enabled and a listener on the host at the URLs of a
-    hyperlink, a picture linked by URL and an attached template, the listener received no
-    request (a request from inside a container of the same image reached it, as a positive
-    control), and the output equalled the offline one. Nothing is written to the image: a
-    container run with a writable root showed no change in `docker diff` beyond the `/in` and
-    `/out` mount points, and `/tmp` held only `hsperfdata_nobody` afterwards.
-  - The projection result was reproduced: the four new probes, `prose-003`, the long document
-    and the plain-text input give 0 tokens, 0 headings and 0 tables; the probe with a title
-    property gives its body text.
-  - A mutation sweep of 71 mutants of `entrypoint.py`, the Dockerfile and `adapter.yaml` left
-    eight survivors. Three tests were added for the five a unit test can catch: the last Java
-    report names the failure, the image sets no environment variable beyond the packaging
-    settings (`JAVA_TOOL_OPTIONS`, `JDK_JAVA_OPTIONS`, `TIKA_CONFIG` or a proxy would reach the
-    engine unseen), and the runtime stage only copies files onto the download stage's base. With
-    three more mutants aimed at those tests, 71 of 74 are killed. The three survivors are a
-    changed checksum digit (the build's `sha512sum --check` catches it) and the
-    `nondeterministic` and `license` values (C10 and the download page).
-  - Not repeated: the linux/amd64 build and the `strace` trace.
+  command line and working directory, an absolute input path, `/dev/null` as standard input (with
+  the test process's own standard input a pipe), relayed standard error, bytes that are not
+  UTF-8, a process killed by a signal, a 3 MB output with a 3 MB log, the failure mapping on the
+  4.2.0 report shape, the version, a missing runtime or distribution, the atomic result (a hidden
+  temporary file in the output directory, renamed into place) and the exit codes. It ties the
+  entrypoint's constants, `adapter.yaml` and the Dockerfile together: the release in the URL, the
+  checksum before the unpacking, a download step that is the only `RUN` and one `&&` chain, the
+  unpack target, the copied directory, the launcher's name, the environment and Java-property
+  allow-lists, `WORKDIR /tmp`, a runtime stage that only copies in the runtime, the distribution
+  and the entrypoint, a pinned image and the declared determinism. A sweep of 28 mutations of
+  `entrypoint.py`, the Dockerfile and `adapter.yaml` (among them no working directory, a relative
+  path, `--md` or `-x` added, unpacking before the check, another mirror, `JAVA_TOOL_OPTIONS`, a
+  `RUN` in the runtime stage, root, a `VOLUME`) was killed completely. The independent review
+  then ran 65 mutants; the 58-test suite let 12 through (a gate matching by `endswith`, a result
+  written in place or with its temporary file outside `/out`, a Java option added to both the
+  entrypoint and `adapter.yaml`, `|| true` after the checksum check, a second `RUN` or `COPY`
+  that changes the distribution, another `WORKDIR`, `nondeterministic: true`, an unpinned image
+  line), and the tests above were added for them. The one mutant left, a wrong digit in the
+  checksum, only the build can catch, and does.
 
 ## Observed output and what the harness makes of it
 
-`adapters/tika/README.md` ("Known behaviours") records how the XHTML represents each construct.
-The points that matter for scoring:
+`adapters/tika/README.md` ("Known behaviours") records how the Markdown represents each
+construct. What `docularity.scoring.candidate.project_markdown` and the registered scorers make
+of it, as information for the scorer owners (nothing in the adapter depends on it):
 
-- **Every corpus document loses all its text in the harness's projection.** The head ends with
-  `<title/>` when the DOCX has no title property, which is how the corpus is generated.
-  `docularity.scoring.candidate.project_markdown` renders the output as Markdown (the whole head
-  and body form one raw HTML block, since there is no empty line) and parses the result as
-  HTML5, where `<title/>` is a start tag, not an empty element: everything after it becomes the
-  text of an unclosed `<title>`, which is invisible. On the five corpus documents, the probes,
-  the long document and the plain-text file, the projection found 0 tokens, 0 headings and 0
-  tables. A probe with a title property (`<title>Core title</title>`) projected normally.
-- With `<title/>` written as `<title></title>` in a throw-away copy (a diagnosis only; the
-  adapter does not and must not do this), the projection reads every document: 930, 495, 2,998,
-  8,130 and 404 tokens for `prose-000` to `prose-004`, with 0, 1, 2, 3 and 1 headings (all
-  `h1`); the structure probe gives 12 headings with levels `1 1 2 3 4 5 6 6 6 6 2 2` (Title and
-  Heading 1 are both `h1`; Heading 7 to 9 are `h6`; Subtitle and a heading with bold text are
-  `h2`), the table probe 5 tables, the long document 121 headings and 60 tables, and header,
-  footer and footnote text appear in order.
-- Even then, two constructs are misread. Two consecutive line breaks in a paragraph print an
-  empty line, which ends the raw HTML block: the next line is read as Markdown, so
-  `# after two breaks reads like a heading</p>` becomes an `h1` and a line starting with four
-  spaces becomes a code block whose text includes `</p>`. And a horizontal merge leaves out the
-  covered cells without a `colspan`, so the rest of the row moves left, which policy §4.1 does
-  not sanction (vertical merges are anchor-only, which it does).
-- For comparison only, 4.2.0 run in a throw-away image with no option prints Markdown: ATX
-  headings, GFM pipe tables (the first row as header row), footnote text as paragraphs, Markdown
-  characters escaped. The projection reads it directly: 8,186 tokens and 3 headings for
-  `prose-003`, 12 headings on the structure probe and 5 tables on the table probe.
+- **Text.** On the 25 corpus documents the projection finds 36,587 tokens; `text_f1` recall is
+  1.0 on every document and `text_f1` is 0.987 to 1.000 (mean 0.996). Every surplus token is a
+  stray emphasis marker: 354 `*` and 12 `_`, from runs whose text starts or ends with a space
+  (`*another *4`), which CommonMark does not read as emphasis. On the probes nothing is lost but
+  a `+` that starts a paragraph (it is not escaped, so `+ text` becomes a list item and the `+`
+  its marker). The footnote paragraphs' `&#32;` is read as a space; header, footer and footnote
+  text are all found.
+- **List labels.** The labels the engine prints as text (`· `, `1\. `) are content to the
+  projection: on the list probe they add 15 tokens (`·`, `1`, `2`, `.`), on the twenty-page
+  probe 36.
+- **Headings.** `#` to `######` are read as `h1` to `h6`. Because `Title` and `Heading 1` both
+  become `h1`, a document with both cannot be matched by one level offset: `heading_f1` is 1.0
+  on the 11 corpus documents without a Title paragraph and 0.5 to 0.8 on the 8 with one (mean
+  0.836 over 19), each time with exactly one heading missed. A picture's file name becomes an
+  extra `h1` (`# image1.png`).
+- **Tables.** Pipe tables are read as tables with their text (5 of 5 on the table probe, 5 of 5
+  on the twenty-page probe; the corpus has none). A horizontal merge leaves the merged row one
+  cell short and moves the cells after it left, so a cell lands under a position the merge
+  covers; policy §4.1 does not sanction that. A vertical merge is anchor-only, which it does
+  sanction. The two-by-two merge, which ends its rows, leaves both rows one cell short without
+  moving anything. The projection keeps a cell beyond the header row's width (`r3c3` in a
+  four-cell row under a three-cell header row).
+- **Links.** The trailing empty links (`[](https://...)`) add no text.
 
-## Open points for the maintainer
+## The 3.x line, built first and set aside
 
-1. **Release line.** 3.4.0 is the current release of the supported 3.x line and the runnable
-   jar with an XHTML default that the brief describes; 4.2.0 is the latest release, a zip
-   distribution whose documented default output is Markdown. Options: (a) keep 3.4.0; (b) switch
-   to 4.2.0 with no option, so the adapter passes Markdown through (the XHTML decision then has
-   nothing to apply to); (c) 4.2.0 with `-x` (tuning, not recommended). Recommendation: (b),
-   because it is the release users get today and its documented default is read by the scorers
-   as it is; the adapter change is the Dockerfile (zip instead of jar) and nothing else in the
-   contract.
-2. **XHTML in the projection.** If 3.4.0 stays, its XHTML scores 0 on every metric for every
-   document without a title property, because HTML5 parsing turns `<title/>` into a title that
-   swallows the body. Options: (a) accept it; (b) have the projection parse output that declares
-   itself XHTML (an XML declaration or the XHTML namespace on `<html>`) as XML; (c) treat empty
-   elements written in XML form as empty in the HTML parse. The adapter cannot fix it without
-   post-processing. This is a change to the projection and so to metric behaviour, which is
-   ask-first. Recommendation: settle point 1 first; if 3.4.0 stays, (b).
+Commit `c1b277b` holds the adapter on 3.4.0, pinned as
+`docularity/adapter-tika@sha256:8f3a3fb24a743a2767436fd6ef99bd3617ff6f48d45c7ed2bc161cb9e0972ebb`
+(541,331,790 bytes, linux/arm64). It ran the runnable jar `tika-app-3.4.0.jar` (from
+`https://archive.apache.org/dist/tika/3.4.0/`, SHA-512 `023e7cd7…30857e81`) as
+`java -jar /opt/tika/tika-app.jar /in/<file>` with no option, on the same Temurin 21 runtime,
+so its output was XHTML, the 3.x default (`-x  or --xml  Output XHTML content (default)`,
+source 12). It passed the conformance suite 10 of 10, an independent review and a mutation
+sweep, and it was deterministic on fifteen documents. What was found:
+
+- **The XHTML shape.** `<?xml version="1.0" encoding="UTF-8"?><html
+  xmlns="http://www.w3.org/1999/xhtml">`, then a `<head>` with one `<meta>` per metadata value
+  and a `<title>`, then the `<body>`, one block element per line, and `</body></html>` without a
+  final newline. Empty elements are written in XML form (`<title/>`, `<td/>`). After the body,
+  external link targets and the embedded thumbnail are listed as empty elements.
+- **The empty title element.** Without a title property, which is how the corpus is generated,
+  the head ends with `<title/>`. The projection renders the output as Markdown (head and body
+  form one raw HTML block) and parses the result as HTML5, where `<title/>` is a start tag, not
+  an empty element: everything after it becomes the text of an unclosed `<title>`, which is
+  invisible. Every corpus document, every probe without a title property, the long document and
+  the plain-text input projected to 0 tokens, 0 headings and 0 tables; a probe with a title
+  property projected normally. With `<title/>` written as `<title></title>` in a throw-away copy
+  (a diagnosis only), the projection read every document (930, 495, 2,998, 8,130 and 404 tokens
+  for `prose-000` to `prose-004` of the corpus of that time).
+- **The blank-line effect.** Two consecutive line breaks in a paragraph print an empty line,
+  which ends the raw HTML block: the next line is read as Markdown, so a line starting with `#`
+  becomes an `h1` and a line starting with four spaces a code block whose text includes `</p>`.
+- **The horizontal-merge form.** A horizontal merge leaves out the covered cells without a
+  `colspan`, so the rest of the row moves left; vertical merges leave `<td/>` in the covered
+  rows (anchor-only).
+- Lists carried no markup or markers (`<p class="list_Bullet">`), footnote text stood inline
+  inside the referencing `<p>`, and header and footer were `<p class="header">` and
+  `<p class="footer">`.
+
+The adapter cannot change any of this without post-processing, which is forbidden. To go back,
+restore `adapters/tika/` from `c1b277b` (its README and this record's history describe it) and
+decide how the projection reads XHTML (option (b)).
+
+## Options for the maintainer
+
+The release line is the maintainer's to decide; the adapter is built for (a).
+
+- **(a) 4.2.0 with its default Markdown output, as built.** The latest release, its documented
+  default, no option chosen, read by the scorers as it is. Its command-line interface is
+  documented as "still in flux for 4.x", which the pin contains.
+- **(b) 3.4.0 with XHTML**, the supported 3.x line. It needs a decision on how the scorers read
+  output that declares itself XHTML (an XML declaration or the XHTML namespace on `<html>`):
+  parse it as XML, or treat empty elements written in XML form as empty in the HTML parse.
+  Either is a change to the projection and so to metric behaviour, which is ask-first.
+- **(c) 4.2.0 with `-x`.** XHTML from the latest release; it chooses a non-default output, which
+  the rule for default configs excludes, and leaves the same projection question as (b).
+
+Recommendation: (a).
+
+## Open points
+
+1. **Confirm the release line** (the options above). Until then the decision is provisional.
+2. **For the scorer owners, no decision taken here:** list labels the engine prints as text
+   (`· `, `1\. `) count as surplus tokens, while policy §2 calls list markers free; emphasis
+   markers CommonMark does not accept stay in the text as `*` and `_`; a horizontal merge's
+   shifted cells are not a sanctioned representation; `Title` and `Heading 1` share a level.
+   Whether any of these should be read differently is a policy or projection question, which is
+   ask-first.

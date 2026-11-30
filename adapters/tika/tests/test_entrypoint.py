@@ -6,11 +6,12 @@ scripted stand-in, which pins down what the entrypoint guarantees whatever the
 application prints: the config and format gates, the unmodified pass-through,
 the error mapping, the single atomic result file and the exit codes. A few tests
 put a fake ``java`` executable in its place instead, so that the real process
-handling runs: the exact command line, the empty standard input, the relayed
-standard error, bytes that are not UTF-8 and a process killed by a signal.
-The tests also tie together the values kept in step by hand (the entrypoint's
-constants, ``adapter.yaml`` and the Dockerfile), because nothing else does. The
-built image is exercised by ``docularity adapter test``.
+handling runs: the exact command line, the working directory, the empty
+standard input, the relayed standard error, bytes that are not UTF-8 and a
+process killed by a signal. The tests also tie together the values kept in step
+by hand (the entrypoint's constants, ``adapter.yaml`` and the Dockerfile),
+because nothing else does. The built image is exercised by ``docularity adapter
+test``.
 """
 
 from __future__ import annotations
@@ -44,31 +45,38 @@ RESULT_SCHEMA: dict[str, Any] = json.loads(
 
 VERSION_OUTPUT = b"Apache Tika 9.8.7\n"
 
-#: What the application printed for a corrupt DOCX, shortened: the logging library's
-#: complaint about the host name comes first, the Java runtime's report last.
+#: What the application printed for 4 KB of random bytes named ``input.docx``, shortened:
+#: the logging library's complaint about the host name comes first, the Java runtime's
+#: report last.
 FAILURE_STDERR = (
-    b"2026-11-30T17:21:19.769563921Z main ERROR Could not determine local host name\n"
-    b"java.net.UnknownHostException: c0ffee: Temporary failure in name resolution\n"
+    b"2026-11-30T18:28:22.330045133Z main ERROR Could not determine local host name\n"
+    b"java.net.UnknownHostException: 40a1b0f91967: Temporary failure in name resolution\n"
     b"\tat java.base/java.net.InetAddress.getLocalHost(Unknown Source)\n"
-    b"Caused by: java.net.UnknownHostException: c0ffee: Temporary failure in name resolution\n"
+    b"Caused by: java.net.UnknownHostException: 40a1b0f91967: Temporary failure in name "
+    b"resolution\n"
     b"\t... 19 more\n"
-    b"INFO  [main] 17:21:47,808 org.apache.tika.cli.TikaCLI As a convenience, TikaCLI has\n"
+    b"\n"
+    b"INFO  [main] 18:28:22,382 org.apache.tika.cli.TikaCLI As a convenience, TikaCLI has "
+    b"turned on several non-default features\n"
+    b"WARN  [main] 18:28:23,171 org.apache.poi.openxml4j.opc.ZipPackage Error in zip file "
+    b"/in/input.docx - falling back to stream processing (i.e. ignoring zip central directory)\n"
     b'Exception in thread "main" org.apache.tika.exception.TikaException: '
-    b"Error creating OOXML extractor\n"
-    b"\tat org.apache.tika.parser.microsoft.ooxml.OOXMLExtractorFactory.parse(Unknown Source)\n"
-    b"\tat org.apache.tika.cli.TikaCLI.main(TikaCLI.java:220)\n"
+    b"Error opening OOXML file\n"
+    b"\tat org.apache.tika.parser.microsoft.ooxml.OOXMLExtractorFactory.parse("
+    b"OOXMLExtractorFactory.java:94)\n"
+    b"\tat org.apache.tika.cli.TikaCLI.main(TikaCLI.java:304)\n"
     b"Caused by: org.apache.poi.openxml4j.exceptions.NotOfficeXmlFileException: "
-    b"No valid entries or contents found\n"
-    b"\tat org.apache.poi.openxml4j.opc.ZipPackage.<init>(ZipPackage.java:150)\n"
-    b"\t... 12 more\n"
-    b"\tSuppressed: java.io.IOException: closed twice\n"
-    b"\t\tat org.apache.poi.util.IOUtils.closeQuietly(IOUtils.java:10)\n"
+    b"No valid entries or contents found, this is not a valid OOXML (Office Open XML) file\n"
+    b"\tat org.apache.poi.openxml4j.opc.ZipPackage.<init>(ZipPackage.java:285)\n"
+    b"\t... 7 more\n"
+    b"Caused by: java.util.zip.ZipException: Cannot find zip signature within the file\n"
+    b"\t... 14 more\n"
 )
 FAILURE_MESSAGE = (
-    "org.apache.tika.exception.TikaException: Error creating OOXML extractor\n"
+    "org.apache.tika.exception.TikaException: Error opening OOXML file\n"
     "Caused by: org.apache.poi.openxml4j.exceptions.NotOfficeXmlFileException: "
-    "No valid entries or contents found\n"
-    "Suppressed: java.io.IOException: closed twice"
+    "No valid entries or contents found, this is not a valid OOXML (Office Open XML) file\n"
+    "Caused by: java.util.zip.ZipException: Cannot find zip signature within the file"
 )
 
 
@@ -156,12 +164,12 @@ def read_result(out_dir: Path) -> AdapterResult:
 # Outcomes
 # --------------------------------------------------------------------------
 
-XHTML = (
-    '<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml">\n'
-    '<head>\n<meta name="resourceName" content="input.docx"/>\n<title/>\n</head>\n'
-    "<body><h1>Überschrift</h1>\n<p>„Zitat“\u00a0nbsp &#128512; &lt;b&gt; &amp; | a |</p>\n"
-    "<table><tr>\t<td>a</td>\t<td/></tr>\n</table>\n"
-    '<div class="embedded" id="/docProps/thumbnail.jpeg"/>\n</body></html>'
+#: Shaped like the application's Markdown: escapes, a pipe table with an empty cell, a
+#: character reference for a leading space, and the empty links it lists after the body.
+MARKDOWN = (
+    "# Überschrift\n\n„Zitat“\xa0nbsp 😀 \\<b\\> \\& \\| a \\|\n\n"
+    "|a||\n|---|---|\n|\\*b\\*|**c**|\n\n&#32;Fußnote\n\n"
+    "[](https://example.org/x?a=1&b=2)\n"
 )
 #: Characters JSON must escape or that a careless writer would change: NUL and other
 #: control characters, DEL, a byte order mark, line and paragraph separators, CR LF and
@@ -169,7 +177,7 @@ XHTML = (
 AWKWARD = "\ufeff\x00\x01\x08\x0b\x0c\x1b[31m\x7f\x85\u2028\u2029\r\n\r\ud7ff\ue000😀\ufffd\\\"'\n"
 
 
-@pytest.mark.parametrize("content", ["", XHTML, AWKWARD])
+@pytest.mark.parametrize("content", ["", "\n", MARKDOWN, AWKWARD])
 def test_ok_carries_the_engine_output_unmodified(
     entrypoint: ModuleType,
     monkeypatch: pytest.MonkeyPatch,
@@ -214,7 +222,8 @@ def test_an_unknown_config_is_an_error_and_never_reaches_the_engine(
 
 
 @pytest.mark.parametrize(
-    "input_name", ["notes.txt", "input.xyz", "input.doc", "input.docx.txt", "no-extension"]
+    "input_name",
+    ["notes.txt", "input.xyz", "input.doc", "input.docx.txt", "input.xdocx", "no-extension"],
 )
 def test_an_unsupported_extension_is_unsupported_and_never_reaches_the_engine(
     entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, input_name: str
@@ -285,7 +294,7 @@ def test_an_error_message_that_is_not_utf8_still_gives_a_valid_result(
 def test_a_failure_is_named_after_the_exception_the_java_runtime_reports(
     entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
-    install(monkeypatch, entrypoint, completed(entrypoint, 1, b"<html><body>", FAILURE_STDERR))
+    install(monkeypatch, entrypoint, completed(entrypoint, 1, b"\n", FAILURE_STDERR))
 
     code, _, out_dir = invoke(entrypoint, tmp_path, "default", "input.docx")
 
@@ -309,6 +318,14 @@ def test_a_failure_is_named_after_the_exception_the_java_runtime_reports(
             "a.b.Outer$Inner: one\ntwo",
         ),
         ('Exception in thread "worker-1" x.EmptyFileException: ', "EmptyFileException", None),
+        (
+            'Exception in thread "main" x.Closing: failed\n'
+            "\tat x.Y.close(Y.java:2)\n"
+            "\tSuppressed: java.io.IOException: closed twice\n"
+            "\t\tat x.Y.closeQuietly(Y.java:3)",
+            "Closing",
+            "x.Closing: failed\nSuppressed: java.io.IOException: closed twice",
+        ),
     ],
 )
 def test_the_java_report_is_read_whatever_its_shape(
@@ -434,11 +451,11 @@ def test_any_other_exception_is_an_error_named_after_its_class(
 @pytest.mark.parametrize(
     ("returncode", "stdout", "version"),
     [
-        (0, b"Apache Tika 3.4.0\n", "3.4.0"),
-        (0, b"Apache Tika 3.4.0", "3.4.0"),
+        (0, b"Apache Tika 4.2.0\n", "4.2.0"),
+        (0, b"Apache Tika 4.2.0", "4.2.0"),
         (0, b"Something else 1.0\n", "Something else 1.0"),
         (0, b"\n", "unknown"),
-        (1, b"Apache Tika 3.4.0\n", "unknown"),
+        (1, b"Apache Tika 4.2.0\n", "unknown"),
     ],
 )
 def test_the_version_is_what_the_application_prints(
@@ -457,10 +474,13 @@ def test_the_version_is_what_the_application_prints(
     assert read_result(tmp_path / "out").engine.version == version
 
 
+@pytest.mark.parametrize("missing", ["JAVA", "TIKA_HOME"])
 def test_an_application_that_cannot_start_gives_unknown_version_and_an_error(
-    entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+    entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, missing: str
 ) -> None:
-    monkeypatch.setattr(entrypoint, "JAVA", str(tmp_path / "no-such-java"))
+    monkeypatch.setattr(entrypoint, "JAVA", sys.executable)
+    monkeypatch.setattr(entrypoint, "TIKA_HOME", str(tmp_path))
+    monkeypatch.setattr(entrypoint, missing, str(tmp_path / "absent"))
 
     code, _, out_dir = invoke(entrypoint, tmp_path, "default", "input.docx")
 
@@ -481,8 +501,9 @@ import json, os, signal, sys
 plan = json.load(open(os.environ["FAKE_JAVA_PLAN"]))
 stdin, null = os.fstat(0), os.stat(os.devnull)
 empty = (stdin.st_dev, stdin.st_ino) == (null.st_dev, null.st_ino)
+call = {{"argv": sys.argv[1:], "cwd": os.getcwd(), "stdin_is_devnull": empty}}
 with open(plan["log"], "a") as log:
-    log.write(json.dumps({{"argv": sys.argv[1:], "stdin_is_devnull": empty}}) + "\\n")
+    log.write(json.dumps(call) + "\\n")
 step = plan["version" if sys.argv[-1] == "--version" else "convert"]
 sys.stderr.buffer.write(bytes.fromhex(step["stderr"]))
 sys.stderr.buffer.flush()
@@ -495,7 +516,11 @@ sys.exit(step["code"])
 
 
 class FakeJava:
-    """A ``java`` executable that prints what it is told to and logs how it was called."""
+    """A ``java`` executable that prints what it is told to and logs how it was called.
+
+    It stands beside a directory that takes the place of the unpacked distribution,
+    so the working directory the application is given can be checked.
+    """
 
     def __init__(self, directory: Path) -> None:
         self.directory = directory
@@ -504,6 +529,8 @@ class FakeJava:
         self.executable = directory / "java"
         self.executable.write_text(FAKE_JAVA.format(python=sys.executable), encoding="utf-8")
         self.executable.chmod(0o755)
+        self.home = directory / "tika-app"
+        self.home.mkdir()
 
     def install(
         self,
@@ -521,6 +548,7 @@ class FakeJava:
         self.plan.write_text(json.dumps(plan), encoding="utf-8")
         monkeypatch.setenv("FAKE_JAVA_PLAN", str(self.plan))
         monkeypatch.setattr(entrypoint, "JAVA", str(self.executable))
+        monkeypatch.setattr(entrypoint, "TIKA_HOME", str(self.home))
 
     def calls(self) -> list[dict[str, Any]]:
         lines = self.log.read_text(encoding="utf-8").splitlines()
@@ -551,7 +579,7 @@ def stdin_from_a_pipe() -> Generator[None]:
 def test_the_default_config_runs_the_documented_command_line(
     entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_java: FakeJava
 ) -> None:
-    content = XHTML.encode("utf-8") + b"\r\n\x00\x1b"
+    content = MARKDOWN.encode("utf-8") + b"\r\n\x00\x1b"
     fake_java.install(monkeypatch, entrypoint, stdout=content)
 
     with stdin_from_a_pipe():
@@ -559,15 +587,31 @@ def test_the_default_config_runs_the_documented_command_line(
 
     result = read_result(out_dir)
     prefix = [*entrypoint.JVM_OPTIONS, "-jar", entrypoint.TIKA_APP_JAR]
+    home = str(fake_java.home.resolve())
     assert code == 0
     assert fake_java.calls() == [
-        {"argv": [*prefix, "--version"], "stdin_is_devnull": True},
-        {"argv": [*prefix, str(input_path)], "stdin_is_devnull": True},
+        {"argv": [*prefix, "--version"], "cwd": home, "stdin_is_devnull": True},
+        {"argv": [*prefix, str(input_path)], "cwd": home, "stdin_is_devnull": True},
     ]
     assert result.status == "ok"
     assert result.engine.version == "9.8.7"
     assert result.output is not None
     assert result.output.content.encode("utf-8") == content
+
+
+def test_a_relative_input_path_reaches_the_application_as_an_absolute_one(
+    entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_java: FakeJava
+) -> None:
+    """The application runs in its own directory, where a relative name would point elsewhere."""
+    fake_java.install(monkeypatch, entrypoint, stdout=b"text\n")
+    (tmp_path / "out").mkdir()
+    monkeypatch.chdir(tmp_path)
+
+    code = entrypoint.main(["--config", "default", "in/-x.docx", "out/result.json"])
+
+    assert code == 0
+    assert fake_java.calls()[-1]["argv"][-1] == str(Path.cwd() / "in" / "-x.docx")
+    assert read_result(tmp_path / "out").status == "ok"
 
 
 def test_standard_error_is_relayed_unchanged_and_names_the_failure(
@@ -578,7 +622,7 @@ def test_standard_error_is_relayed_unchanged_and_names_the_failure(
     capfdbinary: pytest.CaptureFixture[bytes],
 ) -> None:
     stderr = b"\xff\xfe not UTF-8\n" + FAILURE_STDERR
-    fake_java.install(monkeypatch, entrypoint, stdout=b"<html>", stderr=stderr, code=1)
+    fake_java.install(monkeypatch, entrypoint, stdout=b"\n", stderr=stderr, code=1)
 
     code, _, out_dir = invoke(entrypoint, tmp_path, "default", "input.docx")
 
@@ -607,7 +651,7 @@ def test_output_bytes_that_are_not_utf8_are_an_error(
 def test_an_application_killed_by_a_signal_is_an_error(
     entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_java: FakeJava
 ) -> None:
-    fake_java.install(monkeypatch, entrypoint, stdout=b"<html><body><p>half", signal=True)
+    fake_java.install(monkeypatch, entrypoint, stdout=b"# Half a docu", signal=True)
 
     code, _, out_dir = invoke(entrypoint, tmp_path, "default", "input.docx")
 
@@ -651,22 +695,36 @@ def test_the_result_is_readable_by_the_host_user(
 def test_the_result_appears_only_once_it_is_complete(
     entrypoint: ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """It is written to a hidden file beside the target and renamed into place.
+
+    A rename is atomic only within one file system, and in the container ``/out``
+    is a different one from ``/tmp``, so the temporary file must be in ``/out``.
+    """
     out_dir = tmp_path / "out"
     present_at_fsync: list[list[str]] = []
-    real_fsync = os.fsync
+    renames: list[tuple[Path, Path, list[str]]] = []
+    real_fsync, real_replace = os.fsync, os.replace
 
     def watching_fsync(fd: int) -> None:
         present_at_fsync.append(sorted(entry.name for entry in out_dir.iterdir()))
         real_fsync(fd)
 
+    def watching_replace(source: str | os.PathLike[str], target: str | os.PathLike[str]) -> None:
+        present = sorted(entry.name for entry in out_dir.iterdir())
+        renames.append((Path(source), Path(target), present))
+        real_replace(source, target)
+
     install(monkeypatch, entrypoint, completed(entrypoint, stdout=b"<p/>"))
     monkeypatch.setattr(os, "fsync", watching_fsync)
+    monkeypatch.setattr(os, "replace", watching_replace)
 
     code, _, _ = invoke(entrypoint, tmp_path, "default", "input.docx")
 
     assert code == 0
     assert len(present_at_fsync) == 1
-    assert "result.json" not in present_at_fsync[0]
+    [temporary] = present_at_fsync[0]
+    assert temporary.startswith(".")
+    assert renames == [(out_dir / temporary, out_dir / "result.json", [temporary])]
     assert read_result(out_dir).status == "ok"
 
 
@@ -759,37 +817,70 @@ PACKAGING_ENVIRONMENT = frozenset(
     {"JAVA_HOME", "PYTHONDONTWRITEBYTECODE", "PYTHONUNBUFFERED", "HOME", "TMPDIR", "XDG_CACHE_HOME"}
 )
 
+#: Every Java system property the entrypoint may set: no display, and temporary files and
+#: the user's home on the /tmp tmpfs.
+PACKAGING_JVM_PROPERTIES = frozenset({"java.awt.headless", "java.io.tmpdir", "user.home"})
+
 
 def test_the_entrypoint_mirrors_adapter_yaml(entrypoint: ModuleType, spec: AdapterSpec) -> None:
     options = spec.configs["default"].options
-    jar = Path(entrypoint.TIKA_APP_JAR).name
 
     assert spec.engine == entrypoint.ENGINE_NAME
     assert f"{spec.engine} " == entrypoint.VERSION_PREFIX
     assert sorted(entrypoint.CONFIGS) == sorted(spec.configs)
     assert sorted(entrypoint.SUPPORTED_EXTENSIONS) == sorted(spec.supports)
     assert options["jvm_options"] == list(entrypoint.JVM_OPTIONS)
-    assert options["command"] == ["java", "-jar", jar, "<input file>"]
+    assert options["working_directory"] == entrypoint.TIKA_HOME
+    assert options["command"] == ["java", "-jar", entrypoint.TIKA_APP_JAR, "<input file>"]
+
+
+def test_adapter_yaml_pins_the_image_and_declares_what_was_measured(spec: AdapterSpec) -> None:
+    """The harness runs the image only by its digest, and the conformance suite and
+    ``verify`` check determinism only for an adapter that declares it (ADR 0016)."""
+    assert spec.image_repository == f"docularity/adapter-{spec.name}"
+    assert spec.image_digest is not None
+    assert spec.nondeterministic is False
 
 
 def test_the_image_installs_exactly_the_declared_release_verified_by_its_checksum(
     entrypoint: ModuleType, spec: AdapterSpec
 ) -> None:
+    """The release's zip is checked before it is unpacked, into the directory the
+    entrypoint runs the application from, and nothing else of the download stage is used."""
     instructions = dockerfile_instructions()
     download = next(line for line in instructions if "urlretrieve" in line)
     urls = re.findall(r"https://[^'\"\s]+", download)
     saved = re.findall(r"'(/[^']+)'\)", download)
     checked = re.findall(r'echo "([0-9a-f]+)  (\S+)"\s*\|\s*sha512sum --check --strict -', download)
+    unpacked = re.findall(r"&& python -m zipfile --extract (\S+) (\S+)", download)
     copies = [line.split()[1:] for line in instructions if line.startswith("COPY --from=tika ")]
     version = spec.engine_version
 
-    assert urls == [f"https://archive.apache.org/dist/tika/{version}/tika-app-{version}.jar"]
+    assert urls == [f"https://archive.apache.org/dist/tika/{version}/tika-app-{version}.zip"]
     assert spec.configs["default"].options["application"] == urls[0]
     assert len(checked) == 1
     digest, checked_path = checked[0]
     assert len(digest) == 128
     assert saved == [checked_path]
-    assert copies == [["--from=tika", checked_path, entrypoint.TIKA_APP_JAR]]
+    assert unpacked == [(checked_path, entrypoint.TIKA_HOME)]
+    assert download.index("sha512sum") < download.index("zipfile")
+    assert copies == [["--from=tika", entrypoint.TIKA_HOME, entrypoint.TIKA_HOME]]
+    names = (Path(entrypoint.TIKA_HOME).name, entrypoint.TIKA_APP_JAR)
+    assert names == (f"tika-app-{version}", f"tika-app-{version}.jar")
+
+
+def test_a_failed_download_or_checksum_fails_the_build() -> None:
+    """Download, check and unpacking are one ``&&`` chain, so the build stops at the first
+    step that fails; ``||``, ``;`` or ``&`` would let it go on past a wrong checksum.
+
+    It is the Dockerfile's only ``RUN``, so no later step can change what it verified.
+    """
+    runs = [line for line in dockerfile_instructions() if line.startswith("RUN ")]
+    assert len(runs) == 1
+    shell = re.sub(r'"[^"]*"', '""', runs[0].removeprefix("RUN "))
+    steps = shell.split(" && ")
+    assert [step.split()[0] for step in steps] == ["python", "echo", "python"]
+    assert not any(re.search(r"[;&]|\|\|", step) for step in steps)
 
 
 def test_the_java_runtime_is_the_declared_one_from_a_pinned_image(
@@ -813,8 +904,10 @@ def test_the_image_is_built_for_an_offline_read_only_root_filesystem(
     settings = environment(instructions)
     user = next(line for line in instructions if line.startswith("USER "))
     entry = next(line for line in instructions if line.startswith("ENTRYPOINT "))
+    workdir = next(line for line in instructions if line.startswith("WORKDIR "))
     jvm = dict(option.removeprefix("-D").split("=", 1) for option in entrypoint.JVM_OPTIONS)
 
+    assert workdir == "WORKDIR /tmp"
     assert settings["PYTHONDONTWRITEBYTECODE"] == "1"
     for name in ("HOME", "TMPDIR", "XDG_CACHE_HOME"):
         assert Path(settings[name]).is_relative_to("/tmp"), name
@@ -838,14 +931,35 @@ def test_the_image_sets_no_variable_that_would_reach_the_engine_unseen() -> None
     assert set(environment(dockerfile_instructions())) == PACKAGING_ENVIRONMENT
 
 
-def test_the_runtime_stage_only_assembles_what_the_build_verified() -> None:
-    """The jar is checked in the download stage, so the runtime stage must not replace it.
+def test_the_java_runtime_gets_only_the_packaging_settings(entrypoint: ModuleType) -> None:
+    """Options before ``-jar`` go to the Java runtime, which can tune the engine unseen:
+    a heap or garbage-collector option, or a system property the engine reads. Only the
+    system properties that fit the runtime into the container are allowed, each once."""
+    options = entrypoint.JVM_OPTIONS
+    names = [option.removeprefix("-D").split("=", 1)[0] for option in options]
 
-    It runs and fetches nothing, and it starts from the same pinned Python base as the
-    download stage, so the build depends on exactly two base images.
+    assert all(option.startswith("-D") and "=" in option for option in options)
+    assert sorted(names) == sorted(PACKAGING_JVM_PROPERTIES)
+
+
+def test_the_runtime_stage_only_assembles_what_the_build_verified(entrypoint: ModuleType) -> None:
+    """The distribution is checked and unpacked in the download stage, so the runtime
+    stage must not replace or change it.
+
+    It runs and fetches nothing, it copies in only the Java runtime, the verified
+    distribution and the entrypoint, and it starts from the same pinned Python base as
+    the download stage, so the build depends on exactly two base images.
     """
-    *builders, runtime = stages(dockerfile_instructions())
+    instructions = dockerfile_instructions()
+    *builders, runtime = stages(instructions)
     python_bases = {stage[0].split()[1] for stage in builders if stage[0].split()[-1] != "jre"}
+    java_home = environment(instructions)["JAVA_HOME"]
+    home = entrypoint.TIKA_HOME
 
     assert python_bases == {runtime[0].split()[1]}
     assert not any(line.startswith(("RUN ", "ADD ")) for line in runtime)
+    assert [line for line in runtime if line.startswith("COPY ")] == [
+        f"COPY --from=jre {java_home} {java_home}",
+        f"COPY --from=tika {home} {home}",
+        "COPY entrypoint.py /opt/adapter/entrypoint.py",
+    ]

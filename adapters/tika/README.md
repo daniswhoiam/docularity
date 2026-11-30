@@ -1,47 +1,54 @@
 # Adapter: Apache Tika
 
-This adapter runs the [Apache Tika](https://tika.apache.org/) application 3.4.0, a Java program
+This adapter runs the [Apache Tika](https://tika.apache.org/) application 4.2.0, a Java program
 that detects a file's type and extracts its text and metadata, inside a docularity adapter image.
-In slice 1 it converts DOCX input only. The decision record behind it is
-[`docs/decisions/0016-tika-adapter.md`](../../docs/decisions/0016-tika-adapter.md).
+In slice 1 it converts DOCX input only. The decision record behind it, including the 3.4.0
+adapter that was built first and set aside, is
+[`docs/decisions/0016-tika-adapter.md`](../../docs/decisions/0016-tika-adapter.md). The choice of
+release is provisional until the maintainer confirms it.
 
 | | |
 |---|---|
-| Engine | Apache Tika `3.4.0`, the application jar `tika-app-3.4.0.jar` from the Apache distribution, checked against its published SHA-512 |
+| Engine | Apache Tika `4.2.0`, the distribution `tika-app-4.2.0.zip` from the Apache archive, checked against its published SHA-512 and unpacked in the image |
 | Engine licence | Apache-2.0 |
 | Java runtime | Eclipse Temurin `21.0.13+9` (JRE), copied from `eclipse-temurin:21.0.13_9-jre`, pinned by digest |
 | Configs | `default` |
 | Supports | `docx` (lower-cased file extension) |
-| Output | the engine's XHTML, passed through as `output.content` (format `markdown`) |
+| Output | the engine's Markdown, its documented default, passed through as `output.content` (format `markdown`) |
 | Declared deterministic | yes (`nondeterministic: false`) |
 | Base image | `python:3.12.16-slim-trixie`, pinned by digest (the entrypoint is Python) |
-| Image size | 541,331,790 bytes (linux/arm64): the Java runtime 159 MB, the jar 62 MB |
+| Image size | 538,292,770 bytes (linux/arm64): the Java runtime 165 MB, the distribution 61 MB |
 
 ## The `default` config
 
-`default` is the command line the Tika documentation gives for extracting a file's content,
-with no option. The 3.4.0 "Getting Started" page
-(<https://tika.apache.org/3.4.0/gettingstarted.html>, "Using Tika as a command line utility",
-read 2026-11-30) documents:
+`default` is the command line the Tika documentation gives for extracting a file's content, in
+the application's standard single-document mode, with no option. The 4.2.x command-line page
+(<https://tika.apache.org/docs/4.2.x/using-tika/cli/index.html>, read 2026-11-30) documents the
+installation:
 
 ```
-usage: java -jar tika-app.jar [option...] [file|port...]
-    -x  or --xml           Output XHTML content (default)
+unzip -d tika-app-<version> tika-app-<version>.zip
+cd tika-app-<version>
+java -jar tika-app-<version>.jar [option...] [file...]
 ```
 
-and "Apache Tika will parse the file(s) specified on the command line and output the extracted
-text content or metadata to standard output". The entrypoint runs exactly that:
+and, under "Output Formatting", `--md  Output Markdown content (body). Default.`, with `-x`,
+`-h` and `-t` as the alternatives. The application's own `--help`, which that page calls
+authoritative, says the same: `--md  Output Markdown content (body) (default)`. The page
+describes the mode this uses as "Standard — parse a single file, URL, or stdin and write the
+result to stdout." The entrypoint runs exactly that, from inside the unpacked distribution:
 
 ```sh
+cd /opt/tika/tika-app-4.2.0
 java -Djava.awt.headless=true -Djava.io.tmpdir=/tmp -Duser.home=/tmp \
-  -jar /opt/tika/tika-app.jar /in/<file>
+  -jar tika-app-4.2.0.jar /in/<file>
 # standard output, decoded as UTF-8, is written to result.json as output.content, unmodified
 ```
 
-No Tika option is passed, so the output is XHTML, the documented default. The maintainer decided
-on 2026-11-30 that this adapter passes that XHTML through as it is: the result schema knows only
-the format `markdown`, Markdown allows raw HTML, and the harness's scorers parse HTML. Nothing is
-converted, stripped or reformatted.
+No Tika option is passed, so the output is Markdown, the documented default. Nothing is
+converted, stripped or reformatted. The same page warns: "The tika-app command line interface is
+still in flux for 4.x; options and behavior may change between 4.x releases." The pin to 4.2.0
+is what keeps the behaviour fixed.
 
 The three `-D` settings are Java runtime settings, not Tika options. They only fit the runtime
 into the container: no display, and temporary files and the user's home on the `/tmp` tmpfs
@@ -49,10 +56,17 @@ into the container: no display, and temporary files and the user's home on the `
 output is byte-identical with and without them.
 
 On every command-line run the application applies its own built-in configuration
-(`tika-config-default-single-file.xml` in the jar) and says so on standard error. For DOCX it
-turns on `includeDeletedContent`, `includeMoveFromContent` and `extractMacros`. That is the
-application's default behaviour, not something this adapter sets; the slice 1 corpus has no
-tracked changes and no macros.
+(`tika-config-default-single-file.json` in the launcher jar) and says so on standard error ("As a
+convenience, TikaCLI has turned on several non-default features [...] This is not the default
+behavior in Tika generally or in tika-server."). For DOCX it turns on `includeDeletedContent`,
+`includeMoveFromContent` and `extractMacros`. That is the application's default behaviour, not
+something this adapter sets; the slice 1 corpus has no tracked changes and no macros.
+
+The launcher jar finds `lib/` through the `Class-Path` of its manifest, which Java resolves
+relative to the jar: run from `/tmp` it prints the same bytes as from inside the distribution.
+The entrypoint runs it from inside the distribution, as documented. The application stays in standard mode:
+it is given exactly one argument, a `.docx` file, and none of the options or argument shapes that
+switch it into Tika Pipes mode (a `.json` file, two directories, `-i`, `-o`, `-z`, `-a`, ...).
 
 ## What the entrypoint does
 
@@ -71,7 +85,8 @@ rename) with mode 0644. Its exit code is 0 whenever that file was written.
 | Anything else raised (e.g. no Java runtime) | `error` | the exception's class name |
 
 - `engine.version` is asked from the application itself on every run (`--version`, which prints
-  `Apache Tika 3.4.0`), so every invocation starts the Java runtime twice.
+  `Apache Tika 4.2.0`), so every invocation starts the Java runtime twice.
+- The input is passed as an absolute path, because the application runs in its own directory.
 - The application's standard error is relayed to the entrypoint's standard error as it arrives,
   so the harness's stderr tail holds the engine's own log, also when a conversion is stopped by
   the timeout.
@@ -100,72 +115,92 @@ must be readable by it. On a Linux host that usually means a world-writable outp
 
 ## Runtime environment
 
-- Everything the image installs is pinned: both base images by index digest, the application
-  jar by the SHA-512 the project publishes (the build fails on a mismatch). The jar bundles all
-  of the engine's dependencies. No package manager runs.
+- Everything the image installs is pinned: both base images by index digest, the distribution
+  by the SHA-512 the project publishes (the build fails on a mismatch, and unpacks the zip only
+  after the check). The distribution carries all of the engine's dependencies in `lib/`. No
+  package manager runs.
+- The distribution is unpacked at build time into `/opt/tika/tika-app-4.2.0`: the launcher jar,
+  `lib/`, `plugins/` (the file-system pipes plugin, shipped both zipped and already unpacked) and
+  the licence files, 123 files byte-identical to the zip's entries.
 - Converting a DOCX loads no model and downloads nothing, so nothing else is baked in. Traced
   with `strace`, a conversion opens no network connection. The only network activity is the
-  logging library looking up the container's own host name at start-up: offline that lookup
-  fails at once and is logged as `main ERROR Could not determine local host name` with a stack
-  trace on standard error (about 2.6 KB per Java start); the conversion is unaffected.
-- External targets in a document (a hyperlink, a picture linked to a URL, an attached template)
-  are listed in the output, never fetched: with networking enabled, a listener at those URLs
-  received no request, and the output was the same as offline.
-- The only files written are the Java runtime's performance data (`/tmp/hsperfdata_nobody`) and
-  a temporary copy of the document's embedded thumbnail (`/tmp/apache-tika-<random>.jpeg`),
-  deleted before the application exits. Nothing is written outside `/tmp` and `/out`.
-- One container takes 1.2 to 1.9 s from `docker run` to exit on linux/arm64, whatever the
-  document size up to 35,000 words; most of that is starting Java twice.
+  logging library looking up the container's own host name at each Java start: offline that
+  lookup fails at once and is logged as `main ERROR Could not determine local host name` with a
+  stack trace on standard error (about 2.3 KB per Java start); the conversion is unaffected.
+  With networking enabled the name is found in `/etc/hosts` and no TCP or UDP connection is
+  attempted at all.
+- External targets in a document (hyperlinks) are listed in the output, never fetched.
+- The only files written are the Java runtime's performance data (`/tmp/hsperfdata_nobody`), a
+  temporary copy of the built-in configuration (`/tmp/tika-config-<random>.json`, deleted again)
+  and the result in `/out`. Nothing is written outside `/tmp` and `/out`; nothing at all is
+  written into the distribution directory.
+- One Java process per start, no fork and no server: the documented fork mode (`-f`) is an
+  option and is not used. While loading its parsers, the conversion looks for the OCR program
+  `tesseract` on `PATH`; it is not in the image, so the lookup fails and the application logs
+  "text recognizers: none found among the loaded parsers". A DOCX's text does not depend on it.
+- One container takes 1.7 to 2.8 s from `docker run` to exit on linux/arm64, whatever the
+  document size up to 11,000 words; most of that is starting Java twice.
 
 ## Known behaviours
 
-These were observed with 3.4.0 on DOCX files written with python-docx. They are recorded so that
+These were observed with 4.2.0 on DOCX files written with python-docx. They are recorded so that
 scorer fixtures cover what this engine emits. They are not used to tune anything.
 
-- **Document shape:** `<?xml version="1.0" encoding="UTF-8"?><html xmlns="http://www.w3.org/1999/xhtml">`,
-  then a `<head>` with one `<meta>` per metadata value (core and extended properties,
-  `resourceName` = `input.docx`, `X-TIKA:Parsed-By`, `Content-Length`, `Content-Type`, ...) and
-  a `<title>` holding the document's title property; without one it is the empty element
-  `<title/>`. Then the `<body>`, one block element per line, and `</body></html>` without a
-  final newline. Empty elements are written in XML form (`<title/>`, `<td/>`, `<div .../>`).
-- **Headings:** `Title` is `<h1 class="title">`, `Heading 1` to `Heading 6` are `<h1>` to
-  `<h6>`, `Heading 7` to `Heading 9` are `<h6>`. `Subtitle` is `<h2 class="subtitle">`.
-  `Quote` is `<p class="quote">`. Formatting and links inside headings are kept.
-- **Emphasis and links:** `<b>`, `<i>`, `<b><i>`; `<a href="https://example.org/path?q=1&amp;r=2">`.
-  After the body, every external link target is listed again as an empty
-  `<a class="external-ref-externalResource" href="..."/>`, and the embedded thumbnail as
-  `<div class="embedded" id="/docProps/thumbnail.jpeg"/>`.
-- **Lists:** no list markup and no markers. Every item is a paragraph with its style as class,
-  `<p class="list_Bullet">`, `<p class="list_Number">`, `<p class="list_Bullet_2">`; levels set
-  through `w:ilvl` are not shown at all.
-- **Tables:** `<table>` with `<tr>` and `<td>` only (no `<th>`, `<thead>` or `<tbody>`), a tab
-  before every cell. A header row is not marked. Merged cells carry no `colspan` or `rowspan`:
-  a horizontal merge is one cell, so the rest of that row moves left; a vertical merge leaves
-  `<td/>` in the covered rows. Empty rows and columns are kept as `<td/>`. Paragraphs inside a
-  cell are separated by a newline; empty paragraphs are dropped.
-- **Headers and footers:** `<p class="header">Running header text</p>` first in the body,
-  `<p class="footer">...</p>` last.
-- **Footnotes:** the text appears where it is referenced, as
-  `<div class="footnote"><p> The first footnote text.</p></div>` inside the referencing `<p>`.
-  The reference marker itself is not in the output.
-- **Characters:** `<`, `>` and `&` are written as `&lt;`, `&gt;` and `&amp;`. Characters outside
-  the Basic Multilingual Plane are numeric references (`&#128512;` for 😀); everything else,
-  including typographic quotes, umlauts, `ß`, U+00A0, U+202F, U+200D and U+FE0F, is written as
-  UTF-8. Markdown-significant characters (`#`, `*`, `_`, `|`, `` ` ``, `[`, `\`) are not
-  escaped.
-- **Whitespace:** a line break inside a paragraph becomes a newline, two line breaks an empty
-  line. Leading spaces and tabs are kept. Empty paragraphs are dropped.
-- **Images** (not scored in slice 1): an embedded picture is `<p><img src="embedded:image1.png"/></p>`
-  where it stands, and after the body `<div class="package-entry"><h1>image1.png</h1></div>`, an
-  `h1` holding the picture's file name. A picture linked to an external URL is `<p><img/></p>`,
-  with the target listed after the body as `<a class="external-ref-externalImage" href="..."/>`.
-- **Input that is not a valid DOCX:** a file truncated before its core part ends in
-  `TikaException` ("Couldn't find core part."), while one cut in half after its content parts
-  still converts (`ok`, the body complete). Random bytes end in `TikaException` ("Error creating
-  OOXML extractor", caused by `NotOfficeXmlFileException`), an empty file in
-  `ZeroByteFileException`. A plain-text file named `.docx` comes back `ok`, as XHTML with the text
-  in one `<p>`.
-- **Determinism:** 15 probe and corpus documents each gave byte-identical output in three fresh
-  containers of the pinned image, and the same output on an earlier build that differed only in
-  the entrypoint. The head holds no timestamp other than the document's own properties. An amd64
-  build, run under emulation, gave the same bytes for five of them.
+- **Document shape:** Markdown only, no metadata and no head: the title property and other
+  document properties are not printed. Blocks are separated by one empty line, the output ends
+  with a newline, and empty paragraphs are dropped. A document without text gives a single
+  newline.
+- **Headings:** `Title` and `Heading 1` both become `#`, `Heading 2` to `Heading 6` become `##`
+  to `######`. A bold paragraph is a bold paragraph (`**...**`), not a heading. Links inside
+  headings are kept.
+- **Emphasis:** `**bold**`, `*italic*`, `**_bold italic_**`, also inside a word
+  (`un**believ**able`). The markers enclose the run's text exactly, spaces included, so a run
+  that ends or starts with a space gives `*another *4` or `**A **total`, which CommonMark does not
+  read as emphasis: the asterisks stay in the text.
+- **Links:** `[the example page](https://example.org/path?q=1&r=2)`. After the body, on a line of
+  its own, every distinct external target is listed again as an empty link with no separator
+  (`[](https://example.org/heading)[](https://example.org/path?q=1&r=2)`), not in document order.
+- **Lists:** no Markdown list syntax and no indentation; every item is a paragraph. An item
+  numbered through `w:numPr` starts with its label as text: `· ` (U+00B7) for every bulleted
+  level, whatever bullet character the level defines, and for numbered levels the computed
+  label in the level's own number format (`1\. `, `2\. ` for decimal levels, the dot escaped;
+  `a. `, `i. ` for letter and roman levels; a deeper level restarts at 1). Nesting is not shown.
+  Items numbered only through their paragraph style (`List Bullet`, `List Number`) carry no
+  label at all.
+- **Tables:** GFM pipe tables without padding (`|Name|Ort|Wert|`), the separator row `|---|`
+  always after the first row, whether or not that row is marked as a header row. Merged cells
+  carry no span: a horizontal merge is one cell, so the rest of that row moves left and the row
+  is shorter than the others; a vertically covered cell is empty (anchor-only). An empty row is
+  kept (`||||`). A `|` in a cell is escaped (`\|`), paragraphs inside a cell are joined with a
+  space (and a trailing space), formatting in cells is kept.
+- **Headers and footers:** the header text as the first paragraph, the footer text as the last
+  (observed on a probe without links).
+- **Footnotes:** the footnote text is inserted where it is referenced, as a paragraph of its own
+  that splits the referencing paragraph in two; both the footnote paragraph and the rest of the
+  referencing paragraph start with `&#32;` (an encoded space). The reference marker is not
+  printed.
+- **Characters:** everything is UTF-8 as it stands in the document: typographic quotes, `ß`,
+  `ẞ`, U+00A0, U+202F, soft hyphens, U+200B, U+200D, U+FE0F and emoji. The only character
+  references are `&#32;` and `&#9;` for a leading space or tab.
+- **Escaping:** Markdown-significant characters in text are backslash-escaped (`\*`, `\_`,
+  `\#`, `\>`, `\-` at a paragraph start, `1\.`, `\|`, `\<`, `\>`, `\&`, `\[`, `\]`, `` \` ``,
+  `\~`, `\\`), inside words too (`snake\_case\_name`, `AT\&T`). Not escaped: `+` at a paragraph
+  start (so `+ text` reads as a list item) and `===`.
+- **Whitespace:** a line break inside a paragraph becomes a space, two consecutive breaks one
+  space. A paragraph's leading spaces or tab are kept, the first one written as `&#32;` or
+  `&#9;`, so no indented code block arises.
+- **Images** (not scored in slice 1): an embedded picture is `![](embedded:image1.png)` where it
+  stands, and the document ends with `# image1.png`, a level-1 heading holding the picture's file
+  name.
+- **Input that is not a valid DOCX:** 4 KB of random bytes end in `TikaException` ("Error opening
+  OOXML file", caused by `NotOfficeXmlFileException` and `ZipException`), an empty file in
+  `ZeroByteFileException`. The first 2000 bytes of a valid DOCX convert without an error to an
+  empty output (one newline). A plain-text file named `.docx` comes back `ok`, its lines joined
+  with spaces: the application chooses its parser by the content, not by the name. So a PDF
+  header named `.docx` reaches the PDF parser and fails as `TikaException` ("TIKA-198: Illegal
+  IOException from org.apache.tika.parser.pdf.PDFParser@5e4fa1da"); the `@...` is a Java
+  identity hash, the same in every run seen so far but not guaranteed to be.
+- **Determinism:** 41 inputs (25 corpus documents, 10 probes, the broken inputs, an unknown
+  config, an unknown format) each gave one result in six fresh containers, three on each of two
+  builds with the same image manifest. A linux/amd64 build, run under emulation, gave the same
+  output bytes for seven of them.

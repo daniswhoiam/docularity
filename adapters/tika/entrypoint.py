@@ -7,18 +7,19 @@ Invoked by the harness as::
 It always writes exactly one file, the result JSON (schema_version "1"), and
 exits 0 once that file is written, whatever the status.
 
-The engine is the Tika application, a Java program, run the way its
-documentation shows for extracting a file's content on the command line:
-``java -jar tika-app.jar <file>``, with no option. It then prints XHTML, its
-documented default output, on standard output. Those bytes are passed through
-exactly, decoded as UTF-8, as ``output.content``: the result schema knows only
-the format "markdown", Markdown allows raw HTML, and an adapter that converted
-or cleaned up the output would be measuring itself, not the engine. Output that
-is not valid UTF-8 cannot be passed through exactly, so it is an error.
+The engine is the Tika application, a Java program distributed as a directory:
+a launcher jar with ``lib/`` and ``plugins/`` beside it. It is run the way its
+documentation shows for extracting a file's content on the command line, from
+inside that directory: ``java -jar tika-app-<version>.jar <file>``, with no
+option. It then prints Markdown, its documented default output, on standard
+output. Those bytes are passed through exactly, decoded as UTF-8, as
+``output.content``: an adapter that converted or cleaned up the output would be
+measuring itself, not the engine. Output that is not valid UTF-8 cannot be
+passed through exactly, so it is an error.
 
-``CONFIGS`` and ``SUPPORTED_EXTENSIONS`` mirror ``adapter.yaml``, and ``JAVA``
-and ``TIKA_APP_JAR`` mirror the Dockerfile. They are kept in step by hand:
-``adapter.yaml`` is not copied into the image. ``tests/test_entrypoint.py``
+``CONFIGS`` and ``SUPPORTED_EXTENSIONS`` mirror ``adapter.yaml``, and ``JAVA``,
+``TIKA_HOME`` and ``TIKA_APP_JAR`` mirror the Dockerfile. They are kept in step
+by hand: ``adapter.yaml`` is not copied into the image. ``tests/test_entrypoint.py``
 fails when they drift apart.
 """
 
@@ -44,7 +45,10 @@ SUPPORTED_EXTENSIONS = ("docx",)
 MESSAGE_LIMIT = 2000
 
 JAVA = "/opt/java/openjdk/bin/java"
-TIKA_APP_JAR = "/opt/tika/tika-app.jar"
+#: The unpacked distribution; the application runs with this as its working directory.
+TIKA_HOME = "/opt/tika/tika-app-4.2.0"
+#: The launcher jar, named relative to ``TIKA_HOME`` as the documentation names it.
+TIKA_APP_JAR = "tika-app-4.2.0.jar"
 
 #: Settings that fit the Java runtime into the container contract and change
 #: nothing the engine does: no display, and temporary files and the user's home
@@ -89,7 +93,7 @@ def _relay(stream: IO[bytes], kept: list[bytes]) -> None:
 
 
 def run_tika(*arguments: str) -> Completed:
-    """Run the application with ``arguments``, keeping what it prints.
+    """Run the application with ``arguments`` from inside its directory, keeping what it prints.
 
     Its standard error is also passed on to ours as it arrives, so the harness
     keeps the engine's own log even when it stops a conversion that runs too long.
@@ -97,7 +101,11 @@ def run_tika(*arguments: str) -> Completed:
     """
     command = (JAVA, *JVM_OPTIONS, "-jar", TIKA_APP_JAR, *arguments)
     with subprocess.Popen(
-        command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+        command,
+        cwd=TIKA_HOME,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
     ) as process:
         stdout_stream, stderr_stream = process.stdout, process.stderr
         assert stdout_stream is not None
@@ -163,13 +171,15 @@ def failure(completed: Completed) -> EngineFailedError:
 
 
 def convert_default(input_path: Path) -> tuple[str, float]:
-    """The documented command line with no option: ``java -jar tika-app.jar <file>``.
+    """The documented command line with no option: ``java -jar tika-app-<version>.jar <file>``.
 
-    Returns what the application printed on standard output, decoded as UTF-8,
-    and the milliseconds the application ran.
+    The application runs in its own directory, so the file is named by its
+    absolute path; that also keeps a name starting with ``-`` from reading as an
+    option. Returns what the application printed on standard output, decoded as
+    UTF-8, and the milliseconds the application ran.
     """
     started = time.perf_counter()
-    completed = run_tika(str(input_path))
+    completed = run_tika(str(input_path.absolute()))
     wall_ms = (time.perf_counter() - started) * 1000.0
     if completed.returncode != 0:
         raise failure(completed)

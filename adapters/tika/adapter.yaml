@@ -2,29 +2,31 @@
 # docs/decisions/0016-tika-adapter.md for the sources behind every value.
 name: tika
 engine: Apache Tika
-engine_version: "3.4.0"
+engine_version: "4.2.0"
 # 'docularity adapter build tika' pins this line to the digest of the image it builds.
-image: docularity/adapter-tika@sha256:8f3a3fb24a743a2767436fd6ef99bd3617ff6f48d45c7ed2bc161cb9e0972ebb
+image: docularity/adapter-tika@sha256:bc70d19ac7be7c9415dd314fcc4c88756b7dfb9bc94a5fdc6261965c40f842d3
 configs:
   default:
     description: >-
       The Tika application's documented command line for extracting the content of a
-      file (tika.apache.org/3.4.0/gettingstarted.html, "Using Tika as a command line
-      utility", read 2026-11-30): java -jar tika-app.jar <file>, with no option, so the
-      output is XHTML, the documented default (-x, --xml). What the application prints
-      on standard output is passed through unmodified, decoded as UTF-8, as
-      output.content (the maintainer's decision of 2026-11-30). The runnable jar
-      tika-app-3.4.0.jar, verified against its published SHA-512, runs on an Eclipse
-      Temurin 21 Java runtime. The application applies its own built-in single-file
-      configuration, as it does for every command-line run. The Java settings listed
-      under options only fit the runtime into the container (no display; temporary
-      files and the user's home on /tmp) and are not engine options.
+      file, in its standard single-document mode
+      (tika.apache.org/docs/4.2.x/using-tika/cli/index.html, read 2026-11-30): from
+      inside the unpacked distribution, java -jar tika-app-4.2.0.jar <file>, with no
+      option, so the output is Markdown, the documented default (--md). What the
+      application prints on standard output is passed through unmodified, decoded as
+      UTF-8, as output.content. The distribution tika-app-4.2.0.zip, verified against its
+      published SHA-512 and unpacked as documented (launcher jar with lib/ and plugins/
+      beside it), runs on an Eclipse Temurin 21 Java runtime. The application applies its
+      own built-in single-file configuration, as it does for every command-line run. The
+      Java settings listed under options only fit the runtime into the container (no
+      display; temporary files and the user's home on /tmp) and are not engine options.
     options:
-      application: "https://archive.apache.org/dist/tika/3.4.0/tika-app-3.4.0.jar"
+      application: "https://archive.apache.org/dist/tika/4.2.0/tika-app-4.2.0.zip"
       java_runtime: "eclipse-temurin:21.0.13_9-jre"
-      command: ["java", "-jar", "tika-app.jar", "<input file>"]
+      working_directory: "/opt/tika/tika-app-4.2.0"
+      command: ["java", "-jar", "tika-app-4.2.0.jar", "<input file>"]
       jvm_options: ["-Djava.awt.headless=true", "-Djava.io.tmpdir=/tmp", "-Duser.home=/tmp"]
-      result: standard output (XHTML, the default), decoded as UTF-8
+      result: standard output (Markdown, the default), decoded as UTF-8
 supports:
   - docx
 nondeterministic: false
