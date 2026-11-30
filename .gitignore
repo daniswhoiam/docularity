@@ -1,0 +1,21 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+dist/
+build/
+*.egg-info/
+
+# docularity generated artifacts. The generator and its seeds are what is
+# committed; corpora and run outputs are reproducible from them.
+/corpus/
+/runs/
+
+# OS, editors, agent harness scratch
+.DS_Store
+.claude/.cc-writes/
+.claude/settings.local.json
+.claude/worktrees/
