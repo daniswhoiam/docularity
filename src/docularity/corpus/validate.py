@@ -58,6 +58,12 @@ type Severity = Literal["error", "warning"]
 #: How many individual schema errors one problem message lists.
 _MAX_SCHEMA_ERRORS = 5
 
+#: A ground-truth file beyond this size is not rendered again. Rendering costs
+#: far more than reading, the largest tree the generator writes is a fraction
+#: of a megabyte, and a document can be pinned to a tree of any size by whoever
+#: rewrites the manifest.
+MAX_RENDERED_GT_BYTES = 16 * 1024 * 1024
+
 
 @dataclass(frozen=True, slots=True)
 class CorpusProblem:
@@ -127,6 +133,11 @@ def _check_ground_truth(
     except RecursionError:
         message = f"{entry.gt_path} is nested too deeply to be parsed"
         return [_error(entry.id, "gt-schema-invalid", message)], None
+    except ValueError:
+        # Not a syntax error: a number the parser refuses to convert, such as
+        # an integer of thousands of digits.
+        message = f"{entry.gt_path} holds a number that cannot be read"
+        return [_error(entry.id, "gt-schema-invalid", message)], None
 
     problems: list[CorpusProblem] = []
     try:
@@ -180,6 +191,15 @@ def _check_rerender(entry: ManifestEntry, producer: Producer, tree: DocTree) -> 
             f"{producer.name} cannot render the ground truth, so it cannot be its source: {exc}"
         )
         return [_error(entry.id, "rerender-mismatch", message)]
+    except Exception as exc:
+        # Whatever a producer does with a tree it never wrote: validation
+        # reports the document and goes on. The message is left out, because it
+        # may quote the tree.
+        message = (
+            f"{producer.name} fails on the ground truth ({type(exc).__name__}), so it cannot "
+            "be its source"
+        )
+        return [_error(entry.id, "rerender-mismatch", message)]
     if rendered != entry.sha256:
         message = (
             f"rendering {entry.gt_path} gives SHA-256 {rendered}, the manifest says "
@@ -223,6 +243,10 @@ def _check_regenerate(entry: ManifestEntry, data: bytes) -> list[CorpusProblem]:
     except (ValueError, NotImplementedError) as exc:
         message = f"the generator cannot build this document: {exc}"
         return [_error(entry.id, "regenerate-mismatch", message)]
+    except Exception as exc:
+        # A seed or an index nobody generated with may take a builder anywhere.
+        message = f"the generator cannot build this document ({type(exc).__name__})"
+        return [_error(entry.id, "regenerate-mismatch", message)]
     problems: list[CorpusProblem] = []
     regenerated = sha256_bytes(pretty_json(tree).encode("utf-8"))
     if regenerated != sha256_bytes(data):
@@ -265,8 +289,15 @@ def _check_entry(
         problems.append(_error(entry.id, "policy-version-mismatch", message))
     if producer is not None:
         problems += _check_format(entry, producer)
-        if rerender and tree is not None:
-            problems += _check_rerender(entry, producer, tree)
+        if rerender and tree is not None and gt_data is not None:
+            if len(gt_data) > MAX_RENDERED_GT_BYTES:
+                message = (
+                    f"{entry.gt_path} is larger than {MAX_RENDERED_GT_BYTES} bytes and was not "
+                    "rendered: no document of this corpus comes from a tree that large"
+                )
+                problems.append(_error(entry.id, "rerender-mismatch", message))
+            else:
+                problems += _check_rerender(entry, producer, tree)
     return problems
 
 
@@ -287,6 +318,9 @@ def _load_manifest(path: Path) -> Manifest | CorpusProblem:
         return _error(None, "manifest-invalid", f"{path.name} {reason}")
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         return _error(None, "manifest-invalid", f"{path.name} cannot be read as JSON: {exc}")
+    except ValueError:
+        message = f"{path.name} holds a number that cannot be read"
+        return _error(None, "manifest-invalid", message)
     except RecursionError:
         return _error(None, "manifest-invalid", f"{path.name} is nested too deeply to be checked")
     if errors:

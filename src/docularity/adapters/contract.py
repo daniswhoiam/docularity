@@ -22,12 +22,12 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, Final, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, ValidationError, model_validator
 
-from docularity.jsonl import validation_problem
-from docularity.yamlio import YamlError, parse_yaml
+from docularity.jsonl import FileReadError, read_regular_file, validation_problem
+from docularity.yamlio import MAX_YAML_BYTES, YamlError, parse_yaml
 
 ADAPTER_FILENAME = "adapter.yaml"
 
@@ -43,8 +43,14 @@ ATTEMPT_STATUSES: tuple[AttemptStatus, ...] = ("ok", "error", "unsupported", "ti
 #: The one status that counts as a success. Everything else is a failure, stays
 #: in every denominator and scores 0 (SPEC principle 2).
 OK_STATUS: AttemptStatus = "ok"
+#: What the harness assigns when a container left no result it could read (SPEC 3.3).
+MALFORMED_STATUS: AttemptStatus = "malformed"
 
-_DIGEST_REF = re.compile(r"^(?P<repository>[^@\s]+)@(?P<digest>sha256:[0-9a-f]{64})$")
+#: ``\Z``, not ``$``: a reference followed by a line break is not a reference.
+_DIGEST_REF = re.compile(r"^(?P<repository>[^@\s]+)@(?P<digest>sha256:[0-9a-f]{64})\Z")
+
+#: The config every adapter must declare: the engine's documented default usage (SPEC 3.3).
+DEFAULT_CONFIG: Final = "default"
 
 AdapterName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9-]*$", max_length=64)]
 ConfigName = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]*$", max_length=64)]
@@ -79,7 +85,7 @@ class AdapterSpec(_Model):
 
     @model_validator(mode="after")
     def _default_config_exists(self) -> AdapterSpec:
-        if "default" not in self.configs:
+        if DEFAULT_CONFIG not in self.configs:
             raise ValueError("an adapter must declare a 'default' config")
         return self
 
@@ -110,13 +116,16 @@ class AdapterError(Exception):
 def load_adapter(adapter_dir: Path) -> AdapterSpec:
     """Read ``<adapter_dir>/adapter.yaml``. The directory name must equal ``name``."""
     spec_path = adapter_dir / ADAPTER_FILENAME
+    # Read with a bound and without blocking: an adapters directory may hold
+    # anything in place of a description.
     try:
-        # is_file() itself raises if the directory may not be searched.
-        if not spec_path.is_file():
-            raise AdapterError(f"no {ADAPTER_FILENAME} in {adapter_dir}")
-        data = spec_path.read_bytes()
-    except OSError as exc:
-        raise AdapterError(f"cannot read {spec_path}: {exc}") from exc
+        data = read_regular_file(spec_path, limit=MAX_YAML_BYTES)
+    except FileReadError as exc:
+        raise AdapterError(
+            f"cannot read {spec_path}: {str(exc).removeprefix(f'{spec_path} ')}"
+        ) from exc
+    if data is None:
+        raise AdapterError(f"no {ADAPTER_FILENAME} in {adapter_dir}")
     # A refusal names the place and the reason and never renders the offending value.
     try:
         spec = AdapterSpec.model_validate(parse_yaml(data))

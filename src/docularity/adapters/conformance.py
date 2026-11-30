@@ -49,6 +49,7 @@ from typing import Final, Literal
 from pydantic import BaseModel, ConfigDict
 
 from docularity.adapters.contract import (
+    DEFAULT_CONFIG,
     OK_STATUS,
     AdapterError,
     AdapterResult,
@@ -84,7 +85,6 @@ UNSUPPORTED_FORMAT: Final = "unsupportedformat"
 UNSUPPORTED_DATA: Final = b"docularity conformance probe: not a document of any declared format\n"
 #: The config name C5 sends, extended until the adapter does not declare it.
 UNDECLARED_CONFIG: Final = "conformance-undeclared"
-DEFAULT_CONFIG: Final = "default"
 
 #: Characters of an adapter's error message or stderr shown in a detail.
 _EXCERPT_CHARS: Final = 200

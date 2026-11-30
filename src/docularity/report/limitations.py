@@ -9,14 +9,12 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from docularity.adapters.contract import DEFAULT_CONFIG
 from docularity.baselines import BASELINE_ADAPTERS
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
 from docularity.scoring.metrics import table_cell_f1, teds
 from docularity.scoring.registry import SCORERS
-
-#: The configuration SPEC 3.3 means by "the engine's documented defaults".
-DEFAULT_CONFIG = "default"
 
 #: Limitations of the harness at this stage of slice 1, independent of the run.
 _STANDING: tuple[str, ...] = (

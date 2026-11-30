@@ -77,3 +77,15 @@ def test_nesting_beyond_what_the_parser_follows_is_refused() -> None:
 def test_nothing_but_plain_data_is_built(document: bytes) -> None:
     with pytest.raises(YamlError, match="not valid YAML"):
         parse_yaml(document)
+
+
+@pytest.mark.parametrize(
+    "document",
+    [b"when: 2001-13-45\n", b"count: " + b"9" * 5000 + b"\n"],
+    ids=["a date that does not exist", "an integer too long to convert"],
+)
+def test_a_value_the_loader_cannot_build_is_refused_like_any_other_bad_document(
+    document: bytes,
+) -> None:
+    with pytest.raises(YamlError, match="a value that cannot be built"):
+        parse_yaml(document)

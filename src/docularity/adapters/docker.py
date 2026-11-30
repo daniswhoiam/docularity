@@ -25,7 +25,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import IO, cast
+from typing import IO, Final, cast
 
 from docularity.adapters.runtime import (
     IN_MOUNT,
@@ -41,6 +41,11 @@ from docularity.adapters.runtime import (
     RuntimeInfo,
 )
 from docularity.runner.attempts import STDERR_TAIL_BYTES
+
+#: Removing a container: whatever state it is in, and together with the anonymous
+#: volumes an image's ``VOLUME`` instruction gave it, so that nothing an attempt
+#: wrote outlives its container.
+_REMOVE: Final = ("rm", "--force", "--volumes")
 
 #: Timeout for commands that only talk to the daemon (create, inspect, rm, ...).
 CONTROL_TIMEOUT_S = 120.0
@@ -234,7 +239,7 @@ class DockerRuntime:
     def run(self, request: ContainerRequest) -> ContainerOutcome:
         input_dir = _mount_source(request.input_dir)
         output_dir = _mount_source(request.output_dir)
-        self._best_effort(["rm", "-f", request.name])
+        self._best_effort([*_REMOVE, request.name])
 
         created = self._control(create_argv(request, input_dir=input_dir, output_dir=output_dir))
         if created.returncode != 0:
@@ -265,10 +270,10 @@ class DockerRuntime:
             if not timed_out:
                 refuse_lost_container(request.name, state, exit_code)
         except BaseException:
-            self._best_effort(["rm", "-f", container_id])
+            self._best_effort([*_REMOVE, container_id])
             raise
 
-        removed = self._best_effort(["rm", "-f", container_id])
+        removed = self._best_effort([*_REMOVE, container_id])
         return ContainerOutcome(
             timed_out=timed_out,
             exit_code=None if timed_out else exit_code,

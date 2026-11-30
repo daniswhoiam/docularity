@@ -19,6 +19,7 @@ import pytest
 from pydantic import ValidationError
 
 from docularity.canonical import pretty_json, sha256_file
+from docularity.corpus import validate
 from docularity.corpus.generator import generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME, Manifest, ManifestEntry, write_manifest
 from docularity.corpus.producers import (
@@ -383,6 +384,81 @@ def test_a_huge_file_in_place_of_the_manifest_is_refused_unread(corpus: Path) ->
     assert time.perf_counter() - started < 10.0
     assert _codes(problems) == {"manifest-invalid"}
     assert "is larger than" in problems[0].message
+
+
+# --------------------------------------------------------------------------
+# Content that makes parsers, producers and builders fail
+# --------------------------------------------------------------------------
+
+
+def test_a_number_too_long_to_read_in_ground_truth_is_reported(corpus: Path) -> None:
+    """The JSON parser refuses to convert it, with an error that is not a syntax error."""
+    entry = _first(corpus)
+    text = (corpus / entry.gt_path).read_text(encoding="utf-8")
+    assert text.count('"level": 1') >= 1
+    (corpus / entry.gt_path).write_text(
+        text.replace('"level": 1', '"level": ' + "1" * 5000, 1), encoding="utf-8"
+    )
+    _replace_first(corpus, gt_sha256=sha256_file(corpus / entry.gt_path))
+    problems = _validate(corpus)
+    assert _codes(problems) == {"gt-schema-invalid"}
+    assert "a number that cannot be read" in problems[0].message
+    # Regenerating does not trip over it either: it compares bytes.
+    assert _codes(_validate(corpus, regenerate=True)) == {
+        "gt-schema-invalid",
+        "regenerate-mismatch",
+    }
+
+
+def test_a_number_too_long_to_read_in_the_manifest_is_reported(corpus: Path) -> None:
+    path = corpus / MANIFEST_FILENAME
+    text = path.read_text(encoding="utf-8")
+    assert text.count(f'"seed": {SEED}') >= 1
+    path.write_text(text.replace(f'"seed": {SEED}', '"seed": ' + "7" * 5000, 1), encoding="utf-8")
+    problems = _validate(corpus)
+    assert _codes(problems) == {"manifest-invalid"}
+    assert "a number that cannot be read" in problems[0].message
+
+
+class _CrashingProducer(_RefusingProducer):
+    def render(self, tree: DocTree) -> bytes:
+        raise RuntimeError("SENTINEL: " + str(tree)[:40])
+
+
+def test_a_producer_that_fails_on_a_tree_is_reported_without_what_it_said(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registered = get_producer(_first(corpus).provenance.producer)
+    monkeypatch.setitem(REGISTERED_PRODUCERS, registered.name, _CrashingProducer(registered))
+    problems = _validate(corpus)
+    assert _codes(problems) == {"rerender-mismatch"}
+    assert "fails on the ground truth (RuntimeError)" in problems[0].message
+    assert "SENTINEL" not in problems[0].message
+
+
+def test_a_builder_that_fails_is_a_regenerate_mismatch(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def failing(seed: int, category: str, index: int) -> None:
+        raise RuntimeError("SENTINEL")
+
+    monkeypatch.setattr(validate, "build_tree", failing)
+    problems = _validate(corpus, regenerate=True)
+    assert _codes(problems) == {"regenerate-mismatch"}
+    assert "cannot build this document (RuntimeError)" in problems[0].message
+    assert "SENTINEL" not in problems[0].message
+
+
+def test_ground_truth_far_larger_than_any_generated_tree_is_not_rendered(
+    corpus: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rendering costs far more than reading; whoever rewrites a manifest picks the size."""
+    registered = get_producer(_first(corpus).provenance.producer)
+    monkeypatch.setitem(REGISTERED_PRODUCERS, registered.name, _CrashingProducer(registered))
+    monkeypatch.setattr(validate, "MAX_RENDERED_GT_BYTES", 100)
+    problems = _validate(corpus)
+    assert _codes(problems) == {"rerender-mismatch"}
+    assert all("was not rendered" in problem.message for problem in problems)
 
 
 # --------------------------------------------------------------------------

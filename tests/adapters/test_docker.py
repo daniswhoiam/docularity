@@ -136,7 +136,7 @@ def test_run_issues_the_isolated_lifecycle(request_for: Callable[..., ContainerR
     in_dir = str(request.input_dir.resolve())
     out_dir = str(request.output_dir.resolve())
     assert docker.calls == [
-        (("docker", "rm", "-f", request.name), CONTROL_TIMEOUT_S),
+        (("docker", "rm", "--force", "--volumes", request.name), CONTROL_TIMEOUT_S),
         (
             (
                 "docker",
@@ -168,7 +168,7 @@ def test_run_issues_the_isolated_lifecycle(request_for: Callable[..., ContainerR
         ),
         (("docker", "start", "--attach", CID), 42.0),
         (("docker", "inspect", CID), CONTROL_TIMEOUT_S),
-        (("docker", "rm", "-f", CID), CONTROL_TIMEOUT_S),
+        (("docker", "rm", "--force", "--volumes", CID), CONTROL_TIMEOUT_S),
     ]
     assert outcome.timed_out is False
     assert outcome.exit_code == 0
@@ -255,7 +255,7 @@ def test_failed_inspect_is_an_infrastructure_error_and_still_cleans_up(
     docker = ScriptedDocker({"inspect": [failed(b"Cannot connect to the Docker daemon")]})
     with pytest.raises(ContainerRuntimeError, match="Cannot connect"):
         DockerRuntime(execute=docker).run(request_for())
-    assert docker.commands()[-1] == ("rm", "-f", CID)
+    assert docker.commands()[-1] == ("rm", "--force", "--volumes", CID)
 
 
 @pytest.mark.parametrize("subcommand", ["create", "inspect"])
@@ -266,7 +266,7 @@ def test_a_daemon_that_does_not_answer_is_an_infrastructure_error(
     with pytest.raises(ContainerRuntimeError, match=f"docker {subcommand} did not answer"):
         DockerRuntime(execute=docker).run(request_for())
     if subcommand == "inspect":
-        assert docker.commands()[-1] == ("rm", "-f", CID)
+        assert docker.commands()[-1] == ("rm", "--force", "--volumes", CID)
 
 
 def test_failed_removal_is_reported_not_raised(
@@ -315,7 +315,7 @@ def test_interruption_during_the_attempt_removes_the_container(
     docker = ScriptedDocker({"start": [KeyboardInterrupt()]})
     with pytest.raises(KeyboardInterrupt):
         DockerRuntime(execute=docker).run(request_for())
-    assert docker.commands()[-1] == ("rm", "-f", CID)
+    assert docker.commands()[-1] == ("rm", "--force", "--volumes", CID)
 
 
 def test_paths_docker_cannot_mount_are_refused(
@@ -573,7 +573,7 @@ def test_a_container_still_alive_after_attach_is_an_infrastructure_error(
     docker = ScriptedDocker({"inspect": [inspect_output(alive)]})
     with pytest.raises(ContainerRuntimeError, match=f"still {status}"):
         DockerRuntime(execute=docker).run(request_for())
-    assert docker.commands()[-1] == ("rm", "-f", CID)
+    assert docker.commands()[-1] == ("rm", "--force", "--volumes", CID)
 
 
 def test_a_container_that_never_started_without_an_error_is_an_infrastructure_error(
@@ -583,7 +583,7 @@ def test_a_container_that_never_started_without_an_error_is_an_infrastructure_er
     docker = ScriptedDocker({"inspect": [inspect_output(silent)]})
     with pytest.raises(ContainerRuntimeError, match="never started"):
         DockerRuntime(execute=docker).run(request_for())
-    assert docker.commands()[-1] == ("rm", "-f", CID)
+    assert docker.commands()[-1] == ("rm", "--force", "--volumes", CID)
 
 
 def test_a_container_that_could_not_start_and_says_why_is_an_outcome(

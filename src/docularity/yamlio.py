@@ -65,6 +65,10 @@ def parse_yaml(data: bytes) -> object:
         raise YamlError(f"not valid YAML{where}") from exc
     except yaml.YAMLError as exc:
         raise YamlError("not valid YAML") from exc
+    except (ValueError, OverflowError) as exc:
+        # The loader builds values from scalars and refuses some as it builds
+        # them: a date that does not exist, an integer too long to convert.
+        raise YamlError("not valid YAML (a value that cannot be built)") from exc
     return document
 
 

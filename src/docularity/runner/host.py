@@ -72,7 +72,9 @@ def cpu_brand() -> str:
         brand = cpuinfo_model_name(Path("/proc/cpuinfo"))
     if brand:
         return brand
-    return platform.processor() or _UNKNOWN
+    # Not every platform names its processor (ARM Linux has no "model name").
+    # Its architecture is a coarser description, and a known one.
+    return platform.processor() or platform.machine() or _UNKNOWN
 
 
 def physical_memory() -> int:
