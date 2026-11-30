@@ -36,6 +36,7 @@ from docularity.runner.context import (
     load_run,
     load_run_file,
     manifest_location,
+    read_run_file,
     read_run_spec,
     read_state,
 )
@@ -157,6 +158,13 @@ class VerifyContext:
     def report(self) -> Report:
         hint = "run `docularity report`"
         return self._once("report", lambda: _json(self.layout.report_json, Report, hint))
+
+    def report_bytes(self) -> bytes:
+        """``report.json`` as it is written, for checks that judge its form."""
+        missing = f"{self.layout.report_json.name} is missing: run `docularity report`"
+        return self._once(
+            "report_bytes", lambda: read_run_file(self.layout.report_json, missing=missing)
+        )
 
     def run(self) -> RunContext:
         """The run as the scoring and reporting steps load it, pins checked."""

@@ -23,7 +23,9 @@ is stored:
    means and verdicts;
 4. what ``report.json`` says those numbers mean follows from the run: run id,
    spec and policy versions, repetitions, timeout, the corpus summary, each
-   engine's identity as pinned in the receipt, and the receipt it embeds.
+   engine's identity as pinned in the receipt, and the receipt it embeds;
+5. ``report.json`` is written in the one canonical form, so that no other
+   reader of the file sees a report that differs from the one compared here.
 
 Step 3 uses an aggregation written here, on purpose not shared with
 :mod:`docularity.scoring.aggregate`: two implementations of one definition have
@@ -49,6 +51,7 @@ from typing import get_args
 
 from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS, ResultStatus
 from docularity.baselines import baseline_bounds
+from docularity.canonical import pretty_json
 from docularity.jsonl import describe_error
 from docularity.report.model import BaselineCheck, Report
 from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
@@ -97,6 +100,7 @@ def check(context: VerifyContext) -> Outcome:
     _check_scorer_versions(run, outcome)
     _check_outcomes(run, outcome)
     _check_assigners(context, run, outcome)
+    _check_form(context, report, outcome)
     _check_statements(run, report, outcome)
 
     total = len(run.engines) * len(run.docs) * spec.repetitions
@@ -226,6 +230,29 @@ def _check_assigners(context: VerifyContext, run: RunContext, outcome: Outcome) 
                 "(differing fields in brackets)",
                 underived,
             )
+        )
+
+
+def _check_form(context: VerifyContext, report: Report, outcome: Outcome) -> None:
+    """``report.json`` is written the one way the report step writes it.
+
+    Everything below compares the report as this harness reads it. A reader
+    that parses JSON differently must not see another report: a verdict
+    written as the text "false" is false here and true to most programs, and
+    of two entries with the same key some readers take the first. The file
+    therefore has to be, byte for byte, the canonical form of what was read
+    from it, which admits neither.
+    """
+    try:
+        written = context.report_bytes()
+    except UnavailableError as exc:
+        outcome.findings.append(f"cannot check the form of report.json: {exc}")
+        return
+    if written != pretty_json(report).encode("utf-8"):
+        outcome.findings.append(
+            "report.json is not written the way the report step writes it: it holds a value "
+            "of another type, a repeated key or other text that another reader may take "
+            "differently from this check"
         )
 
 

@@ -787,3 +787,68 @@ def test_a_dropped_baseline_row_is_caught(with_baselines: ScoredRun) -> None:
     assert "baseline rows do not list exactly the baselines of the run spec" in findings(
         with_baselines
     )
+
+
+# ---------------------------------------------------------------------------
+# The form of report.json: one report for every reader
+# ---------------------------------------------------------------------------
+
+FORM = "report.json is not written the way the report step writes it"
+
+
+def broken_baseline_run(root: Path) -> ScoredRun:
+    """A run whose raw-text baseline writes headings: its heading_f1 verdict is false."""
+    broken = make_scored_run(
+        root, engines=WITH_BASELINES, behavior=structured_baseline_behavior, metrics=ALL_METRICS
+    )
+    assert broken.verify().failed == ()
+    return broken
+
+
+def edit_report_text(run: ScoredRun, old: str, new: str) -> None:
+    """Change the text of report.json in exactly one place, without re-writing the rest."""
+    text = run.layout.report_json.read_text(encoding="utf-8")
+    assert text.count(old) == 1, f"{old!r} occurs {text.count(old)} times"
+    run.layout.report_json.write_text(text.replace(old, new), encoding="utf-8")
+
+
+def test_a_verdict_written_as_text_is_caught(tmp_path: Path) -> None:
+    """The text "false" is false to this harness and true to nearly every other reader."""
+    broken = broken_baseline_run(tmp_path)
+    edit_report_text(broken, '"within": false', '"within": "false"')
+    shown = heading_check(json.loads(broken.layout.report_json.read_text(encoding="utf-8")))
+    assert bool(shown["within"]) is True
+    assert FORM in findings(broken)
+
+
+def test_a_number_written_as_text_is_caught(run: ScoredRun) -> None:
+    report = json.loads(run.layout.report_json.read_text(encoding="utf-8"))
+    rate = shaky(report)["overall"]["failure_rate"]
+    edit_report_text(run, f'"failure_rate": {rate}', f'"failure_rate": "{rate}"')
+    assert FORM in findings(run)
+
+
+def test_a_repeated_key_is_caught(run: ScoredRun) -> None:
+    """Of two entries with one key, this harness reads the last and some readers the first."""
+    edit_report_text(run, '"repetitions": 1', '"repetitions": 7, "repetitions": 1')
+    assert FORM in findings(run)
+
+
+def test_a_report_in_another_layout_is_caught(run: ScoredRun) -> None:
+    """The same values, written compactly: nothing else about the report differs."""
+    document = json.loads(run.layout.report_json.read_text(encoding="utf-8"))
+    run.layout.report_json.write_text(json.dumps(document), encoding="utf-8")
+    result = run.verify()
+    (v4,) = (check for check in result.results if check.id == "V4")
+    assert [finding for finding in v4.findings if FORM not in finding] == []
+    assert FORM in " ".join(v4.findings)
+
+
+def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
+    """The same string, spelled with an escape: equal once parsed, another text in the file."""
+    backslash = chr(92)
+    edit_report_text(run, '"schema_version": "2"', f'"schema_version": "{backslash}u0032"')
+    result = run.verify()
+    (v4,) = (check for check in result.results if check.id == "V4")
+    assert len(v4.findings) == 1
+    assert FORM in v4.findings[0]
