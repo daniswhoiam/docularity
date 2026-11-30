@@ -25,6 +25,18 @@ OUT_MOUNT = "/out"
 TMPFS_MOUNT = "/tmp"
 NETWORK_NONE = "none"
 
+#: Where an adapter writes its result, as seen from inside the container.
+RESULT_PATH = f"{OUT_MOUNT}/result.json"
+
+
+def adapter_args(config: str, input_name: str) -> tuple[str, ...]:
+    """The adapter command line of SPEC 3.3: ``--config <name> /in/<file> /out/result.json``.
+
+    The runner and the conformance suite both build it here, so an adapter is
+    tested with exactly the invocation it is later run with.
+    """
+    return ("--config", config, f"{IN_MOUNT}/{input_name}", RESULT_PATH)
+
 
 class ContainerRuntimeError(RuntimeError):
     """The runtime itself failed (daemon unreachable, image missing, create failed).

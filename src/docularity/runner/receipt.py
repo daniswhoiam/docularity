@@ -65,6 +65,20 @@ class EngineReceipt(_Model):
     """The runtime's image ID. Every container of this engine must report it."""
 
 
+class ScoringEnvironment(_Model):
+    """What the scores depend on besides the scorers themselves.
+
+    Normalization and tokenization use the interpreter's Unicode database, and
+    engine output is parsed by third-party parsers. A different version of any
+    of them can change a score, so they are pinned next to the scorer versions.
+    """
+
+    python: str
+    unicode_data: str
+    packages: dict[str, str]
+    """Distribution name -> installed version of every parser the scorers use."""
+
+
 class ScoringReceipt(_Model):
     harness: HarnessVersion
     policy_version: str
@@ -72,6 +86,7 @@ class ScoringReceipt(_Model):
     """Metric name -> scorer version, for every metric in the run spec."""
     component_versions: dict[str, str]
     """Versions of shared scoring components (normalizer, tokenizer, projections)."""
+    environment: ScoringEnvironment
 
 
 class Receipt(_Model):

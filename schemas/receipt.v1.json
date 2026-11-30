@@ -183,6 +183,34 @@
       "title": "HostInfo",
       "type": "object"
     },
+    "ScoringEnvironment": {
+      "additionalProperties": false,
+      "description": "What the scores depend on besides the scorers themselves.\n\nNormalization and tokenization use the interpreter's Unicode database, and\nengine output is parsed by third-party parsers. A different version of any\nof them can change a score, so they are pinned next to the scorer versions.",
+      "properties": {
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "python": {
+          "title": "Python",
+          "type": "string"
+        },
+        "unicode_data": {
+          "title": "Unicode Data",
+          "type": "string"
+        }
+      },
+      "required": [
+        "python",
+        "unicode_data",
+        "packages"
+      ],
+      "title": "ScoringEnvironment",
+      "type": "object"
+    },
     "ScoringReceipt": {
       "additionalProperties": false,
       "properties": {
@@ -192,6 +220,9 @@
           },
           "title": "Component Versions",
           "type": "object"
+        },
+        "environment": {
+          "$ref": "#/$defs/ScoringEnvironment"
         },
         "harness": {
           "$ref": "#/$defs/HarnessVersion"
@@ -212,7 +243,8 @@
         "harness",
         "policy_version",
         "scorer_versions",
-        "component_versions"
+        "component_versions",
+        "environment"
       ],
       "title": "ScoringReceipt",
       "type": "object"

@@ -8,8 +8,11 @@ a stored output whose hash differs from the attempt record.
 
 from __future__ import annotations
 
+import platform
+import unicodedata
 from collections import Counter
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 
 from pydantic import ValidationError
@@ -21,7 +24,7 @@ from docularity.jsonl import write_records
 from docularity.runner.attempts import AttemptRecord
 from docularity.runner.context import RunContext, RunLoadError, load_run
 from docularity.runner.host import harness_version
-from docularity.runner.receipt import ScoringReceipt, write_receipt
+from docularity.runner.receipt import ScoringEnvironment, ScoringReceipt, write_receipt
 from docularity.scoring.candidate import Candidate, project_markdown
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.records import MetricScore, ScoreRecord
@@ -146,12 +149,26 @@ def compute_scores(context: RunContext) -> list[ScoreRecord]:
     return records
 
 
+#: Distributions whose behaviour the scores depend on.
+SCORING_PACKAGES: tuple[str, ...] = ("html5lib", "markdown-it-py", "mdit-py-plugins")
+
+
+def scoring_environment() -> ScoringEnvironment:
+    """The interpreter and parser versions the scorers run on right now."""
+    return ScoringEnvironment(
+        python=platform.python_version(),
+        unicode_data=unicodedata.unidata_version,
+        packages={name: metadata.version(name) for name in SCORING_PACKAGES},
+    )
+
+
 def scoring_receipt(context: RunContext, repo: Path | None) -> ScoringReceipt:
     return ScoringReceipt(
         harness=harness_version(repo),
         policy_version=POLICY_VERSION,
         scorer_versions=scorer_versions(context.spec.spec.metrics),
         component_versions=component_versions(),
+        environment=scoring_environment(),
     )
 
 
