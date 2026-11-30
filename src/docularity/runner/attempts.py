@@ -104,6 +104,8 @@ class ContainerEvidence(_Identified):
     removed: bool
     """The runtime confirmed that the container was removed after the attempt."""
     oom_killed: bool | None
+    harness_note: str | None = None
+    """Why the harness assigned ``timeout`` or ``malformed``, when it did."""
 
 
 def read_attempts(path: Path) -> list[AttemptRecord]:
