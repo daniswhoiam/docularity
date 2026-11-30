@@ -370,7 +370,10 @@ def test_dropping_a_block_of_the_rendering_lowers_recall(
     assert chunks.count("zzsentinel zzsentinel") == 1
     without = "\n\n".join(chunk for chunk in chunks if chunk != "zzsentinel zzsentinel")
     precision, recall, _ = prf(_score_markdown(marked, without))
-    assert precision == 1.0
+    # What is left is all correct, unless nothing is left: precision is 0 by
+    # definition when there is no output to judge.
+    anything_left = len(build_text_reference(tree).tokens) > 0
+    assert precision == (1.0 if anything_left else 0.0)
     assert recall < 1.0
 
 
