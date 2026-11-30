@@ -33,7 +33,12 @@ class Producer(Protocol):
         ...
 
     def version(self) -> str:
-        """Version of the producing software, recorded as ``provenance.producer_version``."""
+        """What rendered the document, recorded as ``provenance.producer_version``.
+
+        Two producers of one name and version render the same tree to the same
+        bytes, so the version covers the producing software and the code of the
+        harness that drives it.
+        """
         ...
 
     def render(self, tree: DocTree) -> bytes:

@@ -34,6 +34,7 @@ from docularity.corpus.producers import (
     UnsupportedNodeError,
     get_producer,
 )
+from docularity.corpus.producers.python_docx import RENDERER_REVISION
 from docularity.corpus.tree import (
     DocTree,
     Emphasis,
@@ -840,12 +841,17 @@ def test_rendering_is_identical_across_processes_and_hash_seeds(tmp_path: Path) 
 # --------------------------------------------------------------------------
 
 
-def test_registry_holds_exactly_python_docx_in_m0() -> None:
+def test_registry_holds_exactly_python_docx() -> None:
     assert set(REGISTERED_PRODUCERS) == {"python-docx"}
     producer = get_producer("python-docx")
     assert producer.name == "python-docx"
     assert producer.format == "docx"
-    assert producer.version() == docx_version()
+
+
+def test_the_producer_version_names_the_library_and_the_renderer() -> None:
+    """Either can change the bytes of a document, so a corpus records both."""
+    assert get_producer("python-docx").version() == f"{docx_version()}+r{RENDERER_REVISION}"
+    assert RENDERER_REVISION >= 2
 
 
 def docx_version() -> str:

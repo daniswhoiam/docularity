@@ -16,7 +16,6 @@ from docularity.corpus.categories import (
     CATEGORY_BUILDERS,
     CATEGORY_ORDER,
     BuiltDocument,
-    CategoryNotImplementedError,
     get_builder,
 )
 from docularity.corpus.categories.base import document_tags, language_tag, word_count
@@ -101,19 +100,13 @@ def test_category_order_is_the_spec_order() -> None:
     )
 
 
-def test_only_prose_is_implemented_in_m0() -> None:
-    assert set(CATEGORY_BUILDERS) == {"prose"}
+def test_every_category_of_the_spec_has_a_builder() -> None:
+    assert tuple(CATEGORY_BUILDERS) == CATEGORY_ORDER
     assert get_builder("prose") is build_prose
-
-
-@pytest.mark.parametrize("category", CATEGORY_ORDER[1:])
-def test_known_but_unimplemented_categories_refuse(category: str) -> None:
-    with pytest.raises(CategoryNotImplementedError) as caught:
-        get_builder(category)
-    assert isinstance(caught.value, NotImplementedError)
-    assert category in str(caught.value)
-    assert "M2" in str(caught.value)
-    assert caught.value.category == category
+    for category in CATEGORY_ORDER:
+        assert get_builder(category) is CATEGORY_BUILDERS[category]
+    # One builder per category: none stands in for another.
+    assert len(set(CATEGORY_BUILDERS.values())) == len(CATEGORY_ORDER)
 
 
 def test_unknown_category_is_a_value_error() -> None:

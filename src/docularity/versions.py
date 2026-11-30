@@ -19,6 +19,6 @@ MANIFEST_SCHEMA_VERSION: Final = "1"
 RECEIPT_SCHEMA_VERSION: Final = "1"
 REPORT_SCHEMA_VERSION: Final = "2"
 
-#: Bumped whenever the generator would emit different trees or documents for
-#: the same seed.
-GENERATOR_VERSION: Final = "0.1.0"
+#: Bumped whenever the generator would build different trees for the same seed
+#: and request. How a tree is rendered is versioned by its producer.
+GENERATOR_VERSION: Final = "0.2.0"

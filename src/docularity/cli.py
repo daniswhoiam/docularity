@@ -28,7 +28,7 @@ from docularity.adapters.build import build_adapter
 from docularity.adapters.contract import AdapterError
 from docularity.adapters.docker import DockerRuntime
 from docularity.adapters.runtime import ContainerRuntimeError
-from docularity.corpus.categories import CATEGORY_ORDER, CategoryNotImplementedError
+from docularity.corpus.categories import CATEGORY_ORDER
 from docularity.corpus.generator import CorpusDirectoryNotEmptyError, generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME
 from docularity.corpus.validate import validate_corpus
@@ -120,7 +120,7 @@ def corpus_generate(
     selected = [name.strip() for name in categories.split(",")] if categories else None
     try:
         manifest = generate_corpus(out, seed=seed, size=size, categories=selected, force=force)
-    except (CategoryNotImplementedError, CorpusDirectoryNotEmptyError, ValueError) as exc:
+    except (CorpusDirectoryNotEmptyError, ValueError) as exc:
         _fail(str(exc))
     typer.echo(f"wrote {len(manifest.manifest.documents)} documents to {out}")
     typer.echo(f"manifest: {manifest.path}")

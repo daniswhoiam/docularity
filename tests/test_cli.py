@@ -106,12 +106,23 @@ def test_corpus_generate_refuses_to_overwrite_without_force(tmp_path: Path) -> N
     assert runner.invoke(app, [*args, "--force"]).exit_code == 0
 
 
-def test_corpus_generate_names_categories_that_are_not_built_yet(tmp_path: Path) -> None:
-    result = runner.invoke(
-        app, ["corpus", "generate", "--seed", "7", "--size", "8", "--out", str(tmp_path / "c")]
-    )
+def test_corpus_generate_refuses_a_category_that_does_not_exist(tmp_path: Path) -> None:
+    out = tmp_path / "c"
+    args = ["corpus", "generate", "--seed", "7", "--size", "8", "--out", str(out)]
+    result = runner.invoke(app, [*args, "--categories", "prose,poetry"])
     assert result.exit_code == EXIT_CANNOT_RUN
-    assert "M2" in result.output
+    assert "poetry" in result.output
+    assert not out.exists()
+
+
+def test_corpus_generate_spreads_documents_over_every_category(tmp_path: Path) -> None:
+    out = tmp_path / "c"
+    result = runner.invoke(
+        app, ["corpus", "generate", "--seed", "7", "--size", "8", "--out", str(out)]
+    )
+    assert result.exit_code == 0, result.output
+    assert "wrote 8 documents" in result.output
+    assert runner.invoke(app, ["corpus", "validate", str(out)]).exit_code == 0
 
 
 @pytest.mark.usefixtures("two_checks")

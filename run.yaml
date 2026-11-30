@@ -10,11 +10,13 @@
 #
 # The prose category has headings but no tables, so the two table metrics apply
 # to no document of this corpus and are reported as not applicable. They are
-# exercised by the scorer fixtures until the table categories arrive with M2.
+# exercised by the scorer fixtures. The generator builds all eight categories
+# by now; a run spec for the full corpus of 200 documents comes with M2, once
+# that corpus is frozen (docs/decisions/0021).
 spec_version: "0.1"
 corpus:
   manifest: corpus/corpus.json
-  sha256: "37dab5bfcba070d2a1ff9dc925749fd6df24f0c551ad1b35dcb1a38bfa7f1634"
+  sha256: "2750335bed16e695d8ef2471b9e063b6fe9a48279c2c33c93dd7c8af8fe32898"
 engines:
   - adapter: markitdown
     config: default

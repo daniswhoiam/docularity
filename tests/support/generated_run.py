@@ -45,7 +45,7 @@ from support.pipeline import ScoredRun, edit_json, rewrite_run_spec
 
 SEED = 1130
 SIZE = 4
-#: Only ``prose``: the generator's other categories are still being built.
+#: Only ``prose``, which keeps these runs small. The table metrics then apply to no document.
 CATEGORIES: tuple[str, ...] = ("prose",)
 
 #: ``steady`` converts every document faithfully; ``shaky`` fails in a different way on each.

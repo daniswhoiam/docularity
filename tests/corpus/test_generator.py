@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 
 from docularity.canonical import pretty_json, sha256_file
-from docularity.corpus.categories import CATEGORY_ORDER, CategoryNotImplementedError
+from docularity.corpus.categories import CATEGORY_ORDER
 from docularity.corpus.generator import (
     CorpusDirectoryNotEmptyError,
     PlannedDocument,
@@ -21,6 +21,7 @@ from docularity.corpus.generator import (
 from docularity.corpus.manifest import MANIFEST_FILENAME, Manifest, load_manifest
 from docularity.corpus.producers import REGISTERED_PRODUCERS, Producer
 from docularity.corpus.tree import DocTree
+from docularity.corpus.validate import validate_corpus
 from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
 
 SEED = 20260101
@@ -189,11 +190,22 @@ def test_another_seed_gives_another_corpus(tmp_path: Path) -> None:
 # --------------------------------------------------------------------------
 
 
-def test_all_categories_fail_in_m0_before_anything_is_written(tmp_path: Path) -> None:
+def test_an_unknown_category_fails_before_anything_is_written(tmp_path: Path) -> None:
     out = tmp_path / "corpus"
-    with pytest.raises(CategoryNotImplementedError, match="deep-headings"):
-        generate_corpus(out, seed=SEED, size=16)
+    with pytest.raises(ValueError, match="unknown corpus categories"):
+        generate_corpus(out, seed=SEED, size=16, categories=["prose", "poetry"])
     assert not out.exists()
+
+
+def test_a_corpus_of_every_category(tmp_path: Path) -> None:
+    """Without a selection the corpus is spread over all eight categories, in their order."""
+    out = tmp_path / "corpus"
+    corpus = generate_corpus(out, seed=SEED, size=16)
+    documents = corpus.manifest.documents
+    assert Counter(entry.category for entry in documents) == dict.fromkeys(CATEGORY_ORDER, 2)
+    assert validate_corpus(corpus.path) == []
+    again = generate_corpus(tmp_path / "again", seed=SEED, size=16)
+    assert again.sha256 == corpus.sha256
 
 
 def test_unknown_producer_fails_before_anything_is_written(tmp_path: Path) -> None:
