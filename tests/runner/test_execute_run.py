@@ -15,7 +15,7 @@ import jsonschema
 import pytest
 
 import docularity
-from docularity.adapters.runtime import ContainerRequest
+from docularity.adapters.runtime import ContainerRequest, ImageInfo
 from docularity.canonical import sha256_bytes, sha256_text
 from docularity.runner.attempts import AttemptRecord, read_attempts, read_evidence
 from docularity.runner.execute import (
@@ -293,6 +293,26 @@ def test_receipt(tmp_path: Path) -> None:
     assert alpha.image_declared == pinned_reference("alpha")
     assert alpha.image_digest == pinned_reference("alpha").split("@", 1)[1]
     assert alpha.image_id == fake_image(pinned_reference("alpha")).image_id
+    # What the runtime itself called the image when the run started.
+    assert alpha.image_repo_digests == fake_image(pinned_reference("alpha")).repo_digests
+
+
+def test_the_receipt_keeps_every_name_the_runtime_knew_an_image_by(tmp_path: Path) -> None:
+    env = make_run_env(tmp_path, docs=1)
+    reference = pinned_reference("alpha")
+    known = ImageInfo(
+        reference=reference,
+        image_id="sha256:" + "c" * 64,
+        repo_digests=(
+            "zeta/mirror@sha256:" + "b" * 64,
+            reference,
+            "alias/alpha@sha256:" + "a" * 64,
+        ),
+    )
+    outcome = env.execute(FakeRuntime(ok_by_doc, images={reference: known}))
+    (alpha,) = read_receipt(RunLayout(outcome.run_dir).receipt).engines
+    assert alpha.image_repo_digests == tuple(sorted(known.repo_digests))
+    assert alpha.image_id == known.image_id
 
 
 def test_an_existing_receipt_is_left_untouched(tmp_path: Path) -> None:

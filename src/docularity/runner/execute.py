@@ -356,6 +356,7 @@ def _plan(spec_path: Path, adapters_dir: Path, runtime: ContainerRuntime) -> _Pl
             nondeterministic=adapters[engine.adapter].nondeterministic,
             image_declared=adapters[engine.adapter].image,
             image_digest=adapters[engine.adapter].image_digest,
+            image_repo_digests=tuple(sorted(images[engine.adapter].repo_digests)),
             image_id=images[engine.adapter].image_id,
         )
         for engine in spec.engines

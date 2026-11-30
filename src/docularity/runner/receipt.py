@@ -60,7 +60,14 @@ class EngineReceipt(_Model):
     image_declared: str
     """The ``image`` value of adapter.yaml at run time."""
     image_digest: str | None
-    """The ``sha256:...`` digest the runtime resolved the image to; null if it has none."""
+    """The ``sha256:...`` digest of ``image_declared``; null if it names none. The
+    runner starts a run only once the runtime confirmed this digest for the
+    image: see ``image_repo_digests``."""
+    image_repo_digests: tuple[str, ...]
+    """Every ``repo@sha256:...`` name the runtime knew the image by when the run
+    started, sorted. This is what the runtime itself said about the image it
+    was about to run, and what ties ``image_id`` to the declared digest: the
+    declared reference is one of these names, or ``image_id`` is the digest."""
     image_id: str
     """The runtime's image ID. Every container of this engine must report it."""
 
