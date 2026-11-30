@@ -32,12 +32,15 @@ def test_a_healthy_run_passes_attempt_completeness_and_denominator_integrity(
     """The two checks a run on the hand-written test corpus can pass.
 
     Its ground truth names no registered producer and it has no baselines, so
-    several other checks fail on it by design.
+    several other checks fail on it by design. A run that passes all twelve is
+    built in ``tests/verify/test_all_checks.py``.
     """
     run = make_scored_run(tmp_path)
     result = run.verify()
     assert [check.id for check in result.results] == [f"V{n}" for n in range(1, 13)]
     assert_passes(result, "V3", "V4")
+    # Every check is implemented: none is reported as missing.
+    assert result.not_implemented == ()
 
 
 def test_every_attempt_is_recorded_and_scored(tmp_path: Path) -> None:
