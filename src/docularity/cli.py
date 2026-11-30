@@ -259,13 +259,24 @@ def run(
         _fail("the run is not complete; run the same command again to resume", EXIT_NOT_OK)
 
 
+#: The option of score, report and verify that says where the corpus is.
+CorpusManifest = Annotated[
+    Path | None,
+    typer.Option(
+        help="The corpus manifest (corpus.json). Default: the one the run recorded. "
+        "It must have the hash the run spec pins."
+    ),
+]
+
+
 @app.command("score")
 def score(
     run_dir: Annotated[Path, typer.Argument(help="A completed run directory.")],
+    corpus_manifest: CorpusManifest = None,
 ) -> None:
     """Score every attempt of a run against the ground truth."""
     try:
-        outcome = score_run(run_dir, repo=_harness())
+        outcome = score_run(run_dir, corpus_manifest=corpus_manifest, repo=_harness())
     except ScoreError as exc:
         _fail(str(exc))
     except OSError as exc:
@@ -278,10 +289,11 @@ def score(
 @app.command("report")
 def report(
     run_dir: Annotated[Path, typer.Argument(help="A scored run directory.")],
+    corpus_manifest: CorpusManifest = None,
 ) -> None:
     """Write report.json and report.md for a scored run."""
     try:
-        outcome = report_run(run_dir)
+        outcome = report_run(run_dir, corpus_manifest=corpus_manifest)
     except ReportError as exc:
         _fail(str(exc))
     except OSError as exc:
@@ -293,13 +305,7 @@ def report(
 @app.command("verify")
 def verify(
     run_dir: Annotated[Path, typer.Argument(help="A run directory.")],
-    corpus_manifest: Annotated[
-        Path | None,
-        typer.Option(
-            help="The corpus manifest (corpus.json). Default: the one the run recorded. "
-            "It must have the hash the run spec pins."
-        ),
-    ] = None,
+    corpus_manifest: CorpusManifest = None,
     adapters_dir: Annotated[
         Path | None,
         typer.Option(help="Directory holding the adapters. Default: those of the harness."),

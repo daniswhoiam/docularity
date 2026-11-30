@@ -137,6 +137,24 @@ def test_verify_exits_non_zero_when_a_check_fails(tmp_path: Path) -> None:
 
 
 @pytest.mark.usefixtures("two_checks")
+def test_a_run_moved_away_from_its_corpus_is_scored_reported_and_verified_with_the_manifest_given(
+    tmp_path: Path,
+) -> None:
+    """A run directory stores where its corpus was, relative to itself. Moved alone, it
+    has lost it: every step refuses, and every step accepts the pinned manifest."""
+    run = make_scored_run(tmp_path / "work")
+    moved = tmp_path / "elsewhere" / "deeper" / "run"
+    moved.parent.mkdir(parents=True)
+    run.run_dir.rename(moved)
+    manifest = ["--corpus-manifest", str(run.env.corpus.path)]
+    for command in ("score", "report", "verify"):
+        lost = runner.invoke(app, [command, str(moved)])
+        assert lost.exit_code != 0, command
+        found = runner.invoke(app, [command, str(moved), *manifest])
+        assert found.exit_code == 0, f"{command}: {found.output}"
+
+
+@pytest.mark.usefixtures("two_checks")
 def test_verify_can_be_pointed_at_the_corpus_manifest_and_the_adapters(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path / "run")
     arguments = ["verify", str(run.run_dir), "--adapters-dir", str(run.env.adapters_dir)]

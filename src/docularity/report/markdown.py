@@ -190,6 +190,19 @@ def _baselines_section(report: Report) -> list[str]:
             for check in baseline.checks
         ]
         lines += table(["Baseline", "Metric", "Bound", "Observed", "Within bounds"], rows)
+        failed = {
+            engine.adapter: engine.overall
+            for engine in report.engines
+            if engine.adapter in present and engine.overall.n_failed
+        }
+        for adapter, overall in failed.items():
+            lines += [
+                "",
+                f"`{adapter}` failed on {overall.n_failed} of its {overall.n_attempts} "
+                "attempts. A failed attempt scores 0 without any scorer running, so the row"
+                f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
+                "scorers.",
+            ]
     if missing:
         if report.baselines:
             lines.append("")
@@ -306,8 +319,9 @@ def render_markdown(report: Report) -> str:
     )
     sections = [
         ["# docularity report", "", intro, "",
-         "This report shows every engine, every metric and every failure. It has no "
-         "composite score and no ranking; engines are listed in the order of the run spec."],
+         "This report shows every engine of the run, every metric the run computed and "
+         "every failure. It has no composite score and no ranking; engines are listed in "
+         "the order of the run spec."],
         _engines_section(report),
         _category_section(report),
         _pairwise_section(report),

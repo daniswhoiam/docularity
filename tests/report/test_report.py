@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from docularity.adapters.runtime import ContainerRequest
 from docularity.report.build import ReportError, build_report, load_scores, report_run
 from docularity.report.markdown import (
     format_difference,
@@ -29,6 +30,7 @@ from docularity.scoring.bootstrap import (
     paired_difference,
 )
 from docularity.scoring.records import read_scores
+from support.fake_runtime import FakeBehavior, engine_of, timeout
 from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
@@ -178,6 +180,59 @@ def test_known_limitations_follow_the_run(run: ScoredRun) -> None:
     assert "does not include every baseline adapter (missing: empty, raw-text)" in limitations
     # Two categories in this corpus, so the single-category note must be absent.
     assert "single category" not in limitations
+
+
+def test_a_run_that_leaves_metrics_out_says_which(run: ScoredRun) -> None:
+    """The run of this fixture computes text_f1 only."""
+    limitations = " ".join(report_of(run).known_limitations)
+    assert (
+        "does not compute every metric of this version of the harness "
+        "(missing: heading_f1, table_cell_f1, teds). What they would show"
+    ) in limitations
+    # Nothing is said about metrics the report does not show.
+    assert "compares cells at fixed positions" not in limitations
+    assert "secondary metric" not in limitations
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert "every engine of the run, every metric the run computed and every failure" in markdown
+
+
+def test_a_run_with_every_metric_explains_the_table_metrics(with_baselines: ScoredRun) -> None:
+    limitations = " ".join(report_of(with_baselines).known_limitations)
+    assert "does not compute every metric" not in limitations
+    assert "`table_cell_f1` compares cells at fixed positions" in limitations
+    assert "`teds` measures tables by edit distance. It is a secondary metric" in limitations
+
+
+def failing_empty_baseline(request: ContainerRequest) -> FakeBehavior:
+    """Everything as SPEC 3.7 expects, except that the empty baseline times out everywhere."""
+    if engine_of(request) == "empty":
+        return timeout()
+    return baseline_behavior(request)
+
+
+def test_a_baseline_that_failed_is_not_shown_as_vouching_for_the_scorers(tmp_path: Path) -> None:
+    """Failed attempts score 0, which is inside every "at most" bound of the empty baseline."""
+    run = make_scored_run(
+        tmp_path, engines=WITH_BASELINES, behavior=failing_empty_baseline, metrics=ALL_METRICS
+    )
+    report = report_of(run)
+    empty = report.baselines[0]
+    assert empty.adapter == "empty"
+    assert all(check.within is not False for check in empty.checks)
+    said = (
+        "`empty` failed on 6 of its 6 attempts. A failed attempt scores 0 without any scorer "
+        "running, so the rows above say nothing about the scorers."
+    )
+    assert said in run.layout.report_md.read_text(encoding="utf-8")
+    limitations = " ".join(report.known_limitations)
+    assert "The baseline `empty` failed on 6 of its 6 attempts." in limitations
+    assert "The baseline `raw-text` failed" not in limitations
+
+
+def test_a_baseline_without_failures_gets_no_such_note(with_baselines: ScoredRun) -> None:
+    markdown = with_baselines.layout.report_md.read_text(encoding="utf-8")
+    assert "A failed attempt scores 0 without any scorer running" not in markdown
+    assert "failed on" not in " ".join(report_of(with_baselines).known_limitations)
 
 
 def test_default_configurations_are_stated_only_when_every_engine_ran_one(run: ScoredRun) -> None:

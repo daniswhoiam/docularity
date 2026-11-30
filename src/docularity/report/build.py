@@ -12,7 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
-from docularity.baselines import baseline_bounds
+from docularity.baselines import baseline_bounds, is_baseline
 from docularity.canonical import pretty_json, write_text_atomic
 from docularity.jsonl import JsonlError, describe_error
 from docularity.report.limitations import known_limitations
@@ -178,7 +178,16 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
         baselines=baseline_reports(aggregates, spec.metrics),
         bootstrap=bootstrap_summary(),
         receipt=receipt,
-        known_limitations=known_limitations(corpus, receipt),
+        known_limitations=known_limitations(
+            corpus,
+            receipt,
+            spec.metrics,
+            {
+                item.engine: (item.overall.n_failed, item.overall.n_attempts)
+                for item in aggregates
+                if is_baseline(item.engine)
+            },
+        ),
     )
 
 

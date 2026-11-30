@@ -7,9 +7,13 @@ harness does not do yet.
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
+
 from docularity.baselines import BASELINE_ADAPTERS
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
+from docularity.scoring.metrics import table_cell_f1, teds
+from docularity.scoring.registry import SCORERS
 
 #: The configuration SPEC 3.3 means by "the engine's documented defaults".
 DEFAULT_CONFIG = "default"
@@ -25,9 +29,6 @@ _STANDING: tuple[str, ...] = (
     "Confidence intervals describe one thing: how a mean would vary if other documents were "
     "drawn from the same generator. They say nothing about documents of another kind, and "
     "they do not include run-to-run variation of an engine.",
-    "`table_cell_f1` compares cells at fixed positions: a row or column an engine drops or "
-    "adds shifts every cell after it. `teds` measures the same tables by edit distance and "
-    "is reported next to it; it is a secondary metric and nothing should be ranked by it.",
     "Reading order is not scored. Text is compared as a multiset of tokens.",
     "Adapter images are built locally and pinned to the digest of that local build. They "
     "are not published, so another machine has to rebuild and re-pin them, which yields "
@@ -35,7 +36,18 @@ _STANDING: tuple[str, ...] = (
 )
 
 
-def known_limitations(corpus: CorpusSummary, receipt: Receipt) -> tuple[str, ...]:
+def known_limitations(
+    corpus: CorpusSummary,
+    receipt: Receipt,
+    metrics: Sequence[str],
+    baseline_attempts: Mapping[str, tuple[int, int]],
+) -> tuple[str, ...]:
+    """What a reader of this run's report has to know before relying on it.
+
+    ``metrics`` are the metrics the run computed. ``baseline_attempts`` gives,
+    for each baseline adapter of the run, how many of its attempts failed and
+    how many it had.
+    """
     derived: list[str] = []
     if len(corpus.producers) == 1:
         (producer,) = corpus.producers
@@ -65,7 +77,38 @@ def known_limitations(corpus: CorpusSummary, receipt: Receipt) -> tuple[str, ...
             f"{', '.join(absent)}), so the scorers were not checked against "
             f"{'it' if len(absent) == 1 else 'them'} on this corpus."
         )
-    return (*derived, *_STANDING)
+    for name in BASELINE_ADAPTERS:
+        failed, total = baseline_attempts.get(name, (0, 0))
+        if failed:
+            derived.append(
+                f"The baseline `{name}` failed on {failed} of its {total} attempts. A failed "
+                "attempt scores 0 without any scorer running, so what this baseline scored "
+                "says nothing about the scorers in this run, whatever its bounds show."
+            )
+    omitted = [name for name in SCORERS if name not in metrics]
+    if omitted:
+        derived.append(
+            "The run does not compute every metric of this version of the harness (missing: "
+            f"{', '.join(omitted)}). What {'it' if len(omitted) == 1 else 'they'} would show, "
+            "about the engines and about the baselines, is not in this report."
+        )
+    return (*derived, *_metric_notes(metrics), *_STANDING)
+
+
+def _metric_notes(metrics: Sequence[str]) -> list[str]:
+    """What has to be known about the metrics this report shows, and only about those."""
+    notes: list[str] = []
+    if table_cell_f1.NAME in metrics:
+        notes.append(
+            f"`{table_cell_f1.NAME}` compares cells at fixed positions: a row or column an "
+            "engine drops or adds shifts every cell after it."
+        )
+    if teds.NAME in metrics:
+        notes.append(
+            f"`{teds.NAME}` measures tables by edit distance. It is a secondary metric and "
+            "nothing should be ranked by it."
+        )
+    return notes
 
 
 def _configurations(receipt: Receipt) -> str:
