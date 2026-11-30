@@ -1,0 +1,61 @@
+# Scorer fixtures for teds written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1, the teds docstring and the TEDS
+# definition (Zhong et al., 2020) before the scorer was run.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). A 3 x 2 table whose last row exists only through spans: 'a | b', then 'c' and 'd' each spanning two rows. Tree: table, 3 tr (the last without children), 4 td = 8 nodes. The trailing row span is read both ways, never beyond the ground truth's three rows (applied provisionally)."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "a"}]}
+            - {inlines: [{type: text, text: "b"}]}
+        - cells:
+            - {inlines: [{type: text, text: "c"}], rowspan: 2}
+            - {inlines: [{type: text, text: "d"}], rowspan: 2}
+        - cells: []
+cases:
+  - id: spans-with-the-trailing-row
+    kind: perfect
+    policy: "4.1"
+    description: "The spans with an empty last tr: the same grid. 1.0."
+    output: |
+      <table>
+      <tr><td>a</td><td>b</td></tr>
+      <tr><td rowspan="2">c</td><td rowspan="2">d</td></tr>
+      <tr></tr>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+  - id: spans-without-the-trailing-row
+    kind: equivalence
+    policy: "4.1"
+    description: "The spans without the empty last tr: read as the table model forms it (the spans add the third row), the same grid. 1.0."
+    output: |
+      <table>
+      <tr><td>a</td><td>b</td></tr>
+      <tr><td rowspan="2">c</td><td rowspan="2">d</td></tr>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+  - id: spans-and-two-trailing-rows
+    kind: equivalence
+    policy: "4"
+    description: "The spans, the empty last tr and one more empty tr: inside the row group the spans end at the third row, and the fourth row, entirely empty, is ignored. 1.0."
+    output: |
+      <table>
+      <tr><td>a</td><td>b</td></tr>
+      <tr><td rowspan="2">c</td><td rowspan="2">d</td></tr>
+      <tr></tr>
+      <tr></tr>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+  - id: spans-missing
+    kind: known-bad
+    policy: "4.1"
+    description: "A 2 x 2 table without spans: every anchor is matched (table_cell_f1 1.0), but the structure differs: delete the third tr (1) and rename 'c' and 'd' whose row spans differ (1 each). d = 3 over 8 nodes: 1 - 3/8 = 0.625."
+    output: |
+      | a | b |
+      |---|---|
+      | c | d |
+    expect: {teds: {value: [0.625, 0.625]}, table_cell_f1: {value: [1.0, 1.0]}}

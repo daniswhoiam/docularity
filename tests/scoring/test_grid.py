@@ -2,19 +2,22 @@
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.grid import (
-    MAX_FITS,
     MAX_GRID_POSITIONS,
     MAX_TABLE_NESTING,
     Grid,
     Layout,
+    LineKind,
 )
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.reference import build_table_reference
+from docularity.scoring.tables import TablePair, fit
 
 type Cell = tuple[int, int, int, int, str]
 
@@ -355,22 +358,26 @@ def test_pipe_table_rows_longer_than_the_header_keep_their_cells() -> None:
 SPANNED_DOWN = html('<td rowspan="2">A</td><td rowspan="2">B</td>', "", "<td>c</td><td>d</td>")
 
 
+def fitted(reference: Grid, markdown: str) -> TablePair:
+    (layout,) = layouts(markdown)
+    return fit(reference, layout, markers_possible=False)
+
+
 def test_a_blank_row_may_stay_where_the_reference_has_a_row_without_own_text() -> None:
     """Anchor-only form of two cells merged down: the second row is blank in the
     output, but it is a row of the document (policy 4.1)."""
     reference = grid_of(SPANNED_DOWN)
     assert reference.rows_without_own_text() == {1}
-    (anchor_only,) = layouts("| A | B |\n|---|---|\n|   |   |\n| c | d |\n")
-    plain, kept = anchor_only.fits(reference)
-    assert plain is anchor_only.grid
-    assert shape(plain) == (2, 2)
-    assert shape(kept) == (3, 2)
-    assert cells(kept) == [
+    assert reference.row_kinds == (LineKind.HARD, LineKind.SPANNED, LineKind.HARD)
+    pair = fitted(reference, "| A | B |\n|---|---|\n|   |   |\n| c | d |\n")
+    assert shape(pair.output) == (3, 2)
+    assert cells(pair.output) == [
         (0, 0, 1, 1, "A"),
         (0, 1, 1, 1, "B"),
         (2, 0, 1, 1, "c"),
         (2, 1, 1, 1, "d"),
     ]
+    assert pair.tally.matched == 4
 
 
 def test_a_blank_column_may_stay_where_the_reference_has_a_column_without_own_text() -> None:
@@ -378,35 +385,37 @@ def test_a_blank_column_may_stay_where_the_reference_has_a_column_without_own_te
         html('<td colspan="2">A</td><td>x</td>', '<td colspan="2">B</td><td>y</td>')
     )
     assert reference.cols_without_own_text() == {1}
-    (anchor_only,) = layouts("| A |  | x |\n|---|---|---|\n| B |  | y |\n")
-    assert [shape(grid) for grid in anchor_only.fits(reference)] == [(2, 2), (2, 3)]
+    pair = fitted(reference, "| A |  | x |\n|---|---|---|\n| B |  | y |\n")
+    assert shape(pair.output) == (2, 3)
+    assert pair.tally.matched == 4
 
 
-def test_every_way_of_keeping_blank_rows_on_such_an_index_is_a_form() -> None:
+def test_any_one_of_several_blank_rows_may_fill_such_a_row() -> None:
     reference = grid_of(SPANNED_DOWN)
-    (output,) = layouts("|  |  |\n|---|---|\n| A | B |\n|  |  |\n|  |  |\n| c | d |\n")
-    forms = output.fits(reference)
-    # Removing all blank rows, or keeping the first or the second of the two
-    # that would land on index 1. The leading blank row can never stay.
-    assert [shape(grid) for grid in forms] == [(2, 2), (3, 2), (3, 2)]
-    assert all([cell[:2] for cell in cells(grid)][:2] == [(0, 0), (0, 1)] for grid in forms)
+    pair = fitted(reference, "|  |  |\n|---|---|\n| A | B |\n|  |  |\n|  |  |\n| c | d |\n")
+    # One of the two blank rows that land on index 1 stays; the leading blank row
+    # can never stay.
+    assert shape(pair.output) == (3, 2)
+    assert [cell[:2] for cell in cells(pair.output)] == [(0, 0), (0, 1), (2, 0), (2, 1)]
 
 
-def test_an_ordinary_reference_gives_one_form() -> None:
+def test_an_ordinary_reference_gives_the_canonical_form() -> None:
     reference = grid_of(PIPE)
     (output,) = layouts("|  |  |\n|---|---|\n| a | b |\n|  |  |\n| 1 | 2 |\n")
-    assert output.fits(reference) == (output.grid,)
-    assert output.grid == reference
+    pair = fit(reference, output, markers_possible=False)
+    assert pair.output == output.grid == reference
+    assert pair.forms == ((reference, output.grid),)
 
 
-def test_the_number_of_forms_is_bounded() -> None:
+def test_thousands_of_blank_rows_are_fitted_without_a_cap() -> None:
+    """1.1.0 tried at most 16 forms; the fitting now has no cap and stays linear."""
     reference = grid_of(SPANNED_DOWN)
     blank_rows = "|  |  |\n" * 2000
-    (output,) = layouts(f"| A | B |\n|---|---|\n{blank_rows}| c | d |\n")
-    forms = output.fits(reference)
-    assert len(forms) <= MAX_FITS
-    assert shape(forms[0]) == (2, 2)
-    assert shape(forms[-1]) == (3, 2)
+    started = time.perf_counter()
+    pair = fitted(reference, f"| A | B |\n|---|---|\n{blank_rows}| c | d |\n")
+    assert time.perf_counter() - started < 10.0
+    assert shape(pair.output) == (3, 2)
+    assert pair.tally.matched == 4
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,100 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 12: a marker-shaped element with a space inside is kept or set apart
+  as a whole. Units (2): Wert, ''Preis 2''.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Intro
+    - type: footnote_ref
+      id: n1
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Wert
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: Preis 2
+        rowspan: 1
+        colspan: 1
+        is_header: false
+  footnotes:
+  - type: footnote
+    id: n1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4'
+  description: The reference rendering.
+  output: 'Intro[^n1]
+
+
+    <table>
+
+    <tr><td>Wert</td><td>Preis 2</td></tr>
+
+    </table>
+
+
+    [^n1]: Note\.
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: marker-glued
+  kind: equivalence
+  policy: '2'
+  description: A footnote marker glued to the value.
+  output: 'Intro
+
+
+    | Wert | Preis 2<sup>1</sup> |
+
+    |---|---|
+
+
+    Note.
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: split-element
+  kind: known-bad
+  policy: '2'
+  description: '''Preis<sup>1, 2</sup>'' reads ''Preis'' (set apart) or ''Preis1 , 2'' (kept), never ''Preis
+    2'': 1 of 2 units matched, the cell is wrong. P = R = F1 = 0.5.'
+  output: 'Intro
+
+
+    | Wert | Preis<sup>1, 2</sup> |
+
+    |---|---|
+
+
+    Note.
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 0.5
+      - 0.5

@@ -1,0 +1,126 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 4: text after the summary of a closed details element, and the content
+  of video and audio, is not shown by a browser. Reference tokens (8): Bericht Text . Zahlen Mehr Worte
+  hier . Headings (2): Bericht (1), Zahlen (2).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Bericht
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Text.
+  - type: heading
+    level: 2
+    inlines:
+    - type: text
+      text: Zahlen
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Mehr Worte hier.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '1'
+  description: Everything as written.
+  output: '# Bericht
+
+
+    Text.
+
+
+    ## Zahlen
+
+
+    Mehr Worte hier.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: details-open
+  kind: equivalence
+  policy: '1'
+  description: 'An open details element shows its content: the same text.'
+  output: '# Bericht
+
+
+    Text.
+
+
+    ## Zahlen
+
+
+    <details open><summary></summary>Mehr Worte hier.</details>
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: after-summary-of-closed-details
+  kind: known-bad
+  policy: '1'
+  description: 'The last paragraph stands after the summary of a closed details element: 4 of 8 tokens
+    are shown. P = 1, R = 1/2, F1 = 8/12 = 0.667. Both headings are there.'
+  output: '# Bericht
+
+
+    Text.
+
+
+    ## Zahlen
+
+
+    <details><summary></summary>Mehr Worte hier.</details>
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: inside-video
+  kind: known-bad
+  policy: '1'
+  description: 'The second heading and its paragraph are the fallback content of a video: 3 of 8 tokens
+    are shown, F1 = 6/11 = 0.545; one of two headings, F1 = 2/3.'
+  output: '# Bericht
+
+
+    Text.
+
+
+    <div><video><h2>Zahlen</h2><p>Mehr Worte hier.</p></video></div>
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.5454
+      - 0.5455
+    heading_f1:
+      value:
+      - 0.6666
+      - 0.6667

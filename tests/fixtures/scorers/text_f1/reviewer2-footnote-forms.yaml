@@ -1,0 +1,263 @@
+# Scorer fixtures for text_f1 written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1 and the text_f1 docstring before
+# the scorer was run.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). A heading, a paragraph with one footnote reference after '%', a paragraph, one footnote and one page header. Reference tokens: 'Bericht 2025' 2, 'Der Umsatz stieg um 12 % im Jahr.' 9 ('%' and '.' are punctuation), 'Siehe Anhang A.' 4, footnote 'Quelle: Amt.' 4, header 'Muster GmbH' 2; 21 in all. One footnote, so three marker elements are free."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Bericht 2025"}]
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Umsatz stieg um 12 %"}
+        - {type: footnote_ref, id: a}
+        - {type: text, text: " im Jahr."}
+    - type: paragraph
+      inlines: [{type: text, text: "Siehe Anhang A."}]
+  footnotes:
+    - {type: footnote, id: a, blocks: [{type: paragraph, inlines: [{type: text, text: "Quelle: Amt."}]}]}
+  regions:
+    - {type: region, kind: header, blocks: [{type: paragraph, inlines: [{type: text, text: "Muster GmbH"}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: "Header first, Markdown footnote syntax. The reference marker glued to '%' is set apart (the word spells the reference word '%'); the back link stands alone and matches nothing. Two marker elements, both free. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[^1] im Jahr.
+
+      Siehe Anhang A.
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: superscript-digit-markers
+    kind: equivalence
+    policy: "2"
+    description: "Markers as Unicode superscript digits, glued to '%' and as the label of the note; header at the end. Both are set apart (no reference token is a superscript one), two free elements. 21 of 21."
+    output: |
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %¹ im Jahr.
+
+      Siehe Anhang A.
+
+      ¹ Quelle: Amt.
+
+      Muster GmbH
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: note-inline-without-delimiters
+    kind: equivalence
+    policy: "2"
+    description: "The footnote text placed inline at the reference, no marker, no delimiters: the same 21 tokens in another order; order is not scored. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 % Quelle: Amt. im Jahr.
+
+      Siehe Anhang A.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: header-on-every-page
+    kind: equivalence
+    policy: "2"
+    description: "The header repeated three times ('counts once, even if the engine repeats it'). Running text 25 tokens; the two surplus whole occurrences of 'Muster GmbH' (4 tokens) are absorbed. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[^1] im Jahr.
+
+      Muster GmbH
+
+      Siehe Anhang A.
+
+      Muster GmbH
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: fragment-links-and-back-link
+    kind: equivalence
+    policy: "2"
+    description: "Marker as a link to a fragment glued to '%', the note labelled with a link back and ending in a return arrow: three marker elements, all free with one footnote. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[1](#fn-a) im Jahr.
+
+      Siehe Anhang A.
+
+      [1](#ref-a) Quelle: Amt. [↩](#ref-a)
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: inline-formatting
+    kind: equivalence
+    policy: "5"
+    description: "Emphasis and strong in Markdown and HTML, inside words and around them; formatting is not scored and inline elements do not split words ('<em>Jahr</em>.' is 'Jahr.'). Marker in <sup>. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht **2025**
+
+      Der *Umsatz* stieg um 12 %<sup>1</sup> im <em>Jahr</em>.
+
+      Siehe Anhang **A**.
+
+      <sup>1</sup> Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: no-break-space-and-no-marker
+    kind: equivalence
+    policy: "5"
+    description: "A no-break space between '12' and '%' (mapped to a space), the marker omitted ('neither rewarded nor penalized') and the note as a plain paragraph. 21 of 21."
+    output: "Muster GmbH\n\n# Bericht 2025\n\nDer Umsatz stieg um 12\u00a0% im Jahr.\n\nSiehe Anhang A.\n\nQuelle: Amt.\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: bracketed-sup-markers
+    kind: equivalence
+    policy: "2"
+    description: "'<sup>[1]</sup>' in the body and as the note's label; '[', '1' and ']' match no reference token and are set apart; two free elements. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %<sup>[1]</sup> im Jahr.
+
+      Siehe Anhang A.
+
+      <sup>[1]</sup> Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: notes-as-list-after-a-rule
+    kind: equivalence
+    policy: "2"
+    description: "The footnote as an ordered list after a thematic break; the list number is syntax, the rule shows no text. 21 of 21."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %<sup>1</sup> im Jahr.
+
+      Siehe Anhang A.
+
+      ---
+
+      1. Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: header-as-quoted-block-at-the-end
+    kind: equivalence
+    policy: "2"
+    description: "The header as a marked block (a block quote) at the bottom. 21 of 21."
+    output: |
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[^1] im Jahr.
+
+      Siehe Anhang A.
+
+      > Muster GmbH
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: footnote-text-dropped
+    kind: known-bad
+    policy: "2"
+    description: "The marker kept, the footnote text missing: 17 of 21 matched, nothing added. P = 1, R = 17/21, F1 = 34/38."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %<sup>1</sup> im Jahr.
+
+      Siehe Anhang A.
+    expect: {text_f1: {value: [0.89473, 0.89474], precision: [1.0, 1.0], recall: [0.80952, 0.80953]}}
+  - id: header-dropped
+    kind: known-bad
+    policy: "2"
+    description: "The header missing: 19 of 21, nothing added. R = 19/21, F1 = 38/40."
+    output: |
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[^1] im Jahr.
+
+      Siehe Anhang A.
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [0.95, 0.95], precision: [1.0, 1.0], recall: [0.90476, 0.90477]}}
+  - id: four-markers-one-footnote
+    kind: known-bad
+    policy: "2"
+    description: "Three markers in the body (after '%', 'Jahr' and 'A') and a label: four marker elements, three free. The body words still spell '%', 'Jahr.' and 'A.' with their markers set apart; the fourth element in output order, the label '1', counts as one added token. n_output 22, matched 21: P = 21/22, R = 1, F1 = 42/43."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %<sup>1</sup> im Jahr<sup>2</sup>.
+
+      Siehe Anhang A<sup>3</sup>.
+
+      <sup>1</sup> Quelle: Amt.
+    expect: {text_f1: {value: [0.97674, 0.97675], precision: [0.95454, 0.95455], recall: [1.0, 1.0]}}
+  - id: paragraph-duplicated
+    kind: known-bad
+    policy: "1"
+    description: "'Siehe Anhang A.' written twice; it is not a header, footer or merged cell, so the 4 tokens are added content. n_output 25, matched 21: P = 21/25, F1 = 42/46."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %[^1] im Jahr.
+
+      Siehe Anhang A.
+
+      Siehe Anhang A.
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [0.91304, 0.91305], precision: [0.84, 0.84], recall: [1.0, 1.0]}}
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: "Nothing at all: no match, precision 0 by definition."
+    output: ""
+    expect: {text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}}
+  - id: one-word-misspelled
+    kind: known-bad
+    policy: "5"
+    description: "'Umsaz' for 'Umsatz': 20 of 21 matched, one token wrong. P = R = 20/21, F1 = 40/42."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsaz stieg um 12 %[^1] im Jahr.
+
+      Siehe Anhang A.
+
+      [^1]: Quelle: Amt.
+    expect: {text_f1: {value: [0.95238, 0.95239], precision: [0.95238, 0.95239], recall: [0.95238, 0.95239]}}
+  - id: marker-typed-as-plain-text
+    kind: known-bad
+    policy: "2"
+    description: "The marker typed as an ordinary digit ('%1'): '%' is punctuation, so '1' is a token of its own, content that the document does not have. The note is written without a label. n_output 22, matched 21: P = 21/22, F1 = 42/43."
+    output: |
+      Muster GmbH
+
+      # Bericht 2025
+
+      Der Umsatz stieg um 12 %1 im Jahr.
+
+      Siehe Anhang A.
+
+      Quelle: Amt.
+    expect: {text_f1: {value: [0.97674, 0.97675], precision: [0.95454, 0.95455], recall: [1.0, 1.0]}}

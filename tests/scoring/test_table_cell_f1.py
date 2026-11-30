@@ -5,14 +5,18 @@ from __future__ import annotations
 from fractions import Fraction
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.metrics import table_cell_f1
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_table_reference
-from docularity.scoring.tables import align, token_similarity
+from docularity.scoring.reference_markdown import render_reference_markdown
+from docularity.scoring.tables import align, fit, judge_cells, token_similarity
 from support.tables import cell, document, html_table, paragraph, pipe_table, table, text
+from support.trees import doc_trees
 
 
 def score(tree: DocTree, markdown: str) -> MetricScore:
@@ -543,3 +547,32 @@ def test_a_span_written_with_trailing_text_is_still_that_span(value: str) -> Non
     tree = document(table([cell("A", colspan=2), "b"], ["c", "d", "e"]))
     markup = html_table(f'<td colspan="{value}">A</td><td>b</td>', "<td>c</td><td>d</td><td>e</td>")
     assert prf(score(tree, markup)) == (1.0, 1.0, 1.0)
+
+
+# ---------------------------------------------------------------------------
+# The fitting judges each cell where its form puts it
+# ---------------------------------------------------------------------------
+
+_values = st.sampled_from(["", "", "a", "b", "a b", "<sup>1</sup>", "x<sup>2</sup>"])
+
+
+@settings(max_examples=300, deadline=None)
+@given(doc_trees(), st.lists(st.lists(_values, min_size=1, max_size=4), min_size=1, max_size=5))
+def test_the_tally_of_a_fit_is_the_tally_of_its_forms(tree: DocTree, rows: list[list[str]]) -> None:
+    """The fitting counts matched, repeated and wrong cells without building the
+    forms; they must be what judging the forms gives."""
+    reference = build_table_reference(tree)
+    markers_possible = reference.n_footnotes > 0
+    outputs = project_markdown(
+        render_reference_markdown(tree)
+        + "\n"
+        + html_table(*("".join(f"<td>{value}</td>" for value in row) for row in rows))
+    ).tables
+    for grid in reference.tables:
+        for layout in outputs:
+            pair = fit(grid, layout, markers_possible=markers_possible)
+            for form_reference, form_output in pair.forms:
+                assert (
+                    judge_cells(form_reference, form_output, markers_possible=markers_possible)
+                    == pair.tally
+                )

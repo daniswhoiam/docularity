@@ -7,8 +7,7 @@ function of the ground truth alone.
 
 from __future__ import annotations
 
-import itertools
-from collections.abc import Sequence, Set
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
@@ -26,11 +25,12 @@ from docularity.corpus.tree import (
 )
 from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.normalize import normalize_text
+from docularity.scoring.noted import NotedRun, NotedText
 from docularity.scoring.pieces import UnitText
 from docularity.scoring.tokens import tokenize
 
 #: Bump when a reference view would differ for any tree.
-REFERENCE_PROJECTION_VERSION: Final = "4"
+REFERENCE_PROJECTION_VERSION: Final = "5"
 
 
 @dataclass(frozen=True)
@@ -66,10 +66,18 @@ class TextReference:
     """How many footnotes the document has. Each comes with reference markers
     that an engine may or may not render (policy section 2)."""
 
+    words: tuple[str, ...] | None = None
+    """The same text as whitespace-delimited words, each normalized, in the same
+    order. None: every token is a word of its own."""
 
-#: A unit with at most this many footnote references gets a variant for every
-#: choice of notes placed inline; beyond that only "none" and "all".
-MAX_INLINE_NOTES: Final = 3
+    spare_words: tuple[str, ...] = ()
+    """Words an output may write once more than :attr:`words` holds them: those of
+    a header or footer text that the document carries more than once (it is in
+    :attr:`tokens` once)."""
+
+    @property
+    def all_words(self) -> tuple[str, ...]:
+        return self.tokens if self.words is None else self.words
 
 
 @dataclass(frozen=True)
@@ -77,14 +85,21 @@ class ReferenceHeading:
     level: int
     tokens: tuple[str, ...]
     variants: tuple[tuple[str, ...], ...] = ()
-    """Every token sequence that is this heading's text: ``tokens`` first, then,
-    if the heading holds footnote references, the text with the notes placed
-    inline at their references (policy section 2: "Inline placement of the
-    footnote text is also accepted")."""
+    """Token sequences this heading's text is compared with by distance: ``tokens``
+    first, then, if the heading holds footnote references, the text with notes
+    placed inline (see :meth:`docularity.scoring.noted.NotedText.variants`)."""
+    text: NotedText | None = None
+    """The heading's text with its footnote references, for exact comparison."""
 
     @property
     def accepted(self) -> tuple[tuple[str, ...], ...]:
         return self.variants or (self.tokens,)
+
+    @property
+    def target(self) -> NotedText:
+        """Every token sequence that is this heading's text (policy section 2:
+        "Inline placement of the footnote text is also accepted")."""
+        return self.text if self.text is not None else NotedText.plain(self.tokens)
 
 
 @dataclass(frozen=True)
@@ -101,6 +116,10 @@ class HeadingReference:
 
     n_footnotes: int = 0
     """How many footnotes the document has (see :class:`TextReference`)."""
+
+    notes_only: tuple[NotedText, ...] = ()
+    """Headings of the body that hold footnote references and no text of their own.
+    They are not headings to find, but an output may write a note inline there."""
 
 
 @dataclass(frozen=True)
@@ -134,6 +153,11 @@ def run_tokens(inlines: Sequence[Inline]) -> list[str]:
     return tokenize(normalize_text(inline_text(inlines)))
 
 
+def run_words(inlines: Sequence[Inline]) -> list[str]:
+    """The normalized words of one text-bearing unit, references contributing nothing."""
+    return [word for word in normalize_text(inline_text(inlines)).split(" ") if word]
+
+
 def count_occurrences(tokens: Sequence[str], pattern: Sequence[str]) -> int:
     """How often ``pattern`` occurs in ``tokens``, not overlapping, left to right."""
     size = len(pattern)
@@ -154,38 +178,44 @@ def count_occurrences(tokens: Sequence[str], pattern: Sequence[str]) -> int:
 
 def build_text_reference(tree: DocTree) -> TextReference:
     tokens: list[str] = []
+    words: list[str] = []
+    spare: list[str] = []
     #: token sequence -> extra occurrences allowed (None: any number)
     allowances: dict[tuple[str, ...], int | None] = {}
 
     for block in tree.blocks:
         if isinstance(block, Table):
             for placed in block.grid().cells:
-                cell_tokens = tuple(
-                    token
-                    for run in iter_inline_runs(cell_blocks(placed.cell))
-                    for token in run_tokens(run)
-                )
+                runs = tuple(iter_inline_runs(cell_blocks(placed.cell)))
+                cell_tokens = tuple(token for run in runs for token in run_tokens(run))
                 tokens.extend(cell_tokens)
+                words.extend(word for run in runs for word in run_words(run))
                 covered = placed.cell.rowspan * placed.cell.colspan - 1
                 if covered and cell_tokens:
                     allowances[cell_tokens] = (allowances.get(cell_tokens) or 0) + covered
         else:
             for run in iter_inline_runs((block,)):
                 tokens.extend(run_tokens(run))
+                words.extend(run_words(run))
 
     for footnote in tree.footnotes:
         for run in iter_inline_runs(footnote.blocks):
             tokens.extend(run_tokens(run))
+            words.extend(run_words(run))
 
     regions_seen: set[tuple[str, ...]] = set()
     for region in tree.regions:
-        region_tokens = tuple(
-            token for run in iter_inline_runs(region.blocks) for token in run_tokens(run)
-        )
-        if not region_tokens or region_tokens in regions_seen:
-            continue  # each distinct header or footer text counts once
+        runs = tuple(iter_inline_runs(region.blocks))
+        region_tokens = tuple(token for run in runs for token in run_tokens(run))
+        region_words = [word for run in runs for word in run_words(run)]
+        if not region_tokens:
+            continue
+        if region_tokens in regions_seen:
+            spare.extend(region_words)  # each distinct header or footer text counts once
+            continue
         regions_seen.add(region_tokens)
         tokens.extend(region_tokens)
+        words.extend(region_words)
         allowances[region_tokens] = None
 
     repeatable = tuple(
@@ -193,7 +223,11 @@ def build_text_reference(tree: DocTree) -> TextReference:
         for pattern, extra in sorted(allowances.items(), key=lambda item: -len(item[0]))
     )
     return TextReference(
-        tokens=tuple(tokens), repeatable=repeatable, n_footnotes=len(tree.footnotes)
+        tokens=tuple(tokens),
+        repeatable=repeatable,
+        n_footnotes=len(tree.footnotes),
+        words=tuple(words),
+        spare_words=tuple(spare),
     )
 
 
@@ -205,60 +239,38 @@ def _note_texts(tree: DocTree) -> dict[str, str]:
     }
 
 
-def _text_with_notes(inlines: Sequence[Inline], notes: dict[str, str], inline: Set[str]) -> str:
-    """The text of a run with the notes in ``inline`` written out at their references."""
-    parts: list[str] = []
-    for node in iter_inlines(inlines):
-        if isinstance(node, Text):
-            parts.append(node.text)
-        elif isinstance(node, FootnoteRef) and node.id in inline:
-            # Spaces keep the note's first and last word from running into the unit's own.
-            parts.append(f" {notes[node.id]} ")
-    return "".join(parts)
-
-
-def unit_variants(
-    runs: Sequence[Sequence[Inline]], notes: dict[str, str]
-) -> tuple[tuple[str, ...], ...]:
-    """Every token sequence that is the text of a unit made of ``runs``.
-
-    The first is the text itself, in which footnote references contribute
-    nothing. If the unit holds references, the others have the text of some or
-    all of the referenced notes placed inline at the reference.
-    """
-    referenced = [
-        node.id for run in runs for node in iter_inlines(run) if isinstance(node, FootnoteRef)
-    ]
-    if len(referenced) <= MAX_INLINE_NOTES:
-        choices = [
-            frozenset(chosen)
-            for size in range(len(referenced) + 1)
-            for chosen in itertools.combinations(referenced, size)
-        ]
-    else:
-        choices = [frozenset[str](), frozenset(referenced)]
-    variants: dict[tuple[str, ...], None] = {}
-    for choice in choices:
-        tokens = tuple(
-            token
-            for run in runs
-            for token in tokenize(normalize_text(_text_with_notes(run, notes, choice)))
-        )
-        variants.setdefault(tokens)
-    return tuple(variants)
+def noted_text(runs: Sequence[Sequence[Inline]], notes: dict[str, str]) -> NotedText:
+    """The text of a unit made of ``runs``, with the notes its references point to."""
+    noted: list[NotedRun] = []
+    for run in runs:
+        texts = [""]
+        referred: list[str] = []
+        for node in iter_inlines(run):
+            if isinstance(node, Text):
+                texts[-1] += node.text
+            elif isinstance(node, FootnoteRef):
+                referred.append(notes[node.id])
+                texts.append("")
+        noted.append(NotedRun(texts=tuple(texts), notes=tuple(referred)))
+    return NotedText(runs=tuple(noted))
 
 
 def build_heading_reference(tree: DocTree) -> HeadingReference:
     notes = _note_texts(tree)
     headings: list[ReferenceHeading] = []
+    notes_only: list[NotedText] = []
     for block in tree.blocks:
         if not isinstance(block, Heading):
             continue
-        variants = unit_variants((block.inlines,), notes)
-        if variants[0]:
+        text = noted_text((block.inlines,), notes)
+        if text.tokens:
             headings.append(
-                ReferenceHeading(level=block.level, tokens=variants[0], variants=variants)
+                ReferenceHeading(
+                    level=block.level, tokens=text.tokens, variants=text.variants(), text=text
+                )
             )
+        elif text.n_references:
+            notes_only.append(text)
     region_texts: set[tuple[str, ...]] = set()
     for region in tree.regions:
         paragraphs = [tuple(run_tokens(block.inlines)) for block in region.blocks]
@@ -269,26 +281,36 @@ def build_heading_reference(tree: DocTree) -> HeadingReference:
         headings=tuple(headings),
         region_texts=frozenset(region_texts),
         n_footnotes=len(tree.footnotes),
+        notes_only=tuple(notes_only),
     )
 
 
 def table_grid(table: Table, notes: dict[str, str] | None = None) -> Grid:
-    """The canonical grid of a ground-truth table."""
+    """The canonical grid of a ground-truth table.
+
+    Rows and columns that hold text or a footnote reference stay; a row whose
+    cells hold nothing but references is a soft row (see
+    :mod:`docularity.scoring.grid`).
+    """
     layout = table.grid()
     cells: list[GridCell] = []
     for placed in layout.cells:
-        variants = unit_variants(tuple(iter_inline_runs(cell_blocks(placed.cell))), notes or {})
+        text = noted_text(tuple(iter_inline_runs(cell_blocks(placed.cell))), notes or {})
         cells.append(
             GridCell(
                 row=placed.row,
                 col=placed.col,
                 rowspan=placed.cell.rowspan,
                 colspan=placed.cell.colspan,
-                text=UnitText.plain(variants[0]),
-                variants=variants,
+                text=UnitText.plain(text.tokens),
+                variants=text.variants(),
+                noted=text,
             )
         )
-    return Layout(n_rows=layout.n_rows, n_cols=layout.n_cols, cells=tuple(cells)).grid
+    grid = Layout(n_rows=layout.n_rows, n_cols=layout.n_cols, cells=tuple(cells)).grid
+    if not any(cell.text.tokens for cell in grid.cells):
+        return Grid(n_rows=0, n_cols=0, cells=())
+    return grid
 
 
 def build_table_reference(tree: DocTree) -> TableReference:

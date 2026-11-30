@@ -1,0 +1,85 @@
+# Scorer fixtures for text_f1 written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1 and the text_f1 docstring before
+# the scorer was run.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). One table: a header row 'Posten | Betrag', then 'Miete' merged over two rows next to '800' (with a footnote reference) and '900'; one footnote 'Netto.'. Reference tokens: Posten, Betrag, Miete, 800, 900, Netto, '.' = 7. 'Miete' may be repeated once more (policy 4.1, duplicated)."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Posten"}]}
+            - {inlines: [{type: text, text: "Betrag"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Miete"}], rowspan: 2}
+            - {inlines: [{type: text, text: "800"}, {type: footnote_ref, id: b}]}
+        - cells:
+            - {inlines: [{type: text, text: "900"}]}
+  footnotes:
+    - {type: footnote, id: b, blocks: [{type: paragraph, inlines: [{type: text, text: "Netto."}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: "HTML with the row span, marker in <sup>, note at the end with a <sup> label (two free marker elements). 7 of 7."
+    output: |
+      <table>
+      <tr><td>Posten</td><td>Betrag</td></tr>
+      <tr><td rowspan="2">Miete</td><td>800<sup>1</sup></td></tr>
+      <tr><td>900</td></tr>
+      </table>
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: duplicated-pipe-table
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table with 'Miete' repeated in the covered cell: running text 8 tokens, one whole surplus occurrence of 'Miete' absorbed (allowance 1). 7 of 7."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Miete | 900 |
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: anchor-only-superscript-marker
+    kind: equivalence
+    policy: "4.1"
+    description: "Anchor-only pipe table, the marker as a superscript digit glued to '800' and as the note's label. 7 of 7."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800¹ |
+      |  | 900 |
+
+      ¹ Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: merged-value-three-times
+    kind: known-bad
+    policy: "4.1"
+    description: "Duplicated table plus 'Miete' once more as a paragraph: three occurrences, one in the reference, one allowed beyond it, so one 'Miete' is added content. Running 9, absorbed 1, n_output 8, matched 7: P = 7/8, F1 = 14/15."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Miete | 900 |
+
+      Miete
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [0.93333, 0.93334], precision: [0.875, 0.875], recall: [1.0, 1.0]}}
+  - id: fragment-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: "The covered cell holds 'Mie', a fragment of the merged value: not a whole repetition, one unmatched token. n_output 8, matched 7: P = 7/8, F1 = 14/15."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Mie | 900 |
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [0.93333, 0.93334], precision: [0.875, 0.875], recall: [1.0, 1.0]}}

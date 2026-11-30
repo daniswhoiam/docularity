@@ -1,0 +1,106 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 10: a mixture of the forms of policy 4.1 together with entirely empty
+  rows and columns. Units (4): A (3x2), B (3x1), C (1x2), D.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: A
+        rowspan: 3
+        colspan: 2
+        is_header: false
+      - inlines:
+        - type: text
+          text: B
+        rowspan: 3
+        colspan: 1
+        is_header: false
+    - cells: []
+    - cells: []
+    - cells:
+      - inlines:
+        - type: text
+          text: C
+        rowspan: 1
+        colspan: 2
+        is_header: false
+      - inlines:
+        - type: text
+          text: D
+        rowspan: 1
+        colspan: 1
+        is_header: false
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: The reference rendering, with spans.
+  output: '<table>
+
+    <tr><td rowspan="3" colspan="2">A</td><td rowspan="3">B</td></tr>
+
+    <tr></tr>
+
+    <tr></tr>
+
+    <tr><td colspan="2">C</td><td>D</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: &id001
+      value:
+      - 1.0
+      - 1.0
+    teds: &id002
+      value:
+      - 1.0
+      - 1.0
+- id: mixed-with-empty-lines
+  kind: equivalence
+  policy: '4.1'
+  description: Row 1 anchor-only, row 2 and C duplicated, plus one empty row and four empty columns, which
+    are ignored.
+  output: '| A |  |  |  |  |  | B |
+
+    |---|---|---|---|---|---|---|
+
+    |  |  |  |  |  |  |  |
+
+    |  |  |  |  |  |  |  |
+
+    | A |  |  |  |  | A | B |
+
+    | C |  |  |  |  | C | D |
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds: *id002
+- id: different-value-in-covered-cell
+  kind: known-bad
+  policy: '4.1'
+  description: 'A covered cell of B holds X: an error. Units 4, all matched; 1 wrong cell: P = 4/5, R
+    = 1, F1 = 8/9 = 0.889.'
+  output: '| A |  | B |
+
+    |---|---|---|
+
+    |  |  | X |
+
+    | A | A | B |
+
+    | C | C | D |
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 0.8888
+      - 0.8889
