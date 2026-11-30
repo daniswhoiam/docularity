@@ -13,6 +13,7 @@ from docularity.paths import harness_checkout
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import Receipt
 from docularity.verify import checks
+from docularity.verify.model import VerifyReport
 from support.conformance_fakes import FakeAdapter, Flaw
 from support.factories import write_adapter, write_corpus
 from support.fake_runtime import FakeRuntime, runtime_failure
@@ -152,6 +153,24 @@ def test_a_run_moved_away_from_its_corpus_is_scored_reported_and_verified_with_t
         assert lost.exit_code != 0, command
         found = runner.invoke(app, [command, str(moved), *manifest])
         assert found.exit_code == 0, f"{command}: {found.output}"
+
+
+def test_verify_hands_the_verifiers_seed_to_the_checks(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    seen: dict[str, object] = {}
+
+    def recording(run_dir: Path, **arguments: object) -> VerifyReport:
+        seen.update(arguments)
+        return VerifyReport(run_id=None, results=())
+
+    monkeypatch.setattr(cli, "verify_run", recording)
+    result = runner.invoke(app, ["verify", str(tmp_path), "--sample-seed", "4711"])
+    assert result.exit_code == 0, result.output
+    assert seen["sample_seed"] == 4711
+    assert seen["contain_crashes"] is True
+    refused = runner.invoke(app, ["verify", str(tmp_path), "--sample-seed", "-1"])
+    assert refused.exit_code == EXIT_CANNOT_RUN
 
 
 @pytest.mark.usefixtures("two_checks")

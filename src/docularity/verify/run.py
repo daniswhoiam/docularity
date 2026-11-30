@@ -59,6 +59,7 @@ def verify_run(
     fixtures_dir: Path | None = None,
     core_dir: Path | None = None,
     runtime: ContainerRuntime | None = None,
+    sample_seed: int | None = None,
     write: bool = True,
     contain_crashes: bool = False,
 ) -> VerifyReport:
@@ -76,6 +77,7 @@ def verify_run(
         fixtures_dir=fixtures_dir,
         core_dir=core_dir,
         runtime=runtime,
+        sample_seed=sample_seed,
     )
     results = tuple(
         run_check(check, context, contain_crashes=contain_crashes) for check in all_checks()

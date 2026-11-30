@@ -310,6 +310,15 @@ def verify(
         Path | None,
         typer.Option(help="Directory holding the adapters. Default: those of the harness."),
     ] = None,
+    sample_seed: Annotated[
+        int | None,
+        typer.Option(
+            min=0,
+            help="A seed of your own for the sample of attempts that are converted again "
+            "(V11). Without one the sample follows from the run alone, so whoever made the "
+            "run can know it.",
+        ),
+    ] = None,
 ) -> None:
     """Run the integrity checks V1 to V12 on a run."""
     if not run_dir.is_dir():
@@ -320,6 +329,7 @@ def verify(
         corpus_manifest=corpus_manifest,
         adapters_dir=adapters_dir,
         runtime=DockerRuntime(),
+        sample_seed=sample_seed,
         write=False,
         contain_crashes=True,
     )

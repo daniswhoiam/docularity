@@ -95,6 +95,9 @@ class VerifyContext:
     """The source of the core package. Default: the package that is running."""
     runtime: ContainerRuntime | None = None
     """A container runtime, for the check that converts documents again."""
+    sample_seed: int | None = None
+    """A seed of the verifier's own for the sample of attempts that are converted
+    again. Without one the sample follows from the run alone."""
     _cache: dict[str, object] = field(default_factory=dict[str, object], repr=False)
 
     @property
@@ -109,9 +112,11 @@ class VerifyContext:
         """``text`` with the run directory's own path left out of the paths it names.
 
         Findings are stored in ``verify.json``, which should read the same wherever
-        the run directory lies.
+        the run directory lies. A path inside the run directory becomes relative
+        to it, and the run directory named by itself becomes "the run directory".
         """
-        return text.replace(f"{self.layout.root}{os.sep}", "")
+        root = str(self.layout.root)
+        return text.replace(f"{root}{os.sep}", "").replace(root, "the run directory")
 
     def _once[T](self, name: str, load: Callable[[], T]) -> T:
         if name not in self._cache:
