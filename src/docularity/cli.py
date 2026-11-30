@@ -16,12 +16,14 @@ order (a failed verify, an invalid corpus), and 2 when it could not run at all.
 from __future__ import annotations
 
 import sys
+import tempfile
 from pathlib import Path
 from typing import Annotated, NoReturn
 
 import typer
 
 from docularity import __version__
+from docularity.adapters import conformance
 from docularity.adapters.build import build_adapter
 from docularity.adapters.contract import AdapterError
 from docularity.adapters.docker import DockerRuntime
@@ -30,12 +32,12 @@ from docularity.corpus.categories import CATEGORY_ORDER, CategoryNotImplementedE
 from docularity.corpus.generator import CorpusDirectoryNotEmptyError, generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME
 from docularity.corpus.validate import validate_corpus
-from docularity.paths import RepoRootError, repo_root
+from docularity.paths import RepoRootError, harness_checkout, repo_root
 from docularity.report.build import ReportError, report_run
 from docularity.runner.attempts import AttemptRecord
 from docularity.runner.execute import RunError, execute_run
 from docularity.scoring.run import ScoreError, score_run
-from docularity.verify.run import render_text, verify_run
+from docularity.verify.run import render_text, verify_run, write_verify_report
 
 EXIT_NOT_OK = 1
 EXIT_CANNOT_RUN = 2
@@ -57,10 +59,21 @@ def _fail(message: str, code: int = EXIT_CANNOT_RUN) -> NoReturn:
 
 
 def _repo() -> Path:
+    """The checkout that adapters are looked up in: found from the working directory."""
     try:
         return repo_root()
     except RepoRootError as exc:
         _fail(str(exc))
+
+
+def _harness() -> Path | None:
+    """The checkout whose commit a receipt pins: the one the running code was imported from.
+
+    Never the working directory. Unknown (None) when the package does not run
+    from a git checkout; the receipt then says so instead of naming some other
+    checkout's commit.
+    """
+    return harness_checkout()
 
 
 def _adapters_dir(explicit: Path | None) -> Path:
@@ -168,11 +181,31 @@ def adapter_build(
 @adapter_app.command("test")
 def adapter_test(
     name: Annotated[str, typer.Argument(help="Adapter directory name under adapters/.")],
+    adapters_dir: Annotated[
+        Path | None, typer.Option(help="Directory holding the adapters. Default: <repo>/adapters.")
+    ] = None,
+    timeout: Annotated[
+        float, typer.Option(help="Harness timeout of each conversion, in seconds.")
+    ] = 60.0,
 ) -> None:
-    """Run the conformance suite against an adapter (arrives with milestone M1)."""
-    _fail(
-        f"the conformance suite is not implemented yet (milestone M1); cannot test {name!r}",
-    )
+    """Run the conformance suite against an adapter: contract, isolation, determinism."""
+    adapter_dir = _adapters_dir(adapters_dir) / name
+    if not timeout > 0:
+        _fail(f"--timeout must be positive, got {timeout}")
+    # Containers may leave files the harness user cannot remove; that must not
+    # turn a finished suite into a crash.
+    with tempfile.TemporaryDirectory(
+        prefix="docularity-conformance-", ignore_cleanup_errors=True
+    ) as scratch:
+        try:
+            result = conformance.run_conformance(
+                adapter_dir, DockerRuntime(), work_dir=Path(scratch) / "work", timeout_s=timeout
+            )
+        except ContainerRuntimeError as exc:
+            _fail(str(exc))
+    sys.stdout.write(conformance.render_text(result))
+    if not result.passed:
+        raise typer.Exit(EXIT_NOT_OK)
 
 
 # ---------------------------------------------------------------------------
@@ -207,7 +240,7 @@ def run(
             runtime=DockerRuntime(),
             run_dir=run_dir,
             jobs=jobs,
-            repo=_repo(),
+            repo=_harness(),
             progress=progress,
         )
     except (RunError, ContainerRuntimeError) as exc:
@@ -216,6 +249,11 @@ def run(
         f"run {outcome.run_id}: {outcome.executed} attempt(s) executed, "
         f"{outcome.skipped} already recorded, {outcome.total} in total"
     )
+    if outcome.adopted:
+        typer.echo(
+            f"{outcome.adopted} of the recorded attempt(s) had finished before an interruption "
+            "and were completed from their evidence, not run again"
+        )
     typer.echo(f"run directory: {outcome.run_dir}")
     if not outcome.complete:
         _fail("the run is not complete; run the same command again to resume", EXIT_NOT_OK)
@@ -227,9 +265,11 @@ def score(
 ) -> None:
     """Score every attempt of a run against the ground truth."""
     try:
-        outcome = score_run(run_dir, repo=_repo())
+        outcome = score_run(run_dir, repo=_harness())
     except ScoreError as exc:
         _fail(str(exc))
+    except OSError as exc:
+        _fail(f"could not write the scores: {exc}")
     typer.echo(
         f"scored {outcome.n_records} attempt(s), {outcome.n_failed} of them failed and score 0"
     )
@@ -244,6 +284,8 @@ def report(
         outcome = report_run(run_dir)
     except ReportError as exc:
         _fail(str(exc))
+    except OSError as exc:
+        _fail(f"could not write the report: {exc}")
     typer.echo(f"wrote {outcome.run_dir / 'report.md'}")
     typer.echo(f"wrote {outcome.run_dir / 'report.json'}")
 
@@ -255,7 +297,12 @@ def verify(
     """Run the integrity checks V1 to V12 on a run."""
     if not run_dir.is_dir():
         _fail(f"not a directory: {run_dir}")
-    result = verify_run(run_dir, repo=_repo())
+    result = verify_run(run_dir, repo=_harness(), write=False)
+    # The results are shown whether or not they can be stored.
     sys.stdout.write(render_text(result))
+    try:
+        write_verify_report(run_dir, result)
+    except OSError as exc:
+        _fail(f"could not write verify.json: {exc}")
     if not result.passed:
         raise typer.Exit(EXIT_NOT_OK)
