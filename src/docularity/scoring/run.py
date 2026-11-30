@@ -11,7 +11,9 @@ from __future__ import annotations
 import platform
 import unicodedata
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
+from functools import partial
 from importlib import metadata
 from pathlib import Path
 
@@ -102,15 +104,16 @@ def read_output(context: RunContext, attempt: AttemptRecord) -> str:
     return result.output.content
 
 
-def _project(attempt: AttemptRecord, content: str) -> Candidate:
-    """Project one output, turning any failure into a refusal that names the attempt.
+def _guarded[T](attempt: AttemptRecord, step: Callable[[], T]) -> T:
+    """Run one step of scoring an output, turning any failure into a refusal that names the attempt.
 
-    An output the scorers cannot interpret is never scored on a guess and never
-    dropped: scoring stops, loudly, until the cause is resolved. That includes
-    failures nobody anticipated, so that no parser error surfaces as a traceback.
+    An output the scorers cannot interpret, or cannot compare within their
+    limits, is never scored on a guess and never dropped: scoring stops, loudly,
+    until the cause is resolved. That includes failures nobody anticipated, so
+    that no parser error surfaces as a traceback.
     """
     try:
-        return project_markdown(content)
+        return step()
     except ProjectionError as exc:
         raise ScoreError(
             f"output of {tuple(attempt.key)} cannot be interpreted by the scorers: {exc}"
@@ -143,8 +146,10 @@ def compute_scores(context: RunContext) -> list[ScoreRecord]:
             content = read_output(context, attempt)
             digest = sha256_text(content)
             if digest not in candidates:
-                candidates[digest] = _project(attempt, content)
-            scores = score_output(metrics, reference, candidates[digest])
+                candidates[digest] = _guarded(attempt, partial(project_markdown, content))
+            scores = _guarded(
+                attempt, partial(score_output, metrics, reference, candidates[digest])
+            )
         else:
             scores = score_failure(metrics, reference)
         records.append(

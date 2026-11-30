@@ -13,17 +13,20 @@ from typing import Final
 
 from docularity.corpus.tree import (
     DocTree,
+    Heading,
     Inline,
     Table,
     cell_blocks,
     inline_text,
     iter_inline_runs,
 )
+from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.normalize import normalize_text
+from docularity.scoring.pieces import UnitText
 from docularity.scoring.tokens import tokenize
 
 #: Bump when a reference view would differ for any tree.
-REFERENCE_PROJECTION_VERSION: Final = "2"
+REFERENCE_PROJECTION_VERSION: Final = "3"
 
 
 @dataclass(frozen=True)
@@ -61,10 +64,50 @@ class TextReference:
 
 
 @dataclass(frozen=True)
+class ReferenceHeading:
+    level: int
+    tokens: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class HeadingReference:
+    """The heading view of a document (policy section 3)."""
+
+    headings: tuple[ReferenceHeading, ...]
+    """Every heading of the body that has text, in document order."""
+
+    outside: frozenset[tuple[str, ...]]
+    """Header and footer texts that are not also the text of a heading. They are
+    "not part of the heading sequence" (policy section 2), whatever markup an
+    engine gives them."""
+
+    n_footnotes: int = 0
+    """How many footnotes the document has (see :class:`TextReference`)."""
+
+
+@dataclass(frozen=True)
+class TableReference:
+    """The table view of a document (policy section 4)."""
+
+    tables: tuple[Grid, ...]
+    """Every table that holds text, as a canonical grid, in document order."""
+
+    n_footnotes: int
+    """How many footnotes the document has (see :class:`TextReference`)."""
+
+    @property
+    def n_cells(self) -> int:
+        """How many cells with text the tables have: the units of ``table_cell_f1``."""
+        return sum(1 for table in self.tables for cell in table.cells if cell.text.tokens)
+
+
+@dataclass(frozen=True)
 class Reference:
     """All views of one ground-truth document."""
 
     text: TextReference
+    headings: HeadingReference
+    tables: TableReference
 
 
 def run_tokens(inlines: Sequence[Inline]) -> list[str]:
@@ -136,5 +179,58 @@ def build_text_reference(tree: DocTree) -> TextReference:
     )
 
 
+def build_heading_reference(tree: DocTree) -> HeadingReference:
+    headings = tuple(
+        ReferenceHeading(level=block.level, tokens=tokens)
+        for block in tree.blocks
+        if isinstance(block, Heading) and (tokens := tuple(run_tokens(block.inlines)))
+    )
+    region_texts: set[tuple[str, ...]] = set()
+    for region in tree.regions:
+        paragraphs = [tuple(run_tokens(block.inlines)) for block in region.blocks]
+        region_texts.update(paragraphs)
+        region_texts.add(tuple(token for paragraph in paragraphs for token in paragraph))
+    region_texts.discard(())
+    return HeadingReference(
+        headings=headings,
+        outside=frozenset(region_texts - {heading.tokens for heading in headings}),
+        n_footnotes=len(tree.footnotes),
+    )
+
+
+def table_grid(table: Table) -> Grid:
+    """The canonical grid of a ground-truth table."""
+    layout = table.grid()
+    cells = tuple(
+        GridCell(
+            row=placed.row,
+            col=placed.col,
+            rowspan=placed.cell.rowspan,
+            colspan=placed.cell.colspan,
+            text=UnitText.plain(
+                tuple(
+                    token
+                    for run in iter_inline_runs(cell_blocks(placed.cell))
+                    for token in run_tokens(run)
+                )
+            ),
+        )
+        for placed in layout.cells
+    )
+    return Layout(n_rows=layout.n_rows, n_cols=layout.n_cols, cells=cells).grid
+
+
+def build_table_reference(tree: DocTree) -> TableReference:
+    grids = (table_grid(block) for block in tree.blocks if isinstance(block, Table))
+    return TableReference(
+        tables=tuple(grid for grid in grids if not grid.blank),
+        n_footnotes=len(tree.footnotes),
+    )
+
+
 def build_reference(tree: DocTree) -> Reference:
-    return Reference(text=build_text_reference(tree))
+    return Reference(
+        text=build_text_reference(tree),
+        headings=build_heading_reference(tree),
+        tables=build_table_reference(tree),
+    )

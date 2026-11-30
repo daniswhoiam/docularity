@@ -1,0 +1,380 @@
+schema_version: 1
+author: implementer
+description: >
+  A title, two sections and one subsection, each followed by a paragraph.
+  4 headings at levels 1, 2, 3, 2. 20 reference tokens: the headings have
+  2 + 1 + 1 + 1, the paragraphs 4 + 4 + 3 + 4. No tables.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Jahresbericht 2025"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Kurzfassung der Ergebnisse."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Zahlen"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Der Umsatz stieg."}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Risiken"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Keine wesentlichen."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Ausblick"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Wir bleiben vorsichtig."}]}
+cases:
+  - id: atx-headings
+    kind: perfect
+    policy: "3"
+    description: Every heading as an ATX heading at its own level.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {applicable: false}
+      teds: {applicable: false}
+
+  - id: every-level-one-deeper
+    kind: equivalence
+    policy: "3"
+    description: >
+      "Levels are scored relative to each other": the title at level 2 and
+      everything else one level deeper too.
+    output: |
+      ## Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ### Zahlen
+
+      Der Umsatz stieg.
+
+      #### Risiken
+
+      Keine wesentlichen.
+
+      ### Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: every-level-three-deeper
+    kind: equivalence
+    policy: "3"
+    description: The same with an offset of three, which uses levels 4 to 6.
+    output: |
+      #### Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ##### Zahlen
+
+      Der Umsatz stieg.
+
+      ###### Risiken
+
+      Keine wesentlichen.
+
+      ##### Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [1.0, 1.0]}
+
+  - id: setext-html-and-closed-atx
+    kind: equivalence
+    policy: "3"
+    description: >
+      Other ways to write a heading: underlined (setext), an HTML element, and
+      ATX with closing hashes and emphasis. Formatting is not scored.
+    output: |
+      Jahresbericht 2025
+      ==================
+
+      Kurzfassung der Ergebnisse.
+
+      <h2>Zahlen</h2>
+
+      Der Umsatz stieg.
+
+      ### **Risiken** ###
+
+      Keine wesentlichen.
+
+      Ausblick
+      --------
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: all-headings-bold-paragraphs
+    kind: known-bad
+    policy: "3"
+    description: >
+      "A heading rendered as a bold paragraph scores as a missing heading in
+      heading_f1, but its text still counts in text_f1." No heading at all:
+      heading_f1 is 0, text_f1 is 1.
+    output: |
+      **Jahresbericht 2025**
+
+      Kurzfassung der Ergebnisse.
+
+      **Zahlen**
+
+      Der Umsatz stieg.
+
+      **Risiken**
+
+      Keine wesentlichen.
+
+      **Ausblick**
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: one-heading-bold
+    kind: known-bad
+    policy: "3"
+    description: >
+      Only "Risiken" is a bold paragraph. 3 of 4 headings matched and all 3
+      output headings correct: precision 1, recall 3/4, F1 = 6/7.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      **Risiken**
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: shuffled-heading-levels
+    kind: known-bad
+    policy: "3"
+    description: >
+      Levels 3, 1, 2, 2 instead of 1, 2, 3, 2. The offsets are +2, -1, -1, 0:
+      the best single offset (-1) fits two headings. Precision, recall and F1
+      are 2/4.
+    output: |
+      ### Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      # Zahlen
+
+      Der Umsatz stieg.
+
+      ## Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: all-headings-at-one-level
+    kind: known-bad
+    policy: "3"
+    description: >
+      Every heading at level 1. The offsets are 0, -1, -2, -1: the best one
+      (-1) fits the two sections. F1 = 2/4.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      # Zahlen
+
+      Der Umsatz stieg.
+
+      # Risiken
+
+      Keine wesentlichen.
+
+      # Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.5, 0.5]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: dropped-section
+    kind: known-bad
+    policy: "1"
+    description: >
+      The section "Zahlen" is gone: its heading and its paragraph (5 tokens).
+      Headings: 3 of 4 matched, F1 = 6/7. Text: 15 of 20 tokens, F1 = 30/35.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+      text_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+
+  - id: duplicated-content
+    kind: known-bad
+    policy: "1"
+    description: >
+      The whole document twice. 8 output headings for 4, 40 output tokens for
+      20: precision 1/2, recall 1, F1 = 2/3 on both metrics.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.666, 0.667], precision: [0.5, 0.5], recall: [1.0, 1.0]}
+      text_f1: {value: [0.666, 0.667], precision: [0.5, 0.5], recall: [1.0, 1.0]}
+
+  - id: paragraph-promoted-to-heading
+    kind: known-bad
+    policy: "3"
+    description: >
+      The first paragraph written as a heading. 5 output headings, 4 matched:
+      precision 4/5, F1 = 8/9. The text is unchanged.
+    output: |
+      # Jahresbericht 2025
+
+      ## Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: numbers-added-to-headings
+    kind: known-bad
+    policy: "3"
+    description: >
+      Section numbers the document does not have: "1 Zahlen", "1.1 Risiken",
+      "2 Ausblick". Heading text must match, so only the title does: F1 = 2/8.
+      The 5 added tokens (1, 1, ., 1, 2) cost text precision: 20/25, F1 = 40/45.
+    output: |
+      # Jahresbericht 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## 1 Zahlen
+
+      Der Umsatz stieg.
+
+      ### 1.1 Risiken
+
+      Keine wesentlichen.
+
+      ## 2 Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.25, 0.25], precision: [0.25, 0.25], recall: [0.25, 0.25]}
+      text_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+
+  - id: heading-text-in-other-case
+    kind: known-bad
+    policy: "5"
+    description: >
+      "Comparisons are case-sensitive": the title in capitals matches neither
+      as a heading (3 of 4, both ways: F1 = 3/4) nor as a token (19 of 20).
+    output: |
+      # JAHRESBERICHT 2025
+
+      Kurzfassung der Ergebnisse.
+
+      ## Zahlen
+
+      Der Umsatz stieg.
+
+      ### Risiken
+
+      Keine wesentlichen.
+
+      ## Ausblick
+
+      Wir bleiben vorsichtig.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+      text_f1: {value: [0.95, 0.95]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Nothing at all.
+    output: ""
+    expect:
+      heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      text_f1: {value: [0.0, 0.0]}
+      table_cell_f1: {applicable: false}
+      teds: {applicable: false}

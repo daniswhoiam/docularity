@@ -1,0 +1,227 @@
+schema_version: 1
+author: implementer
+description: >
+  A table with a cell merged over two rows ("Region") and one merged over two
+  columns ("Umsatz"), under a one-line paragraph. 4 rows, 3 columns, 10 cells
+  with text. Reference tokens: 5 (Zahlen in Mio . €) + 10. The table's tree
+  has 15 nodes (the table, 4 rows, 10 cells).
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Zahlen in Mio. €"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "2024"}], is_header: true}
+            - {inlines: [{type: text, text: "2025"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "12"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "20"}]}
+            - {inlines: [{type: text, text: "25"}]}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: 'Representation 1, "HTML with spans".'
+    output: |
+      Zahlen in Mio. €
+
+      <table>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>2024</th><th>2025</th></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td></tr>
+      <tr><td>Süd</td><td>20</td><td>25</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: anchor-only
+    kind: equivalence
+    policy: "4.1"
+    description: >
+      Representation 2, "Anchor-only": the value in the top-left cell of the
+      span, the other covered cells empty.
+    output: |
+      Zahlen in Mio. €
+
+      | Region | Umsatz |      |
+      |--------|--------|------|
+      |        | 2024   | 2025 |
+      | Nord   | 10     | 12   |
+      | Süd    | 20     | 25   |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: duplicated
+    kind: equivalence
+    policy: "4.1"
+    description: 'Representation 3, "Duplicated": the value repeated in every covered cell.'
+    output: |
+      Zahlen in Mio. €
+
+      | Region | Umsatz | Umsatz |
+      |--------|--------|--------|
+      | Region | 2024   | 2025   |
+      | Nord   | 10     | 12     |
+      | Süd    | 20     | 25     |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0]}
+
+  - id: mixed-conventions
+    kind: equivalence
+    policy: "4.1"
+    description: >
+      "Mixing conventions within one table is accepted": "Region" duplicated,
+      "Umsatz" anchor-only.
+    output: |
+      Zahlen in Mio. €
+
+      | Region | Umsatz |      |
+      |--------|--------|------|
+      | Region | 2024   | 2025 |
+      | Nord   | 10     | 12   |
+      | Süd    | 20     | 25   |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: span-for-one-duplicate-for-the-other
+    kind: equivalence
+    policy: "4.1"
+    description: >
+      An HTML table that keeps the row span and writes the column span as two
+      cells with the same value.
+    output: |
+      Zahlen in Mio. €
+
+      <table>
+      <tr><th rowspan="2">Region</th><th>Umsatz</th><th>Umsatz</th></tr>
+      <tr><th>2024</th><th>2025</th></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td></tr>
+      <tr><td>Süd</td><td>20</td><td>25</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: covered-cell-with-a-different-value
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      "A covered cell containing a different value is an error": "Gewinn"
+      where the span of "Umsatz" continues. All 10 cells match and one is
+      wrong: precision 10/11, F1 = 20/21. For teds that area stays as written:
+      "Umsatz" has other spans than in the document (rename, 1) and "Gewinn"
+      is added (1), 2 of 16 nodes. Text: one added token, F1 = 30/31.
+    output: |
+      Zahlen in Mio. €
+
+      | Region | Umsatz | Gewinn |
+      |--------|--------|--------|
+      |        | 2024   | 2025   |
+      | Nord   | 10     | 12     |
+      | Süd    | 20     | 25     |
+    expect:
+      table_cell_f1: {value: [0.952, 0.953], precision: [0.909, 0.910], recall: [1.0, 1.0]}
+      teds: {value: [0.875, 0.875]}
+      text_f1: {value: [0.967, 0.968]}
+
+  - id: value-not-in-the-anchor-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      "The anchor cell must contain the value": "Umsatz" stands only in the
+      second cell of its span. The cell itself is no error (it holds the same
+      value), but the merged cell is missed: precision 1, recall 9/10,
+      F1 = 18/19. teds: 2 of 16 nodes, as above. Every token is there.
+    output: |
+      Zahlen in Mio. €
+
+      | Region |      | Umsatz |
+      |--------|------|--------|
+      |        | 2024 | 2025   |
+      | Nord   | 10   | 12     |
+      | Süd    | 20   | 25     |
+    expect:
+      table_cell_f1: {value: [0.947, 0.948], precision: [1.0, 1.0], recall: [0.9, 0.9]}
+      teds: {value: [0.875, 0.875]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: merged-value-in-an-unrelated-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      "Region" also where "Süd" belongs, outside its span. One cell wrong, one
+      missed: 9/10 both ways. teds: one cell renamed, 1 of 15. The text view
+      cannot see positions: the second "Region" passes as the repetition a
+      merged cell allows, and only "Süd" is missed (recall 14/15, F1 = 28/29).
+    output: |
+      Zahlen in Mio. €
+
+      | Region | Umsatz |      |
+      |--------|--------|------|
+      |        | 2024   | 2025 |
+      | Nord   | 10     | 12   |
+      | Region | 20     | 25   |
+    expect:
+      table_cell_f1: {value: [0.9, 0.9], precision: [0.9, 0.9], recall: [0.9, 0.9]}
+      teds: {value: [0.933, 0.934]}
+      text_f1: {value: [0.965, 0.966], precision: [1.0, 1.0]}
+
+  - id: covered-cells-left-out
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      Spans dropped and nothing put in their place: the second row starts with
+      "2024" where the span of "Region" continues, and "2025" stands where
+      "2024" belongs. Those two cells are wrong and the two years are missed:
+      8/10 both ways. teds: "Region" has lost its row span (rename, 1) and the
+      second row has an empty third cell (1), 2 of 16 nodes. Every token is
+      there.
+    output: |
+      Zahlen in Mio. €
+
+      <table>
+      <tr><td>Region</td><td>Umsatz</td></tr>
+      <tr><td>2024</td><td>2025</td></tr>
+      <tr><td>Nord</td><td>10</td><td>12</td></tr>
+      <tr><td>Süd</td><td>20</td><td>25</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [0.8, 0.8], precision: [0.8, 0.8], recall: [0.8, 0.8]}
+      teds: {value: [0.875, 0.875]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: flattened-text
+    kind: known-bad
+    policy: "4"
+    description: The table as lines of text. No table, so no cell; every token is there.
+    output: |
+      Zahlen in Mio. €
+
+      Region Umsatz
+
+      2024 2025
+
+      Nord 10 12
+
+      Süd 20 25
+    expect:
+      table_cell_f1: {value: [0.0, 0.0]}
+      teds: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}

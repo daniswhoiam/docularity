@@ -11,8 +11,9 @@ from dataclasses import dataclass
 from typing import Final
 
 from docularity.scoring.candidate import Candidate
+from docularity.scoring.grid import TABLE_PROJECTION_VERSION
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
-from docularity.scoring.metrics import text_f1
+from docularity.scoring.metrics import heading_f1, table_cell_f1, teds, text_f1
 from docularity.scoring.normalize import NORMALIZER_VERSION
 from docularity.scoring.records import MetricScore, failed_metric_score
 from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
@@ -34,6 +35,24 @@ SCORERS: Final[Mapping[str, Scorer]] = {
         version=text_f1.VERSION,
         applies=lambda reference: text_f1.applies(reference.text),
         score=lambda reference, candidate: text_f1.score(reference.text, candidate.text),
+    ),
+    heading_f1.NAME: Scorer(
+        name=heading_f1.NAME,
+        version=heading_f1.VERSION,
+        applies=lambda reference: heading_f1.applies(reference.headings),
+        score=lambda reference, candidate: heading_f1.score(reference.headings, candidate.headings),
+    ),
+    table_cell_f1.NAME: Scorer(
+        name=table_cell_f1.NAME,
+        version=table_cell_f1.VERSION,
+        applies=lambda reference: table_cell_f1.applies(reference.tables),
+        score=lambda reference, candidate: table_cell_f1.score(reference.tables, candidate.tables),
+    ),
+    teds.NAME: Scorer(
+        name=teds.NAME,
+        version=teds.VERSION,
+        applies=lambda reference: teds.applies(reference.tables),
+        score=lambda reference, candidate: teds.score(reference.tables, candidate.tables),
     ),
 }
 
@@ -59,6 +78,7 @@ def component_versions() -> dict[str, str]:
         "markdown_projection": MARKDOWN_PROJECTION_VERSION,
         "normalizer": NORMALIZER_VERSION,
         "reference_projection": REFERENCE_PROJECTION_VERSION,
+        "table_projection": TABLE_PROJECTION_VERSION,
         "tokenizer": TOKENIZER_VERSION,
     }
 

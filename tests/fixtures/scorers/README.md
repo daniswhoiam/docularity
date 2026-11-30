@@ -39,7 +39,14 @@ cases:
 |---|---|---|
 | `perfect` | A faithful output. | exactly `[1.0, 1.0]` |
 | `equivalence` | Another representation the policy sanctions. "Equally correct" means it scores the same as perfect. | exactly `[1.0, 1.0]` |
-| `known-bad` | A defective output: something missing, added, duplicated, shuffled or empty. | declared, strictly below 1.0 |
+| `known-bad` | A defective output: something missing, added, duplicated, shuffled or empty. | at least one metric declared strictly below 1.0 |
+
+A defect often leaves other metrics untouched: a heading written as a bold
+paragraph is missing from `heading_f1`, and all its text is still there for
+`text_f1`. A known-bad case can state that by expecting exactly `[1.0, 1.0]` for
+those metrics. Every bound is either strictly below 1.0 or exactly `[1.0, 1.0]`.
+A case counts as a known-bad fixture only for the metrics it bounds below 1.0,
+and no case counts for a metric that does not apply to its document.
 
 For known-bad cases, derive the bounds from the metric's definition and say how
 in the description (for example "19 of 38 tokens remain, F1 = 38/57"). Keep them

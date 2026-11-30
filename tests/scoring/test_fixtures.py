@@ -51,11 +51,66 @@ cases:
         ("equivalence", "[0.5, 0.5]"),
         ("known-bad", "[0.5, 1.0]"),
         ("known-bad", "[0.6, 0.5]"),
+        ("known-bad", "[1.0, 1.0]"),
     ):
         path = tmp_path / f"{kind}-{value.replace(' ', '')}.yaml"
         path.write_text(template.format(kind=kind, value=value), encoding="utf-8")
         with pytest.raises(fx.FixtureError):
             fx.load_fixture(path, tmp_path)
+
+
+_MIXED = """
+schema_version: 1
+author: implementer
+description: d
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Titel"}]}
+    - {type: paragraph, inlines: [{type: text, text: "a b"}]}
+cases:
+  - id: bold-instead-of-heading
+    kind: known-bad
+    policy: "3"
+    description: The heading is missing as a heading; its text is all there.
+    output: "**Titel**\n\na b\n"
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {value: [0.0, 0.0]}
+      table_cell_f1: {applicable: false}
+  - id: perfect
+    kind: perfect
+    policy: "3"
+    description: d
+    output: "# Titel\n\na b\n"
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {value: [1.0, 1.0]}
+      teds: {applicable: false}
+"""
+
+
+def test_a_known_bad_case_may_leave_other_metrics_untouched(tmp_path: Path) -> None:
+    path = tmp_path / "mixed.yaml"
+    path.write_text(_MIXED, encoding="utf-8")
+    results = fx.run_fixture(fx.load_fixture(path, tmp_path))
+    assert all(result.passed for result in results), [r.detail for r in results]
+    covers = {(result.case, result.metric): result.covers for result in results}
+    assert covers == {
+        ("bold-instead-of-heading", "text_f1"): None,
+        ("bold-instead-of-heading", "heading_f1"): "known-bad",
+        ("bold-instead-of-heading", "table_cell_f1"): None,
+        ("perfect", "text_f1"): "perfect",
+        ("perfect", "heading_f1"): "perfect",
+        ("perfect", "teds"): None,
+    }
+    # The known-bad case says nothing bad about text_f1, and nobody covers the
+    # table metrics, which do not apply to this document.
+    gaps = fx.coverage_gaps(results, ["text_f1", "heading_f1", "teds"])
+    assert "text_f1: no known-bad fixture" in gaps
+    assert "heading_f1: no known-bad fixture" not in gaps
+    assert "teds: no perfect fixture" in gaps
+    assert "teds: no fixture written by the implementer" in gaps
 
 
 def test_a_missing_fixture_directory_is_an_error(tmp_path: Path) -> None:
@@ -115,12 +170,12 @@ def test_a_scorer_that_ignores_added_content_fails(monkeypatch: pytest.MonkeyPat
 
 
 def test_a_scorer_that_ignores_case_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    from docularity.scoring import candidate, reference
+    from docularity.scoring import pieces, reference
 
     def folded(text: str) -> list[str]:
         return [token.casefold() for token in original(text)]
 
-    original = candidate.tokenize
-    monkeypatch.setattr(candidate, "tokenize", folded)
+    original = pieces.tokenize
+    monkeypatch.setattr(pieces, "tokenize", folded)
     monkeypatch.setattr(reference, "tokenize", folded)
     assert any("uppercased" in label for label in _failures())

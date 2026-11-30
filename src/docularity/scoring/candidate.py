@@ -1,76 +1,40 @@
-"""Projections of an engine's Markdown output into the views the scorers compare."""
+"""Projections of an engine's Markdown output into the views the scorers compare (SPEC 3.5).
+
+The output is rendered and parsed once (:mod:`docularity.scoring.html_dom`), and
+every view is read off that one tree: the text view, the heading view and the
+table view. A pipe table and an HTML table, an ATX heading and an ``<h2>``
+element, are therefore the same thing to every scorer.
+"""
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator, Sequence
 from dataclasses import dataclass
+from typing import Final
+from xml.etree.ElementTree import Element
 
-from docularity.scoring.html_dom import Segment, extract_segments, parse_markdown
-from docularity.scoring.normalize import normalize_text
-from docularity.scoring.tokens import tokenize
+from docularity.scoring.grid import Layout, output_layouts
+from docularity.scoring.html_dom import extract_segments, is_invisible, parse_markdown, tag_of
+from docularity.scoring.pieces import Reading, TextPiece, UnitText, text_pieces, unit_text
 
-#: A piece read one way: the tokens of its running text, and the token groups of
-#: the marker-shaped elements set apart from it (one group per element).
-type Reading = tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]
+__all__ = [
+    "Candidate",
+    "OutputHeading",
+    "Reading",
+    "TextPiece",
+    "output_headings",
+    "project_markdown",
+    "text_pieces",
+]
 
-
-def _tokens(text: str) -> tuple[str, ...]:
-    return tuple(tokenize(normalize_text(text)))
+_HEADING_LEVELS: Final = {f"h{level}": level for level in range(1, 7)}
 
 
 @dataclass(frozen=True)
-class TextPiece:
-    """A stretch of output text.
+class OutputHeading:
+    """A heading of the output: an ``h1`` to ``h6`` element, however it was written."""
 
-    Most pieces are plain: a run of tokens and no ``parts``.
-
-    A piece with ``parts`` is one whitespace-delimited word that contains
-    marker-shaped elements (see :mod:`docularity.scoring.html_dom`). Each such
-    element may be a footnote marker (optional, policy section 2) or real
-    content, so the word can be read in more than one way: with an element's
-    text set apart from the word, or kept in place. ``tokens`` is the reading
-    with every marker-shaped element set apart; :meth:`read` gives any other.
-
-    For ``word<sup>1</sup>`` the readings are ``("word",)`` with the marker
-    ``("1",)`` set apart, and ``("word1",)`` with nothing set apart. The scorer
-    picks a reading with the ground truth in hand.
-    """
-
-    tokens: tuple[str, ...]
-    parts: tuple[Segment, ...] = ()
-
-    @property
-    def n_markers(self) -> int:
-        return sum(1 for part in self.parts if part.marker)
-
-    @property
-    def marker_tokens(self) -> tuple[str, ...]:
-        """Tokens of every marker-shaped element in the piece."""
-        return tuple(
-            token for element in self.read([False] * self.n_markers)[1] for token in element
-        )
-
-    def read(self, inline: Sequence[bool]) -> Reading:
-        """Read the word with some marker-shaped elements kept in place.
-
-        ``inline[k]`` says whether the k-th marker-shaped element's text stays in
-        the word. Returns the word's tokens and, per element set apart, its tokens.
-        """
-        if not self.parts:
-            return self.tokens, ()
-        kept: list[str] = []
-        apart: list[tuple[str, ...]] = []
-        marker_index = 0
-        for part in self.parts:
-            if not part.marker:
-                kept.append(part.text)
-                continue
-            if inline[marker_index]:
-                kept.append(part.text)
-            else:
-                apart.append(_tokens(part.text))
-            marker_index += 1
-        return _tokens("".join(kept)), tuple(apart)
+    level: int
+    text: UnitText
 
 
 @dataclass(frozen=True)
@@ -78,7 +42,13 @@ class Candidate:
     """All views of one engine output."""
 
     text: tuple[TextPiece, ...]
-    """The visible text in output order."""
+    """Text view: the visible text in output order."""
+
+    headings: tuple[OutputHeading, ...] = ()
+    """Heading view: every heading that holds text, in output order."""
+
+    tables: tuple[Layout, ...] = ()
+    """Table view: every table that holds text, in output order."""
 
     @property
     def text_tokens(self) -> tuple[str, ...]:
@@ -91,62 +61,33 @@ class Candidate:
         return tuple(token for piece in self.text for token in piece.marker_tokens)
 
 
-def _words(segments: Iterable[Segment]) -> Iterator[list[Segment]]:
-    """Group segments into whitespace-delimited words.
+def output_headings(body: Element) -> tuple[OutputHeading, ...]:
+    """Every visible heading element that holds text, in document order.
 
-    Whitespace is every character ``str.split`` treats as such, which is the set
-    normalization maps to a space. Normalization never turns a whitespace
-    character into anything else or the other way round, so splitting before
-    normalizing gives the same words as splitting after.
+    Markdown headings and raw HTML headings are the same elements once the
+    output is rendered. A heading counts wherever it stands (in a quote, a list
+    item or a table cell); one without any text is not a heading of anything.
     """
-    word: list[Segment] = []
-    for segment in segments:
-        chunks = segment.text.split()
-        if not chunks:
-            if segment.text and word:  # all whitespace: a word boundary
-                yield word
-                word = []
+    headings: list[OutputHeading] = []
+    stack: list[Element] = [body]
+    while stack:
+        element = stack.pop()
+        if is_invisible(element):
             continue
-        if segment.text[0].isspace() and word:
-            yield word
-            word = []
-        for index, chunk in enumerate(chunks):
-            if index > 0 and word:
-                yield word
-                word = []
-            word.append(Segment(chunk, segment.marker))
-        if segment.text[-1].isspace() and word:
-            yield word
-            word = []
-    if word:
-        yield word
-
-
-def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
-    """Turn visible-text segments into pieces, merging runs of plain words."""
-    pieces: list[TextPiece] = []
-    plain: list[str] = []
-
-    def flush() -> None:
-        if plain:
-            pieces.append(TextPiece(tokens=tuple(plain)))
-            plain.clear()
-
-    for word in _words(segments):
-        if not any(part.marker for part in word):
-            plain.extend(_tokens("".join(part.text for part in word)))
-            continue
-        flush()
-        pieces.append(
-            TextPiece(
-                tokens=_tokens("".join(part.text for part in word if not part.marker)),
-                parts=tuple(word),
-            )
-        )
-    flush()
-    return tuple(pieces)
+        level = _HEADING_LEVELS.get(tag_of(element) or "")
+        if level is not None:
+            text = unit_text(element)
+            if not text.blank:
+                headings.append(OutputHeading(level=level, text=text))
+        stack.extend(reversed(element))
+    return tuple(headings)
 
 
 def project_markdown(markdown: str) -> Candidate:
     """Project engine output. Raises ``ProjectionError`` if it cannot be interpreted."""
-    return Candidate(text=text_pieces(extract_segments(parse_markdown(markdown))))
+    body = parse_markdown(markdown)
+    return Candidate(
+        text=text_pieces(extract_segments(body)),
+        headings=output_headings(body),
+        tables=output_layouts(body),
+    )

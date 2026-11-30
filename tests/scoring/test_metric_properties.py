@@ -1,0 +1,222 @@
+"""Properties every metric must have on whole documents (SPEC 3.6).
+
+The trees come from a deliberately hostile generator: syntax characters, odd
+whitespace, combining marks, marker-shaped links, merged cells, footnotes in
+headings and cells.
+"""
+
+from __future__ import annotations
+
+import pytest
+from hypothesis import assume, given, settings
+from hypothesis import strategies as st
+
+from docularity.corpus.tree import DocTree, Heading, Table
+from docularity.scoring.candidate import project_markdown
+from docularity.scoring.records import MetricScore
+from docularity.scoring.reference import build_reference
+from docularity.scoring.reference_markdown import render_reference_markdown
+from docularity.scoring.registry import SCORERS
+from support.tables import document, paragraph, pipe_table, table
+from support.trees import doc_trees
+
+METRICS = tuple(SCORERS)
+
+
+def scores(tree: DocTree, markdown: str) -> dict[str, MetricScore]:
+    reference = build_reference(tree)
+    candidate = project_markdown(markdown)
+    return {name: scorer.score(reference, candidate) for name, scorer in SCORERS.items()}
+
+
+def test_all_four_metrics_of_slice_1_are_registered() -> None:
+    assert METRICS == ("text_f1", "heading_f1", "table_cell_f1", "teds")
+
+
+@settings(max_examples=300, deadline=None)
+@given(doc_trees())
+def test_a_trees_own_reference_rendering_scores_one_on_every_metric(tree: DocTree) -> None:
+    markdown = render_reference_markdown(tree)
+    for name, result in scores(tree, markdown).items():
+        if result.value is None:
+            continue
+        assert result.value == 1.0, (name, markdown, result)
+        assert result.precision in (None, 1.0), (name, markdown, result)
+        assert result.recall in (None, 1.0), (name, markdown, result)
+
+
+@settings(max_examples=200, deadline=None)
+@given(doc_trees())
+def test_whether_a_metric_applies_is_decided_by_the_ground_truth_alone(tree: DocTree) -> None:
+    reference = build_reference(tree)
+    rendering = render_reference_markdown(tree)
+    for output in ("", "# x\n\n| a |\n|---|\n| b |\n", rendering):
+        for name, result in scores(tree, output).items():
+            assert (result.value is not None) == SCORERS[name].applies(reference), (name, output)
+
+
+@settings(max_examples=200, deadline=None)
+@given(doc_trees())
+def test_empty_output_scores_zero_on_every_metric_that_applies(tree: DocTree) -> None:
+    for name, result in scores(tree, "").items():
+        assert result.value in (None, 0.0), name
+
+
+@settings(max_examples=200, deadline=None)
+@given(doc_trees())
+def test_scores_stay_in_the_unit_interval_whatever_the_output(tree: DocTree) -> None:
+    other = "# Fremd\n\n" + pipe_table(["x", "y"], ["z", ""]) + "\nText[^1]\n\n[^1]: Anm.\n"
+    for output in (other, render_reference_markdown(tree) + "\n" + other):
+        for name, result in scores(tree, output).items():
+            for number in (result.value, result.precision, result.recall):
+                assert number is None or 0.0 <= number <= 1.0, (name, output)
+
+
+@settings(max_examples=150, deadline=None)
+@given(doc_trees(), st.data())
+def test_dropping_a_block_never_raises_recall_and_lowers_its_own_metric(
+    tree: DocTree, data: st.DataObject
+) -> None:
+    """Deleting content never increases recall (SPEC 3.6), here for whole blocks."""
+    rendering = render_reference_markdown(tree)
+    full = scores(tree, rendering)
+    chunks = rendering.strip("\n").split("\n\n")
+    assume(len(chunks) > 1)
+    index = data.draw(st.integers(0, len(chunks) - 1))
+    without = "\n\n".join(chunk for position, chunk in enumerate(chunks) if position != index)
+    for name, result in scores(tree, without).items():
+        before = full[name]
+        if before.value is None:
+            assert result.value is None
+            continue
+        if before.recall is not None:
+            assert result.recall is not None
+            assert result.recall <= before.recall, (name, chunks[index])
+        assert result.value is not None
+        assert result.value <= 1.0
+
+
+@settings(max_examples=150, deadline=None)
+@given(doc_trees(with_regions=False))
+def test_appending_foreign_content_never_raises_precision_and_keeps_recall(tree: DocTree) -> None:
+    """Adding content never increases precision (SPEC 3.6): a heading, a table and
+    text the document does not have, appended after a faithful output."""
+    reference = build_reference(tree)
+    assume("zzqx" not in reference.text.tokens)
+    foreign = "\n\n# zzqx zzqx\n\n" + pipe_table(["zzqx", "zzqx"], ["zzqx", "zzqx"]) + "\nzzqx\n"
+    faithful = render_reference_markdown(tree)
+    for name, result in scores(tree, faithful + foreign).items():
+        if result.value is None:
+            continue
+        if result.precision is not None:
+            assert result.precision < 1.0, name
+            assert result.recall == 1.0, name
+        assert result.value < 1.0, name
+
+
+@settings(max_examples=150, deadline=None)
+@given(doc_trees(), st.data())
+def test_shifting_every_heading_by_the_same_number_of_levels_changes_nothing(
+    tree: DocTree, data: st.DataObject
+) -> None:
+    levels = [block.level for block in tree.blocks if isinstance(block, Heading)]
+    if not levels:
+        return
+    shifts = [
+        shift
+        for shift in range(-5, 6)
+        if shift and min(levels) + shift >= 1 and max(levels) + shift <= 6
+    ]
+    if not shifts:
+        return
+    shift = data.draw(st.sampled_from(shifts))
+    shifted = tree.model_copy(
+        update={
+            "blocks": tuple(
+                block.model_copy(update={"level": block.level + shift})
+                if isinstance(block, Heading)
+                else block
+                for block in tree.blocks
+            )
+        }
+    )
+    result = scores(tree, render_reference_markdown(shifted))["heading_f1"]
+    assert result.value in (None, 1.0)
+
+
+@settings(max_examples=150, deadline=None)
+@given(doc_trees(with_footnotes=False))
+def test_a_document_without_its_tables_scores_zero_on_the_table_metrics(tree: DocTree) -> None:
+    others = tuple(block for block in tree.blocks if not isinstance(block, Table))
+    if len(others) == len(tree.blocks):
+        return
+    filler = document(paragraph("x")).blocks
+    stripped = tree.model_copy(update={"blocks": others or filler})
+    result = scores(tree, render_reference_markdown(stripped))
+    assert result["table_cell_f1"].value in (None, 0.0)
+    assert result["teds"].value in (None, 0.0)
+
+
+# ---------------------------------------------------------------------------
+# Position-preserving edits to one table
+# ---------------------------------------------------------------------------
+#
+# ``table_cell_f1`` compares positions as they are, so the two monotonicity
+# properties hold for edits that leave every other cell where it was. They
+# cannot hold for all edits: deleting a spurious row moves the rows below it
+# back to where they belong.
+
+GRID = [["a", "b", "c"], ["d", "e", "f"], ["g", "h", "i"]]
+GRID_TREE = document(table(*GRID))
+_positions = st.tuples(st.integers(0, 2), st.integers(0, 2))
+
+
+def _with(changes: dict[tuple[int, int], str]) -> str:
+    rows = [
+        [changes.get((row, col), value) for col, value in enumerate(line)]
+        for row, line in enumerate(GRID)
+    ]
+    return pipe_table(*rows)
+
+
+@settings(max_examples=200, deadline=None)
+@given(st.dictionaries(_positions, st.sampled_from(["x", "y", "a", "e"]), max_size=4), st.data())
+def test_emptying_a_cell_never_raises_recall(
+    changes: dict[tuple[int, int], str], data: st.DataObject
+) -> None:
+    before = scores(GRID_TREE, _with(changes))["table_cell_f1"]
+    position = data.draw(_positions)
+    emptied = {**changes, position: ""}
+    # Keep every row and column in place: only one cell of the row and of the
+    # column is emptied, and the grid is 3 x 3.
+    assume(all(value for key, value in emptied.items() if key != position))
+    after = scores(GRID_TREE, _with(emptied))["table_cell_f1"]
+    assert after.recall is not None
+    assert before.recall is not None
+    assert after.recall <= before.recall
+
+
+@settings(max_examples=200, deadline=None)
+@given(st.dictionaries(_positions, st.sampled_from(["x", "y", "a", "e"]), max_size=4), st.data())
+def test_writing_foreign_text_into_a_cell_never_raises_precision(
+    changes: dict[tuple[int, int], str], data: st.DataObject
+) -> None:
+    before = scores(GRID_TREE, _with(changes))["table_cell_f1"]
+    position = data.draw(_positions)
+    after = scores(GRID_TREE, _with({**changes, position: "zzfremd"}))["table_cell_f1"]
+    assert after.precision is not None
+    assert before.precision is not None
+    assert after.precision <= before.precision
+
+
+def test_why_the_properties_need_positions_to_stay_put() -> None:
+    """Recorded on purpose: with fixed positions, removing a spurious row helps."""
+    tree = document(table(["a", "b"], ["c", "d"]))
+    spurious = scores(tree, pipe_table(["x", "y"], ["a", "b"], ["c", "d"]))["table_cell_f1"]
+    assert spurious.recall == 0.0
+    removed = scores(tree, pipe_table(["a", "b"], ["c", "d"]))["table_cell_f1"]
+    assert removed.recall == 1.0
+    # The edit distance sees the same output as mostly right.
+    assert scores(tree, pipe_table(["x", "y"], ["a", "b"], ["c", "d"]))[
+        "teds"
+    ].value == pytest.approx(1 - 3 / 10)
