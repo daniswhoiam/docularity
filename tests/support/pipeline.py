@@ -1,0 +1,147 @@
+"""A complete scored and reported run, built with the fake runtime.
+
+The mutation tests start from here: a healthy run that ``verify`` accepts, which
+each test then breaks in exactly one way.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from docularity.adapters.runtime import ContainerRequest
+from docularity.report.build import report_run
+from docularity.runner.layout import RunLayout
+from docularity.scoring.run import score_run
+from docularity.verify.model import VerifyReport
+from docularity.verify.run import verify_run
+from support.factories import RunEnv, make_run_env
+from support.fake_runtime import (
+    Behavior,
+    FakeBehavior,
+    FakeRuntime,
+    doc_of,
+    engine_of,
+    error_result,
+    garbage_bytes,
+    markdown_for,
+    ok_markdown,
+    timeout,
+    unsupported_result,
+)
+
+type Json = dict[str, Any]
+
+#: Two categories, three documents each.
+DOCS: tuple[tuple[str, str], ...] = (
+    ("alpha-doc-0", "prose"),
+    ("alpha-doc-1", "prose"),
+    ("alpha-doc-2", "prose"),
+    ("beta-doc-0", "tables-simple"),
+    ("beta-doc-1", "tables-simple"),
+    ("beta-doc-2", "tables-simple"),
+)
+
+#: ``steady`` converts everything faithfully. ``shaky`` fails in every possible way.
+ENGINES: tuple[str, ...] = ("steady", "shaky")
+
+
+def half_markdown(doc_id: str) -> str:
+    """The heading and first paragraph only: a real but incomplete conversion."""
+    return f"# Title of {doc_id}\n\nFirst paragraph of {doc_id}.\n"
+
+
+def mixed_behavior(request: ContainerRequest) -> FakeBehavior:
+    """One perfect engine, and one that shows every outcome the harness knows."""
+    doc_id = doc_of(request)
+    if engine_of(request) == "steady":
+        return ok_markdown(markdown_for(doc_id))
+    outcomes: dict[str, FakeBehavior] = {
+        "alpha-doc-0": ok_markdown(markdown_for(doc_id)),
+        "alpha-doc-1": ok_markdown(half_markdown(doc_id)),
+        "alpha-doc-2": error_result("ConversionError", "could not read the document"),
+        "beta-doc-0": timeout(),
+        "beta-doc-1": garbage_bytes(),
+        "beta-doc-2": unsupported_result(),
+    }
+    return outcomes[doc_id]
+
+
+@dataclass(frozen=True)
+class ScoredRun:
+    env: RunEnv
+    layout: RunLayout
+
+    @property
+    def run_dir(self) -> Path:
+        return self.layout.root
+
+    def verify(self) -> VerifyReport:
+        return verify_run(self.run_dir, write=False)
+
+    def rescore(self) -> None:
+        score_run(self.run_dir)
+
+    def rereport(self) -> None:
+        report_run(self.run_dir)
+
+
+def make_scored_run(
+    root: Path,
+    *,
+    docs: int | Sequence[tuple[str, str]] = DOCS,
+    engines: Sequence[str] = ENGINES,
+    repetitions: int = 1,
+    behavior: Behavior = mixed_behavior,
+) -> ScoredRun:
+    """Execute, score and report a run under ``root``."""
+    env = make_run_env(root, docs=docs, engines=engines, repetitions=repetitions)
+    outcome = env.execute(FakeRuntime(behavior))
+    assert outcome.complete
+    score_run(outcome.run_dir)
+    report_run(outcome.run_dir)
+    return ScoredRun(env=env, layout=RunLayout(outcome.run_dir))
+
+
+# ---------------------------------------------------------------------------
+# Breaking things
+# ---------------------------------------------------------------------------
+
+
+def read_jsonl(path: Path) -> list[Json]:
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def write_jsonl(path: Path, records: Sequence[Json]) -> None:
+    path.write_text(
+        "".join(
+            json.dumps(record, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n"
+            for record in records
+        ),
+        encoding="utf-8",
+    )
+
+
+def edit_jsonl(path: Path, edit: Callable[[list[Json]], list[Json]]) -> None:
+    """Rewrite a JSON Lines file through ``edit``."""
+    write_jsonl(path, edit(read_jsonl(path)))
+
+
+def edit_json(path: Path, edit: Callable[[Json], None]) -> None:
+    """Rewrite a JSON file after ``edit`` changed its content in place."""
+    document: Json = json.loads(path.read_text(encoding="utf-8"))
+    edit(document)
+    path.write_text(
+        json.dumps(document, ensure_ascii=False, sort_keys=True, indent=2) + "\n", encoding="utf-8"
+    )
+
+
+def is_attempt(record: Json, engine: str, doc_id: str, repetition: int = 0) -> bool:
+    return (
+        record["engine"] == engine
+        and record["doc_id"] == doc_id
+        and record["repetition"] == repetition
+    )

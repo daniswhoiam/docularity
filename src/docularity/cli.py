@@ -1,0 +1,261 @@
+"""The ``docularity`` command line (SPEC 3.10).
+
+::
+
+    docularity corpus generate|validate
+    docularity adapter build|test <name>
+    docularity run <run.yaml>
+    docularity score <run_dir>
+    docularity verify <run_dir>
+    docularity report <run_dir>
+
+Every command exits 0 on success, 1 when the thing it checks or builds is not in
+order (a failed verify, an invalid corpus), and 2 when it could not run at all.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Annotated, NoReturn
+
+import typer
+
+from docularity import __version__
+from docularity.adapters.build import build_adapter
+from docularity.adapters.contract import AdapterError
+from docularity.adapters.docker import DockerRuntime
+from docularity.adapters.runtime import ContainerRuntimeError
+from docularity.corpus.categories import CATEGORY_ORDER, CategoryNotImplementedError
+from docularity.corpus.generator import CorpusDirectoryNotEmptyError, generate_corpus
+from docularity.corpus.manifest import MANIFEST_FILENAME
+from docularity.corpus.validate import validate_corpus
+from docularity.paths import RepoRootError, repo_root
+from docularity.report.build import ReportError, report_run
+from docularity.runner.attempts import AttemptRecord
+from docularity.runner.execute import RunError, execute_run
+from docularity.scoring.run import ScoreError, score_run
+from docularity.verify.run import render_text, verify_run
+
+EXIT_NOT_OK = 1
+EXIT_CANNOT_RUN = 2
+
+app = typer.Typer(
+    add_completion=False,
+    no_args_is_help=True,
+    help="Benchmark document-processing engines with built-in integrity checks.",
+)
+corpus_app = typer.Typer(no_args_is_help=True, help="Generate and validate corpora.")
+adapter_app = typer.Typer(no_args_is_help=True, help="Build and test engine adapters.")
+app.add_typer(corpus_app, name="corpus")
+app.add_typer(adapter_app, name="adapter")
+
+
+def _fail(message: str, code: int = EXIT_CANNOT_RUN) -> NoReturn:
+    typer.echo(f"error: {message}", err=True)
+    raise typer.Exit(code)
+
+
+def _repo() -> Path:
+    try:
+        return repo_root()
+    except RepoRootError as exc:
+        _fail(str(exc))
+
+
+def _adapters_dir(explicit: Path | None) -> Path:
+    return explicit if explicit is not None else _repo() / "adapters"
+
+
+def _version(show: bool) -> None:
+    if show:
+        typer.echo(f"docularity {__version__}")
+        raise typer.Exit
+
+
+@app.callback()
+def main(
+    version: Annotated[
+        bool,
+        typer.Option("--version", callback=_version, is_eager=True, help="Show the version."),
+    ] = False,
+) -> None:
+    """Benchmark document-processing engines with built-in integrity checks."""
+
+
+# ---------------------------------------------------------------------------
+# corpus
+# ---------------------------------------------------------------------------
+
+
+@corpus_app.command("generate")
+def corpus_generate(
+    seed: Annotated[int, typer.Option(help="Seed. The same seed gives the same corpus.")],
+    size: Annotated[int, typer.Option(help="Number of documents, spread over the categories.")],
+    out: Annotated[Path, typer.Option(help="Directory to write the corpus into.")] = Path("corpus"),
+    categories: Annotated[
+        str | None,
+        typer.Option(
+            help=f"Comma-separated categories. Default: all of {', '.join(CATEGORY_ORDER)}."
+        ),
+    ] = None,
+    force: Annotated[
+        bool, typer.Option(help="Replace a corpus that is already in the directory.")
+    ] = False,
+) -> None:
+    """Generate a corpus: trees, the documents rendered from them, and the manifest."""
+    selected = [name.strip() for name in categories.split(",")] if categories else None
+    try:
+        manifest = generate_corpus(out, seed=seed, size=size, categories=selected, force=force)
+    except (CategoryNotImplementedError, CorpusDirectoryNotEmptyError, ValueError) as exc:
+        _fail(str(exc))
+    typer.echo(f"wrote {len(manifest.manifest.documents)} documents to {out}")
+    typer.echo(f"manifest: {manifest.path}")
+    typer.echo(f"manifest sha256: {manifest.sha256}")
+
+
+@corpus_app.command("validate")
+def corpus_validate(
+    manifest: Annotated[
+        Path, typer.Argument(help="Path to corpus.json or to the corpus directory.")
+    ] = Path("corpus"),
+    rerender: Annotated[
+        bool,
+        typer.Option(help="Render every tree again and compare with the stored document."),
+    ] = True,
+) -> None:
+    """Check a corpus against its manifest: hashes, schema, provenance, re-rendering."""
+    path = manifest / MANIFEST_FILENAME if manifest.is_dir() else manifest
+    if not path.is_file():
+        _fail(f"corpus manifest not found: {path}")
+    problems = validate_corpus(path, rerender=rerender)
+    for problem in problems:
+        where = problem.doc_id or "corpus"
+        typer.echo(f"{problem.severity}: {where}: {problem.code}: {problem.message}")
+    errors = sum(1 for problem in problems if problem.severity == "error")
+    warnings = len(problems) - errors
+    if errors:
+        typer.echo(f"corpus is NOT valid: {errors} error(s), {warnings} warning(s)")
+        raise typer.Exit(EXIT_NOT_OK)
+    typer.echo(f"corpus is valid ({warnings} warning(s))")
+
+
+# ---------------------------------------------------------------------------
+# adapter
+# ---------------------------------------------------------------------------
+
+
+@adapter_app.command("build")
+def adapter_build(
+    name: Annotated[str, typer.Argument(help="Adapter directory name under adapters/.")],
+    adapters_dir: Annotated[
+        Path | None, typer.Option(help="Directory holding the adapters. Default: <repo>/adapters.")
+    ] = None,
+) -> None:
+    """Build an adapter image and pin adapter.yaml to the digest of that build."""
+    adapter_dir = _adapters_dir(adapters_dir) / name
+    try:
+        result = build_adapter(adapter_dir, DockerRuntime())
+    except (AdapterError, ContainerRuntimeError) as exc:
+        _fail(str(exc))
+    typer.echo(f"built {result.reference}")
+    typer.echo(
+        f"{adapter_dir / 'adapter.yaml'} "
+        + ("now pins this digest" if result.changed else "already pinned this digest")
+    )
+
+
+@adapter_app.command("test")
+def adapter_test(
+    name: Annotated[str, typer.Argument(help="Adapter directory name under adapters/.")],
+) -> None:
+    """Run the conformance suite against an adapter (arrives with milestone M1)."""
+    _fail(
+        f"the conformance suite is not implemented yet (milestone M1); cannot test {name!r}",
+    )
+
+
+# ---------------------------------------------------------------------------
+# run, score, report, verify
+# ---------------------------------------------------------------------------
+
+
+@app.command("run")
+def run(
+    spec: Annotated[Path, typer.Argument(help="The run spec (run.yaml).")],
+    run_dir: Annotated[
+        Path | None,
+        typer.Option(help="Run directory to create or resume. Default: runs/<run id>."),
+    ] = None,
+    adapters_dir: Annotated[
+        Path | None, typer.Option(help="Directory holding the adapters. Default: <repo>/adapters.")
+    ] = None,
+    jobs: Annotated[int, typer.Option(help="Attempts to run at the same time.")] = 1,
+) -> None:
+    """Execute every engine on every document, each attempt in a fresh container."""
+
+    def progress(record: AttemptRecord, done: int, total: int) -> None:
+        typer.echo(
+            f"[{done}/{total}] {record.engine} ({record.config}) {record.doc_id} "
+            f"#{record.repetition}: {record.status} in {record.wall_ms:.0f} ms"
+        )
+
+    try:
+        outcome = execute_run(
+            spec,
+            adapters_dir=_adapters_dir(adapters_dir),
+            runtime=DockerRuntime(),
+            run_dir=run_dir,
+            jobs=jobs,
+            repo=_repo(),
+            progress=progress,
+        )
+    except (RunError, ContainerRuntimeError) as exc:
+        _fail(str(exc))
+    typer.echo(
+        f"run {outcome.run_id}: {outcome.executed} attempt(s) executed, "
+        f"{outcome.skipped} already recorded, {outcome.total} in total"
+    )
+    typer.echo(f"run directory: {outcome.run_dir}")
+    if not outcome.complete:
+        _fail("the run is not complete; run the same command again to resume", EXIT_NOT_OK)
+
+
+@app.command("score")
+def score(
+    run_dir: Annotated[Path, typer.Argument(help="A completed run directory.")],
+) -> None:
+    """Score every attempt of a run against the ground truth."""
+    try:
+        outcome = score_run(run_dir, repo=_repo())
+    except ScoreError as exc:
+        _fail(str(exc))
+    typer.echo(
+        f"scored {outcome.n_records} attempt(s), {outcome.n_failed} of them failed and score 0"
+    )
+
+
+@app.command("report")
+def report(
+    run_dir: Annotated[Path, typer.Argument(help="A scored run directory.")],
+) -> None:
+    """Write report.json and report.md for a scored run."""
+    try:
+        outcome = report_run(run_dir)
+    except ReportError as exc:
+        _fail(str(exc))
+    typer.echo(f"wrote {outcome.run_dir / 'report.md'}")
+    typer.echo(f"wrote {outcome.run_dir / 'report.json'}")
+
+
+@app.command("verify")
+def verify(
+    run_dir: Annotated[Path, typer.Argument(help="A run directory.")],
+) -> None:
+    """Run the integrity checks V1 to V12 on a run."""
+    if not run_dir.is_dir():
+        _fail(f"not a directory: {run_dir}")
+    result = verify_run(run_dir, repo=_repo())
+    sys.stdout.write(render_text(result))
+    if not result.passed:
+        raise typer.Exit(EXIT_NOT_OK)
