@@ -18,6 +18,12 @@ checks what anchors them to the run that actually executed:
    the log no longer shows means the log was edited.
 5. **Run ids.** Every attempt record, every evidence record and the receipt
    carry the run id of ``run.json``.
+6. **Containers.** Every evidence record names the container this execution
+   gave that attempt: the name is built from the run id, the token ``run.json``
+   fixed when the run started, and the attempt. No container stands behind two
+   attempts. A run id only says when a run started and with which spec, so two
+   executions started within the same second share one; the token does not, and
+   a record copied in from such a sibling execution is found by it.
 
 Completeness is judged without enumerating the expected set, so its cost
 depends on the attempt log, not on a repetition count written in a file.
@@ -32,6 +38,7 @@ from itertools import islice
 
 from docularity.corpus.manifest import LoadedManifest
 from docularity.runner.attempts import AttemptKey, AttemptRecord, ContainerEvidence
+from docularity.runner.execute import container_name
 from docularity.runner.receipt import Receipt
 from docularity.runner.spec import LoadedRunSpec
 from docularity.scoring.aggregate import DocRef, EngineKey
@@ -77,6 +84,8 @@ def check(context: VerifyContext) -> Outcome:
         outcome.findings.extend(_evidence_findings(attempts, [item.key for item in evidence]))
     if run_id is not None:
         outcome.findings.extend(_run_id_findings(run_id, attempts, evidence, receipt))
+    if state is not None and evidence is not None:
+        outcome.findings.extend(_container_findings(state.run_id, state.token, evidence))
     return outcome
 
 
@@ -136,6 +145,31 @@ def _run_id_findings(
             findings.append(summarize("evidence record(s) carrying another run id", foreign))
     if receipt is not None and receipt.run_id != run_id:
         findings.append(f"receipt.json carries run id {receipt.run_id!r}, run.json {run_id!r}")
+    return findings
+
+
+def _container_findings(
+    run_id: str, token: str, evidence: Sequence[ContainerEvidence]
+) -> list[str]:
+    """Every container is the one this execution created for its attempt, and no other's."""
+    findings: list[str] = []
+    foreign = [
+        describe(item.key)
+        for item in evidence
+        if item.container_name != container_name(run_id, token, item.key)
+    ]
+    if foreign:
+        findings.append(
+            summarize(
+                "evidence record(s) naming a container that this execution did not create "
+                "for that attempt",
+                foreign,
+            )
+        )
+    seen = Counter(item.container_id for item in evidence)
+    shared = [describe(item.key) for item in evidence if seen[item.container_id] > 1]
+    if shared:
+        findings.append(summarize("evidence record(s) sharing a container with another", shared))
     return findings
 
 

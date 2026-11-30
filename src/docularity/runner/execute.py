@@ -134,14 +134,17 @@ def new_run_id(moment: datetime, run_spec_sha256: str) -> str:
     return f"{moment.astimezone(UTC):%Y%m%dT%H%M%SZ}-{run_spec_sha256[:8]}"
 
 
-def run_token(run_dir: Path) -> str:
-    """A short token that differs between run directories.
+def run_token(run_dir: Path, created_at: str) -> str:
+    """A short token that differs between executions: from where and when a run started.
 
     Two executions of one spec started within the same second share a run id.
-    The token keeps their container names apart, so neither can remove the
-    other's containers.
+    They cannot share a run directory, so the token keeps their container names
+    apart: neither can remove the other's containers, and a record of one is
+    recognizable in the other (verify check V3). It is computed once, when the
+    run starts, and stored in ``run.json``, so a run directory that is moved
+    keeps it.
     """
-    return sha256_text(str(run_dir.resolve()))[:8]
+    return sha256_text(f"{run_dir.resolve()}\n{created_at}")[:8]
 
 
 def attempt_labels(run_id: str, key: AttemptKey) -> dict[str, str]:
@@ -213,7 +216,7 @@ def execute_run(
         state = _open_run(layout, plan, started, harness)
         recorded, adopted = _reconcile(layout, plan, state.run_id)
         pending = [key for key in plan.expected if key not in recorded]
-        attempts = _Attempts(layout, plan, state.run_id, runtime)
+        attempts = _Attempts(layout, plan, state, runtime)
         done = len(recorded)
         executed = 0
         if adopted is not None and progress is not None:
@@ -436,11 +439,13 @@ def _open_run(
     if layout.spec.exists() and layout.spec.read_bytes() != plan.loaded.raw:
         raise RunError(f"{layout.root} was started with a different run spec")
 
+    created_at = format_timestamp(started)
     state = RunState(
         run_id=new_run_id(started, plan.loaded.sha256),
+        token=run_token(layout.root, created_at),
         corpus_manifest=layout.relative(plan.corpus.path),
         adapters_dir=layout.relative(plan.adapters_dir),
-        created_at=format_timestamp(started),
+        created_at=created_at,
         harness=harness,
     )
     write_bytes_atomic(layout.spec, plan.loaded.raw)
@@ -555,11 +560,12 @@ class _Attempts:
     """Prepares and executes single attempts. Safe to call from several threads."""
 
     def __init__(
-        self, layout: RunLayout, plan: _Plan, run_id: str, runtime: ContainerRuntime
+        self, layout: RunLayout, plan: _Plan, state: RunState, runtime: ContainerRuntime
     ) -> None:
         self._layout = layout
         self._plan = plan
-        self._run_id = run_id
+        self._run_id = state.run_id
+        self._token = state.token
         self._runtime = runtime
         self._documents = plan.corpus.manifest.by_id()
         self._stage_locks = {doc_id: threading.Lock() for doc_id in self._documents}
@@ -575,7 +581,7 @@ class _Attempts:
             input_dir=input_dir,
             output_dir=output_dir,
             timeout_s=self._plan.loaded.spec.timeout_s,
-            name=container_name(self._run_id, run_token(self._layout.root), key),
+            name=container_name(self._run_id, self._token, key),
             labels=attempt_labels(self._run_id, key),
         )
         try:

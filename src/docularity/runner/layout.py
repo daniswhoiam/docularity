@@ -41,6 +41,10 @@ class RunState(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     run_id: Annotated[str, Field(min_length=1)]
+    token: Annotated[str, Field(pattern=r"^[0-9a-f]{8}$")]
+    """Fixed when the run starts and part of the name of every container of the
+    run. Two executions of one run spec started within the same second share a
+    run id; the token tells their containers, and so their records, apart."""
     corpus_manifest: str
     adapters_dir: str
     created_at: str

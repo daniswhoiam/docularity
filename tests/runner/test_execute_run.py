@@ -87,6 +87,7 @@ def test_new_run_directory_holds_the_spec_and_the_run_state(tmp_path: Path) -> N
     state = RunState.model_validate_json(layout.state.read_bytes())
     assert state == RunState(
         run_id=run_id,
+        token=run_token(outcome.run_dir, "2026-11-30T12:00:00.000Z"),
         corpus_manifest="../../corpus/corpus.json",
         adapters_dir="../../adapters",
         created_at="2026-11-30T12:00:00.000Z",
@@ -126,7 +127,8 @@ def test_container_requests(tmp_path: Path) -> None:
     assert first.image_ref == pinned_reference("alpha")
     assert first.args == ("--config", "default", "/in/input.docx", "/out/result.json")
     assert first.timeout_s == 7.5
-    token = run_token(outcome.run_dir)
+    token = RunState.model_validate_json(layout.state.read_bytes()).token
+    assert token == run_token(outcome.run_dir, "2026-11-30T12:00:00.000Z")
     assert first.name == f"docularity.{outcome.run_id}.{token}.alpha.default.doc-000.r0"
     assert first.name == container_name(
         outcome.run_id, token, read_attempts(layout.attempts)[0].key
