@@ -41,6 +41,13 @@ and `M2.md` end at Q62).
 | Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
 | Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
 | Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **open, blocking** | Merging WP1; then WP2 and WP3 |
+| Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **open, blocks WP2** | Coding D1 |
+| Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | open, in the draft | Coding D1 |
+| Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | open, in the draft | — |
+| Q92 | D1 draft | A header, footer or footnote with several paragraphs | open, in the draft | — |
+| Q93 | D1 draft | A footnote text written more than once | open, in the draft | — |
+| Q94 | D1 draft | One line required by several headers, footers or footnotes | open, in the draft | — |
+| Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | open, in the draft | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -127,6 +134,60 @@ changes no schema, contract, metric definition or verify check. It stays open un
 - **Applied now:** nothing merged; no fourth repair ordered. The definition draft of (c) has
   been started, because WP2 needs it under every option.
 - **Decision:**
+
+## From the draft definition of D1 (ADR 0028)
+
+`docs/decisions/0028-body-and-furniture-allocation.md` is a definition on paper of decision D1,
+status "draft for review", with no code behind it. Two independent paper reviews are running.
+Its section 7 holds these questions in full (as N1 to N7), each with options, field practice and
+a recommendation; the draft is written under the recommended option of each. "Open, in the
+draft" means exactly that.
+
+### Q89. D1 breaks "deleting content never increases recall" (SPEC §3.6)
+
+- **From:** ADR 0028 draft, property P2 and question N2. **A property of SPEC §3.6, so the
+  maintainer's**, and the spec asks for "the property tests of SPEC §3.6 for the new metrics".
+- **Question:** under "whole texts first", an occurrence of a header or footer is taken out
+  before the body is read. When body and furniture share words, deleting output can then raise
+  a recall. Body "a b", footer "b c": the output `a` | `b c` credits the footer and leaves the
+  body one word short (`text_f1` recall 1/2); delete the "c" and the "b" returns to the body
+  (recall 1). The mirror case exists for `region_recall`.
+- **Options:**
+  - (a) Accept it and restate the property: deleting a whole output block never raises any
+    recall, and adding a block of tokens found in no reference text never raises precision.
+  - (b) Reverse D1 to "body first": match the body, then take whole header, footer and footnote
+    copies out of what is left. The property holds as written. A number lost from the body while
+    the footer that holds it is repeated then costs precision instead of showing as lost recall.
+- **Field practice:** no benchmark states such properties. OmniDocBench matches all blocks in
+  one matching and then drops the furniture pairs (ADR 0022).
+- **Recommendation:** none yet. The draft recommends (a). I have asked the paper review whether
+  a weaker form holds under D1 as settled ("deleting content never raises the total of matched
+  reference tokens over the three metrics") and what "body first" would cost, and will recommend
+  once that is in.
+- **Applied now:** nothing is coded.
+- **Decision:**
+
+### Q90 to Q95. Further choices the draft had to make
+
+| # | ADR 0028 | Question | The draft's reading (recommended) | Alternative |
+|---|---|---|---|---|
+| Q90 | N1 | A header, footer or footnote text also occurs in the body. D1 says to remove whole occurrences, A6 that one occurrence serves one requirement; neither says who claims first. | The body's own count comes first; further occurrences are furniture | Every whole occurrence is furniture: a dropped running header would then cost the title in `text_f1` |
+| Q91 | N6 | A cell "Page " followed by a footnote reference, in a document with the footer "Page 1": the rendered reference reads as the footer, and the tree's own rendering gets `text_f1` 0. New with D1; scorers 1.2.0 give 1.0. | Accept as a known limit for S1, measure with a generator check | Reserve such occurrences for the body, at the price that a loss can move between metrics in defective outputs |
+| Q92 | N3 | A header, footer or footnote with several paragraphs | Matched paragraph by paragraph | Matched as one sequence, which brings back the accidental occurrences of Q87 |
+| Q93 | N4 | A footnote text written more than once | Further copies cost precision; the policy sanctions repetition for headers and footers only | Neutral, like header copies |
+| Q94 | N5 | One line required by several furniture texts (two regions sharing a paragraph; a note equal to a header line) | Each requirement needs its own occurrence (A6 carried over) | One occurrence serves all |
+| Q95 | N7 | Markers inside a found header, footer or footnote, and labels | They count toward the marker budget with all others | They are free |
+
+Decisions: write them in the table's last column once taken; none is applied in code.
+
+| # | Decision |
+|---|---|
+| Q90 | |
+| Q91 | |
+| Q92 | |
+| Q93 | |
+| Q94 | |
+| Q95 | |
 
 ## Open, not applied
 
