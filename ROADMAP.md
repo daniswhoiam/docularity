@@ -158,5 +158,5 @@ Release publicly once all of these hold:
 
 - **Order of S3 and S4.** Is Xberg's internal need for real-document evaluation more urgent than commercial API comparisons?
 - **Does S5 (performance) need to move earlier** for Xberg's internal use? It mostly adds to the existing structure, so moving it is low-risk.
-- **Every Eval Ever fit.** Their schema is LLM-oriented. Can "engine + config" map onto it cleanly, or does docularity need to propose an extension?
+- **Every Eval Ever fit.** Their schema is LLM-oriented. Can "engine + config" map onto it cleanly, or does docularity need to propose an extension? Slice 1 built the mapping (`docs/every-eval-ever.md`) and left five choices provisional: publisher and evaluator relationship, the engine's developer in the model id, baselines in the export, the corpus name, and the oracle row. They are listed with options in ADR 0027 and are decided with the S2 spec.
 - **Hosting results.** Should docularity provide an optional static results site, or leave hosting entirely to users?

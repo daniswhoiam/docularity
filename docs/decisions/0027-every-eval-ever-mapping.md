@@ -100,6 +100,11 @@ code of that repository was read, and neither was any other project's exporter (
 
 ## Questions for the maintainer
 
+**Status (2026-12-01): open, each applied as recommended.** The maintainer has seen all five and
+left them provisional. They are to be decided when the S2 spec is written, which is where
+records are first submitted (ROADMAP §5). The table after the questions says where each choice
+lives, so that changing one is a small edit.
+
 1. **Who published, and how they relate to the engine.** EEE requires
    `source_organization_name` and `evaluator_relationship` (`first_party`, `third_party`,
    `collaborative` or `other`). docularity records neither, so S1 writes `unknown` and `other`.
@@ -137,6 +142,22 @@ code of that repository was read, and neither was any other project's exporter (
    **Recommendation: (a) while there is one native corpus.** Revisit with S3's real-document
    corpora; S2's imported benchmarks bring their own names.
 5. **The oracle** (WP5). **Recommendation: not exported as an evaluation** (mapping §9).
+
+### Where each provisional choice lives
+
+All of it is in `src/docularity/export/eee.py`; the mapping document's section is given beside it.
+
+| # | Choice applied | Where to change it | What a change touches |
+|---|---|---|---|
+| 1 | `unknown` / `other` | `SOURCE_ORGANIZATION`, `EVALUATOR_RELATIONSHIP` (mapping §5, §7) | Record content only. Option (b) adds two options to `export eee` in `cli.py`. |
+| 2 | `<adapter>/<adapter>-<version>` | `model_id()` (mapping §2) | The model id, so also the evaluation id, the directory and the file names. Option (b) is an adapter-contract change and needs its own decision. |
+| 3 | Baselines exported with `role: baseline` | `_aggregate_record()` sets the role; leaving them out is a filter in `build_export()` (mapping §5) | Which evaluations exist. The tests that compare counts with `attempts.jsonl` change with it. |
+| 4 | `docularity-corpus` plus the manifest hash | `EVALUATION_NAME` (mapping §2) | The evaluation name, so also the evaluation id, the directory and the file names. Option (b) is a manifest-schema change and needs its own decision. |
+| 5 | Oracle not exported | Nothing to change today: the exporter refuses a score record that matches no attempt (mapping §9) | Decided together with WP5, which defines where the oracle's scores are kept. |
+
+Changing 2 or 4 gives every exported file a new name, because file names are derived from the
+evaluation id. That costs nothing while no export has been published: slice 1 only validates
+the export (spec §5), and the golden run does not hold one (spec WP9).
 
 ## Sources
 
