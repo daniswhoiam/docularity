@@ -160,10 +160,30 @@ draft" means exactly that.
     the footer that holds it is repeated then costs precision instead of showing as lost recall.
 - **Field practice:** no benchmark states such properties. OmniDocBench matches all blocks in
   one matching and then drops the furniture pairs (ADR 0022).
-- **Recommendation:** none yet. The draft recommends (a). I have asked the paper review whether
-  a weaker form holds under D1 as settled ("deleting content never raises the total of matched
-  reference tokens over the three metrics") and what "body first" would cost, and will recommend
-  once that is in.
+- **What two paper reviews of the draft found (2026-12-01):**
+  - The idea of finding whole furniture texts and footnote labels works: every faithful case of
+    the 185 that was re-derived by hand reaches 1.0 on all three metrics.
+  - Removing those occurrences before the body is read is what fails, and not only for this
+    property. `Rev.<sup>1</sup>` in the body reads as "Rev. 1"; in a document with the footer
+    "Rev. 1" the body loses those words and a tree's own rendering scores `text_f1` 0. Right
+    after a period is the commonest place for a reference. The duplicated form of a merged cell
+    (policy §4.1) and a footnote written inline (policy §2) fail the same way when a header
+    shares words with them.
+  - The restricted property of option (a) is false as worded, and so is the weaker form I
+    proposed (the total of matched tokens over the three metrics).
+  - A tree's own rendering is faithful, so the policy requires 1.0 for it; accepting a limit
+    there would be a deviation from SPEC §3.6 and from verify check V6 (the oracle row).
+- **Options, as they stand now:**
+  - (a) Keep D1 as settled and accept the above as known limits.
+  - (b) Amend one clause of D1: whole header, footer and footnote texts are still **found**
+    first, but the body has the first claim on the output's words, and furniture is credited
+    from the whole occurrences the body left. Occurrences are identified, not removed.
+- **Recommendation:** (b). It keeps what D1 was chosen for (whole texts, and furniture that is
+  neither rewarded nor penalized in `text_f1`) and removes the cause of every failure both
+  reviews traced to it. Its known cost: a number lost from the body while a repeated footer
+  holds the same number shows as lost precision, not lost recall. A second version of ADR 0028
+  is being written around (b) and will be reviewed on paper again before this is put to you as
+  final.
 - **Applied now:** nothing is coded.
 - **Decision:**
 
@@ -172,7 +192,7 @@ draft" means exactly that.
 | # | ADR 0028 | Question | The draft's reading (recommended) | Alternative |
 |---|---|---|---|---|
 | Q90 | N1 | A header, footer or footnote text also occurs in the body. D1 says to remove whole occurrences, A6 that one occurrence serves one requirement; neither says who claims first. | The body's own count comes first; further occurrences are furniture | Every whole occurrence is furniture: a dropped running header would then cost the title in `text_f1` |
-| Q91 | N6 | A cell "Page " followed by a footnote reference, in a document with the footer "Page 1": the rendered reference reads as the footer, and the tree's own rendering gets `text_f1` 0. New with D1; scorers 1.2.0 give 1.0. | Accept as a known limit for S1, measure with a generator check | Reserve such occurrences for the body, at the price that a loss can move between metrics in defective outputs |
+| Q91 | N6 | A cell "Page " followed by a footnote reference, in a document with the footer "Page 1": the rendered reference reads as the footer, and the tree's own rendering gets `text_f1` 0. New with D1; scorers 1.2.0 give 1.0. **The reviews found it much wider** (`Rev.<sup>1</sup>` against a footer "Rev. 1") and that the alternative does not hold as written. It disappears under Q89 (b). | Accept as a known limit for S1, measure with a generator check | Reserve such occurrences for the body, at the price that a loss can move between metrics in defective outputs |
 | Q92 | N3 | A header, footer or footnote with several paragraphs | Matched paragraph by paragraph | Matched as one sequence, which brings back the accidental occurrences of Q87 |
 | Q93 | N4 | A footnote text written more than once | Further copies cost precision; the policy sanctions repetition for headers and footers only | Neutral, like header copies |
 | Q94 | N5 | One line required by several furniture texts (two regions sharing a paragraph; a note equal to a header line) | Each requirement needs its own occurrence (A6 carried over) | One occurrence serves all |
