@@ -1,0 +1,190 @@
+schema_version: 1
+author: reviewer
+description: 'Two paragraphs, one footnote, a footer ''Page 1'' with the number as a link. Reference: 13 tokens = ''Results are final .'' (4) + ''Second page text .'' (4) + ''Checked twice .'' (3) + ''Page 1'' (2). Repeatable ''Page 1'', in the reference once. One footnote: 3 marker elements ignored. Each case writes the footer twice and the note''s label in a different shape, before or between the copies.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' are final.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: bracket-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'Label ''<sup>[1]</sup>'': kept it reads ''[1]'', which spells no reference word. Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <sup>[1]</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: bracket-label-first
+  kind: equivalence
+  policy: '2'
+  description: 'As bracket-label-between, note first. Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    <sup>[1]</sup> Checked twice.
+
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: label-with-backlink-between
+  kind: equivalence
+  policy: '2'
+  description: 'Label glued to a back-link ''<sup>1</sup><a href="#r1">↩</a>'': spells ''1'' keeping 1 element (the arrow set apart), as the footer copy does; the copy must win the tie. Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <sup>1</sup><a href="#r1">↩</a> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: label-with-backlink-first
+  kind: equivalence
+  policy: '2'
+  description: 'As label-with-backlink-between, note first. Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    <sup>1</sup><a href="#r1">↩</a> Checked twice.
+
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: linked-sup-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'Label ''<a href="#fn1"><sup>1</sup></a>'' (a wrapper around one marker is that marker). Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <a href="#fn1"><sup>1</sup></a> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: separate-marker-and-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'Body marker as its own word and a plain label, both before the second footer copy. Faithful: footer counts once, label and back-link are markers. 1.0.'
+  output: |
+    Results <sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0

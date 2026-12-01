@@ -1,0 +1,596 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 3x3 table in a document with two footnotes. Cell (1,0) is "Revenue" with a
+  reference to note a ("Audited."). Cell (1,2) is "Section " followed by a link
+  into the document whose text is "2" and a reference to note b ("Restated."):
+  the linked number that holds a footnote marker of Q58. Cell (2,2) is "Section "
+  and a linked "3" with no reference: a linked number that is content. Ground-truth
+  tree: table + 3 tr + 9 td = 13 nodes. Every expectation below is derived by hand
+  from the teds docstring (scorer 1.2.0) and policy sections 2, 4 and 5; costs:
+  insert/delete 1, rename of two 1x1 cells = text distance.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Figures for the year."}
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Item"}]
+            - inlines: [{type: text, text: "Amount"}]
+            - inlines: [{type: text, text: "See"}]
+        - cells:
+            - inlines: [{type: text, text: "Revenue"}, {type: footnote_ref, id: a}]
+            - inlines: [{type: text, text: "100"}]
+            - inlines:
+                - {type: text, text: "Section "}
+                - type: link
+                  href: "#s2"
+                  inlines: [{type: text, text: "2"}, {type: footnote_ref, id: b}]
+        - cells:
+            - inlines: [{type: text, text: "Costs"}]
+            - inlines: [{type: text, text: "80"}]
+            - inlines:
+                - {type: text, text: "Section "}
+                - {type: link, href: "#s3", inlines: [{type: text, text: "3"}]}
+  footnotes:
+    - type: footnote
+      id: a
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Audited."}]
+    - type: footnote
+      id: b
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Restated."}]
+cases:
+  # ---------------------------------------------------------------- perfect
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Pipe table; note a as a Markdown footnote reference, note b as the Q58 shape
+      <a href="#s2">2<sup>2</sup></a> (outer link text "22" is marker-shaped, read
+      "22", "2" or nothing; "2" is the ground truth). Same tree, every cell
+      accepted: TEDS 1, teds 1/1.
+    output: |
+      Figures for the year.
+
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+      [^b]: Restated.
+    expect:
+      teds: {value: [1.0, 1.0]}
+
+  # ------------------------------------------------------------ equivalence
+  - id: eq-html-table
+    kind: equivalence
+    policy: "4"
+    description: The same table as an HTML <table> with <sup> markers. Policy 4 accepts HTML tables; same tree, all cells accepted.
+    output: |
+      Figures for the year.
+
+      <table>
+      <tr><td>Item</td><td>Amount</td><td>See</td></tr>
+      <tr><td>Revenue<sup>1</sup></td><td>100</td><td>Section <a href="#s2">2<sup>2</sup></a></td></tr>
+      <tr><td>Costs</td><td>80</td><td>Section <a href="#s3">3</a></td></tr>
+      </table>
+
+      1. Audited.
+      2. Restated.
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-html-thead-th
+    kind: equivalence
+    policy: "4"
+    description: HTML table with the first row as <thead>/<th>. Header-ness is ignored (policy 4, header rows not scored); same tree.
+    output: |
+      <table>
+      <thead><tr><th>Item</th><th>Amount</th><th>See</th></tr></thead>
+      <tbody>
+      <tr><td>Revenue<sup>1</sup></td><td>100</td><td>Section <a href="#s2">2<sup>2</sup></a></td></tr>
+      <tr><td>Costs</td><td>80</td><td>Section <a href="#s3">3</a></td></tr>
+      </tbody>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-sup-digit
+    kind: equivalence
+    policy: "2"
+    description: Marker of note a as a raw <sup>1</sup> glued to the word; read with the marker set apart the cell is "Revenue". Accepted, TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<sup>1</sup> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-unicode-superscript
+    kind: equivalence
+    policy: "2"
+    description: Marker as a Unicode superscript digit glued to the word (Revenue¹), the plain-text marker shape. Set apart, the cell is "Revenue". TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue¹ | 100 | Section 2² |
+      | Costs | 80 | Section 3 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-superscript-parens
+    kind: equivalence
+    policy: "2"
+    description: Marker as superscript digits in superscript parentheses (Revenue⁽¹⁾), a listed marker shape. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue⁽¹⁾ | 100 | Section 2⁽²⁾ |
+      | Costs | 80 | Section 3 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-fragment-link
+    kind: equivalence
+    policy: "2"
+    description: Marker as a link to a fragment whose text is "1", without <sup>. Marker-shaped; set apart the cell is "Revenue". TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<a href="#fn1">1</a> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-sup-brackets
+    kind: equivalence
+    policy: "2"
+    description: Marker in brackets inside <sup> ("[1]"), the marker text may be bracketed. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<sup>[1]</sup> | 100 | Section <a href="#s2">2<sup>[2]</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-sup-symbols
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Symbol markers: <sup>*</sup> for note a and <sup>†</sup> inside the link for
+      note b (the link text "2†" is not marker-shaped as a whole, so the link is
+      plain and its inner <sup> is the marker; set apart the word is "2"). TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<sup>*</sup> | 100 | Section <a href="#s2">2<sup>†</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-sup-letters
+    kind: equivalence
+    policy: "2"
+    description: Letter markers <sup>a</sup> and <sup>b</sup>. Set apart, the cells read "Revenue" and "Section 2". TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<sup>a</sup> | 100 | Section <a href="#s2">2<sup>b</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-space-before-marker
+    kind: equivalence
+    policy: "2"
+    description: The marker <sup>1</sup> separated from the word by a space; set apart, the cell is "Revenue". TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue <sup>1</sup> | 100 | Section <a href="#s2">2</a> <sup>2</sup> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-no-markers
+    kind: equivalence
+    policy: "2"
+    description: Both markers left out ("optional", policy 2); the links stay. Every cell is its ground-truth text. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue | 100 | Section <a href="#s2">2</a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-no-markers-no-links
+    kind: equivalence
+    policy: "5"
+    description: Markers and link markup left out (policy 5 keeps link text, drops the URL). TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue | 100 | Section 2 |
+      | Costs | 80 | Section 3 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: Both notes' text placed inline at their references ("Revenue Audited.", "Section 2 Restated."), which policy 2 accepts. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue Audited. | 100 | Section <a href="#s2">2</a> Restated. |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-notes-inline-with-markers
+    kind: equivalence
+    policy: "2"
+    description: Markers kept and the notes' text inline as well; with the markers set apart the cells are the inline-note readings. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue<sup>1</sup> Audited. | 100 | Section <a href="#s2">2<sup>2</sup></a> Restated. |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-nested-flat
+    kind: equivalence
+    policy: "2"
+    description: The linked number written without its link, "2<sup>2</sup>"; the word reads "22" or "2". TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section 2<sup>2</sup> |
+      | Costs | 80 | Section 3 |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-marker-in-strong
+    kind: equivalence
+    policy: "5"
+    description: The marker inside a bold word, **Revenue<sup>1</sup>**. Strong is not marker-shaped (text "Revenue1"); the inner <sup> is. Formatting is not scored. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | **Revenue<sup>1</sup>** | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-marker-in-external-link
+    kind: equivalence
+    policy: "5"
+    description: The marker inside an external link, <a href="https://example.com/r">Revenue<sup>1</sup></a>; the link is not marker-shaped (not a fragment, text "Revenue1"), the inner <sup> is. Link text kept, URL dropped (policy 5). TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | <a href="https://example.com/r">Revenue<sup>1</sup></a> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-superscript-content
+    kind: equivalence
+    policy: "5"
+    description: Content "100" set in superscript, <sup>100</sup>. Marker-shaped, but the kept reading "100" is the cell's text; formatting is not scored. TEDS 1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | <sup>100</sup> | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-empty-column
+    kind: equivalence
+    policy: "4"
+    description: An extra column with nothing in any cell. Entirely empty columns are not part of the grid (grid docstring, maintainer 2026-11-30); same tree. TEDS 1.
+    output: |
+      | Item | Amount | See |  |
+      |---|---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |  |
+      | Costs | 80 | Section <a href="#s3">3</a> |  |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-marker-only-extra-table
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The table, plus a second table that holds nothing but markers. In a document
+      with footnotes such a table is not counted in q unless paired (docstring;
+      Q60/B7: "a table holding only markers is no table"). p = 1, the real table
+      is paired (9 matched cells), q counted = 1: teds = 1/1.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      | <sup>1</sup> | <sup>2</sup> |
+      |---|---|
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [1.0, 1.0]}
+  - id: eq-marker-own-column
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The marker of note a written in a cell of its own, in a column that holds
+      nothing else. My reading: the column shows no content (only a marker, which
+      policy 2 neither rewards nor penalizes), so like an empty column it is not
+      part of the grid and the tree is the ground truth's: TEDS 1. Under the other
+      reading (the column "holds" a marker) it stays: output 1+3+12 = 16 nodes,
+      3 inserts, TEDS 13/16. The written definition is ambiguous here; see report.
+    output: |
+      | Item |  | Amount | See |
+      |---|---|---|---|
+      | Revenue | ¹ | 100 | Section <a href="#s2">2</a> |
+      | Costs |  | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+
+  # -------------------------------------------------------------- known-bad
+  - id: bad-empty-output
+    kind: known-bad
+    policy: "4"
+    description: Empty output. p = 1, q = 0, no pair; teds = 0 / max(1, 0) = 0.
+    output: ""
+    expect:
+      teds: {value: [0.0, 0.0]}
+  - id: bad-flattened
+    kind: known-bad
+    policy: "4"
+    description: The table flattened to paragraphs (raw-text style). No output table, q = 0; teds = 0/1 = 0.
+    output: |
+      Figures for the year.
+
+      Item Amount See
+
+      Revenue 100 Section 2
+
+      Costs 80 Section 3
+    expect:
+      teds: {value: [0.0, 0.0]}
+  - id: bad-marker-only-left
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Revenue" dropped, only its marker <sup>1</sup> remains in cell (1,0). Readings
+      [] and ["1"]; ground truth [Revenue] or [Revenue, Audited, .]: not accepted.
+      Distance: every pair is 1/1 or 3/3 = 1. d = 1 (rename), 13 nodes each:
+      TEDS = 12/13 = 0.923077. Same as an empty cell: the marker earns nothing.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | <sup>1</sup> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.9230, 0.9231]}
+  - id: bad-footnote-ref-only-left
+    kind: known-bad
+    policy: "2"
+    description: As bad-marker-only-left with a Markdown reference [^a] as the only content of cell (1,0). d = 1, TEDS = 12/13 = 0.923077.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | [^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.9230, 0.9231]}
+  - id: bad-cell-empty
+    kind: known-bad
+    policy: "1"
+    description: Control for the two cases above, cell (1,0) empty. Distance 1, d = 1, TEDS = 12/13 = 0.923077.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      |  | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.9230, 0.9231]}
+  - id: bad-plain-digit
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Revenue 1" with a plain digit (no superscript, no link): ordinary digits are
+      never marker-shaped. Output [Revenue, 1]; distance min(lev to [Revenue] = 1/2,
+      lev to [Revenue, Audited, .] = 2/3) = 0.5. d = 0.5, TEDS = 1 - 0.5/13 =
+      25/26 = 0.961538.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue 1 | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.9615, 0.9616]}
+  - id: bad-linked-number-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Cell (2,2) "Section" without its linked "3", which is content, not a marker
+      (no reference there). [Section, 3] vs [Section]: 1/2. d = 0.5, TEDS = 25/26
+      = 0.961538.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.9615, 0.9616]}
+  - id: bad-nested-wrong-number
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Cell (1,2) as Section <a href="#s2">3<sup>2</sup></a>: the outer text minus
+      the inner marker is "3", not the reference value "2". Readings [Section, 32],
+      [Section, 3], [Section]: none accepted. Distance over the extremes [Section]
+      and [Section, 32]: 1/2 each (3/4 against the inline-note variant). d = 0.5,
+      TEDS = 25/26 = 0.961538.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">3<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.9615, 0.9616]}
+  - id: bad-nested-extra-word
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Cell (1,2) as Section <a href="#s2">2<sup>2</sup></a> extra. Not accepted
+      (extra token). The docstring's distance uses only the two extremes: all set
+      apart [Section, extra] (the outer link goes as a whole): lev to [Section, 2]
+      = 1/2; all kept [Section, 22, extra]: 2/3; inline-note variant 3/4 each.
+      Distance 0.5, d = 0.5, TEDS = 25/26 = 0.961538. (The Q58 reading [Section, 2,
+      extra] would give 1/3; compare bad-flat-extra-word. See report.)
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> extra |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.9615, 0.9616]}
+  - id: bad-flat-extra-word
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Control for bad-nested-extra-word without the link: Section 2<sup>2</sup> extra.
+      All set apart [Section, 2, extra]: lev to [Section, 2] = 1/3. d = 1/3,
+      TEDS = 1 - (1/3)/13 = 38/39 = 0.974359.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section 2<sup>2</sup> extra |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.9743, 0.9744]}
+  - id: bad-partial-inline-note
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Note a partly inline, "Revenue Audited" (no full stop). Not accepted.
+      [Revenue, Audited] vs [Revenue]: 1/2; vs [Revenue, Audited, .]: 1/3. d = 1/3,
+      TEDS = 38/39 = 0.974359.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue Audited | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.9743, 0.9744]}
+  - id: bad-parenthesized-inline-note
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Note a inline in parentheses, "Revenue (Audited.)". The inline form is
+      accepted only exactly, so the parentheses are two extra tokens: [Revenue, (,
+      Audited, ., )] vs [Revenue, Audited, .] = 2/5; vs [Revenue] = 4/5. d = 0.4,
+      TEDS = 1 - 0.4/13 = 63/65 = 0.969231. (Question in report: whether policy 2
+      means to accept a parenthesized inline note.)
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue (Audited.) | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.9692, 0.9693]}
+  - id: bad-missing-row
+    kind: known-bad
+    policy: "4"
+    description: Row "Costs" dropped. Output 1+2+6 = 9 nodes; delete one tr and its 3 td, d = 4; TEDS = 1 - 4/13 = 9/13 = 0.692308.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.6923, 0.6924]}
+  - id: bad-missing-marker-row
+    kind: known-bad
+    policy: "4"
+    description: Row "Revenue" (the one with both references) dropped. d = 4, TEDS = 9/13 = 0.692308.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Costs | 80 | Section <a href="#s3">3</a> |
+    expect:
+      teds: {value: [0.6923, 0.6924]}
+  - id: bad-extra-column
+    kind: known-bad
+    policy: "1"
+    description: An extra column with content ("Comment", "ok", "fine"). Output 1+3+12 = 16 nodes; 3 inserts; TEDS = 1 - 3/16 = 13/16 = 0.8125.
+    output: |
+      | Item | Amount | See | Comment |
+      |---|---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> | ok |
+      | Costs | 80 | Section <a href="#s3">3</a> | fine |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.8125, 0.8125]}
+  - id: bad-duplicated-row
+    kind: known-bad
+    policy: "1"
+    description: The row with the references written twice (second [^a] renders as a repeated reference). Output 1+4+12 = 17 nodes; 4 inserts; TEDS = 1 - 4/17 = 13/17 = 0.764706.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.7647, 0.7648]}
+  - id: bad-duplicated-table
+    kind: known-bad
+    policy: "1"
+    description: The whole table written twice. p = 1, q = 2; one pair at TEDS 1, the copy is extra and has content. teds = 1 / max(1, 2) = 0.5.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue | 100 | Section <a href="#s2">2</a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.5, 0.5]}
+  - id: bad-extra-table
+    kind: known-bad
+    policy: "1"
+    description: The table plus an invented table with content. p = 1, q = 2; teds = 1/2 = 0.5.
+    output: |
+      | Item | Amount | See |
+      |---|---|---|
+      | Revenue[^a] | 100 | Section <a href="#s2">2<sup>2</sup></a> |
+      | Costs | 80 | Section <a href="#s3">3</a> |
+
+      | Other | Table |
+      |---|---|
+      | x | y |
+
+      [^a]: Audited.
+    expect:
+      teds: {value: [0.5, 0.5]}

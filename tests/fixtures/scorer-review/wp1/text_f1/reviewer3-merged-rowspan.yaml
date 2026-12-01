@@ -1,0 +1,771 @@
+schema_version: 1
+author: reviewer
+description: 'A sales table whose merged cell (rowspan 2) holds ''North region'' with a footnote reference; the body also has the word ''region''. Reference: 24 tokens = ''Sales by region and quarter .'' (6) + table ''Region Quarter Sales North region Q1 10 Q2 12 South Q1 7'' (12) + ''Figures are rounded .'' (4) + footnote ''Estimated .'' (2). Multiset: Sales 2, region 2, ''.'' 3, Q1 2, every other token 1. Repeatable: ''North region'', 1 extra occurrence allowed (in the reference once). One footnote: 3 marker elements are ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales by region and quarter.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Region
+        is_header: true
+      - inlines:
+        - type: text
+          text: Quarter
+        is_header: true
+      - inlines:
+        - type: text
+          text: Sales
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: North region
+        - type: footnote_ref
+          id: n
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: Q2
+      - inlines:
+        - type: text
+          text: '12'
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '7'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures are rounded.
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: perfect-md-footnote
+  kind: perfect
+  policy: '4.1'
+  description: Anchor-only pipe table with a Markdown footnote. Running text is the 24 reference tokens; the marker elements are [1] and its back-link, 2 of the 3 the footnote allows. 24/24.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-md-footnote-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'Policy 4.1 form 3 (value duplicated in the covered cell) with the cell''s footnote marker kept in both cells, Markdown syntax. The copy counts neither as correct nor as wrong (4.1) and markers are neither rewarded nor penalized (2): 24/24. Note: the rendering has 4 marker-shaped elements ([1], [1:1] and one back-link per reference); the definition''s cap of 3 per footnote would count the 4th, giving 24/25 and F1 48/49. The policy does not allow that penalty.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    | North region[^n] | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-sup-both-label
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated with <sup>1</sup> in both cells and a label in front of the note: 3 marker elements, the copy absorbed. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    <sup>1</sup> Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-sup-both-label-backlink
+  kind: equivalence
+  policy: '4.1'
+  description: 'As dup-sup-both-label plus a back-link after the note. Policy: 24/24. The definition''s cap (3 per footnote) would count the back-link''s arrow: 24/25.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    <sup>1</sup> Estimated. <a href="#ref-n">↩</a>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-unicode-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated with a Unicode superscript marker in both cells, note without label: 2 marker elements, the copy absorbed. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-marker-anchor-only
+  kind: equivalence
+  policy: '4.1'
+  description: Duplicated, marker only in the anchor. 24/24.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-marker-copy-only
+  kind: equivalence
+  policy: '4.1'
+  description: Duplicated, marker only in the copy (the marker is optional wherever it stands). 24/24.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: html-rowspan-sup-link
+  kind: equivalence
+  policy: '4.1'
+  description: 'HTML table with rowspan, marker as a superscript link, note with a back-link: 2 marker elements. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    <table>
+    <tr><th>Region</th><th>Quarter</th><th>Sales</th></tr>
+    <tr><td rowspan="2">North region<sup><a href="#fn-n">1</a></sup></td><td>Q1</td><td>10</td></tr>
+    <tr><td>Q2</td><td>12</td></tr>
+    <tr><td>South</td><td>Q1</td><td>7</td></tr>
+    </table>
+
+    Figures are rounded.
+
+    <p id="fn-n">Estimated. <a href="#ref-n">↩</a></p>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: html-dup-bracket-link
+  kind: equivalence
+  policy: '4.1'
+  description: HTML table, value duplicated in both cells, marker a fragment link '[1]' in both. 2 marker elements, the copy absorbed. 24/24.
+  output: |
+    Sales by region and quarter.
+
+    <table>
+    <tr><th>Region</th><th>Quarter</th><th>Sales</th></tr>
+    <tr><td>North region<a href="#fn-n">[1]</a></td><td>Q1</td><td>10</td></tr>
+    <tr><td>North region<a href="#fn-n">[1]</a></td><td>Q2</td><td>12</td></tr>
+    <tr><td>South</td><td>Q1</td><td>7</td></tr>
+    </table>
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-superscript-parens
+  kind: equivalence
+  policy: '4.1'
+  description: Duplicated, marker written as superscript digits in superscript parentheses in both cells. 24/24.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region⁽¹⁾ | Q1 | 10 |
+    | North region⁽¹⁾ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-note-as-ordered-list
+  kind: equivalence
+  policy: '2'
+  description: Duplicated with <sup>1</sup> in both; the note written as an ordered list item (list markers are free). 24/24.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    1. Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: marker-on-body-word
+  kind: equivalence
+  policy: '2'
+  description: 'Table duplicated without markers; the one marker stands on the body word ''region''. The marker''s text never counts and text_f1 does not score where it stands: running text is the reference plus one whole copy of ''North region'', which is absorbed. 24/24.'
+  output: |
+    Sales by region¹ and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-mixed-spellings
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated: anchor with a Markdown footnote reference, copy with <sup>(1)</sup>. Marker elements: [1], (1), one back-link = 3. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    | North region<sup>(1)</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: third-copy-stray
+  kind: known-bad
+  policy: '4.1'
+  description: 'Duplicated plain, plus a stray paragraph ''North region'': 3 occurrences, the allowance is 1 extra. Output 28 tokens, absorbed 2 (one copy), matched 24: P = 24/26, R = 1, F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    North region
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 0.923076
+      - 0.923077
+      recall:
+      - 1.0
+      - 1.0
+- id: third-copy-stray-markers
+  kind: known-bad
+  policy: '4.1'
+  description: 'As third-copy-stray with the marker kept in all three copies. One copy is beyond the allowance, so one of the three words is not a sanctioned copy and stays ''region¹'' (or ''region'' unabsorbed): 28 running tokens, absorbed 2, 2 markers ignored. P = 24/26, F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    North region¹
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 0.923076
+      - 0.923077
+      recall:
+      - 1.0
+      - 1.0
+- id: copy-differs-one-word
+  kind: known-bad
+  policy: '4.1'
+  description: 'Covered cell holds ''North area'', a different value (4.1: an error). Not a whole occurrence, nothing absorbed: output 26, matched 24. F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North area | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 0.923076
+      - 0.923077
+      recall:
+      - 1.0
+      - 1.0
+- id: copy-split-by-comma
+  kind: known-bad
+  policy: '4.1'
+  description: 'Covered cell ''North, region'': the comma splits the copy, so it is no whole occurrence (3 extra tokens, nothing absorbed). Output 27, matched 24. F1 = 48/51.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North, region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.941176
+      - 0.941177
+      precision:
+      - 0.888888
+      - 0.888889
+      recall:
+      - 1.0
+      - 1.0
+- id: copy-partial
+  kind: known-bad
+  policy: '4.1'
+  description: Covered cell holds only 'region', a fragment, not a repetition. Output 25, matched 24. F1 = 48/49.
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.979591
+      - 0.979592
+      precision:
+      - 0.96
+      - 0.96
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Duplicated, but ''Figures are rounded.'' is missing. Output 22 running tokens, one copy absorbed (2): 20; matched 20 (Figures, are, rounded and one ''.'' missing). P = 1, R = 20/24, F1 = 40/44.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.90909
+      - 0.909091
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.833333
+      - 0.833334
+- id: anchor-only-drops-body-word
+  kind: known-bad
+  policy: '1'
+  description: 'Anchor-only table, body sentence lost the word ''region''. Output = reference minus one ''region'': 23/23, R = 23/24, F1 = 46/47.'
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.978723
+      - 0.978724
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.958333
+      - 0.958334
+- id: dup-drops-body-word
+  kind: known-bad
+  policy: '4.1'
+  description: 'Body lost ''region'', table duplicated. As a multiset this is the reference plus one ''North'': the copy''s ''region'' matches the body''s, so recall is 1 (SPEC 3.6: deleting the stray ''North'' would give 1.0, so recall cannot be lower). The excess {North} holds no whole copy of ''North region'', so nothing is absorbed: output 25, matched 24, P = 24/25, F1 = 48/49. Absorbing the lone ''North'' absorbs a fragment and gives 1.0. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.979591
+      - 0.979592
+      precision:
+      - 0.96
+      - 0.96
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-markers-drops-body-word
+  kind: known-bad
+  policy: '4.1'
+  description: 'As dup-drops-body-word with the marker kept in both cells (2 markers, ignored): 24/25, F1 = 48/49. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.979591
+      - 0.979592
+      precision:
+      - 0.96
+      - 0.96
+      recall:
+      - 1.0
+      - 1.0
+- id: adds-foreign-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Duplicated plain plus ''Extra words here.'' (4 tokens, ''.'' beyond the reference''s 3). Output 30, absorbed 2: 28; matched 24. P = 24/28, F1 = 48/52.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    Extra words here.
+  expect:
+    text_f1:
+      value:
+      - 0.923076
+      - 0.923077
+      precision:
+      - 0.857142
+      - 0.857143
+      recall:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: matched 0, precision 0, F1 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+- id: table-missing
+  kind: known-bad
+  policy: '4'
+  description: 'Table missing: the two paragraphs and the note remain, 12 tokens, all matched. R = 12/24, F1 = 24/36.'
+  output: |
+    Sales by region and quarter.
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.666666
+      - 0.666667
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.5
+      - 0.5
+- id: doubled-output
+  kind: known-bad
+  policy: '1'
+  description: 'The anchor-only plain output written twice: 48 tokens. The second ''North region'' is a whole occurrence within the allowance and is absorbed (2): 46; matched 24. P = 24/46, F1 = 48/70.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.685714
+      - 0.685715
+      precision:
+      - 0.521739
+      - 0.52174
+      recall:
+      - 1.0
+      - 1.0

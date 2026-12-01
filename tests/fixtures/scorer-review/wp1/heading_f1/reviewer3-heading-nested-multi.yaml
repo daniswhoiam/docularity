@@ -1,0 +1,188 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0, Q58 (c) with several nested elements
+  in one heading. G = {G1 (1, "Items 2 and 3"; "2" and "3" are links into the
+  document, each holding a footnote reference, fn1 after "2" and fn2 after
+  "3"), G2 (2, "Room 20")}; |G| = 2. Two footnotes, so marker readings are
+  open. A case that loses one heading with both output headings counted:
+  matched 1, |O| = 2: F1 = 2/4.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Items "}
+        - type: link
+          href: "#a"
+          inlines:
+            - {type: text, text: "2"}
+            - {type: footnote_ref, id: fn1}
+        - {type: text, text: " and "}
+        - type: link
+          href: "#b"
+          inlines:
+            - {type: text, text: "3"}
+            - {type: footnote_ref, id: fn2}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Room 20"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "More."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "One."}]}]
+    - type: footnote
+      id: fn2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Two."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      Both links rendered with their sup markers inside. Each outer link ("21",
+      "32") is kept and its inner sup set apart, independently of the other:
+      "Items 2 and 3" (G1). "Room 20" plain (G2). 2/2: F1 = 4/4.
+    output: |
+      # Items <a href="#a">2<sup>1</sup></a> and <a href="#b">3<sup>2</sup></a>
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-both-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Both notes inline at their references: "Items 2 One. and 3 Two.". 2/2,
+      F1 = 1.
+    output: |
+      # Items 2 One. and 3 Two.
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-one-marker-one-note-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      First reference as a nested marker (set apart), second as its note
+      inline: "Items 2 and 3 Two.", a reading of G1 since each reference is
+      decided on its own. 2/2, F1 = 1.
+    output: |
+      # Items <a href="#a">2<sup>1</sup></a> and 3 Two.
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-unicode-markers-in-links
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "[2¹](#a)" and "[3²](#b)": the link texts mix a digit and a superscript
+      digit, so they are content; each superscript run is an element; set
+      apart: "Items 2 and 3". 2/2, F1 = 1.
+    output: |
+      # Items [2¹](#a) and [3²](#b)
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-inner-marker-between-digits
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "## Room <a href="#r">2<sup>1</sup>0</a>": the outer link "210" (three
+      digits) is marker-shaped. Readings "Room", "Room 210", and with the inner
+      sup set apart "Room" + "2" + "0" = "Room 20" (a reading is concatenated
+      and then tokenized as a whole). 2/2, F1 = 1.
+    output: |
+      # Items <a href="#a">2<sup>1</sup></a> and <a href="#b">3<sup>2</sup></a>
+
+      Body.
+
+      ## Room <a href="#r">2<sup>1</sup>0</a>
+
+      More.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-first-link-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "# Items and <a href="#b">3<sup>2</sup></a>": the content "2" is missing.
+      Readings "Items and", "Items and 32", "Items and 3"; none is G1. matched
+      1, |O| = 2, |G| = 2: F1 = 2/4, P = R = 1/2.
+    output: |
+      # Items and <a href="#b">3<sup>2</sup></a>
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+
+  - id: bad-inner-digit-kept-outer-digit-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Room <a href="#r">2<sup>0</sup>1</a>": readings "Room", "Room 201",
+      "Room 21". "Room 20" would need the outer element's own "1" dropped while
+      it is kept: not a reading. G2 unmatched, counted. F1 = 2/4, P = R = 1/2.
+    output: |
+      # Items <a href="#a">2<sup>1</sup></a> and <a href="#b">3<sup>2</sup></a>
+
+      Body.
+
+      ## Room <a href="#r">2<sup>0</sup>1</a>
+
+      More.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+
+  - id: bad-notes-swapped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Notes inline at each other's references: "Items 2 Two. and 3 One.". The
+      readings of G1 place fn1's text only after "2" and fn2's only after "3".
+      G1 unmatched, counted. F1 = 2/4, P = R = 1/2.
+    output: |
+      # Items 2 Two. and 3 One.
+
+      Body.
+
+      ## Room 20
+
+      More.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}

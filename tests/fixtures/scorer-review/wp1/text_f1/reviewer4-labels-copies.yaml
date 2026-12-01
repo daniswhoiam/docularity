@@ -1,0 +1,402 @@
+schema_version: 1
+author: reviewer
+description: 'Two footnotes whose labels read ''1'' and ''2''; the body''s content number ''1'' is a link into the document; the footer ''Page 2'' holds its number as a link. In an output the label ''1'' and the content link both spell the reference word ''1'', the label ''2'' and every footer copy spell ''2''. Reference: 15 tokens = ''Chapter 1 opens .'' (4) + ''Costs rose .'' (3) + ''First note .'' (3) + ''Second note .'' (3) + ''Page 2'' (2). Multiset: ''.'' 4, note 2, every other token 1. Repeatable: ''Page 2'', in the reference once, any number of extra times. Two footnotes: 6 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Chapter '
+    - type: link
+      href: '#c1'
+      inlines:
+      - type: text
+        text: '1'
+    - type: text
+      text: ' opens'
+    - type: footnote_ref
+      id: a
+    - type: text
+      text: .
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs rose
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: .
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Body, labelled notes, footer once. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-before
+  kind: equivalence
+  policy: '2'
+  description: 'Footer three times, both labels before every copy. The label ''2'' must stay a marker. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'Footer three times, the notes between the second and third copy. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-after
+  kind: equivalence
+  policy: '2'
+  description: 'Footer three times, the notes after every copy. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: notes-first-footer-twice
+  kind: equivalence
+  policy: '2'
+  description: 'Notes block first: the label ''1'' comes before the content link ''1''. Whichever of the two is read as the content, the running text is the reference. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: notes-interleaved
+  kind: equivalence
+  policy: '2'
+  description: 'Each note right after its paragraph, a footer after each. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    <sup>1</sup> First note.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: markdown-footnotes-footer-thrice
+  kind: equivalence
+  policy: '2'
+  description: Markdown footnote syntax (two references, two back-links, no labels), footer three times. 1.0.
+  output: |
+    Chapter [1](#c1) opens[^a].
+
+    Costs rose[^b].
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    [^a]: First note.
+
+    [^b]: Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: content-number-plain
+  kind: equivalence
+  policy: '2'
+  description: 'The content number written plain (''Chapter 1''): it uses up the reference word ''1'', so the label ''1'' cannot be content. Footer twice. 1.0.'
+  output: |
+    Chapter 1 opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: wrong-footer-copy
+  kind: known-bad
+  policy: '2'
+  description: 'Footer twice plus ''Page [3](#p3)''. The ''3'' is no reference word and no copy; set apart it is a marker element (5 of 6 allowed), so only its ''Page'' counts. Output: 15 + one absorbed copy + ''Page''; n = 16, matched 15. F1 = 30/31.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [3](#p3)
+  expect:
+    text_f1:
+      value:
+      - 0.967741
+      - 0.967742
+      precision:
+      - 0.9375
+      - 0.9375
+      recall:
+      - 1.0
+      - 1.0
+- id: drops-sentence-footer-thrice
+  kind: known-bad
+  policy: '1'
+  description: '''Costs rose.'' missing (with its marker), footer three times. Matched 12 (Costs, rose and one ''.'' missing), two copies absorbed: n = 12. R = 12/15, F1 = 24/27.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.888888
+      - 0.888889
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8
+      - 0.8
+- id: adds-foreign-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Property: adding content the reference lacks lowers precision. Perfect plus ''Extra text.'' (3 tokens, ''.'' beyond the reference''s 4). n = 18, matched 15. P = 15/18, F1 = 30/33.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Extra text.
+  expect:
+    text_f1:
+      value:
+      - 0.90909
+      - 0.909091
+      precision:
+      - 0.833333
+      - 0.833334
+      recall:
+      - 1.0
+      - 1.0
+- id: drops-second-note
+  kind: known-bad
+  policy: '1'
+  description: 'Property: deleting content lowers recall. Perfect without the second note (and its label): matched 12, n = 12. R = 12/15, F1 = 24/27.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.888888
+      - 0.888889
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8
+      - 0.8
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0

@@ -1,0 +1,238 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Third independent review of table_cell_f1 (scorer 1.2.0). Two tables in a
+  document with two notes. Table A (4 x 2) has a soft row: row 2 holds only a
+  reference to n1 in column 0 and an empty cell. Table B is one cell holding
+  only a reference to n2; on the ground-truth side it is no table (no text).
+  Units U = 6: Posten, Betrag, Miete, 900, Strom, 80.
+  Notation: M matched, W wrong; F1 = 2M / (U + M + W), P = M / (M + W), R = M / U.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Kosten im Überblick."}]
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Posten"}]
+            - inlines: [{type: text, text: "Betrag"}]
+        - cells:
+            - inlines: [{type: text, text: "Miete"}]
+            - inlines: [{type: text, text: "900"}]
+        - cells:
+            - inlines: [{type: footnote_ref, id: n1}]
+            - inlines: []
+        - cells:
+            - inlines: [{type: text, text: "Strom"}]
+            - inlines: [{type: text, text: "80"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Weitere Angaben."}]
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: footnote_ref, id: n2}]
+  footnotes:
+    - type: footnote
+      id: n1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Inklusive Nebenkosten"}]}]
+    - type: footnote
+      id: n2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Siehe Anhang"}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4, 2"
+    description: >-
+      Both tables as written, markers as <sup>. Table A: the soft row is kept and
+      its marker counted as nothing; M = 6. Table B: an output table of markers
+      alone, unpaired, no cell with content, W = 0. F1 = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | <sup>1</sup> |  |
+      | Strom | 80 |
+
+      Weitere Angaben.
+
+      | <sup>2</sup> |
+      |---|
+
+      <sup>1</sup> Inklusive Nebenkosten
+
+      <sup>2</sup> Siehe Anhang
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: md-footnote-syntax
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The same with Markdown footnote syntax ([^1] in the soft row, [^2] as the
+      only cell of table B). M = 6, W = 0, F1 = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | [^1] |  |
+      | Strom | 80 |
+
+      Weitere Angaben.
+
+      | [^2] |
+      |---|
+
+      [^1]: Inklusive Nebenkosten
+      [^2]: Siehe Anhang
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: markers-left-out
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers left out: the soft row disappears (an entirely empty row), and so
+      does table B. M = 6, W = 0, F1 = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | Strom | 80 |
+
+      Weitere Angaben.
+
+      Inklusive Nebenkosten
+
+      Siehe Anhang
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: soft-row-note-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The note n1 written inline at its reference, in the soft row: a reading the
+      reference-only cell accepts, counted as nothing. Table B with its marker.
+      M = 6, W = 0, F1 = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | Inklusive Nebenkosten |  |
+      | Strom | 80 |
+
+      Weitere Angaben.
+
+      | <sup>2</sup> |
+      |---|
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: reference-only-table-note-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The note n2 written inline at its reference, which stands in the only cell
+      of table B: "Inline placement of the footnote text is also accepted"
+      (policy 2), so this is as correct as the marker or leaving it out. Table A
+      as in the perfect case. M = 6, W = 0, F1 = 1. (Under the docstring's rule for
+      unpaired output tables this cell would count as wrong: F1 = 12/13.)
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | <sup>1</sup> |  |
+      | Strom | 80 |
+
+      Weitere Angaben.
+
+      | Siehe Anhang |
+      |---|
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: soft-row-wrong-value
+    kind: known-bad
+    policy: "2, 4"
+    description: >-
+      The soft row holds "5" instead of a marker. Kept on the soft row, "5" is
+      not a reading of the reference-only cell: wrong, M = 6, W = 1. (Leaving the
+      soft row out instead pairs the output row with "Strom | 80" and pushes that
+      row out of the grid: M = 4, W = 3, ranked lower.) F1 = 12/13, P = 6/7, R = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | 5 |  |
+      | Strom | 80 |
+    expect:
+      table_cell_f1: {value: [0.923076, 0.923077], precision: [0.857142, 0.857143], recall: [1.0, 1.0]}
+
+  - id: soft-row-kept-last-row-dropped
+    kind: known-bad
+    policy: "1, 4"
+    description: >-
+      SPEC 3.6 "dropped section": the soft row with its marker is there, the row
+      "Strom | 80" is missing. Either form (soft row kept or left out) gives
+      M = 4, W = 0 (the marker has no content). F1 = 8/10, P = 1, R = 4/6.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | <sup>1</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.799999, 0.800001], precision: [1.0, 1.0], recall: [0.666666, 0.666667]}
+
+  - id: second-marker-row-shifts-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The marker row written twice. A row of markers is not empty, so the second
+      one stays and shifts "Strom | 80" one row down, out of the grid. Keeping the
+      soft row: output row 3 (marker) on "Strom | 80": nothing matched, no content;
+      output row 4 outside: Strom and 80 wrong. Leaving the soft row out gives the
+      same counts. M = 4, W = 2: F1 = 8/12, P = 4/6, R = 4/6.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 900 |
+      | <sup>1</sup> |  |
+      | <sup>1</sup> |  |
+      | Strom | 80 |
+    expect:
+      table_cell_f1: {value: [0.666666, 0.666667], precision: [0.666666, 0.666667], recall: [0.666666, 0.666667]}
+
+  - id: markers-only-table
+    kind: known-bad
+    policy: "1, 2"
+    description: >-
+      Table A written with <sup>1</sup> in every cell. The one in the soft row is
+      accepted as nothing; none of the others is accepted and none has content.
+      M = 0, W = 0: F1 = 0, P = 0, R = 0.
+    output: |
+      Kosten im Überblick.
+
+      | <sup>1</sup> | <sup>1</sup> |
+      |---|---|
+      | <sup>1</sup> | <sup>1</sup> |
+      | <sup>1</sup> | <sup>1</sup> |
+      | <sup>1</sup> | <sup>1</sup> |
+    expect:
+      table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}

@@ -1,0 +1,626 @@
+schema_version: 1
+author: reviewer
+description: 'A report whose running header equals its title and whose footer ''Page 2 of 5'' holds the number as a link into the document. No footnotes, so a marker-shaped element set apart always counts. Reference: 19 tokens = title ''Annual Report'' (2) + ''Revenue grew in 2024 .'' (5) + ''See page 2 for details .'' (6) + header ''Annual Report'' (2) + footer ''Page 2 of 5'' (4). Multiset: Annual 2, Report 2, ''2'' 2, ''.'' 2, every other token 1. Repeatables: ''Page 2 of 5'' (in the reference once) and ''Annual Report'' (in the reference twice), any number of extra times.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew in 2024.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See page 2 for details.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+      - type: text
+        text: ' of 5'
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Header once, title, body, footer once with its link kept: 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-link
+  kind: equivalence
+  policy: '2'
+  description: 'Footer written three times with its link, header twice (Q59). Each distinct header/footer text counts once: 2 footer copies and 1 header copy absorbed. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    Annual Report
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-ten-link
+  kind: equivalence
+  policy: '2'
+  description: Footer written ten times with its link. 9 copies absorbed. 19/19.
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-html-block
+  kind: equivalence
+  policy: '2'
+  description: Header and footer as HTML header/footer elements, each twice. 19/19.
+  output: |
+    <header>Annual Report</header>
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    <footer>Page <a href="#p2">2</a> of 5</footer>
+
+    <header>Annual Report</header>
+
+    See page 2 for details.
+
+    <footer>Page <a href="#p2">2</a> of 5</footer>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-mixed-spellings
+  kind: equivalence
+  policy: '2'
+  description: 'Footer three times: with the link, with the number in <sup>, plain. Tags are syntax (policy 5), all three are ''Page 2 of 5''. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page <sup>2</sup> of 5
+
+    Page 2 of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-glued-to-paragraph
+  kind: equivalence
+  policy: '2'
+  description: Footer text run into the end of a paragraph and repeated on its own (placement anywhere). 19/19.
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details. Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: body-number-linked
+  kind: equivalence
+  policy: '2'
+  description: 'The body''s page number is a link too, and the footer is repeated three times: four marker-shaped ''2''s, two needed by the reference, two in copies. A copy must not crowd out the body''s. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page [2](#p2) for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-sup-wrapping-link
+  kind: equivalence
+  policy: '2'
+  description: Footer twice with the number as a link inside a superscript (one marker-shaped element). 19/19.
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page <sup><a href="#p2">2</a></sup> of 5
+
+    Page <sup><a href="#p2">2</a></sup> of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-drops-body-number
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost its ''2''; the footer is written three times. As a multiset: the reference with the footer twice, plus a stray ''Page of 5'' (recall 1: deleting the stray tokens would give 1.0, SPEC 3.6). Output 26, matched 19; excess {Page 2, 2 1, of 2, 5 2} holds one whole copy (4 absorbed): 22. P = 19/22, F1 = 38/41. The scorer also absorbs the fragment ''Page of 5'' of the copy whose ''2'' it matched to the body. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.926829
+      - 0.92683
+      precision:
+      - 0.863636
+      - 0.863637
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-plain-drops-body-number
+  kind: known-bad
+  policy: '2'
+  description: 'As footer-thrice-drops-body-number with the footer written as plain text: 19/22, F1 = 38/41. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page 2 of 5
+
+    See page for details.
+
+    Page 2 of 5
+
+    Page 2 of 5
+  expect:
+    text_f1:
+      value:
+      - 0.926829
+      - 0.92683
+      precision:
+      - 0.863636
+      - 0.863637
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-once-drops-body-number
+  kind: known-bad
+  policy: '1'
+  description: 'Body lost its ''2'', footer once: 18 tokens, all matched. R = 18/19, F1 = 36/37.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.972972
+      - 0.972973
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.947368
+      - 0.947369
+- id: running-title-missing
+  kind: known-bad
+  policy: '2'
+  description: 'No running header: the title alone cannot stand for it (a running title counts separately). 17 tokens, all matched. R = 17/19, F1 = 34/36.'
+  output: |
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.944444
+      - 0.944445
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.894736
+      - 0.894737
+- id: footer-five-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Footer written five times, ''Revenue grew in 2024.'' missing. 30 tokens, 4 copies absorbed (16): 14; matched 14. R = 14/19, F1 = 28/33. Repetition hides nothing.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.848484
+      - 0.848485
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.736842
+      - 0.736843
+- id: footer-once-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Same defect with the footer once: 14/14, F1 = 28/33, exactly as footer-five-drops-sentence.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.848484
+      - 0.848485
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.736842
+      - 0.736843
+- id: footer-wrong-number-copy
+  kind: known-bad
+  policy: '2'
+  description: 'An extra footer ''Page 3 of 5'' (link to #p3): not a copy. Page, of, 5 count (3) and the ''3'' counts whether kept or set apart (no footnotes: 1). Output 23, matched 19. F1 = 38/42.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [3](#p3) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.904761
+      - 0.904762
+      precision:
+      - 0.826086
+      - 0.826087
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-partial-copy
+  kind: known-bad
+  policy: '2'
+  description: 'An extra ''Page 2'' without ''of 5'': a fragment, not a repetition. 2 extra tokens. Output 21, matched 19. F1 = 38/40.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.95
+      - 0.95
+      precision:
+      - 0.904761
+      - 0.904762
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-copy-trailing-period
+  kind: known-bad
+  policy: '2'
+  description: 'An extra ''Page 2 of 5.'': a whole copy (absorbed) plus a ''.'' beyond the reference''s two. Output 20, matched 19. F1 = 38/39.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5.
+  expect:
+    text_f1:
+      value:
+      - 0.974358
+      - 0.974359
+      precision:
+      - 0.95
+      - 0.95
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-copy-split-by-comma
+  kind: known-bad
+  policy: '2'
+  description: 'An extra ''Page 2, of 5'': the comma splits it, no copy. Page, '','', of, 5 and the ''2'' (kept or set apart) count: 5. Output 24, matched 19. F1 = 38/43.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2), of 5
+  expect:
+    text_f1:
+      value:
+      - 0.88372
+      - 0.883721
+      precision:
+      - 0.791666
+      - 0.791667
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-copy-differs-word
+  kind: known-bad
+  policy: '2'
+  description: 'An extra ''Page 2 of 6'': a different text. 4 extra tokens. Output 23, matched 19. F1 = 38/42.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 6
+  expect:
+    text_f1:
+      value:
+      - 0.904761
+      - 0.904762
+      precision:
+      - 0.826086
+      - 0.826087
+      recall:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+- id: doubled-output
+  kind: known-bad
+  policy: '1'
+  description: 'The perfect output written twice: 38 tokens. One footer copy (4) and two header-text copies (4; the title and header occur 4 times, the reference has 2) are absorbed: 30; matched 19. P = 19/30, F1 = 38/49.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.77551
+      - 0.775511
+      precision:
+      - 0.633333
+      - 0.633334
+      recall:
+      - 1.0
+      - 1.0

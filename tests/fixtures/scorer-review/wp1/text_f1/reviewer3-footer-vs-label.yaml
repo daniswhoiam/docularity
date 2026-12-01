@@ -1,0 +1,277 @@
+schema_version: 1
+author: reviewer
+description: 'Two paragraphs, one footnote, and a footer ''Page 1'' whose number is a link into the document. In an output the footer''s ''1'' and the note''s label ''1'' are both marker-shaped and both spell the reference word ''1''. Reference: 13 tokens = ''Results are final .'' (4) + ''Second page text .'' (4) + ''Checked twice .'' (3) + ''Page 1'' (2). Multiset: ''.'' 3, every other token 1. Repeatable: ''Page 1'', any number of extra times. One footnote: 3 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' are final.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Marker glued to 'Results', labelled note, footer once. 13/13.
+  output: |
+    Results<sup>1</sup> are final.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-last
+  kind: equivalence
+  policy: '2'
+  description: 'Footer written on both pages, note with its label at the end. The footer counts once, the label is a marker: 13/13.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-between
+  kind: equivalence
+  policy: '2'
+  description: As footer-twice-label-last with the note between the two footers (end of page 2, before its footer). 13/13. Reading the label as content and the footer copy as a second '1' would count one '1' too many (F1 26/27).
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-first
+  kind: equivalence
+  policy: '2'
+  description: Notes block first, then the text with the footer twice. 13/13.
+  output: |
+    <sup>1</sup> Checked twice.
+
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-separate-body-marker
+  kind: equivalence
+  policy: '2'
+  description: 'Body marker as a word of its own (''Results <sup>1</sup> are''), footer twice, label at the end: three marker-shaped ''1''s besides the footers. 13/13.'
+  output: |
+    Results <sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-md
+  kind: equivalence
+  policy: '2'
+  description: Markdown footnote (reference glued to 'Results', back-link), footer twice. 13/13.
+  output: |
+    Results[^f] are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    [^f]: Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-between
+  kind: equivalence
+  policy: '2'
+  description: Footer three times, the labelled note between the second and the third. 13/13.
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: spurious-markers-beyond-cap
+  kind: known-bad
+  policy: '2'
+  description: 'Four superscript markers on body words for a document with one footnote; each word spells its reference word with the marker set apart. The first 3 marker elements are ignored, the 4th (''4'') counts: output 14, matched 13. P = 13/14, F1 = 26/27.'
+  output: |
+    Results<sup>1</sup> are<sup>2</sup> final.<sup>3</sup>
+
+    Second<sup>4</sup> page text.
+
+    Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 0.962962
+      - 0.962963
+      precision:
+      - 0.928571
+      - 0.928572
+      recall:
+      - 1.0
+      - 1.0
+- id: footer-twice-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'Footer twice, note without label, ''Second page text.'' missing. 11 running tokens, one footer copy absorbed: 9; matched 9. R = 9/13, F1 = 18/22.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 0.818181
+      - 0.818182
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.692307
+      - 0.692308
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0

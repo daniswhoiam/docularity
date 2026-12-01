@@ -1,0 +1,485 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0: ground-truth headings that differ only
+  by a part that can take the shape of a marker. G = {G1 (1, "Results", note
+  fn1), G2 (1, "Results 2"), G3 (2, "Appendix"), G4 (2, "Appendix A", note
+  fn2)}; |G| = 4. Two footnotes, so marker readings are open. A case with one
+  heading lost and all four output headings counted: matched 3, F1 = 6/8.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Results"}
+        - {type: footnote_ref, id: fn1}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Text one."}
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Results 2"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Text two."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Appendix"}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Appendix A"}
+        - {type: footnote_ref, id: fn2}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Text three."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "First note."}]}]
+    - type: footnote
+      id: fn2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Second note."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: Reference rendering with Markdown footnote references. 4/4, F1 = 8/8.
+    output: |
+      # Results[^1]
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A[^2]
+
+      Text three.
+
+      [^1]: First note.
+      [^2]: Second note.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-sup-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as sup. "Results<sup>1</sup>" reads "Results" (G1); "Appendix
+      A<sup>2</sup>" reads "Appendix A" (G4). 4/4, F1 = 1.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A<sup>2</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-content-superscripted
+    kind: equivalence
+    policy: "5"
+    description: >-
+      G1 with a Unicode marker ("Results¹" -> "Results"); G2's "2" and G4's "A"
+      written as superscript after a space, kept readings "Results 2" and
+      "Appendix A"; G4's marker omitted. 4/4, F1 = 1.
+    output: |
+      # Results¹
+
+      Text one.
+
+      # Results <sup>2</sup>
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix <sup>A</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-identical-headings-two-readings
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G1 and G2 both written "# Results <sup>2</sup>". Each copy reads
+      "Results 2" or "Results"; one pairs with G1 (a marker numbered 2: marker
+      numbers are not scored) and the other with G2 (superscript content). By
+      the definition 4/4, F1 = 1.
+    output: |
+      # Results <sup>2</sup>
+
+      Text one.
+
+      # Results <sup>2</sup>
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-number-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G2 written "# Results": both "Results<sup>1</sup>" and "Results" can pair
+      only with G1, which takes one. G2 unmatched; both counted. matched 3,
+      |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A<sup>2</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-turned-into-marker-html
+    kind: known-bad
+    policy: "2"
+    description: >-
+      HTML headings; G2 written "<h1>Results<sup>2</sup></h1>" with no space:
+      readings "Results2" and "Results", so it competes with G1's heading for
+      G1 only. matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      <h1>Results<sup>1</sup></h1>
+
+      <p>Text one.</p>
+
+      <h1>Results<sup>2</sup></h1>
+
+      <p>Text two.</p>
+
+      <h2>Appendix</h2>
+
+      <h2>Appendix A<sup>2</sup></h2>
+
+      <p>Text three.</p>
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-turned-into-unicode-marker
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G2 written "# Results²": readings "Results²" and "Results". As above:
+      matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results¹
+
+      Text one.
+
+      # Results²
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A²
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-marker-as-plain-digit
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G1's marker written as a plain digit after a space, "# Results 2".
+      Ordinary digits in running text are never markers, so both "Results 2"
+      headings can pair only with G2. G1 unmatched. matched 3, |O| = 4:
+      F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results 2
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A[^2]
+
+      Text three.
+
+      [^2]: Second note.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-duplicated-marker-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The sup-marker rendering plus a second "# Results<sup>1</sup>". Both read
+      "Results"/"Results1"; G1 takes one, and neither can be G2. matched 4,
+      |O| = 5: F1 = 8/9, P = 4/5, R = 1.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results<sup>1</sup>
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A<sup>2</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+
+  - id: bad-letter-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G4 written "## Appendix<sup>A</sup>": readings "AppendixA" and "Appendix";
+      it competes with "## Appendix" for G3. matched 3, |O| = 4: F1 = 6/8,
+      P = R = 3/4.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix<sup>A</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: eq-letter-as-fragment-link
+    kind: equivalence
+    policy: "5"
+    description: >-
+      G4's "A" as a link into the document, "## Appendix [A](#annex-a)": the
+      link is marker-shaped, kept reading "Appendix A". 4/4, F1 = 1.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix [A](#annex-a)
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-letter-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G4 written "## Appendix": two "Appendix" headings, one G3. matched 3,
+      |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-levels-swapped
+    kind: known-bad
+    policy: "3"
+    description: >-
+      Results headings at level 2, appendix headings at level 1. d = 0: 0;
+      d = +1: G1 and G2 (2); d = -1: G3 and G4 (2). Tie at m = 2 with |O| = 4
+      either way; F1 = 4/8, P = R = 1/2.
+    output: |
+      ## Results¹
+
+      Text one.
+
+      ## Results 2
+
+      Text two.
+
+      # Appendix
+
+      # Appendix A²
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+
+  - id: eq-marker-only-heading-added
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The reference rendering plus "# <sup>2</sup>". Optional (no tokens with
+      the marker set apart); "2" pairs with nothing (G2 is "Results 2"), so it is
+      not counted. 4/4, |O| = 4: F1 = 1.
+    output: |
+      # Results[^1]
+
+      Text one.
+
+      # <sup>2</sup>
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A[^2]
+
+      Text three.
+
+      [^1]: First note.
+      [^2]: Second note.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-heading-split-number-into-marker-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G2 split into "# Results" and a heading holding only "<sup>2</sup>". The
+      marker-only heading is optional and reads "2" or nothing: unpaired, not
+      counted. "Results<sup>1</sup>" and "Results" both want G1. matched 3
+      (G1, G3, G4), |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results<sup>1</sup>
+
+      Text one.
+
+      # Results
+
+      # <sup>2</sup>
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A<sup>2</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: eq-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Each note inline at its own reference: "Results First note." (G1) and
+      "Appendix A Second note." (G4). 4/4, F1 = 1.
+    output: |
+      # Results First note.
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A Second note.
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-foreign-note-inline
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G1 written with fn2's text: "Results Second note." G1's only references
+      are to fn1. Unpaired, counted. matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Results Second note.
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A Second note.
+
+      Text three.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: eq-symbol-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Symbol markers in superscript: "<sup>*</sup>" and "<sup>†</sup>" are
+      marker-shaped; set apart they leave "Results" and "Appendix A". 4/4,
+      F1 = 1.
+    output: |
+      # Results<sup>*</sup>
+
+      Text one.
+
+      # Results 2
+
+      Text two.
+
+      ## Appendix
+
+      ## Appendix A<sup>†</sup>
+
+      Text three.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

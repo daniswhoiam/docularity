@@ -1,0 +1,649 @@
+schema_version: 1
+author: reviewer
+description: 'Links into the document whose text is a number with a footnote reference inside, in body text, a list item, a merged table cell (rowspan 2) and a heading; plus content that looks like markers: ''m²'', ''Version 21'', ''[3]''. Reference: 47 tokens = Methods (1) + ''As shown in section 2 , the error is small .'' (11) + ''Item 3'' (2) + ''Area in m²'' (3) + ''Step 4 done late'' (4) + ''Part 5'' (2) + ''Version 21 was cited in [ 3 ] and dated 1999 .'' (12) + four notes ''X note .'' (12). Multiset: in 3, ''.'' 6, ''3'' 2, note 4, every other token 1. Repeatable: ''Step 4'', 1 extra. Four footnotes: 12 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Methods
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'As shown in section '
+    - type: link
+      href: '#s2'
+      inlines:
+      - type: text
+        text: '2'
+      - type: footnote_ref
+        id: a
+    - type: text
+      text: ', the error is small.'
+  - type: list
+    ordered: false
+    items:
+    - inlines:
+      - type: text
+        text: 'Item '
+      - type: link
+        href: '#t3'
+        inlines:
+        - type: text
+          text: '3'
+        - type: footnote_ref
+          id: b
+    - inlines:
+      - type: text
+        text: Area in m²
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Step '
+        - type: link
+          href: '#s4'
+          inlines:
+          - type: text
+            text: '4'
+          - type: footnote_ref
+            id: c
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: done
+    - cells:
+      - inlines:
+        - type: text
+          text: late
+  - type: heading
+    level: 2
+    inlines:
+    - type: text
+      text: 'Part '
+    - type: link
+      href: '#p5'
+      inlines:
+      - type: text
+        text: '5'
+      - type: footnote_ref
+        id: d
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Version 21 was cited in [3] and dated 1999.
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+  - type: footnote
+    id: c
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Third note.
+  - type: footnote
+    id: d
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Fourth note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Each linked number holds its footnote marker as a superscript (Q58): the word reads ''2,'' with the inner marker set apart; labels in front of the notes. At most 8 marker elements. 47/47.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: md-footnotes-adjacent-links
+  kind: equivalence
+  policy: '2'
+  description: 'The links followed by Markdown footnote references, pipe table anchor-only, notes as Markdown definitions: 4 references + 4 back-links = 8 marker elements. 47/47.'
+  output: |
+    # Methods
+
+    As shown in section [2](#s2)[^a], the error is small.
+
+    - Item [3](#t3)[^b]
+    - Area in m²
+
+    | Step [4](#s4)[^c] | done |
+    |---|---|
+    |  | late |
+
+    ## Part [5](#p5)[^d]
+
+    Version 21 was cited in [3] and dated 1999.
+
+    [^a]: First note.
+
+    [^b]: Second note.
+
+    [^c]: Third note.
+
+    [^d]: Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: unicode-superscript-in-links
+  kind: equivalence
+  policy: '2'
+  description: Markers written as Unicode superscript digits inside the links ('2¹' is no marker text, so the link is plain and only the superscript is marker-shaped); labels '¹'..'⁴'. 47/47.
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2¹</a>, the error is small.
+
+    - Item <a href="#t3">3²</a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4³</a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5⁴</a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    ¹ First note.
+
+    ² Second note.
+
+    ³ Third note.
+
+    ⁴ Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: markers-omitted
+  kind: equivalence
+  policy: '2'
+  description: No markers at all (optional), links kept, notes as an ordered list. 47/47.
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2</a>, the error is small.
+
+    - Item <a href="#t3">3</a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4</a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5</a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    1. First note.
+    2. Second note.
+    3. Third note.
+    4. Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: heading-as-bold-and-dup-cell
+  kind: equivalence
+  policy: '4.1'
+  description: 'Q58 with Q59: the merged nested cell written in both covered rows of an HTML table, the heading as a bold paragraph (its text still counts), an ordered list. 9 marker elements; one ''Step 4'' copy absorbed. 47/47.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    1. Item <a href="#t3">3<sup>2</sup></a>
+    2. Area in m²
+
+    <table>
+    <tr><td>Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s4">4<sup>3</sup></a></td><td>late</td></tr>
+    </table>
+
+    **Part <a href="#p5">5<sup>4</sup></a>**
+
+    Version 21 was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-cell-labels-first
+  kind: equivalence
+  policy: '4.1'
+  description: As heading-as-bold-and-dup-cell with the notes block first (a separate block, placement free). The label '4' spells the reference word '4' as well as the two cell words do; whichever is read as content, the duplicated cell's copy is a sanctioned copy and the label a marker. 47/47.
+  output: |
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    1. Item <a href="#t3">3<sup>2</sup></a>
+    2. Area in m²
+
+    <table>
+    <tr><td>Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s4">4<sup>3</sup></a></td><td>late</td></tr>
+    </table>
+
+    **Part <a href="#p5">5<sup>4</sup></a>**
+
+    Version 21 was cited in [3] and dated 1999.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: content-superscripts
+  kind: equivalence
+  policy: '5'
+  description: '''Version 2<sup>1</sup>'' is ''21'' and ''<sup>[3]</sup>'' is ''[3]'' once tags are stripped (policy 5): marker-shaped text that is content. 47/47.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version 2<sup>1</sup> was cited in <sup>[3]</sup> and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: nested-number-is-content
+  kind: equivalence
+  policy: '5'
+  description: '''Version 21'' written as a link holding ''2'' and a superscript ''1'': kept as a whole it reads ''21'' (Q58: outer kept, inner judged on its own and kept). 47/47.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version <a href="#v21">2<sup>1</sup></a> was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: md-dup-merged-nested
+  kind: equivalence
+  policy: '4.1'
+  description: 'Pipe table, merged nested cell duplicated with its Markdown footnote reference in both rows: references [1] [2] [3] [3:1] [4] + 5 back-links = 10 marker elements (cap 12). 47/47.'
+  output: |
+    # Methods
+
+    As shown in section [2](#s2)[^a], the error is small.
+
+    - Item [3](#t3)[^b]
+    - Area in m²
+
+    | Step [4](#s4)[^c] | done |
+    |---|---|
+    | Step [4](#s4)[^c] | late |
+
+    ## Part [5](#p5)[^d]
+
+    Version 21 was cited in [3] and dated 1999.
+
+    [^a]: First note.
+
+    [^b]: Second note.
+
+    [^c]: Third note.
+
+    [^d]: Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: nested-marker-list
+  kind: equivalence
+  policy: '2'
+  description: The inner superscript of the first link is a marker list '1,2'; the outer link reads '21,2', '2' or nothing, and '2' spells the reference word '2,' with the comma after it. 47/47.
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1,2</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: notes-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'All four notes missing (labels too): 35 tokens, all matched, markers within the cap. R = 35/47, F1 = 70/82.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version 21 was cited in [3] and dated 1999.
+  expect:
+    text_f1:
+      value:
+      - 0.853658
+      - 0.853659
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.74468
+      - 0.744681
+- id: unit-as-sup-digit
+  kind: known-bad
+  policy: '5'
+  description: '''m<sup>2</sup>'' is ''m2'' after stripping tags, not ''m²'' (NFC keeps ²; no reading spells ''m²''): one token wrong. Kept or set apart it is one token. 47 output, 46 matched. F1 = 92/94.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m<sup>2</sup>
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 0.978723
+      - 0.978724
+      precision:
+      - 0.978723
+      - 0.978724
+      recall:
+      - 0.978723
+      - 0.978724
+- id: wrong-number-inner-needed
+  kind: known-bad
+  policy: '2'
+  description: 'Heading ''Part <a>7<sup>5</sup></a>'': the linked number is wrong. Q58: the word reads ''75'', ''7'' or nothing, never ''5'', so the reference''s ''5'' stays unmatched; the element is set apart as a marker (within the cap). 46 output, 46 matched. R = 46/47, F1 = 92/93.'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    ## Part <a href="#p5">7<sup>5</sup></a>
+
+    Version 21 was cited in [3] and dated 1999.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    <sup>3</sup> Third note.
+
+    <sup>4</sup> Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 0.989247
+      - 0.989248
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.978723
+      - 0.978724
+- id: section-dropped
+  kind: known-bad
+  policy: '1'
+  description: 'Heading ''Part 5'' and the ''Version 21 ...'' paragraph missing: 14 tokens gone; notes as an ordered list. 33/33, R = 33/47, F1 = 66/80. (Corrected by the reviewer: with labelled notes the label ''<sup>3</sup>'' is read as content for the lost ''[3]'' by step (e), 34/34, which the written definition decides only through an unstated tie in step (b); see the report.)'
+  output: |
+    # Methods
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+    - Area in m²
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    1. First note.
+    2. Second note.
+    3. Third note.
+    4. Fourth note.
+  expect:
+    text_f1:
+      value:
+      - 0.825
+      - 0.825
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.702127
+      - 0.702128
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0

@@ -1,0 +1,120 @@
+schema_version: 1
+author: reviewer
+description: 'A merged cell (rowspan 2) ''Total'' with a footnote reference, and a header whose text is also ''Total''. Reference: 9 tokens = ''Totals below .'' (3) + ''Total 10 12'' (3) + ''Rounded .'' (2) + header ''Total'' (1). ''Total'' 2. The header rule lets ''Total'' repeat any number of times. One footnote.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Totals below.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Total
+        - type: footnote_ref
+          id: f
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: '12'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Rounded.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: Header once, anchor-only with marker, note plain. 9/9.
+  output: |
+    Total
+
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    |  | 12 |
+
+    Rounded.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-header-thrice-label
+  kind: equivalence
+  policy: '4.1'
+  description: 'Header three times, merged value duplicated with its marker in both cells, labelled note: 3 marker elements; every further ''Total'' is a sanctioned copy. 9/9.'
+  output: |
+    Total
+
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    | Total¹ | 12 |
+
+    Total
+
+    ¹ Rounded.
+
+    Total
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: header-missing
+  kind: known-bad
+  policy: '2'
+  description: 'No header: one ''Total'' short. 8/8, R = 8/9, F1 = 16/17.'
+  output: |
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    |  | 12 |
+
+    Rounded.
+  expect:
+    text_f1:
+      value:
+      - 0.941176
+      - 0.941177
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.888888
+      - 0.888889

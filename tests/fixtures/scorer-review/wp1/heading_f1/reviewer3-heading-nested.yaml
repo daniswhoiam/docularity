@@ -1,0 +1,489 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0: marker-shaped elements inside other
+  marker-shaped elements (Q58, option c: the outer element is set apart as a
+  whole or kept; if kept, each inner element is decided on its own). Two
+  ground-truth headings differ only by "21". G = {G1 (1, "Handbook"), G2 (2,
+  "Part", note fn1), G3 (2, "Part 21"), G4 (3, "Step 4", the reference inside
+  the link after "4", note fn2)}; |G| = 4. Two footnotes, so marker readings are
+  open.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Handbook"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Intro."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Part"}
+        - {type: footnote_ref, id: fn1}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "First part."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Part 21"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Second part."}
+    - type: heading
+      level: 3
+      inlines:
+        - {type: text, text: "Step "}
+        - type: link
+          href: "#s4"
+          inlines:
+            - {type: text, text: "4"}
+            - {type: footnote_ref, id: fn2}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Last step."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Note one."}]}]
+    - type: footnote
+      id: fn2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Note two."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      Reference rendering. "Part<sup>1</sup>" reads "Part1" or "Part" (G2).
+      "Part 21" is plain (G3). G4: outer link "42" is marker-shaped; readings
+      "Step" (outer set apart), "Step 42", "Step 4" (outer kept, inner set
+      apart; G4). 4/4 at d = 0: F1 = 8/8.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+
+      1. Note one.
+      2. Note two.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-markdown-spellings
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markdown footnote syntax on G2; G4 as a Markdown link whose text holds a
+      sup (renders a > sup). Same readings as the reference rendering. 4/4,
+      F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part[^1]
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step [4<sup>2</sup>](#s4)
+
+      Last step.
+
+      [^1]: Note one.
+      [^2]: Note two.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-marker-beside-link
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G2 without marker; G4's marker as a Markdown footnote reference after the
+      link ("[4](#s4)[^2]"): two sibling elements, link "4" kept and the sup
+      "[1]" set apart give "Step 4". 4/4, F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step [4](#s4)[^2]
+
+      Last step.
+
+      [^2]: Note two.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-html-offset-plus-one
+    kind: equivalence
+    policy: "3"
+    description: >-
+      HTML h2..h4, every heading one level deeper, nesting kept. At d = +1
+      all 4 pair. F1 = 1.
+    output: |
+      <h2>Handbook</h2>
+
+      <p>Intro.</p>
+
+      <h3>Part<sup>1</sup></h3>
+
+      <p>First part.</p>
+
+      <h3>Part 21</h3>
+
+      <p>Second part.</p>
+
+      <h4>Step <a href="#s4">4<sup>2</sup></a></h4>
+
+      <p>Last step.</p>
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-combined-markers-set-apart-whole
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G2's marker as one superscript holding two linked markers, "1,2". The
+      outer sup's text "1,2" is marker text, so under (c) it is set apart as a
+      whole, inner links with it: "Part" (G2). 4/4, F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part <sup><a href="#fn1">1</a>,<a href="#fn9">2</a></sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-same-nested-heading-twice
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G2 and G3 both written "## Part <a href="#p">2<sup>1</sup></a>". Each
+      copy reads "Part" (outer "21" set apart), "Part 21" (all kept) or "Part
+      2". One copy pairs with G2 and the other with G3, each element decided per
+      occurrence. This follows directly from (c): the outer element may be a
+      marker "21" or content "2" with a superscript 1. 4/4, |O| = 4: F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part <a href="#p">2<sup>1</sup></a>
+
+      First part.
+
+      ## Part <a href="#p">2<sup>1</sup></a>
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-three-level-nesting-middle-kept
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G3 as "Part <a href="#p">2<sup>1<sup>3</sup></sup></a>": outer "213",
+      middle "13" and inner "3" are all marker-shaped. Readings: "Part" (outer
+      apart), "Part 2" (middle apart), "Part 21" (inner apart; G3), "Part 213".
+      G2 is held by "Part<sup>1</sup>". 4/4, F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part <a href="#p">2<sup>1<sup>3</sup></sup></a>
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-outer-with-space-not-marker
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G4 as "Step <a href="#s4">4 <sup>2</sup></a>": the link's text "4 2" is
+      no marker text (a space alone separates nothing in the marker grammar),
+      so the link is content and only the inner sup is an element. Readings
+      "Step 4 2" and "Step 4" (G4). 4/4, F1 = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4 <sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-outer-text-dropped-inner-kept
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G4 as "Step <a href="#s4">9<sup>4</sup></a>". Readings "Step", "Step 94",
+      "Step 9". "Step 4" would need the outer element's own "9" dropped and the
+      inner "4" kept, which (c) does not allow. G4 unmatched; the heading has
+      text and is counted. matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">9<sup>4</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-and-marker-fused
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G4 as "Step <a href="#s4">42</a>": content "4" and marker "2" in one
+      text node, one element. Readings "Step 42" and "Step"; digits inside an
+      element are never split. G4 unmatched, counted. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">42</a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-outer-too-long-to-be-marker
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G2 as "Part <a href="#p">1234<sup>1</sup></a>": the link's text "12341"
+      has five digits, no marker text, so the link is content and only the
+      inner sup is an element. Readings "Part 12341" and "Part 1234"; neither
+      is G2 or G3. Counted, unpaired. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part <a href="#p">1234<sup>1</sup></a>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-three-level-nesting-middle-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G3 as "Part <a href="#p">2<sup>3<sup>1</sup></sup></a>". Readings: "Part",
+      "Part 2", "Part 23", "Part 231". "Part 21" would need the middle
+      element's own "3" dropped and its inner "1" kept: not a reading. The
+      heading can read "Part", but G2 is already the only pairing of
+      "Part<sup>1</sup>", so only one of the two pairs. matched 3 (G1, G2,
+      G4), |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part <a href="#p">2<sup>3<sup>1</sup></sup></a>
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-outer-comma-kept-content
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G4 as "Step <a href="#s4">4, <sup>2</sup></a>": outer text "4, 2" is
+      marker text (two numbers with a comma). Readings "Step", "Step 4 , 2",
+      "Step 4 ,". The comma belongs to the outer element's own text and goes
+      only with the whole element. G4 unmatched, counted. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4, <sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-duplicated-nested-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G4 written twice. G4 takes one pairing; the copy is counted. matched 4,
+      |O| = 5, |G| = 4: F1 = 8/9, P = 4/5, R = 1.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+
+  - id: bad-nested-marker-only-heading
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G2 replaced by "## <a href="#fn1">2<sup>1</sup></a>", a heading holding
+      only a nested marker. With everything set apart it has no tokens, so it
+      is optional; its readings "", "21" and "2" pair with nothing, so it is
+      not counted. matched 3, |O| = 3, |G| = 4: F1 = 6/7, P = 1, R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ## <a href="#fn1">2<sup>1</sup></a>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+
+  - id: bad-level-next-to-marker
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G2 one level too deep ("### Part<sup>1</sup>"). d = 0: G1, G3, G4 (3);
+      d = +1: only G2 (1). matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Handbook
+
+      Intro.
+
+      ### Part<sup>1</sup>
+
+      First part.
+
+      ## Part 21
+
+      Second part.
+
+      ### Step <a href="#s4">4<sup>2</sup></a>
+
+      Last step.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}

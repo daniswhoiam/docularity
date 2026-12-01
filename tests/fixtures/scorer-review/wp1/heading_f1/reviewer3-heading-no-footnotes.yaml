@@ -1,0 +1,316 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0, control without footnotes: the
+  headings of reviewer3-heading-marker-content in a document that has no
+  footnote, so every output heading has exactly one reading (every
+  marker-shaped element kept) and no heading is optional for holding only
+  markers. G = {G1 (1, "Survey 2024"), G2 (2, "Section 3"), G3 (2, "Notes
+  [b]"), G4 (2, "Step 7"), G5 (3, "Annex iv"), G6 (2, "12")}; |G| = 6.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Survey 2024"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "We asked everyone."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Section 3"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body one."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Notes [b]"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body two."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Step "}
+        - type: link
+          href: "#s7"
+          inlines:
+            - {type: text, text: "7"}
+    - type: heading
+      level: 3
+      inlines:
+        - {type: text, text: "Annex iv"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body three."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "12"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "End."}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "3"
+    description: Reference rendering. 6/6 at d = 0, F1 = 12/12.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-content-in-marker-markup
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Content in superscript or as fragment links; the single reading keeps
+      every element, which is the reference text in each heading.
+      "## <sup>12</sup>" is a counted heading here, and it pairs with G6.
+      6/6, F1 = 1.
+    output: |
+      # Survey <sup>2024</sup>
+
+      We asked everyone.
+
+      ## Section <sup>3</sup>
+
+      Body one.
+
+      ## Notes <sup>[b]</sup>
+
+      Body two.
+
+      ## Step <a href="#s7">7</a>
+
+      ### Annex <sup>iv</sup>
+
+      Body three.
+
+      ## <sup>12</sup>
+
+      End.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-spurious-marker
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section 3<sup>1</sup>" in a document without footnotes: the only
+      reading is "Section 31". G2 unmatched, counted. matched 5, |O| = 6:
+      F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3<sup>1</sup>
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-marker-only-heading-added
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The reference rendering plus "## <sup>1</sup>". Without footnotes this is
+      not optional: it reads "1", pairs with nothing and is counted. matched 6,
+      |O| = 7, |G| = 6: F1 = 12/13, P = 6/7, R = 1.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## <sup>1</sup>
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+    expect:
+      heading_f1: {value: [0.923, 0.924], precision: [0.857, 0.858], recall: [1.0, 1.0]}
+
+  - id: bad-footnote-syntax-without-footnotes
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section 3[^1]" with a definition: renders sup "[1]", kept in the only
+      reading: tokens [Section, 3, [, 1, ]]. G2 unmatched, counted. F1 = 10/12,
+      P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3[^1]
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Extra note.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-number-heading-as-unicode-superscript
+    kind: known-bad
+    policy: "5"
+    description: >-
+      G6 as "## ¹²": the only reading "¹²" is not "12"; without footnotes the
+      heading is not optional, so it is counted, unpaired. matched 5, |O| = 6:
+      F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## ¹²
+
+      End.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-number-heading-and-sup-copy
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G6 written as "## 12" and again as "## <sup>12</sup>". Without footnotes
+      both copies are required; one pairs. matched 6, |O| = 7: F1 = 12/13,
+      P = 6/7, R = 1. (Contrast: the same output in a document with footnotes
+      scores 1.0 by the definition.)
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      ## <sup>12</sup>
+
+      End.
+    expect:
+      heading_f1: {value: [0.923, 0.924], precision: [0.857, 0.858], recall: [1.0, 1.0]}
+
+  - id: bad-backref-arrow-without-footnotes
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section 3 [↩](#fnref1)": a back-reference link is marker-shaped, but
+      without footnotes it is kept: tokens [Section, 3, ↩]. G2 unmatched,
+      counted. F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3 [↩](#fnref1)
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}

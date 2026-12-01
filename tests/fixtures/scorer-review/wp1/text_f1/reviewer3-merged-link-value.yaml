@@ -1,0 +1,122 @@
+schema_version: 1
+author: reviewer
+description: 'A merged cell (rowspan 3) whose value is the number 2 as a link into the document; the body also has a plain ''2''. No footnotes: a marker-shaped element set apart always counts. Reference: 9 tokens = ''Step 2 is done .'' (5) + ''2 a b c'' (4). Repeatable: ''2'', in the reference twice, 2 extra occurrences allowed.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Step 2 is done.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: link
+          href: '#s2'
+          inlines:
+          - type: text
+            text: '2'
+        rowspan: 3
+      - inlines:
+        - type: text
+          text: a
+    - cells:
+      - inlines:
+        - type: text
+          text: b
+    - cells:
+      - inlines:
+        - type: text
+          text: c
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'Anchor-only with the link kept: 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    |  | b |
+    |  | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-links-all-three
+  kind: equivalence
+  policy: '4.1'
+  description: 'The linked value duplicated into both covered cells (Q59: each copy is marker-shaped and must be read as the value, not set apart). 2 copies absorbed. 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | [2](#s2) | b |
+    | [2](#s2) | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-sup-and-plain
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated: anchor linked, one copy as <sup>2</sup>, one plain. 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | <sup>2</sup> | b |
+    | 2 | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: dup-plus-stray-link
+  kind: known-bad
+  policy: '4.1'
+  description: 'Duplicated into all three cells plus a stray linked ''2'' paragraph: five ''2''s where at most four are sanctioned. Two copies absorbed; the fifth ''2'' counts whether kept or set apart (no footnotes). Output 9 + 1 = 10, matched 9. P = 9/10, F1 = 18/19.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | [2](#s2) | b |
+    | [2](#s2) | c |
+
+    [2](#s2)
+  expect:
+    text_f1:
+      value:
+      - 0.947368
+      - 0.947369
+      precision:
+      - 0.9
+      - 0.9
+      recall:
+      - 1.0
+      - 1.0
