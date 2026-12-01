@@ -37,6 +37,8 @@ and `M2.md` end at Q62).
 | Q82 | WP1 review | `teds`: text distance when markers are nested | open, not applied | — |
 | Q83 | WP1 review | A fragment of a repeated text is absorbed, which hides dropped content | open, not applied | — |
 | Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | open, not applied | — |
+| Q85 | WP1 review | A footnote's label can stand in for dropped content | open, not applied | — |
+| Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -384,10 +386,55 @@ All four reviews are in: `heading_f1` 99 of 100 hand-derived cases met, `table_c
 - **Applied now:** (a).
 - **Decision:**
 
+### Q85. A footnote's label can stand in for dropped content
+
+- **From:** both rounds of the `text_f1` review (observations, no fixture). The values are the
+  same on 1.1.0.
+- **Question:** the label a note is written with (`<sup>1</sup> Note text`) is a marker-shaped
+  word like any other, and the definition gives such words the benefit of the doubt. If the
+  body lost a content "1", the label is read as that "1": the output scores 1.0 with a number
+  missing. Whether it happens depends on the order of the output.
+- **Options:**
+  - (a) Keep: the benefit of the doubt, by design.
+  - (b) A marker-only word directly before a footnote's text is that footnote's label and
+    never content.
+- **Field practice:** OmniParseBench treats the footnote marker as free (ADR 0022); nothing on
+  labels standing in for content.
+- **Recommendation:** (b), built in WP2. Decision D1 already has every footnote text found
+  whole and taken out for `footnote_recall`; the label can go with it.
+- **Applied now:** (a).
+- **Decision:**
+
+### Q86. Which reading a nested marker-only word gets when none is faithful
+
+- **From:** the second round of the `text_f1` review.
+- **Question:** `Chapter <a href="#c">9-<sup>1</sup></a> ends.` against "Chapter 1 ends" is
+  not faithful under any reading. The definition picks the reading that matches the most
+  reference tokens ("9-1", F1 12/14). Setting the whole element apart would score higher
+  (10/11).
+- **Options:** (a) most matched tokens, then fewest tokens, as words with text of their own
+  have always been read; (b) the reading with the best F1.
+- **Field practice:** none; internal.
+- **Recommendation:** (a). The policy does not choose between two readings of an output that
+  is wrong either way, and (a) keeps one rule for all words.
+- **Applied now:** (a).
+- **Decision:**
+
 ### Needing no decision
 
-- **Two defects in the WP1 code, found by the `text_f1` review, sent back to the implementer.**
-  WP1 is not merged until both are fixed and reviewed again.
+- **Second round of the `text_f1` review (on `73f0308`): both repairs hold, one area is still
+  wrong.** 52 new hand-derived cases on labels against copies and nested markers meet their
+  values, and no leniency from the new tie-break was found. A document whose header and footer
+  share a text that holds a marker-shaped word still loses: five faithful outputs score 1.0
+  with 1.1.0 and 0.96 with the WP1 code. Two defects, both back with the implementer:
+  - the code skips the definition's own fourth criterion when the output holds exactly as many
+    occurrences as the document carries;
+  - the spare room for a text the document carries twice is open to any word, so a footnote's
+    label takes it.
+- **The version stays 1.2.0** through these repairs: it was never merged or recorded in a run,
+  and WP2 bumps every metric.
+- **Two defects in the WP1 code, found by the first `text_f1` review, repaired in `73f0308`.**
+  WP1 is not merged until everything above is fixed and reviewed again.
   - A footnote's label takes the reference word away from a later copy of a repeated text, so
     a faithful output scores 0.889 where 1.1.0 gives 1.0 (five reviewer cases).
   - In `text_f1`, an inner marker-shaped element can be kept while the outer element's own
