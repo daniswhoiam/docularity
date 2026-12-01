@@ -48,6 +48,7 @@ from docx.shared import Length, RGBColor
 from docx.text.font import Font
 from lxml import etree
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.corpus.producers.docx_plan import (
     WORD_LIST_LEVELS,
     BlockPlan,
@@ -514,6 +515,14 @@ class PythonDocxProducer:
         with another python-docx.
         """
         return f"{installed_version(DISTRIBUTION)}+r{RENDERER_REVISION}"
+
+    def using(self, runtime: ContainerRuntime) -> PythonDocxProducer:
+        """Itself: python-docx runs in this process, not in a container."""
+        return self
+
+    @property
+    def parallelism(self) -> int:
+        return 1
 
     def render(self, tree: DocTree) -> bytes:
         plan = plan_document(tree)

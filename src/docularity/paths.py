@@ -59,6 +59,11 @@ def adapters_of(checkout: Path) -> Path:
     return checkout / "adapters"
 
 
+def producers_of(checkout: Path) -> Path:
+    """Where a checkout keeps the container images of its corpus producers (not engines)."""
+    return checkout / "producers"
+
+
 def scorer_fixtures_of(checkout: Path) -> Path:
     """Where a checkout keeps the declared scorer fixtures (SPEC 3.6)."""
     return checkout / "tests" / "fixtures" / "scorers"

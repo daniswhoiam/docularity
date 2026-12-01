@@ -44,8 +44,8 @@ from support.generated_run import (
 from support.pipeline import ALL_METRICS, WITH_BASELINES, ScoredRun, assert_passes, edit_json
 
 SENTINEL = "SENTINEL-1a2b3c4d5e6f"
-DOC = "prose-001"
-OTHER_DOC = "prose-002"
+DOC = "prose-001-python-docx"
+OTHER_DOC = "prose-002-python-docx"
 
 needs_permissions = pytest.mark.skipif(
     os.geteuid() == 0, reason="permission bits do not stop root from reading"

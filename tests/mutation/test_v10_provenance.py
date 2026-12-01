@@ -70,8 +70,8 @@ from support.pipeline import (
 )
 
 SENTINEL = "SENTINEL-6f5e4d3c2b1a"
-DOC = "prose-001"
-OTHER_DOC = "prose-002"
+DOC = "prose-001-python-docx"
+OTHER_DOC = "prose-002-python-docx"
 STEADY = AttemptKey("steady", "default", DOC, 0)
 
 needs_permissions = pytest.mark.skipif(
@@ -267,7 +267,7 @@ def test_an_engine_that_copies_its_input_into_its_result_passes(tmp_path: Path) 
 
 def test_a_stored_result_that_is_not_a_file_holds_no_output(run: ScoredRun) -> None:
     """What an engine may leave in place of result.json is an outcome, not an unread output."""
-    garbage = run.layout.result_file(AttemptKey("shaky", "default", "prose-003", 0))
+    garbage = run.layout.result_file(AttemptKey("shaky", "default", "prose-003-python-docx", 0))
     garbage.unlink()
     (garbage / "inside").mkdir(parents=True)
     assert_passes(run.verify(), "V10")
@@ -283,7 +283,7 @@ def test_a_producer_not_on_the_allowlist_is_caught(run: ScoredRun) -> None:
     repin_manifest(run)
     text = findings(run)
     assert "(producer-not-registered): " in text
-    assert f"{DOC} (names 'hand-typed'; registered: python-docx)" in text
+    assert f"{DOC} (names 'hand-typed'; registered: libreoffice, python-docx)" in text
 
 
 def test_a_producer_name_of_any_length_is_cut_short(run: ScoredRun) -> None:
@@ -521,7 +521,8 @@ def test_an_engine_output_that_is_a_ground_truth_file_is_caught(tmp_path: Path) 
     try:
         text = findings(leaked)
         assert "4 ground truth(s) identical to an engine's output" in text
-        assert "prose-000 = steady/default/prose-000#0 (attempts.jsonl, output.content)" in text
+        first = "prose-000-python-docx"
+        assert f"{first} = steady/default/{first}#0 (attempts.jsonl, output.content)" in text
     finally:
         shutil.rmtree(root, ignore_errors=True)
 
@@ -601,7 +602,7 @@ def test_a_stored_result_over_the_runners_limit_is_still_compared(
 ) -> None:
     """An engine may write more than the runner reads: the attempt is malformed and the run
     stays verifiable. The bytes are hashed all the same, so a ground truth cannot hide there."""
-    malformed = AttemptKey("shaky", "default", "prose-003", 0)
+    malformed = AttemptKey("shaky", "default", "prose-003-python-docx", 0)
     path = run.layout.result_file(malformed)
     monkeypatch.setattr(v10_provenance, "MAX_RESULT_BYTES", len(path.read_bytes()))
     assert_passes(run.verify(), "V10")
@@ -610,19 +611,19 @@ def test_a_stored_result_over_the_runners_limit_is_still_compared(
     assert len(path.read_bytes()) > v10_provenance.MAX_RESULT_BYTES
     text = findings(run)
     assert "1 ground truth(s) identical to an engine's output" in text
-    assert f"{DOC} = shaky/default/prose-003#0 (result.json)" in text
+    assert f"{DOC} = shaky/default/prose-003-python-docx#0 (result.json)" in text
 
 
 @needs_permissions
 def test_a_result_the_runner_itself_could_not_read_is_no_output(run: ScoredRun) -> None:
     """An adapter that writes its result unreadable for the harness gets a malformed attempt.
     Nothing was read from it when the run was made, so nothing has to be readable now."""
-    malformed = AttemptKey("shaky", "default", "prose-003", 0)
+    malformed = AttemptKey("shaky", "default", "prose-003-python-docx", 0)
     statuses = {
         (record["engine"], record["doc_id"]): record["status"]
         for record in read_jsonl(run.layout.attempts)
     }
-    assert statuses["shaky", "prose-003"] == "malformed"
+    assert statuses["shaky", "prose-003-python-docx"] == "malformed"
     path = run.layout.result_file(malformed)
     path.chmod(0)
     try:

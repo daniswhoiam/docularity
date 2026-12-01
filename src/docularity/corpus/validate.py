@@ -21,20 +21,26 @@ policy-version-mismatch   error     provenance names another policy version
 format-mismatch           error     format, producer format and extension disagree
 rerender-mismatch         error     rendering the ground truth does not give the doc
 rerender-skipped          warning   installed producer version differs; not re-rendered
+rerender-unavailable      error     the producer cannot run here; not re-rendered
+producer-image-mismatch   error     the producer's container image is not the pinned one
 regenerate-mismatch       error     the generator does not write this ground truth
 regenerate-skipped        warning   installed generator version differs; not regenerated
 ========================  ========  ==============================================
 
-The last four are the provenance of a document (SPEC principle 3). Re-rendering
-shows that the document comes from its ground truth. Regenerating shows that
-the ground truth comes from the registered generator and nowhere else: the
-generator is run again for the document's seed, category and index, and must
-write the same tree, byte for byte, and the same tags.
+The last six are the provenance of a document (SPEC principle 3). Re-rendering
+shows that the document comes from its ground truth; a producer that runs in a
+container (LibreOffice) re-renders through its pinned image, on the runtime
+given, and only from exactly that image. Regenerating shows that the ground
+truth comes from the registered generator and nowhere else: the generator is
+run again for the document's seed, category and index, and must write the same
+tree, byte for byte, and the same tags.
 """
 
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path, PurePosixPath
@@ -44,10 +50,18 @@ from jsonschema import Draft202012Validator
 from jsonschema.exceptions import ValidationError as SchemaError
 from pydantic import ValidationError
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.canonical import pretty_json, sha256_bytes
-from docularity.corpus.generator import build_tree, manifest_tags
+from docularity.corpus.generator import build_tree, generated_index, manifest_tags
 from docularity.corpus.manifest import Manifest, ManifestEntry
-from docularity.corpus.producers import REGISTERED_PRODUCERS, Producer, UnsupportedNodeError
+from docularity.corpus.producers import (
+    REGISTERED_PRODUCERS,
+    Producer,
+    ProducerImageMismatchError,
+    ProducerUnavailableError,
+    UnsupportedNodeError,
+    get_producer,
+)
 from docularity.corpus.tree import DocTree
 from docularity.jsonl import FileReadError, read_regular_file
 from docularity.schemas import schema_for
@@ -176,30 +190,65 @@ def _check_format(entry: ManifestEntry, producer: Producer) -> list[CorpusProble
     return [_error(entry.id, "format-mismatch", message)]
 
 
-def _check_rerender(entry: ManifestEntry, producer: Producer, tree: DocTree) -> list[CorpusProblem]:
-    installed = producer.version()
+def _unavailable(entry: ManifestEntry, producer: Producer, exc: Exception) -> CorpusProblem:
+    if isinstance(exc, ProducerImageMismatchError):
+        message = f"{producer.name} did not re-render the document: {exc}"
+        return _error(entry.id, "producer-image-mismatch", message)
+    message = f"{producer.name} cannot run here, so the document was not re-rendered: {exc}"
+    return _error(entry.id, "rerender-unavailable", message)
+
+
+def _check_version(entry: ManifestEntry, producer: Producer) -> CorpusProblem | None:
+    """Whether the installed producer is the one that made the document; None if it is."""
+    try:
+        installed = producer.version()
+    except ProducerUnavailableError as exc:
+        return _unavailable(entry, producer, exc)
     if entry.provenance.producer_version != installed:
         message = (
             f"made with {producer.name} {entry.provenance.producer_version}, "
             f"installed is {installed}; the document was not re-rendered"
         )
-        return [CorpusProblem(entry.id, "rerender-skipped", "warning", message)]
+        return CorpusProblem(entry.id, "rerender-skipped", "warning", message)
+    return None
+
+
+def _render(producer: Producer, tree: DocTree) -> bytes | Exception:
     try:
-        rendered = sha256_bytes(producer.render(tree))
-    except UnsupportedNodeError as exc:
+        return producer.render(tree)
+    except Exception as exc:
+        return exc
+
+
+def _rendered(producer: Producer, trees: Sequence[DocTree]) -> list[bytes | Exception]:
+    """Each tree rendered again, or what stopped it; up to ``parallelism`` at once."""
+    if producer.parallelism <= 1 or len(trees) <= 1:
+        return [_render(producer, tree) for tree in trees]
+    with ThreadPoolExecutor(max_workers=producer.parallelism) as pool:
+        return list(pool.map(_render, [producer] * len(trees), trees))
+
+
+def _compare_rendering(
+    entry: ManifestEntry, producer: Producer, rendering: bytes | Exception
+) -> list[CorpusProblem]:
+    if isinstance(rendering, ProducerUnavailableError):
+        return [_unavailable(entry, producer, rendering)]
+    if isinstance(rendering, UnsupportedNodeError):
         message = (
-            f"{producer.name} cannot render the ground truth, so it cannot be its source: {exc}"
+            f"{producer.name} cannot render the ground truth, so it cannot be its source: "
+            f"{rendering}"
         )
         return [_error(entry.id, "rerender-mismatch", message)]
-    except Exception as exc:
+    if isinstance(rendering, Exception):
         # Whatever a producer does with a tree it never wrote: validation
         # reports the document and goes on. The message is left out, because it
         # may quote the tree.
         message = (
-            f"{producer.name} fails on the ground truth ({type(exc).__name__}), so it cannot "
-            "be its source"
+            f"{producer.name} fails on the ground truth ({type(rendering).__name__}), so it "
+            "cannot be its source"
         )
         return [_error(entry.id, "rerender-mismatch", message)]
+    rendered = sha256_bytes(rendering)
     if rendered != entry.sha256:
         message = (
             f"rendering {entry.gt_path} gives SHA-256 {rendered}, the manifest says "
@@ -207,19 +256,6 @@ def _check_rerender(entry: ManifestEntry, producer: Producer, tree: DocTree) -> 
         )
         return [_error(entry.id, "rerender-mismatch", message)]
     return []
-
-
-def _generated_index(entry: ManifestEntry) -> int | None:
-    """The index the generator gave this document, if its id is one the generator assigns.
-
-    Those ids are the category, a hyphen and the index in at least three digits.
-    """
-    prefix = f"{entry.category}-"
-    digits = entry.id.removeprefix(prefix)
-    if not entry.id.startswith(prefix) or not digits.isascii() or not digits.isdigit():
-        return None
-    index = int(digits)
-    return index if entry.id == f"{entry.category}-{index:03d}" else None
 
 
 def _check_regenerate(entry: ManifestEntry, data: bytes) -> list[CorpusProblem]:
@@ -231,7 +267,7 @@ def _check_regenerate(entry: ManifestEntry, data: bytes) -> list[CorpusProblem]:
             f"{GENERATOR_VERSION}; the ground truth was not regenerated"
         )
         return [CorpusProblem(entry.id, "regenerate-skipped", "warning", message)]
-    index = _generated_index(entry)
+    index = generated_index(entry)
     if index is None:
         message = (
             f"{entry.id!r} is not an id the generator assigns to a document of category "
@@ -262,8 +298,23 @@ def _check_regenerate(entry: ManifestEntry, data: bytes) -> list[CorpusProblem]:
     return problems
 
 
+@dataclass(frozen=True, slots=True)
+class _Pending:
+    """A document to render again, once every entry has been looked at."""
+
+    entry: ManifestEntry
+    producer: Producer
+    tree: DocTree
+
+
 def _check_entry(
-    root: Path, entry: ManifestEntry, *, rerender: bool, regenerate: bool
+    root: Path,
+    entry: ManifestEntry,
+    pending: list[_Pending],
+    producers: Mapping[str, Producer],
+    *,
+    rerender: bool,
+    regenerate: bool,
 ) -> list[CorpusProblem]:
     doc_problems, _ = _check_file(root, entry, kind="doc")
     gt_problems, gt_data = _check_file(root, entry, kind="gt")
@@ -276,7 +327,7 @@ def _check_entry(
             problems += _check_regenerate(entry, gt_data)
 
     provenance = entry.provenance
-    producer = REGISTERED_PRODUCERS.get(provenance.producer)
+    producer = producers.get(provenance.producer)
     if producer is None:
         known = ", ".join(sorted(REGISTERED_PRODUCERS))
         message = f"producer {provenance.producer!r} is not registered (registered: {known})"
@@ -297,7 +348,11 @@ def _check_entry(
                 )
                 problems.append(_error(entry.id, "rerender-mismatch", message))
             else:
-                problems += _check_rerender(entry, producer, tree)
+                skipped = _check_version(entry, producer)
+                if skipped is None:
+                    pending.append(_Pending(entry, producer, tree))
+                else:
+                    problems.append(skipped)
     return problems
 
 
@@ -333,7 +388,11 @@ def _load_manifest(path: Path) -> Manifest | CorpusProblem:
 
 
 def validate_corpus(
-    manifest_path: Path, *, rerender: bool = True, regenerate: bool = True
+    manifest_path: Path,
+    *,
+    rerender: bool = True,
+    regenerate: bool = True,
+    runtime: ContainerRuntime | None = None,
 ) -> list[CorpusProblem]:
     """All problems found in the corpus described by ``manifest_path``.
 
@@ -342,13 +401,28 @@ def validate_corpus(
     byte for byte, which proves the document comes from its tree. With
     ``regenerate`` (the default) the generator is run again for every document
     and must reproduce the ground truth byte for byte, which proves the tree
-    comes from the generator.
+    comes from the generator. A producer that runs in a container runs it on
+    ``runtime`` (by default its own, the Docker CLI).
+
+    Problems are listed document by document, in manifest order.
     """
     manifest = _load_manifest(manifest_path)
     if isinstance(manifest, CorpusProblem):
         return [manifest]
     root = manifest_path.parent
-    problems: list[CorpusProblem] = []
+    # One instance per producer, so that a container producer resolves its image once.
+    producers = {name: get_producer(name, runtime) for name in REGISTERED_PRODUCERS}
+    found: dict[str, list[CorpusProblem]] = {}
+    pending: list[_Pending] = []
     for entry in manifest.documents:
-        problems += _check_entry(root, entry, rerender=rerender, regenerate=regenerate)
-    return problems
+        found[entry.id] = _check_entry(
+            root, entry, pending, producers, rerender=rerender, regenerate=regenerate
+        )
+    by_producer: dict[str, list[_Pending]] = {}
+    for item in pending:
+        by_producer.setdefault(item.producer.name, []).append(item)
+    for items in by_producer.values():
+        renderings = _rendered(items[0].producer, [item.tree for item in items])
+        for item, rendering in zip(items, renderings, strict=True):
+            found[item.entry.id] += _compare_rendering(item.entry, item.producer, rendering)
+    return [problem for entry in manifest.documents for problem in found[entry.id]]
