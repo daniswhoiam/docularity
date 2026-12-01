@@ -24,7 +24,7 @@ import typer
 
 from docularity import __version__
 from docularity.adapters import conformance
-from docularity.adapters.build import build_adapter
+from docularity.adapters.build import build_adapter, project_source_url
 from docularity.adapters.contract import AdapterError
 from docularity.adapters.docker import DockerRuntime
 from docularity.adapters.runtime import ContainerRuntimeError
@@ -165,13 +165,30 @@ def adapter_build(
         Path | None, typer.Option(help="Directory holding the adapters. Default: <repo>/adapters.")
     ] = None,
 ) -> None:
-    """Build an adapter image and pin adapter.yaml to the digest of that build."""
+    """Build an adapter image reproducibly and pin adapter.yaml to the digest of that build.
+
+    The image is built from the adapter's build inputs alone (its directory
+    without adapter.yaml, README.md and tests/), with a fixed SOURCE_DATE_EPOCH,
+    without attestations and without the build cache, so building an unchanged
+    adapter again gives the same digest.
+    """
     adapter_dir = _adapters_dir(adapters_dir) / name
     try:
-        result = build_adapter(adapter_dir, DockerRuntime())
+        checkout = repo_root(adapter_dir)
+    except RepoRootError as exc:
+        _fail(str(exc))
+    try:
+        result = build_adapter(
+            adapter_dir,
+            DockerRuntime(),
+            source_url=project_source_url(checkout),
+        )
     except (AdapterError, ContainerRuntimeError) as exc:
         _fail(str(exc))
     typer.echo(f"built {result.reference}")
+    typer.echo(f"from the build inputs {', '.join(result.inputs)} (git tree {result.revision})")
+    for key, value in result.labels.items():
+        typer.echo(f"label {key}={value}")
     typer.echo(
         f"{adapter_dir / 'adapter.yaml'} "
         + ("now pins this digest" if result.changed else "already pinned this digest")
