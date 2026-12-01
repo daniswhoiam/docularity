@@ -8,7 +8,7 @@ is [`docs/decisions/0010-docling-adapter.md`](../../docs/decisions/0010-docling-
 | | |
 |---|---|
 | Engine | Docling `2.155.0`, installed from PyPI as `docling==2.155.0` |
-| Engine licence | MIT |
+| Engine licence | MIT (`LICENSE` in the GitHub repository; PyPI `license_expression`; checked 2026-12-01) |
 | Configs | `default` |
 | Supports | `docx` (lower-cased file extension) |
 | Declared deterministic | yes (`nondeterministic: false`) |
@@ -62,10 +62,18 @@ constructor. It is informational: the harness measures each attempt itself.
 ## Build and test
 
 ```sh
-docularity adapter build docling   # builds the image and pins its digest in adapter.yaml
+docularity adapter build docling   # builds the image reproducibly and pins its digest
 docularity adapter test docling    # runs the conformance suite against the pinned image
 pytest adapters/docling/tests      # the entrypoint's rules, without Docker or the engine
 ```
+
+The build is reproducible (`docs/decisions/0026-reproducible-image-builds.md`): only the
+build inputs reach it (this directory without `adapter.yaml`, `README.md` and `tests/`),
+`SOURCE_DATE_EPOCH` is 0, and no layer comes from the build cache, so building the same files
+again gives the same digest. The image is labelled
+`org.opencontainers.image.licenses=MIT`, `org.opencontainers.image.revision` (the git
+tree object name of the build inputs) and `org.opencontainers.image.base.digest` (the digest
+the `FROM` line pins).
 
 To run the image by hand, use exactly the harness's isolation flags:
 
@@ -82,17 +90,20 @@ must be readable by it. On a Linux host that usually means a world-writable outp
 
 - The install is the one the installation guide gives for Linux machines without a GPU:
   `pip install docling --extra-index-url https://download.pytorch.org/whl/cpu`. Every package is
-  pinned in the `Dockerfile`: `docling` and the 105 packages it depends on, directly or not
-  (PyTorch and torchvision as their `+cpu` builds). They are installed with `--no-deps` followed
-  by `pip check`. Rebuilding the image therefore cannot change the converter stack while
-  `engine_version` stays the same.
+  pinned in `requirements.lock`: `docling` and the 105 packages it depends on, directly or not
+  (PyTorch and torchvision as their `+cpu` builds), each with the SHA-256 of the file pip
+  installs for linux/arm64 and for linux/amd64. They are installed with
+  `--require-hashes --no-deps` followed by `pip check`. Rebuilding the image therefore cannot
+  change the converter stack while `engine_version` stays the same, not even through a file
+  uploaded later for a pinned version.
 - Converting a DOCX with the default options loads no model and downloads nothing, so no model
   weights are in the image. Importing the engine does import PyTorch (its speech-recognition
   presets check whether Apple's MPS backend is available), but no model is constructed. See the
   ADR for the evidence.
 - `HOME`, `TMPDIR`, `XDG_CACHE_HOME` and `HF_HOME` point into `/tmp`, `HF_HUB_OFFLINE=1` and
   `HF_HUB_DISABLE_TELEMETRY=1` are set, and so is `PYTHONDONTWRITEBYTECODE=1`. Bytecode is
-  compiled at build time. A conversion writes nothing under `/tmp`.
+  compiled at build time, hash-checked rather than timestamped (the build's `SOURCE_DATE_EPOCH`
+  reaches pip through `ARG SOURCE_DATE_EPOCH`). A conversion writes nothing under `/tmp`.
 - Most of a container's run time (2.4 to 3.2 s) is the engine's import, about 2 s. Converting one
   of the corpus documents takes 20 to 95 ms.
 

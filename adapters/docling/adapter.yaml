@@ -4,7 +4,7 @@ name: docling
 engine: Docling
 engine_version: "2.155.0"
 # 'docularity adapter build docling' pins this line to the digest of the image it builds.
-image: docularity/adapter-docling@sha256:95d867d51be0fabe275dde072949b6ed01c01f9ed8bc9e27b028c04a73c2c893
+image: docularity/adapter-docling@sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac
 configs:
   default:
     description: >-

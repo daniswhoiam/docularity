@@ -34,6 +34,7 @@ from docularity.paths import repo_root
 ADAPTER_DIR = Path(__file__).resolve().parents[1]
 ENTRYPOINT = ADAPTER_DIR / "entrypoint.py"
 DOCKERFILE = ADAPTER_DIR / "Dockerfile"
+LOCK = ADAPTER_DIR / "requirements.lock"
 RESULT_SCHEMA: dict[str, Any] = json.loads(
     (repo_root(ADAPTER_DIR) / "schemas" / "result.v1.json").read_text(encoding="utf-8")
 )
@@ -431,29 +432,46 @@ def test_as_a_process_without_an_output_path_it_writes_nothing_and_fails(tmp_pat
 #: ``name==version`` or ``name[extra]==version``: one exact version, nothing floating
 #: (no wildcard, range or second specifier).
 EXACT_PIN = re.compile(r"[A-Za-z0-9._-]+(\[[\w,-]+\])?==[0-9][0-9A-Za-z.+!_-]*")
+SHA256_OPTION = re.compile(r"--hash=sha256:[0-9a-f]{64}")
+
+
+def joined_lines(path: Path) -> list[str]:
+    """Lines with continuations joined and comments and blank lines dropped."""
+    joined = re.sub(r"\\\n", " ", path.read_text(encoding="utf-8"))
+    lines = (line.strip() for line in joined.splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
 
 
 def dockerfile_instructions() -> list[str]:
     """The Dockerfile's instructions with continuation lines joined and comments dropped."""
-    joined = re.sub(r"\\\n", " ", DOCKERFILE.read_text(encoding="utf-8"))
-    lines = (line.strip() for line in joined.splitlines())
-    return [line for line in lines if line and not line.startswith("#")]
+    return joined_lines(DOCKERFILE)
 
 
 def install_instruction() -> str:
     return next(line for line in dockerfile_instructions() if line.startswith("RUN pip install"))
 
 
+def lock_entries() -> dict[str, list[str]]:
+    """Each requirement of the lock with its hash options."""
+    entries: dict[str, list[str]] = {}
+    for line in joined_lines(LOCK):
+        requirement, *options = line.split()
+        assert requirement not in entries, f"{requirement} is listed twice"
+        entries[requirement] = options
+    return entries
+
+
 def pip_install() -> tuple[list[str], list[str]]:
-    """Options and requirements of the image's ``pip install``.
+    """Options of the image's ``pip install`` and the requirements of the lock it installs.
 
     Options are written as single tokens (``--option=value``), so a stray value
-    would show up as a requirement and fail the exact-pin check.
+    would show up as an operand; the only operand is the lock.
     """
     tokens = install_instruction().split("&&", 1)[0].split()[3:]
     options = [token for token in tokens if token.startswith("-")]
-    requirements = [token.strip("'\"") for token in tokens if not token.startswith("-")]
-    return options, requirements
+    operands = [token for token in tokens if not token.startswith("-")]
+    assert operands == [tokens[tokens.index("-r") + 1]], operands
+    return options, list(lock_entries())
 
 
 def canonical(requirement: str) -> str:
@@ -480,10 +498,30 @@ def test_the_image_installs_exactly_the_declared_engine_version(
     assert spec.configs["default"].options["install"] == engine_requirement
     assert [item for item in requirements if not EXACT_PIN.fullmatch(item)] == []
     assert len(names) == len(set(names))
-    assert {"--no-deps", "--only-binary=:all:", "--compile"} <= set(options)
+    assert {"--require-hashes", "--no-deps", "--only-binary=:all:", "--compile"} <= set(options)
     assert install_instruction().split("&&")[1].split()[:2] == ["pip", "check"]
     # The engine's code ships in this distribution, which the metapackage pins to its own version.
     assert versions["docling-slim"] == spec.engine_version
+
+
+def test_every_locked_file_is_pinned_by_its_hash() -> None:
+    for requirement, options in lock_entries().items():
+        assert all(SHA256_OPTION.fullmatch(option) for option in options), options
+        # One universal wheel, or one wheel each for linux/arm64 and linux/amd64.
+        assert len(set(options)) == len(options) in (1, 2), requirement
+
+
+def test_the_image_installs_the_lock_and_nothing_else() -> None:
+    instructions = dockerfile_instructions()
+    run = install_instruction()
+    tokens = run.split()
+    lock_target = tokens[tokens.index("-r") + 1]
+    copy = next(line for line in instructions if line.startswith("COPY requirements.lock "))
+
+    assert copy.split() == ["COPY", "requirements.lock", lock_target]
+    assert sum(line.startswith("RUN ") for line in instructions) == 1
+    # Hash-checked bytecode (ADR 0026): the build's SOURCE_DATE_EPOCH reaches pip.
+    assert instructions.index("ARG SOURCE_DATE_EPOCH") < instructions.index(run)
 
 
 def test_pytorch_comes_from_the_documented_cpu_only_index(spec: AdapterSpec) -> None:
