@@ -12,6 +12,13 @@ Two tags name rare constructs, so that a breakdown by tag can show them:
 ``feature:skipped-heading-level`` for a heading more than one level below the
 heading before it, and ``feature:covered-rows`` for a table row that has no
 cell of its own because row spans from above cover all of it.
+
+``feature:emoji`` means pictographs, text that shows as an emoji picture
+(:func:`~docularity.corpus.content.stress.contains_pictograph`); the check
+marks and crosses of a yes/no column show as text and do not count (Q57).
+``feature:footnote-after-digit`` marks a document with a footnote reference
+directly after a digit (:func:`references_after_digits`), a deliberate and
+rare stress case.
 """
 
 from __future__ import annotations
@@ -22,21 +29,23 @@ from typing import Final
 
 from docularity.corpus.content import Language, detect_language
 from docularity.corpus.content.stress import (
-    contains_emoji,
     contains_markdown_char,
     contains_no_break_space,
+    contains_pictograph,
     contains_typographic_quote,
 )
 from docularity.corpus.tree import (
     AnyBlock,
     DocTree,
     Emphasis,
+    FootnoteRef,
     Heading,
     Inline,
     Link,
     ListBlock,
     Strong,
     Table,
+    Text,
     cell_blocks,
     inline_text,
     iter_inline_runs,
@@ -140,6 +149,35 @@ def covered_rows(table: Table) -> tuple[int, ...]:
     return tuple(row for row in range(grid.n_rows) if row not in anchored)
 
 
+def _flat(inlines: Sequence[Inline]) -> Iterator[Inline]:
+    """The leaves of a run (text and references) in reading order."""
+    for inline in inlines:
+        if isinstance(inline, Emphasis | Strong | Link):
+            yield from _flat(inline.inlines)
+        else:
+            yield inline
+
+
+def references_after_digits(blocks: Sequence[AnyBlock]) -> int:
+    """How many footnote references follow a digit directly ("944" and its mark).
+
+    An engine that writes the mark as a plain digit turns "944" with mark 1
+    into "9441", one wrong number instead of a missing mark; such references
+    are kept as deliberate stress, rare and tagged
+    (``feature:footnote-after-digit``).
+    """
+    found = 0
+    for run in iter_inline_runs(blocks):
+        last = ""
+        for inline in _flat(run):
+            if isinstance(inline, Text):
+                last = inline.text[-1:] or last
+            elif isinstance(inline, FootnoteRef):
+                found += last.isdigit()
+                last = ""
+    return found
+
+
 def _sublists(block: ListBlock) -> Iterator[ListBlock]:
     """``block`` and every list nested under it."""
     yield block
@@ -166,7 +204,7 @@ def document_tags(tree: DocTree) -> tuple[str, ...]:
         "links": any(isinstance(inline, Link) for inline in inlines),
         "emphasis": any(isinstance(inline, Emphasis) for inline in inlines),
         "strong": any(isinstance(inline, Strong) for inline in inlines),
-        "emoji": contains_emoji(text),
+        "emoji": contains_pictograph(text),
         "nbsp": contains_no_break_space(text),
         "typographic-quotes": contains_typographic_quote(text),
         "markdown-chars": contains_markdown_char(text),
@@ -177,6 +215,7 @@ def document_tags(tree: DocTree) -> tuple[str, ...]:
         "merged-cells": any(cell.rowspan > 1 or cell.colspan > 1 for cell in cells),
         "covered-rows": any(covered_rows(table) for table in tables),
         "footnotes": bool(tree.footnotes),
+        "footnote-after-digit": references_after_digits(tree.blocks) > 0,
         "header": "header" in kinds,
         "footer": "footer" in kinds,
     }

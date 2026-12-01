@@ -8,12 +8,14 @@ import pytest
 
 from docularity.corpus.build import fn_ref, heading, para
 from docularity.corpus.build import inlines as make_inlines
-from docularity.corpus.categories.base import document_tags
+from docularity.corpus.categories.base import document_tags, references_after_digits
 from docularity.corpus.categories.prose import build_prose
+from docularity.corpus.content.stress import EMOJI, contains_pictograph
 from docularity.corpus.tree import (
     Block,
     DocTree,
     Footnote,
+    FootnoteRef,
     ListBlock,
     ListItem,
     Region,
@@ -245,6 +247,99 @@ def test_everything_at_once_and_sorted() -> None:
     tags = document_tags(tree)
     assert set(tags) >= STRUCTURE
     assert list(tags) == sorted(tags)
+
+
+# --------------------------------------------------------------------------
+# Emoji are pictographs (Q57, ADR 0024)
+# --------------------------------------------------------------------------
+
+EMOJI_TAG: Final = "feature:emoji"
+
+
+@pytest.mark.parametrize(
+    "mark",
+    [
+        "\u2713",  # check mark
+        "\u2714",  # heavy check mark, text style by default
+        "\u2718",  # heavy ballot x
+        "\u2717",  # ballot x
+        "\u2610",  # ballot box
+        "\u2764",  # heavy black heart without the emoji selector
+    ],
+)
+def test_text_style_marks_are_not_emoji(mark: str) -> None:
+    tree = tree_of(table((cell("Rampe"), cell(mark)), (cell("Aufzug"), cell("–"))))
+    assert EMOJI_TAG not in document_tags(tree)
+
+
+@pytest.mark.parametrize(
+    "pictograph",
+    [
+        "\u2705",  # white heavy check mark: emoji presentation by default
+        "\U0001f44d",  # thumbs up
+        "\U0001f44d\U0001f3fd",  # with a skin tone
+        "\U0001f469\u200d\U0001f4bb",  # ZWJ sequence
+        "\U0001f1e9\U0001f1ea",  # flag
+        "\u2615\ufe0f",  # hot beverage with the emoji selector
+        "\u2764\ufe0f",  # heart with the emoji selector
+        "\U0001f327\ufe0f",  # cloud with rain, text style without the selector
+        "1\ufe0f\u20e3",  # keycap
+    ],
+)
+def test_pictographs_are_emoji(pictograph: str) -> None:
+    tree = tree_of(para(f"Danke für die Hilfe {pictograph}"))
+    assert EMOJI_TAG in document_tags(tree)
+
+
+def test_every_emoji_the_corpus_draws_is_a_pictograph() -> None:
+    for emoji in EMOJI:
+        assert contains_pictograph(emoji), emoji
+        assert contains_pictograph(f"Text {emoji}"), emoji
+
+
+# --------------------------------------------------------------------------
+# A footnote reference right after a digit (ADR 0021 finding 5, ADR 0024)
+# --------------------------------------------------------------------------
+
+AFTER_DIGIT: Final = "feature:footnote-after-digit"
+
+
+def _noted(*parts: str | FootnoteRef) -> DocTree:
+    return tree_of(
+        para(*parts),
+        footnotes=(Footnote(type="footnote", id="n1", blocks=(para("Quelle."),)),),
+    )
+
+
+def test_a_reference_right_after_a_digit_is_tagged() -> None:
+    assert AFTER_DIGIT in document_tags(_noted("Der Preis beträgt 944", fn_ref("n1"), " Euro."))
+
+
+def test_a_reference_after_a_digit_in_a_table_cell_is_tagged() -> None:
+    noted = TableCell(inlines=make_inlines(["944", fn_ref("n1")]))
+    tree = tree_of(
+        table((cell("Posten"), cell("Betrag")), (cell("Miete"), noted)),
+        footnotes=(Footnote(type="footnote", id="n1", blocks=(para("Quelle."),)),),
+    )
+    assert AFTER_DIGIT in document_tags(tree)
+
+
+@pytest.mark.parametrize(
+    "parts",
+    [
+        ("Der Preis beträgt 944 Euro", fn_ref("n1"), "."),
+        ("Der Preis beträgt 944 Euro.", fn_ref("n1")),
+        ("Stand 2024,", fn_ref("n1"), " geprüft."),
+    ],
+)
+def test_a_reference_after_anything_else_is_not(parts: tuple[str | FootnoteRef, ...]) -> None:
+    assert AFTER_DIGIT not in document_tags(_noted(*parts))
+
+
+def test_references_after_digits_are_counted() -> None:
+    tree = _noted("Raum 214", fn_ref("n1"), " und Raum 3.")
+    assert references_after_digits(tree.blocks) == 1
+    assert references_after_digits(tree_of(para(GERMAN)).blocks) == 0
 
 
 # --------------------------------------------------------------------------
