@@ -174,17 +174,41 @@ draft" means exactly that.
     proposed (the total of matched tokens over the three metrics).
   - A tree's own rendering is faithful, so the policy requires 1.0 for it; accepting a limit
     there would be a deviation from SPEC §3.6 and from verify check V6 (the oracle row).
+- **What the second paper round found, on version 2 (body first):** the findings are in
+  `docs/reviews/0028-paper-review-round-2.md`.
+  - It works as designed: every re-derived faithful case reaches 1.0, `Rev.¹` included, and
+    with readings fixed the matched body tokens and the total furniture credit depend on the
+    output's tokens alone, so no deletion can raise them.
+  - Its price is higher than the draft said. The body takes any token it lacks from anywhere,
+    also from inside a header, footer or footnote. "Results hold" with the full stop lost, next
+    to an intact note "Checked twice.", scores body 1.0 and `footnote_recall` 2/3: the body's
+    loss is charged to the note. With a repeated footer each lost token breaks one copy, whose
+    other tokens then count as extra: a 100-token body with five lost full stops and a 12-token
+    footer on ten pages scores `text_f1` 0.78 where the loss is worth 0.97. This holds for any
+    token the furniture shares with the body: full stops, common words, numbers.
+  - Two shapes still break "a tree's own rendering scores 1.0", both with small fixes proposed.
+- **The trade-off.** When the body lacks a token that an intact header, footer or footnote
+  holds, no definition has all three of these:
+  1. a tree's own rendering always scores 1.0 (the policy and V6 require it);
+  2. a loss shows in the metric where it happened;
+  3. deleting output never raises a recall (SPEC §3.6).
 - **Options, as they stand now:**
-  - (a) Keep D1 as settled and accept the above as known limits.
-  - (b) Amend one clause of D1: whole header, footer and footnote texts are still **found**
-    first, but the body has the first claim on the output's words, and furniture is credited
-    from the whole occurrences the body left. Occurrences are identified, not removed.
-- **Recommendation:** (b). It keeps what D1 was chosen for (whole texts, and furniture that is
-  neither rewarded nor penalized in `text_f1`) and removes the cause of every failure both
-  reviews traced to it. Its known cost: a number lost from the body while a repeated footer
-  holds the same number shows as lost precision, not lost recall. A second version of ADR 0028
-  is being written around (b) and will be reviewed on paper again before this is put to you as
-  final.
+  - (a) Whole texts first, as D1 says (version 1). Has 2. Fails 1 widely (`Rev.¹` scores 0)
+    and fails 3.
+  - (b) Body first (version 2). Has 1, with two fixes still to make, and 3. Fails 2 as above.
+  - (c) Body first, but an intact header, footer or footnote is shielded: the body may use an
+    identified whole occurrence only when it needs all of it, as when the body's own words
+    spell a footer (`Rev.¹`). Otherwise the body takes the loss. Aims at 1 and 2. Fails 3 in
+    constructed cases: cutting a word out of an intact footer hands the rest to the body.
+    **Not written or reviewed yet.**
+- **Field practice:** OmniDocBench matches whole blocks and then drops the furniture pairs
+  (ADR 0022), which is nearest to (c): an intact block is not taken apart to fill another.
+- **Recommendation:** (c), written as version 3 of ADR 0028 and reviewed on paper before any
+  code, with the property of SPEC §3.6 restated to what version 3 can prove. Reason: 2 affects
+  the meaning of every score an engine gets, while 3 is a sanity property whose known violations
+  need an output that damages a header in a particular way. I have stopped the paper rounds
+  here, because (b) and (c) lead to different definitions and the choice gives up a SPEC
+  property either way.
 - **Applied now:** nothing is coded.
 - **Decision:**
 
