@@ -73,9 +73,11 @@ reference's own occurrences plus the repetitions allowed), its occurrences that
 need an undecided word are found left to right, not overlapping one another or
 those already found (from each start the occurrence that ends first, then the
 one using the fewest undecided words, then the one setting apart the fewest
-elements), and taken in output order until the allowance is filled. Of all
-occurrences taken, in output order, those after the reference's own number are
-*surplus*.
+elements), and taken in output order until the allowance is filled. The
+occurrences taken beyond the reference's own number are *surplus*: in step (c)
+the later ones in output order; in step (b), where a header or footer text the
+document carries more than once counts that often as its own, the later ones
+with the occurrences among decided tokens counted first.
 
 a. *Plain words.* A word without marker-shaped elements is running text as it
    stands.
@@ -87,21 +89,28 @@ b. *Words that spell a word of the reference.* The reference is also a sequence
    a whole, is that word. Every word of the reference can be spelled as often as
    it occurs in the reference, less the number of plain output words equal to
    it, plus once for each further copy of a header or footer text that the
-   document carries more than once. Besides, the surplus occurrences found on
-   all readings, with every word with marker-shaped elements undecided, are
-   copies the output adds: each plain word that lies in one, and each stretch
-   that a word with marker-shaped elements stands for in one, is a *copy slot*
-   for that word. Words with marker-shaped elements are placed on the words they
-   spell, within these numbers, or on copy slots: the placement used places the
-   most words that hold text other than marker-shaped elements, then the most
-   other words, then uses the fewest copy slots, then keeps the most elements in
-   the words it places (for the same words placed: sets apart the fewest)
-   (:func:`docularity.scoring.matching.best_placement`, words in output order).
-   So a copy slot is used only where it lets a word be placed that otherwise
-   could not be: a repetition's copies do not crowd out a word the reference
-   holds elsewhere. A placed word takes the reading that spells its word and
-   sets apart the fewest elements, keeping an earlier element rather than a
-   later one.
+   document carries more than once. The occurrences of repeatable texts are
+   found first, on all readings, with every word with marker-shaped elements
+   undecided. A plain word that lies wholly in a surplus occurrence is a copy
+   the output adds and does not use up its word. A word with marker-shaped
+   elements in a surplus occurrence has a *copy slot* of its own, for the
+   stretch it stands for there. Words with marker-shaped elements are placed on
+   the words they spell, within these numbers, or on their copy slot: the
+   placement used places the most words that hold text other than marker-shaped
+   elements, then the most other words, then uses the fewest copy slots, then
+   places the most words on a stretch they stand for in an occurrence taken
+   (own or surplus), then keeps the most elements in the words it places (for
+   the same words placed: sets apart the fewest)
+   (:func:`docularity.scoring.matching.best_placement`, words in output order;
+   among placements equal in all of these, the one reached by adding the words
+   in output order, an earlier word keeping its place). So a copy slot is used
+   only where it lets its word be placed that otherwise could not be, a
+   repetition's copies do not crowd out a word the reference holds elsewhere,
+   and where a footnote label or marker and a word of a repeated text spell the
+   same word, the word of the repeated text is placed on it and the label stays
+   a marker. A placed word takes the reading that spells its word and sets
+   apart the fewest elements, keeping an earlier element rather than a later
+   one.
 
 c. *Sanctioned repetitions among the words left.* Before the remaining words
    are read, the occurrences of repeatable texts are found again, the placed
@@ -140,7 +149,9 @@ markers set apart and the content kept, or a word made of footnote markers
 alone. So placing every word on the reference word it stands for is a placement
 that places every word with text of its own, as many others as can be placed,
 uses no copy slot, and uses every reference word exactly as often as the numbers
-in (b) allow. Every placement that (b) can choose is therefore that good: it
+in (b) allow (a rendering repeats a text beyond the reference's own only where
+the document carries it more than once, which (b) counts as the document's own).
+Every placement that (b) can choose is therefore that good: it
 places as many words of each kind without a copy slot and fills the same
 numbers, so the running text is exactly R, and it sets apart no more elements
 than the reference rendering's markers, at most two per footnote. Nothing is
@@ -166,7 +177,7 @@ from __future__ import annotations
 
 import itertools
 from collections import Counter
-from collections.abc import Iterable, Iterator, Sequence
+from collections.abc import Iterable, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from typing import Final
@@ -520,39 +531,51 @@ def _spans(
     return spans
 
 
+@dataclass(frozen=True)
+class _Occurrences:
+    """What :func:`_repetitions` finds."""
+
+    chosen: dict[int, tuple[bool, ...]]
+    """With ``commit``: the reading of each undecided word of an occurrence taken."""
+    repeated: set[_Key]
+    """Tokens of the surplus occurrences, as (piece, token offset)."""
+    copies: dict[int, str]
+    """Each undecided word of a surplus occurrence, with the stretch it spells there."""
+    members: dict[int, set[str]]
+    """Each undecided word of any occurrence taken, with the stretches it spells there."""
+
+
 def _repetitions(
     reference: TextReference,
     pieces: Sequence[TextPiece],
     decided: dict[int, tuple[bool, ...]],
     *,
     commit: bool,
-) -> tuple[dict[int, tuple[bool, ...]], set[_Key], Counter[str]]:
+) -> _Occurrences:
     """Occurrences of repeatable texts on all readings of the undecided words
     ("Repetitions on all readings" in the module docstring).
 
-    Returns three things:
-
-    * with ``commit`` (step (c)), a reading for each undecided word of every
-      occurrence taken, if the occurrences taken are more than the reference's
-      own; without, nothing;
-    * the entries of the surplus occurrences: (piece, token offset) for a token,
-      (piece, -1) for an undecided word;
-    * the copies the surplus occurrences hold, as words: each plain word that
-      lies in one, and each stretch an undecided word in one spells (the copy
-      slots of step (b)).
+    Without ``commit`` (step (b)) nothing is read: an occurrence the document
+    carries itself (a header or footer text it holds more than once) counts with
+    the reference's own, and the occurrences among plain tokens come first, so
+    that a word with marker-shaped elements is a surplus copy only where the
+    plain text does not already account for the reference's own. With
+    ``commit`` (step (c)) every undecided word of an occurrence taken is read
+    the way that spells its stretch, if the occurrences taken are more than the
+    reference's own.
     """
-    chosen: dict[int, tuple[bool, ...]] = {}
+    found = _Occurrences(chosen={}, repeated=set(), copies={}, members={})
+    if not reference.repeatable:
+        return found
     #: entries of the surplus occurrences found so far (see surplus_budget)
     masked: set[_Key] = set()
-    copies: Counter[str] = Counter()
-    if not reference.repeatable:
-        return chosen, masked, copies
     undecided = [i for i, piece in enumerate(pieces) if piece.n_markers and i not in decided]
     spans = _spans(reference, pieces, undecided)
     entries, keys = _stream(pieces, decided)
     for number, item in enumerate(reference.repeatable):
         pattern = item.tokens
         size = len(pattern)
+        own = item.in_reference + (0 if commit else item.carried)
         allowance = None if item.extra is None else item.in_reference + item.extra
         view: list[str | None] = [
             entry if isinstance(entry, str) and keys[position] not in masked else None
@@ -569,44 +592,34 @@ def _repetitions(
                 and (isinstance(entries[position], str) or keys[position] in masked)
             )
             flexible = _flexible(entries, pattern, spans[number], blocked)
-        if len(fixed) + len(flexible) <= item.in_reference:
+        if len(fixed) + len(flexible) <= own:
             continue
         room = len(flexible) if allowance is None else max(0, allowance - len(fixed))
-        occurrences = sorted([(start, start + size - 1, ()) for start in fixed] + flexible[:room])
-        surplus = occurrences[item.in_reference : allowance]
-        if commit:
-            for _, _, uses in occurrences:
-                for index, word in uses:
+        plain: list[tuple[int, int, _Uses]] = [(start, start + size - 1, ()) for start in fixed]
+        # Step (b) counts plain occurrences among the reference's own first.
+        taken = plain + flexible[:room]
+        occurrences = sorted(taken) if commit else taken
+        surplus = occurrences[own:allowance]
+        for _, _, uses in occurrences:
+            for index, word in uses:
+                found.members.setdefault(index, set()).add(word)
+                if commit:
                     kept = cheapest_reading(pieces[index].word_lattice, word)
                     assert kept is not None  # spelled() found a reading that spells it
-                    chosen[index] = kept
+                    found.chosen[index] = kept
         for first, final, uses in surplus:
-            copies.update(word for _, word in uses)
+            found.copies.update(uses)
             for position in range(first, final + 1):
                 index, offset = keys[position]
                 masked.add((index, offset))
-                if offset < 0 and commit:
-                    count = len(pieces[index].running(chosen[index]))
+                if offset >= 0:
+                    found.repeated.add((index, offset))
+                elif commit:
+                    count = len(pieces[index].running(found.chosen[index]))
                     masked.update((index, token) for token in range(count))
-        if not commit:
-            copies.update(_plain_copies(pieces, keys, surplus))
         if commit and any(uses for _, _, uses in occurrences):
-            entries, keys = _stream(pieces, {**decided, **chosen})
-    return chosen, masked, copies
-
-
-def _plain_copies(
-    pieces: Sequence[TextPiece],
-    keys: Sequence[_Key],
-    occurrences: Sequence[tuple[int, int, _Uses]],
-) -> Iterator[str]:
-    """The plain words that lie wholly inside the given occurrences."""
-    inside = {keys[p] for first, final, _ in occurrences for p in range(first, final + 1)}
-    for index in sorted({index for index, offset in inside if offset >= 0}):
-        piece = pieces[index]
-        for start, size, word in _plain_words(piece):
-            if all((index, offset) in inside for offset in range(start, start + size)):
-                yield word
+            entries, keys = _stream(pieces, {**decided, **found.chosen})
+    return found
 
 
 def resolve_markers(
@@ -622,24 +635,33 @@ def resolve_markers(
         return [token for piece in pieces for token in piece.tokens], []
 
     marked = [index for index, piece in enumerate(pieces) if piece.n_markers]
-    # (b) how often each reference word may still be spelled, and the copy slots
-    # that surplus occurrences of repeatable texts, on all readings, add
+    # (b) how often each reference word may still be spelled: occurrences of
+    # repeatable texts on all readings, beyond what the document carries itself,
+    # are copies the output adds
+    found = _repetitions(reference, pieces, {}, commit=False)
     room: Counter[str] = Counter(reference.all_words)
     room.update(reference.spare_words)
-    for piece in pieces:
+    for index, piece in enumerate(pieces):
         if not piece.parts:
-            room.subtract(word for _, _, word in _plain_words(piece))
-    copies = _repetitions(reference, pieces, {}, commit=False)[2]
+            room.subtract(
+                word
+                for start, size, word in _plain_words(piece)
+                if not all(
+                    (index, offset) in found.repeated for offset in range(start, start + size)
+                )
+            )
     words = sorted(word for word, count in room.items() if count > 0)
-    spare = sorted(copies)
     kinds = {word: number for number, word in enumerate(words)}
-    copy_kinds = {word: len(words) + number for number, word in enumerate(spare)}
-    trie = Trie.of(sorted({*words, *spare}))
-    names = sorted({*words, *spare})
+    copy_words = sorted(found.copies)
+    copy_kinds = {index: len(words) + number for number, index in enumerate(copy_words)}
+    names = sorted({*words, *found.copies.values()})
+    trie = Trie.of(names)
     # Weights in order of importance: words with text of their own placed, other
-    # words placed, copy slots not used, elements kept.
+    # words placed, copy slots not used, words placed on a stretch they stand for
+    # in an occurrence of a repeatable text, elements kept.
     total_markers = sum(pieces[index].n_markers for index in marked)
-    per_copy = total_markers + 1
+    per_member = total_markers + 1
+    per_copy = (len(marked) + 1) * per_member
     other = (len(marked) + 1) * per_copy
     own_text = other * (len(marked) + 1)
     options: list[list[tuple[int, int]]] = []
@@ -647,27 +669,29 @@ def resolve_markers(
         piece = pieces[index]
         rigid = any(not part.marker for part in piece.parts)
         weight = (own_text if rigid else other) + piece.n_markers
+        stands_for = found.members.get(index, set())
         choices: list[tuple[int, int]] = []
         for number, apart in sorted(spelled(piece.word_lattice, trie).items()):
             name = names[number]
             if name in kinds:
-                choices.append((kinds[name], weight - apart))
-            if name in copy_kinds:
-                choices.append((copy_kinds[name], weight - apart - per_copy))
+                bonus = per_member if name in stands_for else 0
+                choices.append((kinds[name], weight - apart + bonus))
+            if index in copy_kinds and found.copies[index] == name:
+                choices.append((copy_kinds[index], weight - apart - per_copy))
         options.append(choices)
-    capacity = [room[word] for word in words] + [copies[word] for word in spare]
+    capacity = [room[word] for word in words] + [1] * len(copy_words)
     placed = best_placement(options, capacity)
 
     readings: dict[int, tuple[bool, ...]] = {}
     for index, kind in zip(marked, placed, strict=True):
         if kind >= 0:
-            word = words[kind] if kind < len(words) else spare[kind - len(words)]
+            word = words[kind] if kind < len(words) else found.copies[index]
             kept = cheapest_reading(pieces[index].word_lattice, word)
             assert kept is not None  # spelled() found a reading that spells it
             readings[index] = kept
 
     # (c) surplus occurrences of repeatable texts, on the readings of the words left
-    readings.update(_repetitions(reference, pieces, readings, commit=True)[0])
+    readings.update(_repetitions(reference, pieces, readings, commit=True).chosen)
 
     available = Counter(reference.tokens)
     for piece in pieces:

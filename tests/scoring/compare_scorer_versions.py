@@ -143,15 +143,83 @@ class _Duplicated(_Renderer):
         return "<table>\n" + "\n".join(rows) + "\n</table>"
 
 
-def _regions_again(tree: DocTree) -> str:
-    """Every header and footer line twice more, as an engine repeats them per page."""
+def _region_lines(tree: DocTree) -> list[str]:
+    """Every header and footer line as the reference rendering writes it."""
     renderer = _Renderer(tree)
     lines = [
         renderer._line(block.inlines)  # pyright: ignore[reportPrivateUsage]
         for region in tree.regions
         for block in region.blocks
     ]
-    return "\n\n".join(line for line in lines * 2 if line)
+    return [line for line in lines if line]
+
+
+def _regions_again(tree: DocTree) -> str:
+    """Every header and footer line twice more, as an engine repeats them per page."""
+    return "\n\n".join(_region_lines(tree) * 2)
+
+
+def _note_chunks(renderer: _Renderer, tree: DocTree) -> list[str]:
+    """The footnotes as the reference rendering writes them, in its order:
+    those written as a superscript label and a paragraph first, then the
+    Markdown footnote definitions."""
+    html: list[str] = []
+    markdown: list[str] = []
+    numbers = renderer._numbers  # pyright: ignore[reportPrivateUsage]
+    for footnote in tree.footnotes:
+        first, *rest = footnote.blocks
+        line = renderer._line  # pyright: ignore[reportPrivateUsage]
+        if footnote.id in renderer._html_footnotes:  # pyright: ignore[reportPrivateUsage]
+            html.append(f"<sup>{numbers[footnote.id]}</sup> {line(first.inlines)}")
+            html.extend(line(block.inlines) for block in rest)
+        else:
+            paragraphs = [f"[^{footnote.id}]: {line(first.inlines)}"]
+            paragraphs.extend(f"    {line(block.inlines)}" for block in rest)
+            markdown.append("\n\n".join(paragraphs))
+    return [chunk for chunk in (*html, *markdown) if chunk]
+
+
+def _labelled(renderer: _Renderer, tree: DocTree) -> _Renderer:
+    """``renderer`` writing every footnote as a superscript number and a
+    paragraph, so that each note has a label "1", "2", ... (a faithful form)."""
+    ids = {footnote.id for footnote in tree.footnotes}
+    renderer._html_footnotes = ids  # pyright: ignore[reportPrivateUsage]
+    return renderer
+
+
+def _labels_around_copies(tree: DocTree) -> Iterator[tuple[str, str]]:
+    """Faithful outputs that repeat the header and footer texts, or write the
+    tables in the duplicated form, with every footnote written with a label and
+    the labels placed before, between and after the copies: a label and a
+    marker-shaped word of a copy can spell the same reference word."""
+    if not tree.footnotes:
+        return
+    bare = tree.model_copy(update={"regions": ()})
+    notes = "\n\n".join(_note_chunks(_labelled(_Renderer(bare), bare), bare))
+    copy = "\n\n".join(_region_lines(tree))
+    for name, renderer in (
+        ("", _labelled(_Renderer(bare), bare)),
+        ("duplicated-", _labelled(_Duplicated(bare), bare)),
+    ):
+        if name and not any(isinstance(block, Table) for block in tree.blocks):
+            continue
+        body = renderer.render().strip("\n").removesuffix(notes).strip("\n")
+        yield f"{name}labels-first", "\n\n".join(filter(None, [notes, body, copy, copy]))
+        if copy:
+            yield f"{name}labels-between", "\n\n".join(filter(None, [body, copy, notes, copy]))
+            yield (
+                f"{name}labels-between-of-three",
+                "\n\n".join(filter(None, [body, copy, notes, copy, copy])),
+            )
+        yield f"{name}labels-last", "\n\n".join(filter(None, [body, copy, copy, notes]))
+
+
+def _with_page_footer(tree: DocTree) -> DocTree:
+    """``tree`` with one footer "Page 1" whose number is a link into the document."""
+    link = {"type": "link", "href": "#p1", "inlines": [{"type": "text", "text": "1"}]}
+    paragraph = {"type": "paragraph", "inlines": [{"type": "text", "text": "Page "}, link]}
+    page = {"type": "region", "kind": "footer", "blocks": [paragraph]}
+    return DocTree.model_validate({**tree.model_dump(mode="json"), "regions": [page]})
 
 
 def _without_tables(tree: DocTree) -> DocTree:
@@ -204,6 +272,7 @@ def _tree_outputs(tree: DocTree) -> Iterator[tuple[str, str]]:
         yield "duplicated-tables", _Duplicated(tree).render()
     if tree.regions:
         yield "regions-again", rendering + "\n\n" + _regions_again(tree)
+    yield from _labels_around_copies(tree)
 
 
 def _fixture_cases() -> Iterator[Case]:
@@ -256,6 +325,16 @@ def build_cases(count: int) -> list[Case]:
                 cases.append(
                     {"id": f"property:{family}-{number}:{label}", "tree": dumped, "output": output}
                 )
+    # A footer whose number, linked, spells the first footnote's label.
+    for number, tree in enumerate(_draw(doc_trees(with_regions=False), count)):
+        if not tree.footnotes:
+            continue
+        paged = _with_page_footer(tree)
+        dumped = paged.model_dump(mode="json")
+        for label, output in _labels_around_copies(paged):
+            cases.append(
+                {"id": f"property:page-footer-{number}:{label}", "tree": dumped, "output": output}
+            )
     cases.extend(_grid_cases(count))
     unique: dict[str, Case] = {}
     for case in cases:

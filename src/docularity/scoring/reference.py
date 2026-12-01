@@ -49,6 +49,10 @@ class Repeatable:
     """How many occurrences beyond the reference's own are allowed; None for any number."""
     in_reference: int
     """How often the token sequence occurs in the reference tokens."""
+    carried: int = 0
+    """For a header or footer text: how many more times the document itself
+    carries it than the reference tokens hold it (each distinct text is in them
+    once)."""
 
 
 @dataclass(frozen=True)
@@ -203,7 +207,7 @@ def build_text_reference(tree: DocTree) -> TextReference:
             tokens.extend(run_tokens(run))
             words.extend(run_words(run))
 
-    regions_seen: set[tuple[str, ...]] = set()
+    regions_seen: dict[tuple[str, ...], int] = {}
     for region in tree.regions:
         runs = tuple(iter_inline_runs(region.blocks))
         region_tokens = tuple(token for run in runs for token in run_tokens(run))
@@ -211,15 +215,21 @@ def build_text_reference(tree: DocTree) -> TextReference:
         if not region_tokens:
             continue
         if region_tokens in regions_seen:
+            regions_seen[region_tokens] += 1
             spare.extend(region_words)  # each distinct header or footer text counts once
             continue
-        regions_seen.add(region_tokens)
+        regions_seen[region_tokens] = 1
         tokens.extend(region_tokens)
         words.extend(region_words)
         allowances[region_tokens] = None
 
     repeatable = tuple(
-        Repeatable(tokens=pattern, extra=extra, in_reference=count_occurrences(tokens, pattern))
+        Repeatable(
+            tokens=pattern,
+            extra=extra,
+            in_reference=count_occurrences(tokens, pattern),
+            carried=regions_seen.get(pattern, 1) - 1 if extra is None else 0,
+        )
         for pattern, extra in sorted(allowances.items(), key=lambda item: -len(item[0]))
     )
     return TextReference(

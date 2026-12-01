@@ -205,3 +205,60 @@ def test_a_word_of_the_document_is_not_taken_for_a_copy() -> None:
     )
     for document in (twice, linked):
         assert values(document, render_reference_markdown(document))["text_f1"] == 1.0
+
+
+# ---------------------------------------------------------------------------
+# A footnote's label does not take a word from a copy of a repeated text
+# ---------------------------------------------------------------------------
+
+#: The independent review's tree (reviewer3-footer-vs-label): one footnote, and a
+#: footer "Page 1" whose number is a link into the document. 13 reference tokens.
+PAGE = tree(
+    paragraph(text("Results"), ref("f"), text(" are final.")),
+    paragraph(text("Second page text.")),
+    regions=[
+        {
+            "type": "region",
+            "kind": "footer",
+            "blocks": [paragraph(text("Page "), link("#p1", "1"))],
+        }
+    ],
+    footnotes=[note("f", "Checked twice.")],
+)
+
+_BODY = "Results<sup>1</sup> are final.\n\nSecond page text.\n\n"
+_LABEL = "<sup>1</sup> Checked twice.\n\n"
+_COPY = "Page [1](#p1)\n\n"
+
+
+def test_a_label_does_not_take_the_number_from_a_copy_of_the_footer() -> None:
+    """The label "1", a standalone body marker and the footer's linked "1" all
+    spell the reference word "1". The footer's number stands in an occurrence of
+    a repeatable text, so it is placed there; the label and the marker are
+    markers (the review: 26/27 with the label before or between the copies,
+    1.0 with 1.1.0)."""
+    outputs = {
+        "label between": _BODY + _COPY + _LABEL + _COPY,
+        "label first": _LABEL + _BODY + _COPY + _COPY,
+        "label last": _BODY + _COPY + _COPY + _LABEL,
+        "three copies, label between": _BODY + _COPY + _LABEL + _COPY + _COPY,
+        "body marker of its own": "Results <sup>1</sup> are final.\n\nSecond page text.\n\n"
+        + _COPY
+        + _COPY
+        + _LABEL,
+    }
+    for name, markdown in outputs.items():
+        assert text_score(PAGE, markdown).value == 1.0, name
+
+
+def test_a_label_does_not_take_the_number_from_a_plain_copy_of_the_footer() -> None:
+    """The same with the footer written as plain text: its two "1" are running
+    text, the reference holds one, and the second copy is sanctioned. The label
+    is a marker, not a third "1"."""
+    plain = "Page 1\n\n"
+    for markdown in (
+        _BODY + plain + _LABEL + plain,
+        _LABEL + _BODY + plain + plain,
+        _BODY + plain + plain + _LABEL,
+    ):
+        assert text_score(PAGE, markdown).value == 1.0, markdown
