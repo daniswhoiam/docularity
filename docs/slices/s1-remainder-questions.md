@@ -8,7 +8,8 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 and WP1 built and waiting.
+- **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 and WP1 built and waiting,
+  and three of the four WP1 reviews in.
 
 ## Overview
 
@@ -27,6 +28,13 @@ and `M2.md` end at Q62).
 | Q73 | WP7 | Every Eval Ever: baselines in the export | applied as recommended | — |
 | Q74 | WP7 | Every Eval Ever: the corpus has no name | applied as recommended | — |
 | Q75 | WP7 | Every Eval Ever: the oracle row | applied as recommended | Decided with WP5 |
+| Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | open, not applied | — |
+| Q77 | WP1 review | A table of references only, written with the notes inline | open, not applied | — |
+| Q78 | WP1 review | A row or column that holds only markers | open, not applied | — |
+| Q79 | WP1 review | A note written inline, but in parentheses or not exactly at its reference | open, not applied | Touches policy §2 |
+| Q80 | WP1 review | Markers on headings and cells that have no reference | open, not applied | — |
+| Q81 | WP1 review | A wrong value in a merged area written anchor-only costs more than with spans | open, not applied | — |
+| Q82 | WP1 review | `teds`: text distance when markers are nested | open, not applied | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -178,21 +186,166 @@ a change touches. They are meant to be decided with the S2 spec.
 | Q74 | 4 | The corpus has no name | `docularity-corpus` plus the manifest hash | `name` and `version` in the manifest (a schema change) | |
 | Q75 | 5 | The oracle row | Not exported | Export it as an evaluation | |
 
-## Being assessed, not yet questions
+## From the independent review of WP1
 
-These come from the independent review of WP1 and get a number once the full reports are read
-and each is sorted into "scorer defect to fix", "reviewer's mistake" or "question".
+Three of four reviews are in (`heading_f1` 99 of 100 hand-derived cases met, `table_cell_f1`
+92 of 93, `teds` 105 of 110); `text_f1` is still running. The fixtures are staged in
+`/tmp/claude-501/wp1-review/` until they are merged.
 
-- `heading_f1`: 99 of 100 reviewer cases met. One disagreement: a run of more than three
-  superscript digits is cut into marker-sized pieces, so `Report¹²³⁴` scores 1.0 where the
-  reviewer derives 0.
-- `table_cell_f1`: 92 of 93 met. One disagreement: a ground-truth table that holds only a
-  footnote reference, written with the note inline, costs precision although policy §2 accepts
-  inline notes.
-- `teds`: 105 of 110 met. Five failing cases in at least three groups: an inline note in a
-  merged cell that holds only a reference; a marker in a column of its own; a table of
-  references only, written with the notes inline.
-- `text_f1`: review still running.
+- **Q58 (c) and Q59 hold** in all three metrics: every sanctioned marker spelling, nesting and
+  merged-cell form scores 1.0, and every leniency probe costs what the reviewer derived.
+- **None of the seven failing cases comes from the Q58 or Q59 work.** They are behaviour the
+  scorers already had in 1.1.0 or the reviewed 1.2.0.
+- **None of the disputed shapes occurs in the corpus** (generator 0.3.0, seed 2026, 200 trees,
+  186 tables): no table of references only, no cell holding only a reference, no merged cell
+  with a reference. 33 headings and 23 cells hold a reference next to text.
+- **All are metric definitions, so none is applied.** The recommended answers are proposed for
+  WP2, where every metric's version is bumped anyway.
+
+### Q76. A long run of superscript digits is cut into marker-sized pieces
+
+- **From:** the `heading_f1` review; the projection is shared by all four metrics.
+- **Question:** the marker grammar allows a number of 1 to 3 digits, but a longer run of
+  Unicode superscript digits is cut into pieces of at most three, and each piece may be set
+  apart. In a document with footnotes, `# Report¹²³⁴` therefore scores 1.0, while
+  `# Report<sup>1234</sup>` scores 0.0. The written definition says "a number" and gives no
+  length.
+- **Options:**
+  - (a) A maximal run is one element, marker-shaped only with 1 to 3 digits, as for `<sup>`.
+  - (b) Any length is a marker everywhere, which makes `Results <sup>2024</sup>` droppable.
+  - (c) Keep the cutting and document it.
+- **Field practice:** none; internal.
+- **Recommendation:** (a). It makes the spellings agree and is the stricter reading.
+- **Applied now:** (c) in effect, undocumented. The generator puts no superscript digits into
+  content.
+- **Decision:**
+
+### Q77. A table of references only, written with the notes inline
+
+- **From:** the `table_cell_f1` and `teds` reviews (the same root cause).
+- **Question:** a ground-truth table whose cells hold only footnote references "is no table"
+  (ADR 0015, Q60). If an engine writes it with the notes inline, which policy §2 accepts, the
+  output table has no partner and its cells count as wrong: `table_cell_f1` 2/3 and `teds` 0.5
+  in the minimal case. Writing the markers, or leaving the table out, scores 1.0. `heading_f1`
+  already treats the analogous heading as not added.
+- **Options:**
+  - (a) Treat it like a soft line: it may be paired, holds no units, and its cells accept a
+    marker or the inline note.
+  - (b) Do not count an unpaired output table whose text is footnote text. More lenient: any
+    table could absorb a note.
+  - (c) Keep the behaviour and record it as a known limit.
+- **Field practice:** none.
+- **Recommendation:** (a), for both table metrics.
+- **Applied now:** (c) in effect. No corpus tree has such a table.
+- **Decision:**
+
+### Q78. A row or column that holds only markers
+
+- **From:** the `teds` review; the `table_cell_f1` review read the definition the other way.
+- **Question:** an output column that holds only a footnote marker (`| Revenue | ¹ | 100 |`)
+  counts as structure. It costs 3/16 in `teds`, and in `table_cell_f1` it shifts every column
+  to its right (1/3 in the reviewer's case). The same column left empty scores 1.0. Policy §2
+  says the marker is "neither rewarded nor penalized"; the grid's definition says a line is
+  empty when "no position holds anything", and a marker is something held.
+- **Options:**
+  - (a) Keep: a marker-only line is structure.
+  - (b) A line with no content, markers taken as markers, is treated like an empty line.
+- **Field practice:** none.
+- **Recommendation:** (b), for both table metrics alike. It is more lenient, so an inserted
+  marker-only row would no longer shift a table.
+- **Applied now:** (a).
+- **Decision:**
+
+### Q79. A note written inline, but in parentheses or not exactly at its reference
+
+- **From:** the `table_cell_f1` and `teds` reviews. It would apply to `heading_f1` and
+  `text_f1` as well. **Touches policy §2**, which says only "Inline placement of the footnote
+  text is also accepted."
+- **Question:** an inline note is accepted only as its exact text at the reference's position.
+  `Revenue (Audited.)` scores 63/65 in `teds`; a note at the end of the cell, or in parentheses,
+  makes a `table_cell_f1` cell wrong.
+- **Options:**
+  - (a) Exact placement only, as now, and say so in policy §2.
+  - (b) Also accept brackets or parentheses around the note at its reference.
+  - (c) Accept the note anywhere in the cell.
+- **Field practice:** not researched. The two reviewers differ: one recommends (b), one (a).
+- **Recommendation:** (a) for slice 1, and count in the S1 run how often engines write notes
+  this way before changing the policy.
+- **Applied now:** (a).
+- **Decision:**
+
+### Q80. Markers on headings and cells that have no reference
+
+- **From:** the `heading_f1` and `table_cell_f1` reviews. It extends the open question in
+  ADR 0014 ("a heading budget for markers").
+- **Question:** in a document that has footnotes, a marker-shaped element is free on any
+  heading or cell, also one without a reference: `## Methods<sup>4</sup>` scores 1.0, and so
+  does a marker moved to a neighbouring cell. Related: a marker-shaped *different value* in a
+  covered cell of a merged area (`<sup>5</sup>` under the value "50") is free, although policy
+  §4.1 calls a different value there an error.
+- **Options:**
+  - (a) Keep: markers are free anywhere, stated in the definitions.
+  - (b) A reading with elements set apart may pair only with a ground-truth unit that holds a
+    reference.
+- **Field practice:** none.
+- **Recommendation:** (a) for slice 1, the same in every metric, and written into the
+  definitions. The heading reviewer recommends (b), which costs a faithful output nothing; it
+  would have to be built for cells and running text too.
+- **Applied now:** (a).
+- **Decision:**
+
+### Q81. A wrong value in a merged area written anchor-only costs more than with spans
+
+- **From:** the `teds` review.
+- **Question:** when the anchor of a merged area holds a wrong value, the anchor-only form is
+  not recognized as a merged area, so it costs a span rename plus an insert, where the HTML
+  span form costs one rename (0.875 against 14/15 in the reviewer's case). The policy does not
+  say what a wrong value should cost. ADR 0015's "Known limits" says the forms score the same,
+  which is not true here.
+- **Options:**
+  - (a) Keep, and correct ADR 0015.
+  - (b) Recognize an anchor-only area by its shape alone and price the anchor's text by
+    distance.
+- **Field practice:** none.
+- **Recommendation:** (a) for slice 1. The metric is secondary and the output is defective
+  either way.
+- **Applied now:** (a); the ADR is not corrected yet.
+- **Decision:**
+
+### Q82. `teds`: text distance when markers are nested
+
+- **From:** the `teds` review. A consequence of Q58 (c).
+- **Question:** the distance between two cell texts uses two readings, "every marker-shaped
+  element set apart" and "all kept". With nesting, the first removes the outer element whole.
+  `Section <a href="#s2">2<sup>2</sup></a> extra` then costs 0.5, where the same text without
+  the link costs 1/3.
+- **Options:**
+  - (a) Keep.
+  - (b) Add a third reading: outer elements kept, innermost elements set apart.
+- **Field practice:** none.
+- **Recommendation:** (b). Small, and in line with Q58 (c). No corpus tree has a link into the
+  document, so no score of the S1 run depends on it.
+- **Applied now:** (a).
+- **Decision:**
+
+### Needing no decision
+
+- **A merged cell that holds only a reference, written anchor-only or duplicated with the note
+  inline, scores 5/6 in `teds`** where the span form and `table_cell_f1` give 1.0. Policy §2 and
+  §4.1 decide this: all three forms are equal and the inline note is accepted. It is a scorer
+  defect, to be fixed in WP2. The reviewer's two cases stay failing until then.
+- **A marker-only table paired with a missing table** scores 9/14 where the reviewer derives
+  0.5. Decision B3 (tables that share no content stay unpaired), already settled and part of
+  WP2, gives 0.5. The case is kept with the disputes until B3 is built.
+- **Definitions to tighten in WP2** (wording only): what "marker-shaped" means, stated once in
+  the docstrings and ADR 0006 as the code has it; the two senses of "empty" in the table
+  metrics; that "the document has footnotes" refers to the ground truth; the nesting rule
+  named in each metric's definition.
+- **Housekeeping:** `tests/fixtures/scorer-disputes/merged-cells-under-a-row-offset.yaml` was
+  decided as Q18 (ADR 0022, section E) and moves into the scorer fixtures.
+- **Reviewer process note:** the `heading_f1` reviewer read the metric's implementation, not
+  only its docstring, before writing expectations. It did not read the implementer's fixtures
+  or tests first.
 
 ## Decided during this work
 
