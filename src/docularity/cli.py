@@ -8,6 +8,7 @@
     docularity score <run_dir>
     docularity verify <run_dir>
     docularity report <run_dir>
+    docularity export eee <run_dir>
 
 Every command exits 0 on success, 1 when the thing it checks or builds is not in
 order (a failed verify, an invalid corpus), and 2 when it could not run at all.
@@ -32,6 +33,8 @@ from docularity.corpus.categories import CATEGORY_ORDER
 from docularity.corpus.generator import CorpusDirectoryNotEmptyError, generate_corpus
 from docularity.corpus.manifest import MANIFEST_FILENAME
 from docularity.corpus.validate import validate_corpus
+from docularity.export.eee import ExportError, InvalidExportError, export_run
+from docularity.export.eee_schema import EEE_SCHEMA_VERSION, eee_schema_dir
 from docularity.paths import RepoRootError, harness_checkout, repo_root
 from docularity.report.build import ReportError, report_run
 from docularity.runner.attempts import AttemptRecord
@@ -49,8 +52,10 @@ app = typer.Typer(
 )
 corpus_app = typer.Typer(no_args_is_help=True, help="Generate and validate corpora.")
 adapter_app = typer.Typer(no_args_is_help=True, help="Build and test engine adapters.")
+export_app = typer.Typer(no_args_is_help=True, help="Export a scored run in the field's formats.")
 app.add_typer(corpus_app, name="corpus")
 app.add_typer(adapter_app, name="adapter")
+app.add_typer(export_app, name="export")
 
 
 def _fail(message: str, code: int = EXIT_CANNOT_RUN) -> NoReturn:
@@ -341,3 +346,41 @@ def verify(
         _fail(f"could not write verify.json: {exc}")
     if not result.passed:
         raise typer.Exit(EXIT_NOT_OK)
+
+
+# ---------------------------------------------------------------------------
+# export
+# ---------------------------------------------------------------------------
+
+
+@export_app.command("eee")
+def export_eee(
+    run_dir: Annotated[Path, typer.Argument(help="A scored run directory.")],
+    out: Annotated[
+        Path | None,
+        typer.Option(help="Directory to write the records into. Default: <run_dir>/eee."),
+    ] = None,
+    corpus_manifest: CorpusManifest = None,
+) -> None:
+    """Write the run as Every Eval Ever records, validated against the pinned schema first."""
+    try:
+        outcome = export_run(
+            run_dir,
+            schema_dir=eee_schema_dir(_repo()),
+            out=out,
+            corpus_manifest=corpus_manifest,
+        )
+    except InvalidExportError as exc:
+        typer.echo(f"error: {exc}", err=True)
+        raise typer.Exit(EXIT_NOT_OK) from exc
+    except ExportError as exc:
+        _fail(str(exc))
+    except OSError as exc:
+        _fail(f"could not write the export: {exc}")
+    export = outcome.export
+    typer.echo(
+        f"wrote {export.n_evaluations} evaluation(s) with {export.n_samples} per-sample "
+        f"record(s) for {export.n_attempts} attempt(s), valid against Every Eval Ever "
+        f"{EEE_SCHEMA_VERSION}"
+    )
+    typer.echo(f"output: {outcome.out_dir}")
