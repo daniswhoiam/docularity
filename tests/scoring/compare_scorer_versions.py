@@ -222,6 +222,37 @@ def _with_page_footer(tree: DocTree) -> DocTree:
     return DocTree.model_validate({**tree.model_dump(mode="json"), "regions": [page]})
 
 
+def _with_shared_region(tree: DocTree) -> DocTree:
+    """``tree`` with a header and a footer that share the text "Draft 1", whose
+    number is a link into the document: the document carries the text twice."""
+    link = {"type": "link", "href": "#v1", "inlines": [{"type": "text", "text": "1"}]}
+    paragraph = {"type": "paragraph", "inlines": [{"type": "text", "text": "Draft "}, link]}
+    regions = [
+        {"type": "region", "kind": kind, "blocks": [paragraph]} for kind in ("header", "footer")
+    ]
+    return DocTree.model_validate({**tree.model_dump(mode="json"), "regions": regions})
+
+
+def _shared_region_outputs(tree: DocTree) -> Iterator[tuple[str, str]]:
+    """Faithful outputs of a tree whose header and footer share a text: the
+    reference rendering, and the shared text written once, twice and three
+    times, linked or plain, with every note labelled and the labels first,
+    between the copies and last (each distinct text counts once, policy 2)."""
+    yield "rendering", render_reference_markdown(tree)
+    bare = tree.model_copy(update={"regions": ()})
+    notes = "\n\n".join(_note_chunks(_labelled(_Renderer(bare), bare), bare))
+    body = _labelled(_Renderer(bare), bare).render().strip("\n").removesuffix(notes).strip("\n")
+    for spelling, copy in (("linked", "Draft [1](#v1)"), ("plain", "Draft 1")):
+        for count in (1, 2, 3):
+            copies = [copy] * count
+            name = f"shared-{spelling}-{count}"
+            yield f"{name}-labels-first", "\n\n".join(filter(None, [notes, body, *copies]))
+            if count > 1:
+                parts = [copies[0], body, notes, *copies[1:]]
+                yield f"{name}-labels-between", "\n\n".join(filter(None, parts))
+            yield f"{name}-labels-last", "\n\n".join(filter(None, [body, *copies, notes]))
+
+
 def _without_tables(tree: DocTree) -> DocTree:
     others = tuple(block for block in tree.blocks if not isinstance(block, Table))
     return tree.model_copy(update={"blocks": others or document(paragraph("x")).blocks})
@@ -334,6 +365,16 @@ def build_cases(count: int) -> list[Case]:
         for label, output in _labels_around_copies(paged):
             cases.append(
                 {"id": f"property:page-footer-{number}:{label}", "tree": dumped, "output": output}
+            )
+    # A header and a footer that share a text holding a marker-shaped word.
+    for number, tree in enumerate(_draw(doc_trees(with_regions=False), count)):
+        if not tree.footnotes:
+            continue
+        shared = _with_shared_region(tree)
+        dumped = shared.model_dump(mode="json")
+        for label, output in _shared_region_outputs(shared):
+            cases.append(
+                {"id": f"property:shared-region-{number}:{label}", "tree": dumped, "output": output}
             )
     cases.extend(_grid_cases(count))
     unique: dict[str, Case] = {}
