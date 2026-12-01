@@ -10,6 +10,8 @@ cell (policy 4.1, form 3) and a header or footer text the engine repeats
 
 from __future__ import annotations
 
+from hypothesis import assume, given, settings
+
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.metrics import text_f1
@@ -17,6 +19,7 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
+from support.trees import doc_trees
 
 
 def text(value: str) -> dict[str, object]:
@@ -262,3 +265,90 @@ def test_a_label_does_not_take_the_number_from_a_plain_copy_of_the_footer() -> N
         _BODY + plain + plain + _LABEL,
     ):
         assert text_score(PAGE, markdown).value == 1.0, markdown
+
+
+# ---------------------------------------------------------------------------
+# A header and a footer that share a text: the document carries it twice
+# ---------------------------------------------------------------------------
+
+_DRAFT = paragraph(text("Draft "), link("#v1", "1"))
+
+#: The second independent review's tree (reviewer4-shared-region-text): 12
+#: reference tokens, the shared text "Draft 1" in them once.
+SHARED = tree(
+    paragraph(text("Results"), ref("f"), text(" hold.")),
+    paragraph(text("Second page text.")),
+    regions=[
+        {"type": "region", "kind": "header", "blocks": [_DRAFT]},
+        {"type": "region", "kind": "footer", "blocks": [_DRAFT]},
+    ],
+    footnotes=[note("f", "Checked twice.")],
+)
+
+_SHARED_BODY = "Results<sup>1</sup> hold.\n\nSecond page text.\n\n"
+_DRAFT_NOTE = "<sup>1</sup> Checked twice.\n\n"
+_DRAFT_COPY = "Draft [1](#v1)\n\n"
+
+
+def test_a_text_the_document_carries_twice_written_twice() -> None:
+    """Header and footer both "Draft [1](#v1)", the note's label between them:
+    the two linked "1" stand in the two occurrences of the shared text, the
+    label is a marker (the review: 0.96 on 73f0308, 1.0 on 1.1.0)."""
+    outputs = {
+        "reference rendering": render_reference_markdown(SHARED),
+        "label between": _DRAFT_COPY + _SHARED_BODY + _DRAFT_NOTE + _DRAFT_COPY,
+        "label first": _DRAFT_NOTE + _DRAFT_COPY + _SHARED_BODY + _DRAFT_COPY,
+        "label last": _DRAFT_COPY + _SHARED_BODY + _DRAFT_COPY + _DRAFT_NOTE,
+        "three times": _DRAFT_COPY + _SHARED_BODY + _DRAFT_NOTE + _DRAFT_COPY + _DRAFT_COPY,
+        "body marker of its own": _DRAFT_COPY
+        + "Results <sup>1</sup> hold.\n\nSecond page text.\n\n"
+        + _DRAFT_NOTE
+        + _DRAFT_COPY,
+    }
+    for name, markdown in outputs.items():
+        assert text_score(SHARED, markdown).value == 1.0, name
+
+
+def test_a_text_the_document_carries_twice_written_once() -> None:
+    """Each distinct header or footer text counts once (policy 2), so the shared
+    text written once is faithful. The room the document's second copy gives the
+    word "1" belongs to a word standing in a copy of the text, not to the label
+    (the review: 0.96 on 73f0308, 1.0 on 1.1.0)."""
+    for markdown in (
+        _SHARED_BODY + _DRAFT_NOTE + _DRAFT_COPY,
+        _DRAFT_NOTE + _SHARED_BODY + _DRAFT_COPY,
+        _SHARED_BODY + _DRAFT_NOTE + "Draft 1\n\n",
+        _DRAFT_COPY + _SHARED_BODY + _DRAFT_NOTE,
+    ):
+        assert text_score(SHARED, markdown).value == 1.0, markdown
+
+
+@settings(max_examples=150, deadline=None)
+@given(doc_trees())
+def test_a_trees_rendering_scores_one_when_its_header_and_footer_share_a_text(
+    document: DocTree,
+) -> None:
+    """The property of SPEC 3.6 on trees whose header and footer carry the same
+    text, which the tree strategies rarely draw.
+
+    Left out: trees whose reference tokens also form the shared text across
+    other texts (a body "0" followed by a footnote "00" for a header "0 00").
+    Step 3 then counts that accidental occurrence among the reference's own, so
+    the second copy is not absorbed; 1.1.0 scores such a rendering the same
+    (0.8 in the case drawn). That is a question about step 3 for the maintainer,
+    not part of the repetition step tested here."""
+    assume(document.regions)
+    blocks = document.regions[0].blocks
+    shared = document.model_copy(
+        update={
+            "regions": tuple(
+                region.model_copy(update={"kind": kind, "blocks": blocks})
+                for region, kind in zip(
+                    (document.regions[0], document.regions[0]), ("header", "footer"), strict=True
+                )
+            )
+        }
+    )
+    repeatable = build_reference(shared).text.repeatable
+    assume(all(item.in_reference <= 1 for item in repeatable if item.extra is None))
+    assert values(shared, render_reference_markdown(shared))["text_f1"] in (None, 1.0)

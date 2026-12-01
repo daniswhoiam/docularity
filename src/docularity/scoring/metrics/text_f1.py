@@ -75,9 +75,12 @@ those already found (from each start the occurrence that ends first, then the
 one using the fewest undecided words, then the one setting apart the fewest
 elements), and taken in output order until the allowance is filled. The
 occurrences taken beyond the reference's own number are *surplus*: in step (c)
-the later ones in output order; in step (b), where a header or footer text the
-document carries more than once counts that often as its own, the later ones
-with the occurrences among decided tokens counted first.
+the later ones in output order; in step (b) the later ones with the occurrences
+among decided tokens counted first. Steps (b), (c) and 3 count the same own
+number: how often the reference tokens hold the text. A header or footer text
+the document carries more than once is in them once, so its further copies are
+surplus everywhere, the document's own as well as those an engine adds, and
+step 3 absorbs them all alike.
 
 a. *Plain words.* A word without marker-shaped elements is running text as it
    stands.
@@ -88,29 +91,32 @@ b. *Words that spell a word of the reference.* The reference is also a sequence
    output *spells* a word of the reference if one of its readings, normalized as
    a whole, is that word. Every word of the reference can be spelled as often as
    it occurs in the reference, less the number of plain output words equal to
-   it, plus once for each further copy of a header or footer text that the
-   document carries more than once. The occurrences of repeatable texts are
-   found first, on all readings, with every word with marker-shaped elements
-   undecided. A plain word that lies wholly in a surplus occurrence is a copy
-   the output adds and does not use up its word. A word with marker-shaped
-   elements in a surplus occurrence has a *copy slot* of its own, for the
-   stretch it stands for there. Words with marker-shaped elements are placed on
-   the words they spell, within these numbers, or on their copy slot: the
-   placement used places the most words that hold text other than marker-shaped
-   elements, then the most other words, then uses the fewest copy slots, then
-   places the most words on a stretch they stand for in an occurrence taken
-   (own or surplus), then keeps the most elements in the words it places (for
-   the same words placed: sets apart the fewest)
-   (:func:`docularity.scoring.matching.best_placement`, words in output order;
-   among placements equal in all of these, the one reached by adding the words
-   in output order, an earlier word keeping its place). So a copy slot is used
-   only where it lets its word be placed that otherwise could not be, a
-   repetition's copies do not crowd out a word the reference holds elsewhere,
-   and where a footnote label or marker and a word of a repeated text spell the
-   same word, the word of the repeated text is placed on it and the label stays
-   a marker. A placed word takes the reading that spells its word and sets
-   apart the fewest elements, keeping an earlier element rather than a later
-   one.
+   it. The occurrences of repeatable texts are found first, on all readings,
+   with every word with marker-shaped elements undecided. A plain word that lies
+   wholly in a surplus occurrence is a copy and does not use up its word. A word
+   with marker-shaped elements in a surplus occurrence has a *copy slot* of its
+   own, for the stretch it stands for there; no other word may use it. (So the
+   room a further copy of a header or footer text gives, whether the document
+   carries it or an engine adds it, belongs to the words of that copy.) Words
+   with marker-shaped elements are placed on the words they spell, within these
+   numbers, or on their copy slot: the placement used places the most words that
+   hold text other than marker-shaped elements, then the most other words, then
+   uses the fewest copy slots, then keeps the most elements in the words it
+   places (for the same words placed: sets apart the fewest), then places the
+   most words on a stretch they stand for in an occurrence taken, whether or not
+   any occurrence is surplus (:func:`docularity.scoring.matching.best_placement`,
+   words in output order; among placements equal in all of these, the one
+   reached by adding the words in output order, an earlier word keeping its
+   place). So a copy slot is used only where it lets its word be placed that
+   otherwise could not be, a repetition's copies do not crowd out a word the
+   reference holds elsewhere, and where a footnote label or marker and a word of
+   a repeated text spell the same word and keep as many elements, the word of
+   the repeated text is placed on it and the label stays a marker. Standing in
+   an occurrence decides only among placements that keep as many elements (a
+   one-token repeatable text such as a merged cell "0" would otherwise draw a
+   word "0" with a linked "1" away from the word "01" it stands for). A placed
+   word takes the reading that spells its word and sets apart the fewest
+   elements, keeping an earlier element rather than a later one.
 
 c. *Sanctioned repetitions among the words left.* Before the remaining words
    are read, the occurrences of repeatable texts are found again, the placed
@@ -148,12 +154,13 @@ superscript digit, a linked number holding a marker), which spells it with the
 markers set apart and the content kept, or a word made of footnote markers
 alone. So placing every word on the reference word it stands for is a placement
 that places every word with text of its own, as many others as can be placed,
-uses no copy slot, and uses every reference word exactly as often as the numbers
-in (b) allow (a rendering repeats a text beyond the reference's own only where
-the document carries it more than once, which (b) counts as the document's own).
-Every placement that (b) can choose is therefore that good: it
-places as many words of each kind without a copy slot and fills the same
-numbers, so the running text is exactly R, and it sets apart no more elements
+uses copy slots only for the words of the further copies of a header or footer
+text the document carries more than once (a rendering repeats a text beyond the
+reference's own nowhere else, and no other word can take those slots), and uses
+every reference word exactly as often as the numbers in (b) allow. Every
+placement that (b) can choose is therefore that good: it places as many words
+of each kind with as few copy slots and fills the same numbers, so the running
+text is exactly R, and it sets apart no more elements
 than the reference rendering's markers, at most two per footnote. Nothing is
 left for (c) to (e), F1 is 1.0. Step (b) needs no search and no bound: whether a
 word spells a reference word, or a stretch of a repeatable text, is decided on
@@ -575,7 +582,7 @@ def _repetitions(
     for number, item in enumerate(reference.repeatable):
         pattern = item.tokens
         size = len(pattern)
-        own = item.in_reference + (0 if commit else item.carried)
+        own = item.in_reference
         allowance = None if item.extra is None else item.in_reference + item.extra
         view: list[str | None] = [
             entry if isinstance(entry, str) and keys[position] not in masked else None
@@ -592,18 +599,20 @@ def _repetitions(
                 and (isinstance(entries[position], str) or keys[position] in masked)
             )
             flexible = _flexible(entries, pattern, spans[number], blocked)
-        if len(fixed) + len(flexible) <= own:
-            continue
         room = len(flexible) if allowance is None else max(0, allowance - len(fixed))
         plain: list[tuple[int, int, _Uses]] = [(start, start + size - 1, ()) for start in fixed]
         # Step (b) counts plain occurrences among the reference's own first.
         taken = plain + flexible[:room]
         occurrences = sorted(taken) if commit else taken
-        surplus = occurrences[own:allowance]
         for _, _, uses in occurrences:
             for index, word in uses:
                 found.members.setdefault(index, set()).add(word)
-                if commit:
+        if len(occurrences) <= own:
+            continue
+        surplus = occurrences[own:allowance]
+        if commit:
+            for _, _, uses in occurrences:
+                for index, word in uses:
                     kept = cheapest_reading(pieces[index].word_lattice, word)
                     assert kept is not None  # spelled() found a reading that spells it
                     found.chosen[index] = kept
@@ -640,7 +649,6 @@ def resolve_markers(
     # are copies the output adds
     found = _repetitions(reference, pieces, {}, commit=False)
     room: Counter[str] = Counter(reference.all_words)
-    room.update(reference.spare_words)
     for index, piece in enumerate(pieces):
         if not piece.parts:
             room.subtract(
@@ -657,27 +665,27 @@ def resolve_markers(
     names = sorted({*words, *found.copies.values()})
     trie = Trie.of(names)
     # Weights in order of importance: words with text of their own placed, other
-    # words placed, copy slots not used, words placed on a stretch they stand for
-    # in an occurrence of a repeatable text, elements kept.
+    # words placed, copy slots not used, elements kept, words placed on a stretch
+    # they stand for in an occurrence of a repeatable text.
     total_markers = sum(pieces[index].n_markers for index in marked)
-    per_member = total_markers + 1
-    per_copy = (len(marked) + 1) * per_member
+    per_kept = len(marked) + 1
+    per_copy = (total_markers + 1) * per_kept
     other = (len(marked) + 1) * per_copy
     own_text = other * (len(marked) + 1)
     options: list[list[tuple[int, int]]] = []
     for index in marked:
         piece = pieces[index]
         rigid = any(not part.marker for part in piece.parts)
-        weight = (own_text if rigid else other) + piece.n_markers
+        weight = own_text if rigid else other
         stands_for = found.members.get(index, set())
         choices: list[tuple[int, int]] = []
         for number, apart in sorted(spelled(piece.word_lattice, trie).items()):
             name = names[number]
+            profit = weight + per_kept * (piece.n_markers - apart) + (name in stands_for)
             if name in kinds:
-                bonus = per_member if name in stands_for else 0
-                choices.append((kinds[name], weight - apart + bonus))
+                choices.append((kinds[name], profit))
             if index in copy_kinds and found.copies[index] == name:
-                choices.append((copy_kinds[index], weight - apart - per_copy))
+                choices.append((copy_kinds[index], profit - per_copy))
         options.append(choices)
     capacity = [room[word] for word in words] + [1] * len(copy_words)
     placed = best_placement(options, capacity)
