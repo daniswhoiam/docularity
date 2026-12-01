@@ -159,16 +159,17 @@ rather than arithmetic:
    - (a) A word without such elements is running text.
    - (b) A word *spells* a reference word if one of its readings, normalized as a whole, is that
      word. Each reference word can be spelled as often as it occurs, less the plain output words
-     equal to it, plus once per further copy of a header or footer text the document carries more
-     than once. Besides, the occurrences of repeatable texts (item 1), found first on all
-     readings, mark the copies the output adds (Q59, see "Q58 and Q59, decided"): a plain word
-     wholly in a surplus occurrence does not use up its word, and a word with elements in one has
-     a *copy slot* of its own for the stretch it stands for there. Words are placed on the words
-     they spell or on their copy slot (`matching.best_placement`): most words
+     equal to it. Besides, the occurrences of repeatable texts (item 1), found first on all
+     readings, mark the copies beyond the reference's own, whether the document carries them (a
+     header and a footer sharing a text) or an engine adds them (Q59, see "Q58 and Q59,
+     decided"): a plain word wholly in a surplus occurrence does not use up its word, and a word
+     with elements in one has a *copy slot* of its own for the stretch it stands for there, which
+     no other word may use. Words are placed on the words they spell or on their copy slot
+     (`matching.best_placement`): most words
      with text of their own first, then most other words, then the fewest copy slots, then the
-     most words placed on a stretch they stand for in an occurrence taken, then the most elements
-     kept in the
-     words placed (for the same words placed, the fewest set apart); words are added in output
+     most elements kept in the words placed (for the same words placed, the fewest set apart),
+     then the most words placed on a stretch they stand for in an occurrence taken (whether or
+     not any is surplus); words are added in output
      order along cheapest augmenting paths, and an earlier word keeps its place unless moving it
      gains something; that order settles what these criteria leave equal. A placed word takes
      the reading that spells its word
@@ -383,9 +384,8 @@ used twice:
   elements in one gets a *copy slot* of its own for its stretch. The placement may put a word on
   its copy slot, but ranks using the fewest copy slots right after placing the most words, so a
   copy slot is used only where it lets its word be placed that could not be placed otherwise.
-  Here a header or footer text the document carries more than once counts that often as its own
-  (`Repeatable.carried`; `spare_words` already gives those copies their room), and occurrences
-  among plain tokens are counted among the own ones first.
+  Occurrences among plain tokens are counted among the own ones first. Every word of an
+  occurrence taken, own or surplus, is credited for the placement's fourth criterion.
 - *After the placement*, among the words left: if the occurrences taken are more than the
   reference's own, every undecided word in them takes the reading that spells its stretch.
 
@@ -410,14 +410,42 @@ written first:
   both spell "1" and tied on every stated criterion of the placement, so output order decided;
   and a copy slot was open to any word spelling its stretch, so the label could take the slot a
   copy created. Now a copy slot belongs to the word of the surplus occurrence, plain copies no
-  longer create slots (they only do not use up their word), and the placement ranks words placed
-  on a stretch they stand for in an occurrence of a repeatable text above elements kept: the
-  footer's "1" is placed, the label stays a marker. Output order settles only what all stated
-  criteria leave equal.
+  longer create slots (they only do not use up their word), and the placement prefers words placed
+  on a stretch they stand for in an occurrence of a repeatable text (ranked first above elements
+  kept, since the second review below elements kept): the footer's "1" is placed, the label stays
+  a marker. Output order settles only what all stated criteria leave equal.
 - *Step (e) kept an inner element while its outer one was set apart*: the token-by-token
   reading of a marker-only word read `<a href="#c">9-<sup>1</sup></a>` as "1" (1.0 where the
   output writes the wrong number). A marker-only word with an element inside another is now read
   as in step (d), among the readings Q58 allows ("9-1", "9-", nothing); here "9-1" (F1 12/14).
+
+**Repairs after the second review of WP1: a text the document carries more than once.** A header
+and a footer that share a text ("Draft [1](#v1)" on both) put five faithful outputs at 0.96, where
+1.1.0 scores 1.0, and two known-bad ones off their values:
+
+- *The code did not do what the definition said.* The pre-pass counted the document's further copy
+  among the own occurrences (`Repeatable.carried`), skipped a text without surplus before
+  crediting its words for the fourth criterion, and step (c) then counted only the reference's own
+  number: with the text written twice, the note's label took the "1" and step (c) still read the
+  second copy as "1". Now every word of an occurrence taken is credited, and steps (b), (c) and 3
+  count the same own number, how often the reference tokens hold the text (`carried` is gone).
+- *The room of the document's second copy was open to any word.* `spare_words` added one more
+  "1" to the room for the shared text, and placing the most words put the label on it when the
+  text was written once (policy 2: each distinct text counts once, so that output is faithful).
+  `spare_words` is no longer used by the placement: a further copy, the document's or an
+  engine's, gives a copy slot to the words of that copy only.
+- *The occurrence credit came before elements kept.* Crediting every occurrence (not only those
+  with a surplus) let the comparison with 1.1.0 find four outputs, a block dropped, where a
+  one-token merged value "0" drew a word "0" with a linked "1" away from the word "01" it stands
+  for (0.941 → 0.889). The credit now ranks below elements kept: it decides only between words
+  that keep as many elements, which is all the label cases need.
+
+A test of the property of SPEC 3.6 on drawn trees whose header and footer share a text found one
+more case, outside this repair: a body "0" followed by a footnote "00" form the shared text "0 00"
+across two texts of the reference, so step 3 counts that accidental occurrence among the
+reference's own and does not absorb the second copy (0.8; 1.1.0 scores it the same). The test
+leaves such trees out; how step 3 counts the reference's own occurrences is a question for the
+maintainer.
 
 **Evidence.** The reviewer's cases, as fixtures and tests written before the change and failing
 on `e332ef3` (33 failures there): the merged cell written in every covered cell with its marker
