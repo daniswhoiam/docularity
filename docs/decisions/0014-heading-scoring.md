@@ -163,10 +163,12 @@ listing readings).
 
 **Limits that remain:** a heading written in HTML whose text holds a link to a fragment of the
 document with a footnote marker inside it (`<h2>Tabelle <a href="#a1">2<sup>1</sup></a></h2>`)
-reads the link as one marker-shaped element, "21" or nothing, never "2" (ADR 0006, "A
-marker-shaped element inside another"). Markdown footnote syntax does not produce this: inside a
-raw HTML link the parser closes the link before the marker's own link, and a Markdown link whose
-text holds a footnote reference is not parsed as a link at all.
+read the link as one marker-shaped element, "21" or nothing, never "2". Decided on 2026-12-01
+(Q58, ADR 0022 B6) and lifted: the outer element is set apart as a whole or kept, and if kept,
+the marker inside it is decided on its own (ADR 0006, "Q58 and Q59, decided"; fixture
+`heading_f1/marker-inside-a-linked-number.yaml`). Markdown footnote syntax does not produce this:
+inside a raw HTML link the parser closes the link before the marker's own link, and a Markdown
+link whose text holds a footnote reference is not parsed as a link at all.
 
 **Open questions** (unchanged, for the maintainer): whether a superscript run after content
 that ends in a superscript digit (`m²¹`) should be readable as content plus marker, and whether

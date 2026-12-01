@@ -2,7 +2,9 @@
 
 - **Status:** accepted for M1, revised after the independent review of the 1.0.0 scorers (1.1.0,
   table projection 2) and after the second adversarial review (both 1.2.0, table projection 3;
-  see "Rework after the second review"). Items marked **for the maintainer** read the representation
+  see "Rework after the second review"), and with the maintainer's decision on Q58 of 2026-12-01
+  (ADR 0022 B6, a marker-shaped element inside another; still 1.2.0, never merged or used in a
+  run). Items marked **for the maintainer** read the representation
   policy where it leaves room (CLAUDE.md: ask-first); they are applied provisionally by the
   maintainer's decision of 2026-11-30 to keep going, and can be overruled.
 - **Date:** 2026-11-30
@@ -116,7 +118,9 @@ spans with or without a trailing empty row.
 **Footnotes in cells.** A ground-truth cell that holds footnote references accepts its text with
 any of the notes placed inline at their references (policy §2), as headings do (ADR 0014), for
 any number of references; a marker-shaped element of an output cell is kept or set apart as a
-whole. The comparison is exact (`lattice.py`, ADR 0006). A ground-truth cell without text of its
+whole, and a marker-shaped element inside another is decided on its own only where the outer one
+is kept (Q58: `<a href="#a1">2<sup>1</sup></a>` reads "21", "2" or nothing). The comparison is
+exact (`lattice.py`, ADR 0006). A ground-truth cell without text of its
 own (only references) is no unit; an output cell that holds one of its readings (a marker, the
 note) is counted as nothing, at its anchor or, for a merged one, in a position it covers.
 
@@ -197,7 +201,8 @@ Adjustments, each forced by the policy or by the setting:
 
 As for headings (ADR 0014): a cell containing marker-shaped elements is compared in every reading
 in a document with footnotes, each element kept or set apart as a whole (an element with a space
-inside, `<sup>1, 2</sup>`, is never half kept; finding 12), and as written in a document without.
+inside, `<sup>1, 2</sup>`, is never half kept; finding 12), an element inside another only where
+the outer one is kept (Q58), and as written in a document without.
 
 ## For the maintainer
 
@@ -297,15 +302,16 @@ pair of a ground-truth and an output table is fitted, so many small output table
 proportion to the number of ground-truth tables: a megabyte of two-row output tables against ten
 ground-truth tables that each have a soft row takes about 9 s in `table_cell_f1`; without soft
 or spanned lines, about 3.6 s. A footnote reference inside a link to
-a fragment of the document whose text is marker-shaped makes a cell whose reference rendering
-does not score 1.0 (ADR 0006, "A marker-shaped element inside another").
+a fragment of the document whose text is marker-shaped made a cell whose reference rendering did
+not score 1.0 (`table_cell_f1` 0.5, `teds` 0.875); decided as Q58 and lifted (ADR 0006, "Q58 and
+Q59, decided"; fixture `table_cell_f1/marker-inside-a-linked-number.yaml`).
 
 **Open questions** (for the maintainer): the trailing row span (applied provisionally as above:
 read both ways, or only as a browser draws it, or only as the WHATWG model forms it); whether an
 output table of markers alone should count in `teds` (applied: not unless paired); whether a wrong
 value written in marker shape in a cell should cost precision (marker-wrapped-wrong-values;
-today it is content only where the document has no footnotes); the two recorded disputes; how a
-marker-shaped element that holds another is read (ADR 0006).
+today it is content only where the document has no footnotes); the two recorded disputes. How a
+marker-shaped element that holds another is read was decided on 2026-12-01 (Q58, option (c)).
 
 **Independent review of the rework.** A reviewer who had not written the rework re-ran every
 reproduction script (all table findings hold, also on variations), the property of SPEC 3.6 on
@@ -322,4 +328,3 @@ the remaining limits stated above.
   truth's position; an output that is wrong elsewhere (an invented row above) can separate them.
 - Token order inside a cell matters for `teds` (edit distance) and not for the pairing of tables.
 - Nested tables: the inner table's text is also text of the outer cell.
-- A linked number that holds a footnote marker is one marker-shaped element (ADR 0006).

@@ -2,7 +2,9 @@
 
 - **Status:** accepted for M0, revised after the independent M0 review (scorer 1.1.0, projection 2),
   after the M1 review of the heading and table scorers (projection 3), and after the second
-  adversarial review (scorer 1.2.0, projection 4; see "Rework after the second review").
+  adversarial review (scorer 1.2.0, projection 4; see "Rework after the second review"), and
+  with the maintainer's decisions on Q58 and Q59 of 2026-12-01 (ADR 0022 B5 and B6; still 1.2.0
+  and projection 4, which were never merged or used in a run; see "Q58 and Q59, decided").
   Items marked **for the maintainer** read the representation policy where it leaves room
   (CLAUDE.md: ask-first); they are applied provisionally by the maintainer's decision of 2026-11-30
 - **Date:** 2026-11-30
@@ -150,62 +152,71 @@ rather than arithmetic:
    perfect output scores exactly 1.0 and rounding cannot push F1 outside [min(P, R), max(P, R)].
 5. **Choosing the reading** (1.2.0; 1.1.0 searched, see "Rework after the second review"). The
    output's words are whitespace-delimited; a word with marker-shaped elements can be read with
-   each element kept or set apart. The reference's text is also cut into words
+   each element kept or set apart, and an element inside another only where the outer one is
+   kept (Q58, see "Q58 and Q59, decided"). The reference's text is also cut into words
    (`TextReference.words`: each run normalized and cut at whitespace, a footnote reference
    contributing nothing, so text on both sides of it is one word).
    - (a) A word without such elements is running text.
    - (b) A word *spells* a reference word if one of its readings, normalized as a whole, is that
      word. Each reference word can be spelled as often as it occurs, less the plain output words
      equal to it, plus once per further copy of a header or footer text the document carries more
-     than once. Words are placed on the words they spell (`matching.best_placement`): most words
-     with text of their own first, then most other words, then the most elements kept in the
+     than once. Besides, the surplus occurrences of repeatable texts (item 1), found on all
+     readings, give *copy slots* (Q59, see "Q58 and Q59, decided"). Words are placed on the words
+     they spell or on copy slots (`matching.best_placement`): most words
+     with text of their own first, then most other words, then the fewest copy slots, then the
+     most elements kept in the
      words placed (for the same words placed, the fewest set apart); words are added in output
      order along cheapest augmenting paths, and an earlier word keeps its place unless moving it
      gains something. A placed word takes the reading that spells its word
      and sets apart the fewest elements, keeping an earlier element rather than a later one.
-   - (c) Other words with text of their own, in output order: of the readings that keep or set
+   - (c) *Repetitions among the words left* (Q59). Whole occurrences of every repeatable text are
+     found on all readings of the undecided words; if the occurrences taken are more than the
+     reference's own, each undecided word in one takes the reading that spells its stretch.
+   - (d) Other words with text of their own, in output order: of the readings that keep or set
      apart each element (every combination if the word has at most 6 elements, otherwise all
      kept and all set apart), the one matching the most reference tokens not yet matched, then
      the one with the fewest tokens, then the one setting apart the fewest elements, then the one
      keeping earlier elements.
-   - (d) Other words made of elements only: each token is running text if the reference still
-     holds an unmatched token like it, otherwise it is set apart.
-   - Sanctioned repetition (1) is found once, on the chosen reading.
+   - (e) Other words made of elements only: each token of each outermost element is running text
+     if the reference still holds an unmatched token like it, otherwise it is set apart.
+   - Sanctioned repetition (1) is absorbed once, on the chosen reading; (b) and (c) choose
+     readings so that it is found there.
 
    *Why a tree's own reference rendering scores 1.0 (SPEC 3.6):* each word of the rendering is a
    word of the reference, or such a word with footnote markers glued to it or with marker-shaped
-   content (a linked letter, a superscript digit), which spells it with the markers set apart and
-   the content kept, or a word of markers alone (a back link, a note label). Placing every word
-   on the word it stands for places every word with text of its own and as many others as can be
-   placed, and uses every reference word exactly as often as (b) allows. Every placement (b) can
-   choose is therefore as good: it fills the same numbers, so the running text is exactly the
-   reference, and it sets apart no more elements than the rendering's markers, at most two per
-   footnote, within the budget of three. Nothing is left for (c) and (d). (The argument needs
-   each marker-shaped element to be either a marker or content: a footnote reference inside a
-   linked number in a table cell is rendered as one element that is both, the known limit
-   "a marker-shaped element inside another" below.) Hypothesis checks this
+   content (a linked letter, a superscript digit, a linked number holding a marker), which spells
+   it with the markers set apart and the content kept, or a word of markers alone (a back link, a
+   note label). Placing every word on the word it stands for places every word with text of its
+   own and as many others as can be placed, uses no copy slot, and uses every reference word
+   exactly as often as (b) allows. Every placement (b) can choose is therefore as good: it fills
+   the same numbers without a copy slot, so the running text is exactly the reference, and it
+   sets apart no more elements than the rendering's markers, at most two per footnote, within
+   the budget of three. Nothing is left for (c) to (e). Hypothesis checks this
    on trees rich in superscript digits, marker-shaped links glued and standing alone, many
-   references in one word and one unit, references in empty cells and empty headings (8,000
-   fresh examples while the rule was written, 300 derandomized in the suite).
+   references in one word and one unit, references in empty cells and empty headings, and
+   (since Q58) references inside links, also inside links into the document whose text is
+   marker-shaped (8,000 fresh examples while the rule was written, 300 derandomized in the suite).
 
    *Where it is more lenient than deciding whole elements, and why that is acceptable:*
    - decisions are made per word, so an element whose text holds whitespace (`<sup>1, 2</sup>`)
      may be kept in one word and set apart in the next. It counts against the budget once. For
      the bag of tokens this metric is, the reading of each word is what matters; whole-element
      decisions are made where a unit is compared exactly (headings, cells, ADR 0014);
-   - in (d), a token of a marker-only word can match a reference token while the rest of the
+   - in (e), a token of a marker-only word can match a reference token while the rest of the
      element is set apart (`[1]` contributing its `1`). The element then counts against the
      budget, so its other tokens cost precision once the document's markers are used up, and the
      token matched is one the reference holds and nothing else in the output accounts for. This
      is the reviewer's concern of 1.0.0 (a marker hiding a dropped number) in a narrow form: only
      a marker standing alone can do it, only for a number the output lacks elsewhere.
 
-   *Cost:* (a) to (d) take time proportional to the output: whether a word spells a reference
-   word is decided on the word's reading lattice walked along a trie of the reference's words
-   (`lattice.spelled`), so a word of 12,000 superscript digits costs what its length costs; the
+   *Cost:* (a) to (e) take time proportional to the output: whether a word spells a reference
+   word, or a stretch of a repeatable text, is decided on the word's reading lattice walked along
+   a trie of the reference's words or of the stretches (`lattice.spelled`), so a word of 12,000
+   superscript digits costs what its length costs; the
    placement adds each word by one Dijkstra search over the words it competes with
-   (interchangeable words are visited once); (c) tries at most 64 readings of a word. 1.1.0 took
+   (interchangeable words are visited once); (d) tries at most 64 readings of a word. 1.1.0 took
    25 s for one word of 12,000 superscript digits and quadratic time in general.
+
 
 ### Validation (SPEC §3.6)
 
@@ -276,37 +287,25 @@ item above; it is now written with an HTML comment, which shows nothing.
 | "Fläche 10 m² " × 8,000 (100 KB), header in the ground truth | 12.4 s | 0.21 s |
 | 1 MB of `</h1>` at depth 509 (parsing) | 60 s, accepted | 11 s, refused |
 
-**Limits that remain.** Step (c) tries every reading only for words with at most six
+**Limits that remain.** Step (c) (now (d)) tries every reading only for words with at most six
 marker-shaped elements (all kept and all set apart beyond); it is used only for words that spell
-no reference word, so it does not touch the property of SPEC 3.6. Ties in step (b) are decided by
-the order in which words are added (fixed, output order), not by a rule stated independently of
-the algorithm. The leniencies named in section 5. And, found by the independent review of this
-rework. The reviewer judged them against the prose corpus of M1, which reaches none of them. In
-the 200 documents of all eight categories (seed 2026, generator 0.2.0) no link points into the
-document and no text holds a superscript digit, so the first is not reached there either; the
-second is, by one document: a `mixed-long` table has a merged cell with a footnote reference,
-and for an engine that repeats the merged value and keeps the marker, the repeated copies of that
-cell's text count as added text.
+no reference word, so it does not touch the property of SPEC 3.6. Ties in step (b) are
+decided by the order in which words are added (fixed, output order), not by a rule stated
+independently of the algorithm. The leniencies named in section 5. And, found by the independent
+review of this rework, two limits that the maintainer decided on 2026-12-01 and that are now
+lifted (see "Q58 and Q59, decided"): a marker-shaped element inside another was one element
+(`<a href="#a1">2<sup>1</sup></a>` read "21" or nothing, so a valid tree's own reference
+rendering scored `text_f1` 0.889, `table_cell_f1` 0.5, `teds` 0.875), and a sanctioned repetition
+of a text that holds marker-shaped elements was not recognized (the duplicated form of a merged
+cell with the marker kept in a copy scored 0.909, 1.1.0 1.0; a footer repeated as a marker-shaped
+link, 0.667 in a three-token document). In the 200 documents of all eight categories (seed 2026,
+generator 0.2.0) the first is not reached (no link points into the document); the second was, by
+one document (a `mixed-long` table with a merged cell holding a footnote reference).
 
-- *A marker-shaped element inside another.* An element is marker-shaped by its whole visible
-  text, and its descendants are not looked at, so a linked number that holds a footnote marker
-  (`<a href="#a1">2<sup>1</sup></a>`, text "21") is one element: "21" or nothing, never "2". A
-  valid tree with a footnote reference inside a link to a fragment of the document, in a table
-  cell, is rendered exactly so, and its own reference rendering does not score 1.0 (the cell
-  "Tabelle [2 + reference](#a1)": `text_f1` 0.889, `table_cell_f1` 0.5, `teds` 0.875). The same
-  holds for such a link in an HTML heading. Open question below.
-- *A sanctioned repetition of a text that holds marker-shaped elements.* Step (b) gives a word
-  room only as often as the reference holds its word (plus repeated header copies), so the extra
-  copy of a repeated text is read by steps (c) and (d), which do not know that it is a
-  repetition: the duplicated form of a merged cell with the marker kept in a copy
-  (`| Wert<sup>1</sup> | … |` over `| Wert | … |`) scores 0.909 instead of 1.0 (1.1.0: 1.0), and a
-  footer repeated by the engine whose text holds a marker-shaped link (`[1, 2](#x)`) has the
-  extra copy's link set apart, so the copy is no longer a whole repetition (0.667 instead of 1.0
-  in a three-token document). Open question below.
-- *Cost of step (c).* A word with six marker-shaped elements and text of its own that spells no
-  reference word is read 64 ways; a megabyte of such words (`a¹b¹c¹d¹e¹f¹`, all different) takes
-  about 14 s in `text_f1` (23 s before the review stopped tokenizing the text set apart for each
-  reading). Linear, and bounded by 64 readings per word.
+- *Cost of step (c), now (d).* A word with six marker-shaped elements and text of its own that
+  spells no reference word is read 64 ways; a megabyte of such words (`a¹b¹c¹d¹e¹f¹`, all
+  different) takes about 14 s in `text_f1` (23 s before the review stopped tokenizing the text
+  set apart for each reading). Linear, and bounded by 64 readings per word.
 - *Parser work.* The bound charges each token the depth of the stack once, but html5lib walks the
   stack once for each of h1 to h6 when it meets an end tag `</h1>` to `</h6>`; so a document the
   bound accepts can still spend about 11 s parsing (a megabyte of `</h1>` at depth 95 is
@@ -319,15 +318,10 @@ combined marker (`<sup>1,2</sup>`) should count against the 3-per-footnote budge
 superscript digit directly after content that ends in one (`m²¹`) are markers
 (plain-superscript-markers).
 From the independent review of the rework: how a marker-shaped element that holds another is
-read (options: (a) as today, one element; (b) the innermost marker-shaped elements decide, the
-rest of the outer text is content, which costs `<sup>[<a href="#fn1">1</a>]</sup>` its brackets;
-(c) the outer element is set apart as a whole or kept, and if kept its inner elements are decided
-on their own; recommended (c), which needs readings with nested choices); and how a sanctioned
-repetition is found when the repeated text holds marker-shaped elements (recommended: look for
-whole occurrences of each repeatable text on the readings of the output's words, as step (b)
-spells words, before steps (c) and (d), and read the words of a surplus occurrence the way that
-spells it; the brief's alternative, finding repetitions on the reading with every element set
-apart, misses the footer case).
+read, and how a sanctioned repetition is found when the repeated text holds marker-shaped
+elements. Both decided on 2026-12-01 as recommended (ADR 0022 B6 option (c), B5 option (a)); see
+"Q58 and Q59, decided".
+
 
 **Independent review of the rework.** A reviewer who had not written the rework re-ran every
 reproduction script against it (all text and heading findings hold, also on variations: 7 and 70
@@ -342,14 +336,112 @@ no longer tokenizes the text it sets apart for every reading (same results, 1.6 
 `meter` and `progress` are hidden. The limits it found and did not repair are listed under
 "Limits that remain".
 
+## Q58 and Q59, decided
+
+**Decision** (the maintainer, 2026-12-01; ADR 0022 B5 and B6). Q59, option (a): before the
+remaining words are read, whole occurrences of every repeatable text are found on all readings
+of the output, and each surplus occurrence is read the way that spells it. Q58, option (c): a
+marker-shaped element inside another is set apart with the outer element as a whole, or, if the
+outer element is kept, decided on its own. Both are built into 1.2.0 and projection 4, which had
+not been merged or used in a run; their numbers stay. The reference view is unchanged.
+
+**Q58 in the projection** (`html_dom.py`). A marker-shaped element is read as a tree: its own
+text, and inside it every descendant that is marker-shaped itself and every run of superscript
+digits, each an element of its own, numbered after it (`Segment.outer` names the elements around
+a segment). An element whose whole content is one element inside it is that element, so a
+Markdown footnote reference (a link inside a superscript) and `<sup>¹</sup>` stay one element,
+as before. Readings with nested choices are lattices with *groups* (`lattice.Group`): a group is
+left out as a whole, or kept with each item inside it decided on its own; an element without
+elements inside it is an optional part, so every lattice without nesting is built exactly as
+before. The unit lattices of headings and cells (`pieces._unit_parts`) and the word lattices of
+`text_f1` are built from the same nesting; `TextPiece` numbers a word's elements in the order
+they open (outer before inner), and a reading sets apart the outermost elements not kept, each
+with everything inside it. Steps that count elements set apart count those, and the token-by-token
+step of `text_f1` takes the whole text of each outermost element. So
+`<a href="#a1">2<sup>1</sup></a>` reads "21", "2" or nothing, never "1";
+`<sup>[<a href="#fn1">1</a>]</sup>` may still be set apart whole, so its brackets cost nothing
+(option (b) would have charged them).
+
+**Q59 in `text_f1`** (section 5, steps (b) and (c)). Repeatable texts are looked for on a stream
+of running-text tokens in which each undecided word with marker-shaped elements is one entry that
+may stand for any *stretch* of a repeatable text one of its readings spells as a whole (found on
+the word's lattice against a trie of the stretches, as the placement of step (b) finds reference
+words). Per repeatable text, in the order of item 1, with earlier surplus occurrences masked:
+occurrences among decided tokens as before, then, up to the allowance, occurrences that need an
+undecided word, left to right; those beyond the reference's own number are surplus. This is
+used twice:
+
+- *Before the placement*, with every word undecided, the surplus occurrences give *copy slots*:
+  each plain word in one and each stretch a word in one stands for. The placement may put a word
+  on a copy slot, but ranks using the fewest copy slots right after placing the most words, so a
+  copy slot is used only where it lets a word be placed that could not be placed otherwise.
+- *After the placement*, among the words left: if the occurrences taken are more than the
+  reference's own, every undecided word in them takes the reading that spells its stretch.
+
+The first use was not in the recommendation. The regression comparison with 1.1.0 (below) found
+faithful outputs, an engine repeating the header and footer texts of a tree's own rendering, that
+scored below 1.0 (two drawn trees: 0.949 and 0.897 with the reviewed 1.2.0, 0.994 and 0.992 with
+the second use alone) because the copies took part in the placement: plain copies used up a word the
+reference also holds elsewhere (a linked "a" in a table cell was then set apart and counted), and
+copies with marker-shaped elements were placed on another word (a footer "2²" written three
+times, two placed as "2²" and "2", leaving a linked "2" in the body nothing). Treating the copies
+as ordinary capacity was tried first and broke the property of SPEC 3.6 twice (a cell "2" with a
+marker, `2<sup>1</sup>`, took a footer "21" the document carries twice; a footnote's "2²" read as
+a copy of a footer "2"); ranking copy slots below every placement that needs none keeps the
+reference rendering's placement the best one, which is the argument of section 5.
+
+**Evidence.** The reviewer's cases, as fixtures and tests written before the change and failing
+on `e332ef3` (33 failures there): the merged cell written in every covered cell with its marker
+kept (`text_f1/repeated-merged-value-with-marker.yaml`; 0.909 before, 1.0 now, in every order of
+marker and copy), the footer repeated as a marker-shaped link
+(`text_f1/repeated-footer-with-marker-link.yaml`; 0.667 before, 1.0 now, also with four copies
+and with a copy written without the space), and the linked number holding a marker
+(`table_cell_f1/marker-inside-a-linked-number.yaml`, `heading_f1/marker-inside-a-linked-number.yaml`;
+`text_f1` 0.889, `table_cell_f1` 0.5, `teds` 0.875 before, all 1.0 now). Unit tests in
+`tests/scoring/test_nested_markers.py` and `test_repeated_texts.py`; nested readings checked
+against listing every reading on 3,000 random units and 2,000 random words with elements up to
+three deep. The tree strategies now place footnote references inside links, also links into the
+document with marker-shaped text, so the property of SPEC 3.6 covers Q58.
+
+**Regression comparison with 1.1.0** (`tests/scoring/compare_scorer_versions.py`, run as
+`--baseline s1`): every fixture case and the inputs of the document-level property tests, drawn
+deterministically from the strategies (150 trees per family), plus outputs that repeat every
+header and footer and write every table in the duplicated form, 6,348 distinct cases, each
+scored by both code trees. Against the reviewed 1.2.0 (`--baseline e332ef3`) this change scores
+no case lower on any metric. The cases that score lower than with 1.1.0 are all lower already
+with the reviewed 1.2.0: the confirmed findings of the second review that made 1.1.0 too lenient
+(text after the summary of a closed `details`, the fallback content of a `video`, an element with
+a space inside cut into parts), and outputs with a block dropped or foreign text added, where
+1.1.0's search read footnote markers as content to stand in for text the output lacks (the
+reviewer's concern of 1.0.0, "a marker hiding a dropped number") or set apart a marker-shaped
+element where the rule of section 5 keeps it. The script lists every one of them.
+
+**Limits.**
+- A word with marker-shaped elements stands for a whole stretch of a repeatable text, never for
+  part of one with other text of its own beside it: `Wert<sup>1</sup>,` is not read as a copy of
+  "Wert". Plain words are cut at token boundaries as before.
+- Marker-shaped elements set apart in a copy count against the budget of three per footnote like
+  any other: a merged cell over three rows written with its marker in all three cells, and the
+  note's label, are four marker elements for one footnote, and the fourth costs precision (as in
+  1.1.0). Whether markers inside a sanctioned repetition should be free is a question for the
+  maintainer.
+- The stretches a word can spell are all stretches of a repeatable text without a space inside,
+  no longer than the longest reading of an undecided word and made of characters some reading
+  of one holds: for a header or footer text that alternates words and punctuation for hundreds
+  of tokens, and an output that holds such a text in a word with a marker, the trie grows with
+  the square of that length (a footer of 200 alternating tokens: about 0.7 s). The generator
+  writes no such text, and an output cannot make the trie larger than the ground truth allows.
+- Copy slots are found greedily (left to right, the earliest-ending occurrence from each start),
+  not by a search over all ways to cover the output with occurrences.
+
 ## Known limits
 
 - The reading of marker-shaped elements is decided by the rule of section 5, which is lenient in
-  the two ways named there; step (c) tries all readings only for words with up to six
+  the two ways named there; step (d) tries all readings only for words with up to six
   marker-shaped elements.
-- A marker-shaped element inside another is not decided on its own, and a sanctioned repetition
-  of a text that holds marker-shaped elements is not recognized as one (see "Limits that remain"
-  above); both can put a faithful output below 1.0.
+- A word with marker-shaped elements is read as a copy of a repeatable text only where it spells
+  a whole stretch of it; markers set apart in copies count against the footnotes' budget (see
+  "Q58 and Q59, decided").
 - `meter`, `progress` and everything the WHATWG rendering section hides are left out; a drop-down
   `select` is read with all its options.
 - `text_f1` is a bag of tokens. A token of one header repetition can stand in for a missing token
