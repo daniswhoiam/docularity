@@ -3,7 +3,7 @@
 **docularity** — benchmark any document-processing engine on your documents or on any benchmark, with built-in quality assurance and standardization.
 
 - License: MIT
-- Status: v0.1, covering **slice 1**
+- Status: v0.2, covering **slice 1** (v0.2, 2026-12-01: the open questions settled in ADR 0022)
 - Companion documents:
   - `docs/representation-policy.md` (owned by the maintainer, not by agents)
   - `CLAUDE.md` (the working agreement for agents)
@@ -28,7 +28,7 @@
 | Generated corpus with exact ground truth | Real-world or hand-annotated corpora |
 | Engines: MarkItDown (adapter #1), Docling, Apache Tika, Xberg (adapter #4) | Commercial APIs |
 | Baseline adapters: `empty`, `raw-text` | Performance benchmarking (slice 2: latency, throughput, memory) |
-| Metrics: text F1, heading F1, table cell F1, TEDS (secondary) | LLM-as-judge, reading-order metrics |
+| Metrics: text F1 (body), region recall, footnote recall, heading F1, table cell F1, `teds_policy` (secondary) | LLM-as-judge, reading-order metrics; standard TEDS, TEDS-S, GriTS and NED (slice 1.5) |
 | CLI and Markdown/JSON reports | Web UI, leaderboard hosting |
 
 ## 3. Core concepts
@@ -53,15 +53,15 @@
   - `id`, `path`, `sha256`, `format`, `license`, `category`, `tags`
   - `gt_path`, `gt_sha256`
   - `provenance{producer, producer_version, generator_version, seed, policy_version}`
-- **Categories** (slice 1, 25 documents each, 200 in total):
+- **Categories** (slice 1, 25 trees each, 200 trees; every tree is rendered by both producers, so 400 documents):
   - `prose`, `deep-headings`, `nested-lists`, `tables-simple`, `tables-merged`, `footnotes`, `header-footer`, `mixed-long`
 - **Content:**
   - Mixed German and English text, including Unicode stress (umlauts, ß, typographic quotes, non-breaking spaces, emoji).
   - Lengths vary from one page to roughly twenty.
 - **Producer diversity:**
-  - `python-docx` is the primary producer.
-  - Engines can behave differently on DOCX files written by different software. So, where feasible, add a second producer (for example a LibreOffice conversion from ODT or HTML) and tag every document with its producer.
-  - If a second producer doesn't make it into slice 1, record that as a known limitation in the report.
+  - Engines can behave differently on DOCX files written by different software.
+  - `python-docx` is the primary producer. LibreOffice, in a pinned container, is the second.
+  - Both producers render every tree, and every document is tagged with its producer. The pairs isolate the producer effect (ADR 0022).
 - **License:** the generated corpus is MIT. The generator *is* the benchmark, and it must be deterministic for a given seed.
 
 ### 3.3 Adapter contract
@@ -91,12 +91,14 @@
 - **Outcome rules:**
   - Hitting the timeout (default 60 s per document) means `status = timeout`, assigned by the harness.
   - A missing or invalid result.json means `status = malformed`, assigned by the harness.
+  - **Output limits** (result size, nesting depth, table size) are published as part of this contract. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores 0 and is reported with its own rate (ADR 0022).
+  - **No retries.** docularity never retries an attempt. An infrastructure failure is fixed and the attempt is re-run.
 - **Configs:** reports always show the config used. Slice 1 runs only `default` configs, meaning the engine's documented defaults with no tuning.
 - **Conformance suite:** `docularity adapter test <name>` checks the contract, schema validity, unsupported-format handling, timeout behavior, offline operation and determinism (when the adapter declares itself deterministic).
 
 ### 3.4 Run spec, runner and receipts
 
-- **Run spec** (`run.yaml`): spec version, corpus manifest hash, engines (adapter plus config), timeout, repetitions (default 1), and the metric set.
+- **Run spec** (`run.yaml`): spec version, corpus manifest hash, engines (adapter plus config), timeout, repetitions (default 1), and the metric set. It is read strictly: a value of the wrong type is an error, never coerced.
 - **Runner:**
   - Executes every engine × document × repetition, each in a fresh container with a fresh output directory.
   - Appends one **attempt record** per execution to `attempts.jsonl` with these fields: `run_id`, `engine`, `config`, `doc_id`, `repetition`, `status`, `output_sha256`, `wall_ms`, `exit_code`, `stderr_tail`, `started_at`, `finished_at`.
@@ -110,10 +112,12 @@
   - **Heading view:** an ordered list of (relative level, normalized text).
   - **Table view:** each table as a canonical cell grid with spans. Engine tables can be parsed from GFM pipe tables *or* HTML `<table>` blocks embedded in the Markdown.
 - **Metrics (slice 1):**
-  - `text_f1`: token-level precision, recall and F1 over the multiset of tokens.
+  - `text_f1`: token-level precision, recall and F1 over the multiset of **body** tokens. Header, footer and footnote text is scored by the next two metrics, and output text that accounts for it is neutral here (policy §2.1).
+  - `region_recall`: recall over the tokens of each distinct header and footer text (policy §2).
+  - `footnote_recall`: recall over the tokens of the footnote texts (policy §2).
   - `heading_f1`: F1 over headings matched by normalized text, where a match also requires the correct relative level (policy §3).
-  - `table_cell_f1`: tables aligned GT ↔ output by best matching (Hungarian algorithm on content similarity), then cell-level F1 over (row, col, normalized text), span-aware per policy §4. Unmatched tables count fully as misses or false positives.
-  - `teds`: Tree Edit Distance-based Similarity on the HTML table structure (secondary; report alongside, do not rank by it).
+  - `table_cell_f1`: tables aligned GT ↔ output by best matching (Hungarian algorithm on content similarity), then cell-level F1 over (row, col, normalized text), span-aware per policy §4. Tables that share no content stay unpaired. Unmatched tables count fully as misses or false positives. This is a strict, position-exact variant; GriTS follows in slice 1.5.
+  - `teds_policy`: Tree Edit Distance-based Similarity on the HTML table structure, tolerant of the policy's merged-cell forms (nearest published relative: TEDS-Con). It is secondary: report it alongside, do not rank by it. Standard `teds` and `teds_s` follow in slice 1.5.
 - **Failed attempts** score 0 on all metrics.
 - **Aggregation:**
   - Per document, then per category, then overall, as the mean over documents.
@@ -168,7 +172,7 @@ If a baseline leaves its bounds, the scorers are suspect and `verify` fails.
   - Per-engine table: all metrics with CIs, failure rate, config and version.
   - Per-category breakdown.
   - Pairwise difference table with CIs.
-  - Baseline rows.
+  - Baseline rows, and an oracle row: the reference rendering of every ground truth, which must score 1.0 on every applicable metric.
   - Receipt summary.
   - Known limitations.
 - **No composite score and no "winner" headline.**
@@ -225,13 +229,13 @@ docularity/
   - All projections and metrics with fixtures.
   - Bootstrap CIs.
 - **M2, slice complete:**
-  - All 4 engines and the full 200-document corpus.
+  - All 4 engines and the full corpus: 200 trees, 400 documents.
   - V1–V12 with mutation tests.
   - Full report.
   - Definition of done (CLAUDE.md) satisfied.
 
 ## 7. Open decisions (owned by the maintainer)
 
-- The merged-cell representation (policy §4) is marked PROPOSED.
-- Heading-level normalization (policy §3) is marked PROPOSED.
-- Whether a second DOCX producer is required for M2 or deferred.
+All three open decisions of v0.1 were settled on 2026-12-01 (ADR 0022):
+- Merged cells (policy §4.1) and heading levels (policy §3) are confirmed.
+- A second DOCX producer (LibreOffice) is part of slice 1.
