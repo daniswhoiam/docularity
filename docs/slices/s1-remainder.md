@@ -1,6 +1,6 @@
 # S1 remainder: from settled decisions to a verified golden run
 
-- **Status:** draft for the maintainer's approval. Nothing here is implemented yet.
+- **Status:** all decisions settled by the maintainer on 2026-12-01 (§6). Nothing here is implemented yet.
 - **Date:** 2026-12-01
 - **Starts from:** commit `d8dbfd5` on `m1-contract-proven`, with SPEC v0.2, policy 0.2 and ADR 0022.
 - **Ends with:** ROADMAP S1's exit criteria met, and the M1 and M2 checkpoints closed together.
@@ -86,6 +86,7 @@ in parallel, each in its own git worktree, and are integrated by the orchestrato
     - Item 7: guard `table_section` against running out of headings.
     - Item 8: repair the `tables-merged` test.
   - **LibreOffice producer** in a pinned container (decisions **D5** and **D6**):
+    - A new ODT writer in `corpus/producers/` writes the tree as ODT. LibreOffice, headless with networking disabled, converts it to DOCX.
     - Every tree is rendered by both producers: 200 trees, 400 documents, each tagged `producer:<name>`.
     - Packages are repacked deterministically, including the timestamps and revision ids the writer adds.
     - A fidelity check reads every LibreOffice document back with the independent test reader and refuses any document that does not hold its tree's content.
@@ -100,7 +101,7 @@ in parallel, each in its own git worktree, and are integrated by the orchestrato
 ### WP5. Oracle, statistics and report
 
 - **What:**
-  - **Oracle row** (**D3**). Every document's reference rendering is scored as a row of its own, named `oracle`, shown next to the baselines.
+  - **Oracle row** (**D3**). Every document's reference rendering is wrapped in a `result.json`, read with the runner's own parser, scored as a row of its own named `oracle`, and shown next to the baselines. It never enters `attempts.jsonl`.
   - **Bootstrap over trees** (**D4**): the two renderings of a tree are resampled together.
   - **Report:**
     - a breakdown by producer next to the one by category;
@@ -202,65 +203,24 @@ No check is removed or relaxed.
 - Every Eval Ever export beyond validation (S2).
 - ROADMAP §5.
 
-## 6. Decisions for the maintainer
+## 6. Decisions
 
-Each one is ask-first under CLAUDE.md and comes with a recommendation. Where the field has
-practice, it is cited from ADR 0022's research.
+All eleven were settled by the maintainer on 2026-12-01. Where the field has practice, it is cited
+from ADR 0022's research.
 
-- **D1. Which output text counts for the body, a header or footer, or a footnote.**
-  - **Background:** a word in the output can match the body, a header or footer, or a footnote. The policy says one occurrence serves one requirement only.
-  - **Options:**
-    - (a) *Recommended.* Find whole occurrences of every header, footer and footnote text first, using the repeated-text matching scorer 1.2.0 already does. Allocate them to `region_recall` and `footnote_recall`, and remove them from the output. `text_f1` then reads what is left against the body. A header text found nowhere in full gets partial `region_recall` from leftover words only after the body has taken what it needs. This credits a header only where it was reproduced as a unit, and it keeps the body score independent of whether an engine writes headers.
-    - (b) Pool all words and split matches in proportion to demand. This is simpler, but a body word can then pay for a missing header.
-    - (c) Score each of the three against the whole output independently. This breaks A6: a running title in the body would satisfy the header.
-- **D2. `raw-text`'s bounds on the new metrics.**
-  - **Background:** `raw-text` writes headers, footers and footnotes as plain lines.
-  - **Options:**
-    - (a) *Recommended.* At least 0.9 on both, like `text_f1`. If it falls below, the allocation of D1 is suspect.
-    - (b) No bound.
-- **D3. The oracle.**
-  - **Background:** an adapter only receives the DOCX, so an oracle adapter would need the ground truth handed to it, which the contract forbids.
-  - **Options:**
-    - (a) *Recommended.* A row computed by `score` from the reference rendering. It is not an adapter and never enters `attempts.jsonl`. V6 requires ≥ 0.99 on every applicable metric. Below 1.0 is allowed only for documented floating-point summation, and the expected value is 1.0.
-    - (b) An adapter given the ground truth through a separate mount, which is an exception to the contract.
-- **D4. The bootstrap unit.**
-  - **Background:** the two renderings of a tree are not independent samples. Resampling documents would narrow the intervals falsely (Miller 2024: clustered standard errors).
-  - **Options:**
-    - (a) *Recommended.* Resample trees, each carrying both renderings. The overall mean stays the mean over documents, which equals the mean over trees of the mean of their two renderings.
-    - (b) Resample documents and state the dependence as a limitation.
-- **D5. How LibreOffice produces a document.**
-  - **Options:**
-    - (a) *Recommended.* Convert the python-docx document with LibreOffice (open, then save as DOCX). LibreOffice writes the whole package with its own writer, and the fidelity check refuses any document whose content it changed. This is cheap, and it is real second software.
-    - (b) Write an ODT from the tree with a new writer of ours, then convert it. That is a third writer to maintain.
-    - (c) Convert from HTML. LibreOffice imports headers, footers and footnotes from HTML poorly.
-- **D6. How the producer's identity is recorded.**
-  - **Options:**
-    - (a) *Recommended.* `producer_version` holds the LibreOffice version and the container's image digest (`7.6.4+sha256:…`). No change to the manifest schema.
-    - (b) A new manifest field for the producer image, as `manifest.v2.json`.
-- **D7. Where the archive of golden outputs lives.**
-  - **Background:** ADR 0022 chose "outside git, pinned by hash", meaning a release asset. The repository has no remote yet.
-  - **Options:**
-    - (a) *Recommended for now.* The archive is kept locally in a git-ignored path. Its hash is committed, and the golden test is skipped with a stated reason when the archive is absent. It becomes a release asset once the repository has a remote, which is an outward-facing step for the maintainer.
-    - (b) Create a private GitHub repository now and attach the archive as a release asset.
-    - (c) Commit the archive. It is a few MB compressed, but against ADR 0022's choice.
-- **D8. `unscorable` in the report.**
-  - **Options:**
-    - (a) *Recommended.* A column of its own, next to the failure rate. Both count as scored 0.
-    - (b) Folded into the failure rate.
-- **D9. Branches.**
-  - **Background:** CLAUDE.md asks for a branch per milestone, and `main` holds only the spec.
-  - **Options:**
-    - (a) *Recommended.* Branch `s1` from `m1-contract-proven` for this slice. At S1 exit, after the checkpoint review, merge the stack into `main` with a merge commit (no force push).
-    - (b) Keep working on `m1-contract-proven`.
-- **D10. The Every Eval Ever schema.**
-  - **Options:**
-    - (a) *Recommended.* Vendor the pinned schema files into `schemas/external/` if their license allows it (to be checked). Otherwise fetch them in a test with a hash check, which is network access at test time and needs approval.
-    - (b) Validate by hand, without a test.
-- **D11. Closing M1.**
-  - **Background:** M1's checkpoint needs a run with the final scorers.
-  - **Options:**
-    - (a) *Recommended.* Close M1 and M2 together at the end of this slice with the S1 run. A separate M1 run would only be repeated a few days later.
-    - (b) Repeat the M1 run (25 prose documents, two engines, two baselines) after WP2 and close M1 then.
+| # | Question | Decision | Field practice |
+|---|---|---|---|
+| D1 | Which output text counts for the body, a header or footer, or a footnote | **Whole texts first.** Find whole occurrences of every header, footer and footnote text with the repeated-text matching of scorer 1.2.0. Credit them to `region_recall` and `footnote_recall` and remove them from the output. `text_f1` then reads what is left against the body. A text found nowhere in full gets partial credit only from words the body did not need. | OmniDocBench: furniture "participates in matching but is excluded from metric calculations", the same shape |
+| D2 | `raw-text`'s bounds on the new metrics | **At least 0.9** on `region_recall` and `footnote_recall` | No convention |
+| D3 | The oracle | **A row computed by `score`.** Each tree's reference rendering is wrapped in a real `result.json`, read with the runner's own parser, then scored and reported as the row `oracle`. It never enters `attempts.jsonl`. V6 requires ≥ 0.99 on every applicable metric (expected 1.0). The contract, V10 and V12 are untouched: ground truth never reaches a container. | BetterBench (floors and ceilings). Harbor runs its oracle as an agent, but its reference solutions are not secret. |
+| D4 | The bootstrap unit | **Trees.** Each resample draws trees, carrying both renderings. Means are unchanged; only the intervals widen honestly. | Miller 2024: clustered standard errors |
+| D5 | How LibreOffice produces a document | **Our own ODT writer, then conversion.** The tree is written as ODT by a new writer in `corpus/producers/`, and LibreOffice converts it to DOCX in a pinned container. The result is independent of python-docx's markup, so the two documents of a tree share nothing but their content. | Not researched |
+| D6 | The producer's identity | `producer_version` holds the LibreOffice version, the ODT writer's revision and the container's image digest. No change to the manifest schema. | — |
+| D7 | Where the archive of golden outputs lives | **Locally until a remote exists.** A git-ignored path, with its sha256 committed. The golden test is skipped with a stated reason when the archive is absent. It becomes a release asset once the maintainer creates a remote. | HELM and Every Eval Ever: an external, hash-addressed store |
+| D8 | `unscorable` in the report | A column of its own, next to the failure rate. Both count as scored 0. | Inspect reports scored and unscored counts |
+| D9 | Branches | Branch `s1` from `m1-contract-proven`. At S1 exit, after the checkpoint review, the stack is merged into `main` with a merge commit (no force push). | — |
+| D10 | The Every Eval Ever schema | Vendored at version 0.3.0 into `schemas/external/` (it is MIT-licensed). The export is validated against it in a test. | — |
+| D11 | Closing M1 | M1 and M2 close together at the end of this slice, with the S1 run. | — |
 
 ## 7. Exit criteria
 
