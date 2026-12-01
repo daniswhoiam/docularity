@@ -19,6 +19,7 @@ from typing import Final
 
 import pytest
 
+from docularity.corpus.build import inlines as make_inlines
 from docularity.corpus.categories.base import (
     BuiltDocument,
     covered_rows,
@@ -41,6 +42,7 @@ from docularity.corpus.tree import (
     PlacedCell,
     Table,
     TableCell,
+    TableRow,
     cell_blocks,
     inline_text,
     iter_inline_runs,
@@ -262,15 +264,109 @@ def test_tables_with_several_merged_cells_and_merged_next_to_plain(seed: int) ->
     assert len(side_by_side) >= 3
 
 
-def test_merged_anchors_hold_their_text_and_header_groups_are_headers() -> None:
+def empty_merge_problems(table: Table) -> list[str]:
+    """Merged cells without text that are not left empty on purpose.
+
+    A header that spans columns names a group of columns, and a row that
+    spans the whole table names a category: both always show their text.
+    Empty merged cells exist on purpose elsewhere: a header cell two rows
+    high over a column without a label (the corner of a two-level header),
+    an empty merge in the body, the value slots beside a break that covers a
+    row.
+    """
+    grid = table.grid()
+    problems: list[str] = []
+    for placed in merged(table):
+        if has_text(placed.cell):
+            continue
+        cell = placed.cell
+        if cell.is_header and cell.colspan > 1:
+            problems.append(f"empty group header at {placed.row},{placed.col}")
+        if cell.colspan == grid.n_cols:
+            problems.append(f"empty full-width row {placed.row}")
+    return problems
+
+
+def group_header_problems(table: Table) -> list[str]:
+    """Group headers that do not stand over header cells.
+
+    A header cell in the first row that spans columns, but not the whole
+    width, labels a group of columns; the second row then holds, under
+    exactly those columns, header cells with text (the group's column labels).
+    """
+    grid = table.grid()
+    problems: list[str] = []
+    for placed in grid.cells:
+        cell = placed.cell
+        if placed.row != 0 or not cell.is_header or not 1 < cell.colspan < grid.n_cols:
+            continue
+        columns = range(placed.col, placed.col + cell.colspan)
+        below = [p for p in grid.cells if p.row == 1 and p.col in columns]
+        if sum(p.cell.colspan for p in below) != cell.colspan:
+            problems.append(f"group at column {placed.col} has no row of labels below it")
+        elif not all(p.cell.is_header and has_text(p.cell) for p in below):
+            problems.append(f"the labels under the group at column {placed.col} are no headers")
+    return problems
+
+
+def _cell(text: str = "", *, header: bool = False, rows: int = 1, cols: int = 1) -> TableCell:
+    return TableCell(
+        inlines=make_inlines([text]) if text else (),
+        is_header=header,
+        rowspan=rows,
+        colspan=cols,
+    )
+
+
+def _table(*rows: tuple[TableCell, ...]) -> Table:
+    return Table(type="table", rows=tuple(TableRow(cells=row) for row in rows))
+
+
+def test_the_merge_checks_fire_on_broken_tables() -> None:
+    """Both checks can fail (ADR 0021 finding 8): an empty group header, an
+    empty full-width row, and labels under a group that are body cells."""
+    empty_group = _table(
+        (_cell("Ort", header=True, rows=2), _cell(header=True, cols=2)),
+        (_cell("Mo", header=True), _cell("Di", header=True)),
+        (_cell("Halle"), _cell("9"), _cell("10")),
+    )
+    assert empty_merge_problems(empty_group)
+    empty_row = _table((_cell(cols=2),), (_cell("a"), _cell("b")))
+    assert empty_merge_problems(empty_row)
+    plain_labels = _table(
+        (_cell("Ort", header=True, rows=2), _cell("Woche", header=True, cols=2)),
+        (_cell("Mo"), _cell("Di")),
+        (_cell("Halle"), _cell("9"), _cell("10")),
+    )
+    assert group_header_problems(plain_labels)
+    sound = _table(
+        (_cell(header=True, rows=2), _cell("Woche", header=True, cols=2)),
+        (_cell("Mo", header=True), _cell("Di", header=True)),
+        (_cell("Halle"), _cell("9"), _cell("10")),
+    )
+    assert empty_merge_problems(sound) == []
+    assert group_header_problems(sound) == []
+
+
+def test_merged_cells_hold_text_unless_left_empty_on_purpose() -> None:
+    empty = 0
     for built in population():
         for table in tables(built.tree):
-            for placed in merged(table):
-                if placed.row < header_rows(table):
-                    assert placed.cell.is_header
-            grid = table.grid()
-            positions = sum(p.cell.rowspan * p.cell.colspan for p in grid.cells)
-            assert positions == grid.n_rows * grid.n_cols
+            assert empty_merge_problems(table) == [], table
+            empty += sum(not has_text(placed.cell) for placed in merged(table))
+    assert empty > 0, "empty merges and empty corners occur"
+
+
+def test_group_headers_stand_over_their_column_labels() -> None:
+    groups = 0
+    for built in population():
+        for table in tables(built.tree):
+            assert group_header_problems(table) == [], table
+            groups += any(
+                p.row == 0 and p.cell.is_header and 1 < p.cell.colspan < table.grid().n_cols
+                for p in table.grid().cells
+            )
+    assert groups > 10
 
 
 def test_covered_rows_are_rare_and_hold_text() -> None:
