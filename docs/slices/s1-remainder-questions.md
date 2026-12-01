@@ -8,8 +8,8 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 and WP1 built and waiting,
-  and three of the four WP1 reviews in.
+- **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 built and waiting, and WP1
+  back with its implementer after all four reviews came in.
 
 ## Overview
 
@@ -35,6 +35,8 @@ and `M2.md` end at Q62).
 | Q80 | WP1 review | Markers on headings and cells that have no reference | open, not applied | — |
 | Q81 | WP1 review | A wrong value in a merged area written anchor-only costs more than with spans | open, not applied | — |
 | Q82 | WP1 review | `teds`: text distance when markers are nested | open, not applied | — |
+| Q83 | WP1 review | A fragment of a repeated text is absorbed, which hides dropped content | open, not applied | — |
+| Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | open, not applied | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -79,6 +81,11 @@ changes no schema, contract, metric definition or verify check. It stays open un
 - **Field practice:** none; internal.
 - **Recommendation:** (a).
 - **Applied now:** nothing is merged.
+- **Added after the `text_f1` review:** the comparison missed one family. Four faithful outputs
+  (a repeated footer whose text holds a marker-shaped link, with the footnote's label before or
+  between the copies) score 1.0 with 1.1.0 and 0.889 with the WP1 code. That is a defect, not
+  part of this question: it is being fixed, and the family is being added to the comparison.
+  Reading (a) only holds once that fix is in and the comparison is rerun.
 - **Decision:**
 
 ## Open, not applied
@@ -90,13 +97,23 @@ changes no schema, contract, metric definition or verify check. It stays open un
   existing budget of three markers per footnote, as in 1.1.0 and 1.2.0. A value spanning three
   rows, written with its marker in every cell, is four marker elements, and the fourth costs
   precision. Policy §4.1 sanctions the duplicated form, so such an output arguably deserves 1.0.
+- **Confirmed by the `text_f1` review, and larger than first thought.** Five reviewer cases
+  fail on it, on 1.1.0, the reviewed 1.2.0 and the WP1 code alike. With Markdown footnote
+  syntax, two copies are already too many: `| Wert[^1] | a |` over `| Wert[^1] | b |` renders
+  to two references and two back-links, four marker elements, and scores 0.909. That is the
+  very number Q59 was raised for; the Q59 work passes the `<sup>` spelling only because it has
+  exactly three elements.
 - **Options:**
   - (a) Keep the budget as it is.
-  - (b) Markers inside absorbed surplus copies are free.
+  - (b) Markers set apart inside absorbed surplus copies are free.
+  - (c) Raise the budget by two elements (the reference and its back-link) for each footnote
+    reference a surplus copy carries. Only merged cells can carry one.
 - **Field practice:** GriTS and RD-TableBench repeat a span's value into every covered cell;
   OmniParseBench treats markers as free; no benchmark has a marker budget.
-- **Recommendation:** (b), built in WP2. To be confirmed against the reviewers' findings.
-- **Applied now:** (a), unchanged behaviour.
+- **Recommendation:** (c), built in WP2. It is the narrowest change that makes every sanctioned
+  form score 1.0; (b) frees more than the copies need. The `text_f1` reviewer recommends (c),
+  the implementer (b).
+- **Applied now:** (a), unchanged behaviour. No corpus tree has a merged cell with a reference.
 - **Decision:**
 
 ## Applied as recommended
@@ -188,14 +205,16 @@ a change touches. They are meant to be decided with the S2 spec.
 
 ## From the independent review of WP1
 
-Three of four reviews are in (`heading_f1` 99 of 100 hand-derived cases met, `table_cell_f1`
-92 of 93, `teds` 105 of 110); `text_f1` is still running. The fixtures are staged in
+All four reviews are in: `heading_f1` 99 of 100 hand-derived cases met, `table_cell_f1` 92 of
+93, `teds` 105 of 110, `text_f1` 77 of 94. The fixtures are staged in
 `/tmp/claude-501/wp1-review/` until they are merged.
 
-- **Q58 (c) and Q59 hold** in all three metrics: every sanctioned marker spelling, nesting and
-  merged-cell form scores 1.0, and every leniency probe costs what the reviewer derived.
-- **None of the seven failing cases comes from the Q58 or Q59 work.** They are behaviour the
-  scorers already had in 1.1.0 or the reviewed 1.2.0.
+- **Q58 (c) and Q59 hold in `heading_f1`, `table_cell_f1` and `teds`:** every sanctioned
+  marker spelling, nesting and merged-cell form scores 1.0, and every leniency probe costs what
+  the reviewer derived. None of their seven failing cases comes from the Q58 or Q59 work; they
+  are behaviour the scorers already had in 1.1.0 or the reviewed 1.2.0.
+- **`text_f1` does not pass yet.** Two defects are in the WP1 code and are being fixed (see
+  "Needing no decision"); the other failures predate it and are Q65 and Q83.
 - **None of the disputed shapes occurs in the corpus** (generator 0.3.0, seed 2026, 200 trees,
   186 tables): no table of references only, no cell holding only a reference, no merged cell
   with a reference. 33 headings and 23 cells hold a reference next to text.
@@ -328,8 +347,56 @@ Three of four reviews are in (`heading_f1` 99 of 100 hand-derived cases met, `ta
 - **Applied now:** (a).
 - **Decision:**
 
+### Q83. A fragment of a repeated text is absorbed, which hides dropped content
+
+- **From:** the `text_f1` review (7 failing cases). The behaviour is in 1.1.0 already: all
+  seven fail there too.
+- **Question:** surplus copies of a repeatable text are absorbed token by token
+  (`min(C − matched, budget)`). One token of a surplus copy can match content that is missing
+  elsewhere, and the rest of that copy is still absorbed. Tree: paragraph "See page 2.", footer
+  "Page 2 of 5". The output "See page." followed by the footer three times scores 1.0, although
+  the body lost its "2". The definition's own prose says "a fragment of such a text is not a
+  repetition of it".
+- **Options:**
+  - (a) Match the multiset first, then absorb only whole copies from what is left over (the
+    reviewer's fixtures: 16/19 in the example). Recall stays monotone.
+  - (b) Set copies aside before matching. The three merged-cell forms then score alike for the
+    same defect, but a tree's own rendering can lose recall, which breaks the property of SPEC
+    §3.6.
+  - (c) Keep the per-token formula.
+- **Field practice:** none for repeated copies. For furniture, OmniDocBench's rule is that it
+  "participates in matching but is excluded from metric calculations" (ADR 0022).
+- **Recommendation:** (a), built in WP2. It is the rule decision D1 of the spec already sets
+  for headers and footers ("whole texts first"), applied to merged-cell copies as well.
+- **Applied now:** (c).
+- **Decision:**
+
+### Q84. A copy of a merged cell's value outside its table is absorbed
+
+- **From:** the `text_f1` review (no fixture).
+- **Question:** `text_f1` compares multisets of tokens, so a surplus copy of a merged cell's
+  value is absorbed wherever it stands, also as a stray paragraph outside the table.
+- **Options:** (a) accept as a known limit of a multiset metric; (b) tie absorption to the
+  table the value belongs to.
+- **Field practice:** none.
+- **Recommendation:** (a) for slice 1. The table metrics see the stray paragraph as no part of
+  the table, and `text_f1` has no positions.
+- **Applied now:** (a).
+- **Decision:**
+
 ### Needing no decision
 
+- **Two defects in the WP1 code, found by the `text_f1` review, sent back to the implementer.**
+  WP1 is not merged until both are fixed and reviewed again.
+  - A footnote's label takes the reference word away from a later copy of a repeated text, so
+    a faithful output scores 0.889 where 1.1.0 gives 1.0 (five reviewer cases).
+  - In `text_f1`, an inner marker-shaped element can be kept while the outer element's own
+    text is set apart, against Q58 (c): `Chapter <a href="#c">9-<sup>1</sup></a> ends.` scores
+    1.0 against "Chapter 1 ends".
+- **Where each `text_f1` failure comes from.** The reviewer's 94 cases were run on three code
+  trees: 1.1.0 meets 73, the reviewed 1.2.0 meets 43, the WP1 code meets 77. Of the 17 that
+  fail on the WP1 code, 12 fail on 1.1.0 too (Q65 and Q83), 4 are the regression above, and 1
+  fails on all three.
 - **A merged cell that holds only a reference, written anchor-only or duplicated with the note
   inline, scores 5/6 in `teds`** where the span form and `table_cell_f1` give 1.0. Policy §2 and
   §4.1 decide this: all three forms are equal and the inline note is accepted. It is a scorer
