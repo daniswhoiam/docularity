@@ -8,7 +8,8 @@ emoji, and Unicode superscript digits. Texts that look like footnote markers
 (single letters, digits, roman numerals, symbols, combined markers) appear on
 their own and as the text of links into the document, glued to other text or
 standing alone. Footnote references land in empty cells, in headings and cells
-that hold nothing else, several in one place and more than three in one unit;
+that hold nothing else, inside links (also inside a link into the document whose
+text is marker-shaped), several in one place and more than three in one unit;
 tables get rows and columns whose only content is a reference, merged cells and
 entirely empty rows and columns.
 """
@@ -195,15 +196,32 @@ def tables(draw: st.DrawFn) -> Json:
     return {"type": "table", "rows": rows}
 
 
+def _with_links(inlines: list[Json]) -> list[list[Json]]:
+    """An inline list and the inline lists of the links in it, however deep: a
+    footnote reference may stand inside a link, also inside a link into the
+    document whose text is marker-shaped (a marker-shaped element inside another)."""
+    runs = [inlines]
+    pending = list(inlines)
+    while pending:
+        node = pending.pop()
+        children = node.get("inlines")
+        if children is None:
+            continue
+        if node.get("type") == "link":
+            runs.append(children)
+        pending.extend(children)
+    return runs
+
+
 def _iter_runs(block: Json) -> list[list[Json]]:
     """Every mutable inline list under a body block, for placing footnote references."""
     kind: object = block.get("type")
     runs: list[list[Json]] = []
     if kind in ("heading", "paragraph"):
-        runs.append(block["inlines"])
+        runs.extend(_with_links(block["inlines"]))
     elif kind == "list":
         for item in block["items"]:
-            runs.append(item["inlines"])
+            runs.extend(_with_links(item["inlines"]))
             for sublist in item["sublists"]:
                 runs.extend(_iter_runs(sublist))
     else:
@@ -213,7 +231,7 @@ def _iter_runs(block: Json) -> list[list[Json]]:
                     for inner in cell["blocks"]:
                         runs.extend(_iter_runs(inner))
                 elif cell.get("inlines") is not None:
-                    runs.append(cell["inlines"])
+                    runs.extend(_with_links(cell["inlines"]))
     return runs
 
 

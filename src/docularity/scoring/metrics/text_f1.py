@@ -53,6 +53,13 @@ markers are linked, and "m²" is a unit. So the output gets the benefit of the
 doubt, with the ground truth in hand. The reading is not searched for; it is
 decided as follows, a deterministic function of the output and the reference.
 
+A marker-shaped element may stand inside another (``<a href="#a1">2<sup>1</sup></a>``,
+a linked number holding a footnote marker). The outer element is set apart as
+a whole or kept, and if it is kept, the elements inside it are decided on their
+own (Q58, ADR 0022 B6): that word reads "21", "2" or nothing, never "1". Where
+the steps below count elements set apart, an element inside one set apart is
+not counted again.
+
 a. *Plain words.* A word without marker-shaped elements is running text as it
    stands.
 
@@ -80,9 +87,10 @@ c. *Other words with text of their own,* in output order: of the readings that
    fewest tokens, then the one that sets apart the fewest elements, then the
    one that keeps earlier elements. Its matched tokens are used up.
 
-d. *Other words made of marker-shaped elements only,* in output order: each of
-   their tokens is running text if R still holds an unmatched token like it
-   (which it then uses up), and is set apart otherwise. This is more lenient
+d. *Other words made of marker-shaped elements only,* in output order: each
+   token of the text of each outermost element is running text if R still holds
+   an unmatched token like it (which it then uses up), and is set apart
+   otherwise. This is more lenient
    than deciding whole elements: an element such as ``[1]`` can contribute its
    ``1`` while its brackets are set apart. It is acceptable because the element
    then counts as a marker element (step 2), so its brackets cost precision once
@@ -92,19 +100,16 @@ d. *Other words made of marker-shaped elements only,* in output order: each of
 Why a tree's own reference rendering scores 1.0 (SPEC 3.6): every word of the
 rendering is either a word of the reference, or such a word with footnote
 markers glued to it or written with marker-shaped content (a linked letter, a
-superscript digit), which spells it with the markers set apart and the content
-kept, or a word made of footnote markers alone. So placing every word on the
+superscript digit, a linked number holding a marker), which spells it with the
+markers set apart and the content kept, or a word made of footnote markers
+alone. So placing every word on the
 reference word it stands for is a placement that places every word with text of
 its own, as many others as can be placed, and uses every reference word exactly
 as often as the numbers in (b) allow. Every placement that (b) can choose is
 therefore that good: it places as many words of each kind and fills the same
 numbers, so the running text is exactly R, and it sets apart no more elements
 than the reference rendering's markers, at most two per footnote. Nothing is
-left for (c) and (d), F1 is 1.0. The argument needs every marker-shaped element
-of the rendering to be a marker or content; a footnote reference inside a link
-to a fragment of the document whose text is marker-shaped is rendered as one
-element that is both, and that rendering scores below 1.0 (ADR 0006, "Limits
-that remain"). Step (b) needs no search and no bound: whether a
+left for (c) and (d), F1 is 1.0. Step (b) needs no search and no bound: whether a
 word spells a reference word is decided on the word's reading lattice
 (:mod:`docularity.scoring.lattice`) against a trie of the reference's words, in
 time proportional to the word, and the placement adds each word along a
@@ -270,13 +275,10 @@ def _plain_words(piece: TextPiece) -> list[str]:
     return list(piece.tokens)
 
 
-def _element_keys(index: int, piece: TextPiece) -> list[object]:
-    """One key per marker-shaped part: the element it belongs to."""
-    return [
-        part.element if part.element is not None else (index, position)
-        for position, part in enumerate(piece.parts)
-        if part.marker
-    ]
+def _global(index: int, key: object) -> object:
+    """An element key that is the same in every word the element reaches into:
+    numbered elements are numbered in the whole output already."""
+    return key if isinstance(key, int) else (index, key)
 
 
 def _masks(count: int) -> list[tuple[bool, ...]]:
@@ -292,15 +294,7 @@ def _running(piece: TextPiece, inline: Sequence[bool]) -> tuple[str, ...]:
     """The running-text tokens of a word read with the elements ``inline`` names
     kept in place: the first half of :meth:`TextPiece.read`, without tokenizing
     the elements set apart, which step (c) does not look at."""
-    kept: list[str] = []
-    marker_index = 0
-    for part in piece.parts:
-        if part.marker:
-            marker_index += 1
-            if not inline[marker_index - 1]:
-                continue
-        kept.append(part.text)
-    return tokens_of("".join(kept))
+    return piece.running(inline)
 
 
 def _hits(available: Counter[str], tokens: Sequence[str]) -> int:
@@ -367,7 +361,7 @@ def resolve_markers(
         if not piece.parts:
             _take(available, piece.tokens)
     for index, kept in readings.items():
-        _take(available, pieces[index].read(kept)[0])
+        _take(available, pieces[index].running(kept))
 
     # (c) the other words with text of their own, in output order
     loose: list[int] = []
@@ -381,30 +375,29 @@ def resolve_markers(
         best: tuple[tuple[int, int, int], tuple[bool, ...], tuple[str, ...]] | None = None
         for mask in _masks(piece.n_markers):
             tokens = _running(piece, mask)
-            key = (-_hits(available, tokens), len(tokens), sum(not keep for keep in mask))
+            key = (-_hits(available, tokens), len(tokens), piece.set_apart(mask))
             if best is None or key < best[0]:
                 best = (key, mask, tokens)
         assert best is not None
         readings[index] = best[1]
         _take(available, best[2])
 
-    # (d) words made of marker-shaped elements only: token by token
-    running_loose: dict[int, list[tuple[list[str], list[str]]]] = {}
+    # (d) words made of marker-shaped elements only: token by token, the text of
+    # each outermost element taken as a whole
+    running_loose: dict[int, list[tuple[object, list[str], list[str]]]] = {}
     for index in loose:
-        parts: list[tuple[list[str], list[str]]] = []
-        for part in pieces[index].parts:
-            if not part.marker:
-                continue
+        elements: list[tuple[object, list[str], list[str]]] = []
+        for key, raw in pieces[index].outermost():
             kept_tokens: list[str] = []
             apart_tokens: list[str] = []
-            for token in tokens_of(part.text):
+            for token in tokens_of(raw):
                 if available[token] > 0:
                     available[token] -= 1
                     kept_tokens.append(token)
                 else:
                     apart_tokens.append(token)
-            parts.append((kept_tokens, apart_tokens))
-        running_loose[index] = parts
+            elements.append((key, kept_tokens, apart_tokens))
+        running_loose[index] = elements
 
     text: list[str] = []
     apart_by_element: dict[object, list[str]] = {}
@@ -412,20 +405,16 @@ def resolve_markers(
         if not piece.n_markers:
             text.extend(piece.tokens)
             continue
-        keys = _element_keys(index, piece)
         if index in running_loose:
-            for key, (kept_tokens, apart_tokens) in zip(keys, running_loose[index], strict=True):
+            for key, kept_tokens, apart_tokens in running_loose[index]:
                 text.extend(kept_tokens)
                 if apart_tokens:
-                    apart_by_element.setdefault(key, []).extend(apart_tokens)
+                    apart_by_element.setdefault(_global(index, key), []).extend(apart_tokens)
             continue
-        kept = readings[index]
-        tokens, apart = piece.read(kept)
+        tokens, apart = piece.read_elements(readings[index])
         text.extend(tokens)
-        groups = iter(apart)
-        for key, keep in zip(keys, kept, strict=True):
-            if not keep:
-                apart_by_element.setdefault(key, []).extend(next(groups))
+        for key, group in apart:
+            apart_by_element.setdefault(_global(index, key), []).extend(group)
     return text, [tuple(group) for group in apart_by_element.values() if group]
 
 

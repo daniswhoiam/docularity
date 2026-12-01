@@ -5,7 +5,8 @@ Both sides of a comparison can hold text that may or may not be there:
 * in engine output, a marker-shaped element may be a footnote marker, which
   policy section 2 makes optional, or content (see
   :mod:`docularity.scoring.html_dom`); it is decided as a whole: its text is
-  kept in place or set apart;
+  kept in place or set apart. An element inside another is decided on its own
+  only where the outer one is kept (a :class:`Group`, Q58);
 * in the ground truth, the text of a footnote may stand inline at its reference
   ("Inline placement of the footnote text is also accepted", policy section 2);
   each reference is decided on its own.
@@ -115,11 +116,23 @@ class Part:
 
 
 @dataclass(frozen=True)
+class Group:
+    """An optional stretch with optional stretches inside it: a reading leaves it
+    out as a whole, or keeps it and decides each optional item inside it on its
+    own (a marker-shaped element inside another, Q58)."""
+
+    items: tuple[Part | Group, ...]
+    gap: bool = False
+    """True if, left out, it still separates the words on either side of it."""
+
+
+@dataclass(frozen=True)
 class Edge:
     target: int
     emission: Emission
     part: int
-    """The optional part decided on this edge, or -1."""
+    """The optional part or group decided on this edge, numbered in the order the
+    items are read (a group before the items inside it), or -1."""
     kept: bool
 
 
@@ -172,6 +185,8 @@ class Lattice:
     """
 
     edges: tuple[tuple[Edge, ...], ...]
+    n_optional: int = 0
+    """How many optional parts and groups a reading decides (see :attr:`Edge.part`)."""
 
     @property
     def final(self) -> int:
@@ -182,29 +197,76 @@ class Lattice:
         return Automaton.of(self)
 
 
-def build_lattice(parts: Sequence[Part]) -> Lattice:
-    """The lattice of ``parts``, read left to right."""
-    edges: list[list[Edge]] = [[]]
-    layer: dict[str, int] = {"": 0}
-    for index, part in enumerate(parts):
-        following: dict[str, int] = {}
+class _Builder:
+    """Builds a lattice layer by layer: a layer maps each pending text to its node.
+
+    Every edge leads to a node created after its source, so node numbers are a
+    topological order. A group is read twice from the layer before it: left out,
+    by one edge per node, and kept, through the items inside it; both ways meet
+    again in the layer after it.
+    """
+
+    def __init__(self) -> None:
+        self.edges: list[list[Edge]] = [[]]
+        self.optional = 0
+
+    def node(self) -> int:
+        self.edges.append([])
+        return len(self.edges) - 1
+
+    def items(self, items: Sequence[Part | Group], layer: dict[str, int]) -> dict[str, int]:
+        for item in items:
+            layer = self.part(item, layer) if isinstance(item, Part) else self.group(item, layer)
+        return layer
+
+    def part(self, part: Part, layer: dict[str, int]) -> dict[str, int]:
+        number = -1
         choices = [(True, part.text)]
         if part.optional:
+            number = self.optional
+            self.optional += 1
             choices.append((False, " " if part.gap else ""))
+        following: dict[str, int] = {}
         for pending, node in layer.items():
             for kept, text in choices:
                 emission, rest = _advance(pending, text)
                 target = following.get(rest)
                 if target is None:
-                    target = following[rest] = len(edges)
-                    edges.append([])
-                edges[node].append(Edge(target, emission, index if part.optional else -1, kept))
-        layer = following
-    final = len(edges)
-    edges.append([])
+                    target = following[rest] = self.node()
+                self.edges[node].append(Edge(target, emission, number, kept))
+        return following
+
+    def group(self, group: Group, layer: dict[str, int]) -> dict[str, int]:
+        number = self.optional
+        self.optional += 1
+        entered: dict[str, int] = {}
+        for pending, node in layer.items():
+            entered[pending] = self.node()
+            self.edges[node].append(Edge(entered[pending], (), number, True))
+        inside = self.items(group.items, entered)
+        following: dict[str, int] = {}
+        for pending, node in layer.items():
+            emission, rest = _advance(pending, " " if group.gap else "")
+            target = following.get(rest)
+            if target is None:
+                target = following[rest] = self.node()
+            self.edges[node].append(Edge(target, emission, number, False))
+        for pending, node in inside.items():
+            target = following.get(pending)
+            if target is None:
+                target = following[pending] = self.node()
+            self.edges[node].append(Edge(target, (), -1, True))
+        return following
+
+
+def build_lattice(parts: Sequence[Part | Group]) -> Lattice:
+    """The lattice of ``parts``, read left to right."""
+    builder = _Builder()
+    layer = builder.items(parts, {"": 0})
+    final = builder.node()
     for pending, node in layer.items():
-        edges[node].append(Edge(final, _tidy((normalize_text(pending),)), -1, True))
-    return Lattice(tuple(tuple(node) for node in edges))
+        builder.edges[node].append(Edge(final, _tidy((normalize_text(pending),)), -1, True))
+    return Lattice(tuple(tuple(node) for node in builder.edges), builder.optional)
 
 
 def token_lattice(tokens: Sequence[str]) -> Lattice:
@@ -383,9 +445,11 @@ def cheapest_reading(lattice: Lattice, target: str) -> tuple[bool, ...] | None:
     """The reading of a one-word ``lattice`` that spells ``target`` and leaves out
     the fewest optional parts, or None if no reading spells it.
 
-    The result says for each optional part, by index, whether it is kept. Among
-    readings that leave out equally few parts, an earlier part is kept rather
-    than a later one. Word boundaries are ignored: a one-word lattice has none.
+    The result says for each optional part or group, by its number, whether it
+    is kept; the items inside a group that is left out count as left out with it
+    and not on their own. Among readings that leave out equally few, an earlier
+    part is kept rather than a later one. Word boundaries are ignored: a one-word
+    lattice has none.
     """
     count = len(lattice.edges)
     unreachable = len(target) + count + 1
@@ -427,7 +491,7 @@ def cheapest_reading(lattice: Lattice, target: str) -> tuple[bool, ...] | None:
                     kept[edge.part] = edge.kept
                 node, position = edge.target, position + len(text)
                 break
-    return tuple(kept[index] for index in sorted(kept))
+    return tuple(kept.get(index, False) for index in range(lattice.n_optional))
 
 
 @dataclass

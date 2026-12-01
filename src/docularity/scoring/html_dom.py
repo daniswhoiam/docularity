@@ -94,6 +94,12 @@ _BLOCK: Final = frozenset(
 # reference renders as "[1:1]". Class attributes play no part: raw HTML in an
 # output can set any class. Ordinary digits and letters in running text are
 # never guessed to be markers.
+# A marker-shaped element may hold another: a link into the document whose text
+# is a number and a footnote marker, <a href="#a1">2<sup>1</sup></a>. The inner
+# element is an element of its own inside the outer one (Q58): the outer one is
+# set apart as a whole or kept, and if kept, the inner one is decided on its own.
+# An element whose whole text is one element inside it (a Markdown footnote
+# reference, a link inside a superscript) is that one element.
 # Marker-shaped does not mean "is a marker": a table of contents links page
 # numbers the same way, and "m²" is a unit. So such text is never thrown away. It
 # is tagged, and the scorers decide with the ground truth in hand
@@ -484,9 +490,74 @@ class Segment:
     marker: bool
     """True if the text sits inside a marker-shaped element."""
     element: int | None = None
-    """Which marker-shaped element the text belongs to. Segments cut from one
-    element (where its text holds whitespace) share the number; None stands for an
-    element of its own."""
+    """Which marker-shaped element the text belongs to: the innermost one around
+    it. Segments cut from one element (where its text holds whitespace, or where
+    another marker-shaped element stands inside it) share the number; None stands
+    for an element of its own."""
+    outer: tuple[int, ...] = ()
+    """The marker-shaped elements around :attr:`element`, outermost first: empty
+    unless the element stands inside another marker-shaped element."""
+
+
+@dataclass
+class _MarkerNode:
+    """The visible content of a marker-shaped element: its own text, and the
+    marker-shaped elements inside it."""
+
+    items: list[str | _MarkerNode]
+
+
+def _split_runs(text: str, node: _MarkerNode) -> None:
+    """Add text to ``node``, each run of superscript digits as an element of its own."""
+    for index, part in enumerate(_SUPERSCRIPT_RUN.split(text)):
+        if part:
+            node.items.append(_MarkerNode([part]) if index % 2 == 1 else part)
+
+
+def _marker_node(element: Element) -> _MarkerNode:
+    """The content of a marker-shaped element as a tree (Q58, ADR 0006).
+
+    Text is read the way :func:`_visible_raw_text` reads it, which decided that
+    the element is marker-shaped. A descendant that is marker-shaped itself, and
+    a run of superscript digits, become nodes of their own. An element is small
+    (at most :data:`_MARKER_NODE_LIMIT` nodes), so recursion is bounded.
+    """
+    node = _MarkerNode([])
+
+    def visit(current: Element, into: _MarkerNode) -> None:
+        collapsed = is_collapsed(current)
+        if current.text and not collapsed:
+            _split_runs(current.text, into)
+        for child in shown_children(current):
+            if not is_invisible(child):
+                if is_marker_shaped(child):
+                    into.items.append(_marker_node(child))
+                else:
+                    visit(child, into)
+            if child.tail and not collapsed:
+                _split_runs(child.tail, into)
+
+    visit(element, node)
+    return _simplified(node)
+
+
+def _simplified(node: _MarkerNode) -> _MarkerNode:
+    """Merge neighbouring text, drop elements without text, and read an element
+    whose whole content is one element inside it as that element: the two have
+    the same readings (a Markdown footnote reference is a link in a superscript)."""
+    items: list[str | _MarkerNode] = []
+    for item in node.items:
+        if isinstance(item, _MarkerNode):
+            inner = _simplified(item)
+            if inner.items:
+                items.append(inner)
+        elif items and isinstance(items[-1], str):
+            items[-1] += item
+        else:
+            items.append(item)
+    if len(items) == 1 and isinstance(items[0], _MarkerNode):
+        return items[0]
+    return _MarkerNode(items)
 
 
 def extract_segments(root: Element) -> list[Segment]:
@@ -494,8 +565,10 @@ def extract_segments(root: Element) -> list[Segment]:
 
     Block boundaries appear as ``"\\n"`` segments, so words on either side of one
     never run together. Invisible elements are left out. Each marker-shaped
-    element is one segment, numbered in document order. Iterative, so
-    arbitrarily deep markup cannot exhaust the stack.
+    element is numbered in document order; its text is one segment unless
+    marker-shaped elements stand inside it, which are numbered after it and carry
+    it in :attr:`Segment.outer`. Iterative, so arbitrarily deep markup cannot
+    exhaust the stack.
     """
     segments: list[Segment] = []
     elements = 0
@@ -504,6 +577,16 @@ def extract_segments(root: Element) -> list[Segment]:
         nonlocal elements
         segments.append(Segment(text, marker=True, element=elements))
         elements += 1
+
+    def add_node(node: _MarkerNode, outer: tuple[int, ...]) -> None:
+        nonlocal elements
+        number = elements
+        elements += 1
+        for item in node.items:
+            if isinstance(item, str):
+                segments.append(Segment(item, marker=True, element=number, outer=outer))
+            else:
+                add_node(item, (*outer, number))
 
     def add_text(text: str) -> None:
         """Running text, with runs of superscript digits tagged as marker-shaped."""
@@ -532,7 +615,7 @@ def extract_segments(root: Element) -> list[Segment]:
         if is_invisible(element):
             continue
         if is_marker_shaped(element):
-            add_marker(_visible_raw_text(element) or "")
+            add_node(_marker_node(element), ())
             continue
         if is_block:
             segments.append(Segment("\n", marker=False))
