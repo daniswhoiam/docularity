@@ -52,7 +52,12 @@ from types import MappingProxyType
 from typing import Final, Literal, cast
 
 from docularity.corpus.build import Part, inlines
-from docularity.corpus.categories.base import BuiltDocument, document_tags, word_count
+from docularity.corpus.categories.base import (
+    BuiltDocument,
+    document_tags,
+    references_after_digits,
+    word_count,
+)
 from docularity.corpus.categories.deep_headings import (
     HeadingWriter,
     OutlineStyle,
@@ -65,6 +70,7 @@ from docularity.corpus.categories.deep_headings import (
     section_labels,
 )
 from docularity.corpus.categories.footnotes import (
+    MAX_REFERENCES_AFTER_DIGITS,
     NoteStyle,
     Placement,
     Unit,
@@ -846,6 +852,8 @@ class CellAnchor:
     cell: int
     """The cell's position in its row's ``cells``."""
     offset: int
+    after_digit: bool = False
+    """The cell's text ends in a digit (an amount, a date, a room number)."""
 
 
 def cell_anchors(blocks: Sequence[Block]) -> list[CellAnchor]:
@@ -862,7 +870,11 @@ def cell_anchors(blocks: Sequence[Block]) -> list[CellAnchor]:
                 ):
                     continue
                 for anchor in unit_anchors(0, Unit("item", block_index, cell.inlines)):
-                    anchors.append(CellAnchor(block_index, row_index, cell_index, anchor.offset))
+                    anchors.append(
+                        CellAnchor(
+                            block_index, row_index, cell_index, anchor.offset, anchor.after_digit
+                        )
+                    )
     return anchors
 
 
@@ -899,6 +911,7 @@ def add_cell_footnotes(
     start: int = 1,
     avoid: Sequence[Footnote] = (),
     decks: Decks | None = None,
+    digit_budget: int = MAX_REFERENCES_AFTER_DIGITS,
 ) -> tuple[tuple[Block, ...], tuple[Footnote, ...]]:
     """Give ``count`` table cells of ``blocks`` a footnote reference at the end of their text.
 
@@ -908,7 +921,9 @@ def add_cell_footnotes(
     yet. Each note is written in the language of its table (``languages``
     by block index, else ``fallback``) and never says what a note of
     ``avoid`` or an earlier one says; its templates are dealt from ``decks``
-    (pass the document's, as given to ``add_footnotes``).
+    (pass the document's, as given to ``add_footnotes``). At most
+    ``digit_budget`` of the references follow a digit: pass what the
+    document's running text left of :data:`~.footnotes.MAX_REFERENCES_AFTER_DIGITS`.
     Ids run
     ``footnote_id(start)``, ``footnote_id(start + 1)``, ...;
     :func:`number_footnotes` numbers them in reading order. Raises
@@ -921,8 +936,9 @@ def add_cell_footnotes(
     notes: list[Footnote] = []
     written = {_note_text(note) for note in avoid}
     noted: set[int] = set()
+    budget = digit_budget
     for number in range(count):
-        anchors = cell_anchors(new)
+        anchors = [anchor for anchor in cell_anchors(new) if budget > 0 or not anchor.after_digit]
         if not anchors:
             raise ValueError(f"no table cell left for {count - number} more reference(s)")
         draw = rng.derive("cell", number)
@@ -933,6 +949,7 @@ def add_cell_footnotes(
         current = new[table]
         assert isinstance(current, Table)
         new[table] = _with_reference(current, anchor, identifier)
+        budget -= anchor.after_digit
         noted.add(table)
         language = languages.get(table, fallback)
         note_rng = rng.derive("note", number)
@@ -1016,6 +1033,7 @@ def _document(rng: Rng, plan: MixedLongPlan) -> DocTree:
         start=len(notes) + 1,
         avoid=notes,
         decks=note_decks,
+        digit_budget=MAX_REFERENCES_AFTER_DIGITS - references_after_digits(blocks),
     )
     blocks, footnotes = number_footnotes(blocks, (*notes, *more))
     title = blocks[0]

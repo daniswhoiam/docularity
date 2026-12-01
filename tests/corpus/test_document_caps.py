@@ -19,6 +19,10 @@
 * **Determinism.** The trees of every category are byte-identical when built
   in fresh processes under different hash seeds, so a seed defines its
   corpus (ADR 0003).
+* **Footnote references after digits** (ADR 0021 finding 5): at most
+  :data:`~docularity.corpus.categories.footnotes.MAX_REFERENCES_AFTER_DIGITS`
+  per document, and exactly the documents with one are tagged
+  ``feature:footnote-after-digit``.
 """
 
 from __future__ import annotations
@@ -39,6 +43,8 @@ import pytest
 from docularity.canonical import pretty_json
 from docularity.corpus.build import heading, para
 from docularity.corpus.categories import CATEGORY_ORDER
+from docularity.corpus.categories.base import references_after_digits
+from docularity.corpus.categories.footnotes import MAX_REFERENCES_AFTER_DIGITS
 from docularity.corpus.content.lists import LIST_VOCABULARIES
 from docularity.corpus.generator import build_tree
 from docularity.corpus.tree import DocTree, ListBlock, ListItem, Paragraph, inline_text
@@ -148,6 +154,16 @@ def test_no_document_repeats_itself_beyond_the_caps(category: str) -> None:
         for index in range(DOCUMENTS):
             tree, _ = built(seed, category, index)
             assert repetition_problems(tree) == [], (seed, index)
+
+
+def test_no_document_has_more_than_one_reference_after_a_digit_and_those_are_tagged() -> None:
+    tagged = 0
+    for name, tree, tags in documents():
+        found = references_after_digits(tree.blocks)
+        assert found <= MAX_REFERENCES_AFTER_DIGITS, name
+        assert ("feature:footnote-after-digit" in tags) == (found > 0), name
+        tagged += found > 0
+    assert tagged > 0, "the stress case stays in the corpus"
 
 
 _DIGEST: Final = """

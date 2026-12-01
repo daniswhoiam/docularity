@@ -57,6 +57,9 @@ from docularity.corpus.content import (
     Language,
     detect_language,
     document_title,
+    english,
+    german,
+    outline_english,
 )
 from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import href
@@ -140,6 +143,12 @@ PLACEMENT_WEIGHTS: Final[tuple[tuple[PlacementKind, int], ...]] = (
 #: within one text unit.
 MIN_GAP: Final = 12
 
+#: The most places in one document where a reference directly follows a
+#: digit ("944" and its mark): an engine that writes the mark as a plain digit
+#: reads "9441". Real on amounts in tables, so kept as deliberate stress, but
+#: rare, and tagged ``feature:footnote-after-digit`` (ADR 0024).
+MAX_REFERENCES_AFTER_DIGITS: Final = 1
+
 #: How often a note is drawn again when it would say exactly what an earlier
 #: note of its document says.
 NOTE_REDRAWS: Final = 20
@@ -188,6 +197,41 @@ _EMOJI_TAIL: Final = frozenset("\ufe0e\ufe0f\u200d")
 _FUNCTION_WORDS: Final = frozenset[str]().union(*(POOLS[code].function_words for code in LANGUAGES))
 #: Quotes and brackets around a word, which do not change which word it is.
 _WORD_EDGE: Final = "„“”‘’»«\"'()"
+#: What ends a sentence or a lead-in: a capitalised word after it opens one.
+_SENTENCE_FINAL: Final = frozenset(".!?:…")
+#: Capitalised words that date rather than name: months and weekdays.
+DATE_WORDS: Final = frozenset(
+    (*german.MONTHS, *german.WEEKDAYS, *english.MONTHS, *english.WEEKDAYS, "Sonntag", "Sunday")
+)
+
+
+def _head_noun(phrase: object) -> str:
+    """The last word of a noun phrase ("the coffee machine" -> "machine")."""
+    words = [word.strip(_WORD_EDGE + ".,;:!?’") for word in str(phrase).split()]
+    return words[-1].lower() if words else ""
+
+
+#: English nouns a mid-sentence reference may follow: the head nouns of the
+#: noun phrases the English vocabulary puts into its slots (objects, places,
+#: teams, products, dishes, activities, parts, devices and systems).
+ENGLISH_TERMS: Final[frozenset[str]] = frozenset(
+    noun
+    for phrase in (
+        *english.OBJECTS,
+        *english.VENUES,
+        *english.TEAMS,
+        *english.PRODUCTS,
+        *english.DISHES,
+        *english.ACTIVITIES,
+        *outline_english.DEVICES,
+        *outline_english.SYSTEMS,
+        *(part for words in outline_english.VOCABULARY.genres.values() for part in words.parts),
+    )
+    if (noun := _head_noun(phrase)).isalpha()
+    and noun not in frozenset[str]().union(*(POOLS[code].function_words for code in LANGUAGES))
+)
+
+
 # --------------------------------------------------------------------------
 # One footnote
 # --------------------------------------------------------------------------
@@ -366,6 +410,8 @@ class Anchor:
     inside: int | None = None
     """For ``formatted``: the index of the top-level emphasis or strong run
     the reference goes into, as its last part."""
+    after_digit: bool = False
+    """The place directly follows a digit (see :data:`MAX_REFERENCES_AFTER_DIGITS`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -450,17 +496,37 @@ def _ends_in_emoji(text: str) -> bool:
     return is_emoji_code_point(text[-1]) or text[-1] in _EMOJI_TAIL
 
 
-def _takes_reference(word: str, rest: str) -> bool:
+def _is_term(word: str, before: str, language: Language | None) -> bool:
+    """Whether ``word``, after the text ``before``, names a thing: a noun or a name.
+
+    A footnote in mid-sentence annotates a term ("die Kündigungsfrist¹",
+    "the retention period¹"), never an adjective or a numeral. A capitalised
+    word that does not open a sentence is a noun in German and a name in
+    either language, except the names of months and weekdays, which date
+    rather than name. In English text a lower-case word is a term only if it
+    is the head noun of a noun phrase the vocabulary uses
+    (:data:`ENGLISH_TERMS`); German writes every noun with a capital.
+    """
+    opens = not before.strip() or before.rstrip()[-1] in _SENTENCE_FINAL
+    if word[:1].isupper():
+        return not opens and word not in DATE_WORDS
+    return language == "en" and word.lower() in ENGLISH_TERMS
+
+
+def _takes_reference(word: str, rest: str, before: str, language: Language | None) -> bool:
     """Whether a reference reads naturally right after ``word``, followed by ``rest``.
 
-    Not after a function word, which belongs to the words after it, and not
-    between two capitalised words, which mostly form one name ("Frau Köhler",
-    "Isla Doyle", "Projekt Ahorn").
+    Only after a term (see :func:`_is_term`), never after a function word,
+    which belongs to the words after it, and not between two capitalised
+    words, which mostly form one name ("Frau Köhler", "Isla Doyle", "Projekt
+    Ahorn").
     """
     bare = word.strip(_WORD_EDGE)
     following = rest.split(maxsplit=1)[0].strip(_WORD_EDGE) if rest.strip() else ""
-    return bare.lower() not in _FUNCTION_WORDS and not (
-        bare[:1].isupper() and following[:1].isupper()
+    return (
+        bare.lower() not in _FUNCTION_WORDS
+        and not (bare[:1].isupper() and following[:1].isupper())
+        and _is_term(bare, before, language)
     )
 
 
@@ -471,12 +537,13 @@ def unit_anchors(
 
     Headings and list items take a reference at their end. Paragraphs take
     one after each known sentence end and after their last character, after
-    a comma or semicolon followed by a space, after a content word followed
-    by a space, and at the end of an emphasised or bold run. Nothing is ever
+    a comma or semicolon followed by a space, after a term followed by a
+    space, and at the end of an emphasised or bold run. Nothing is ever
     placed inside a word or strictly inside a formatted run or link, so
     removing the reference leaves the text exactly as it was. In mid-sentence,
-    a reference follows only a word that takes one (see :func:`_takes_reference`),
-    whether or not the word ends a formatted run.
+    a reference follows only a term (see :func:`_takes_reference`), whether
+    or not the term ends a formatted run. Each anchor records whether it
+    directly follows a digit.
     """
     text = inline_text(unit.inlines)
     if not text:
@@ -485,7 +552,8 @@ def unit_anchors(
     if unit.kind in ("heading", "item"):
         if text[-1].isspace() or _ends_in_emoji(text):
             return []
-        return [Anchor(unit_index, end, unit.kind)]
+        return [Anchor(unit_index, end, unit.kind, after_digit=text[-1].isdigit())]
+    language = detect_language(text)
     spans = _top_level_spans(unit.inlines)
     containers = [(start, stop) for start, stop, _, inline in spans if not isinstance(inline, Text)]
 
@@ -499,18 +567,22 @@ def unit_anchors(
     def natural(offset: int) -> bool:
         if offset == end or text[offset] != " ":
             return True
-        word = text[:offset].split()[-1].strip(_WORD_EDGE)
-        return not word[-1:].isalpha() or _takes_reference(word, text[offset:])
+        head, _, word = text[:offset].rpartition(" ")
+        word = word.strip(_WORD_EDGE)
+        return not word[-1:].isalpha() or _takes_reference(word, text[offset:], head, language)
+
+    def anchor(offset: int, kind: AnchorKind, inside: int | None = None) -> Anchor:
+        return Anchor(unit_index, offset, kind, inside, text[offset - 1].isdigit())
 
     anchors: list[Anchor] = []
     ends = sorted({*(sentence_ends or ()), end})
     starts = {0, *(offset + 1 for offset in ends)}
     for offset in ends:
         if 0 < offset <= end and free(offset):
-            anchors.append(Anchor(unit_index, offset, "sentence"))
+            anchors.append(anchor(offset, "sentence"))
     for match in _CLAUSE.finditer(text):
         if match.start() > 0 and free(match.end()):
-            anchors.append(Anchor(unit_index, match.end(), "clause"))
+            anchors.append(anchor(match.end(), "clause"))
     for match in _WORD.finditer(text):
         word, stop = match.group(), match.end()
         if (
@@ -523,7 +595,7 @@ def unit_anchors(
             and natural(stop)
             and free(stop)
         ):
-            anchors.append(Anchor(unit_index, stop, "word"))
+            anchors.append(anchor(stop, "word"))
     for start, stop, index, inline in spans:
         if (
             isinstance(inline, Emphasis | Strong)
@@ -533,8 +605,8 @@ def unit_anchors(
             and (stop == end or text[stop] == " " or text[stop] in _CLOSING)
             and natural(stop)
         ):
-            anchors.append(Anchor(unit_index, stop, "formatted", inside=index))
-    return sorted(anchors, key=lambda anchor: (anchor.offset, anchor.kind))
+            anchors.append(anchor(stop, "formatted", index))
+    return sorted(anchors, key=lambda found: (found.offset, found.kind))
 
 
 def insert_references(run: Sequence[Inline], placements: Sequence[Placement]) -> tuple[Inline, ...]:
@@ -592,19 +664,27 @@ def choose_anchors(
     anchors: Sequence[Anchor],
     count: int,
     weights: Sequence[tuple[PlacementKind, int]] = PLACEMENT_WEIGHTS,
+    *,
+    digit_budget: int = MAX_REFERENCES_AFTER_DIGITS,
 ) -> list[tuple[Anchor, int]]:
     """Places for ``count`` references, each with how many references it gets (1 or 2).
 
     Each place is drawn by kind first, from the kinds that still have a free
     place, so a document without lists simply gets no list references. Two
-    places in one unit stay :data:`MIN_GAP` characters apart.
+    places in one unit stay :data:`MIN_GAP` characters apart, and at most
+    ``digit_budget`` places directly follow a digit.
     """
     taken: dict[int, list[int]] = {}
     chosen: list[tuple[Anchor, int]] = []
     remaining = count
+    budget = digit_budget
     while remaining > 0:
         draw = rng.derive("place", len(chosen))
-        free = [anchor for anchor in anchors if _fits(anchor, taken)]
+        free = [
+            anchor
+            for anchor in anchors
+            if _fits(anchor, taken) and (budget > 0 or not anchor.after_digit)
+        ]
         if not free:
             raise ValueError(f"no free place left for {remaining} more footnote reference(s)")
         kinds = {anchor.kind for anchor in free}
@@ -622,6 +702,7 @@ def choose_anchors(
         chosen.append((anchor, refs))
         taken.setdefault(anchor.unit, []).append(anchor.offset)
         remaining -= refs
+        budget -= anchor.after_digit
     return sorted(chosen, key=lambda pair: (pair[0].unit, pair[0].offset))
 
 
@@ -662,6 +743,7 @@ def add_footnotes(
     sentence_ends: Mapping[int, Sequence[int]] | None = None,
     weights: Sequence[tuple[PlacementKind, int]] = PLACEMENT_WEIGHTS,
     decks: Decks | None = None,
+    digit_budget: int = MAX_REFERENCES_AFTER_DIGITS,
 ) -> tuple[tuple[Block, ...], tuple[Footnote, ...]]:
     """Give ``blocks`` ``count`` footnotes: references placed, notes written.
 
@@ -674,6 +756,7 @@ def add_footnotes(
     cannot be told), and a note that would say exactly what an earlier one
     says is drawn again. The note templates are dealt from ``decks`` (the
     document's own when it writes further notes elsewhere, else fresh ones).
+    At most ``digit_budget`` references directly follow a digit.
     Returns the new blocks and the footnotes in reference order. Raises
     ``ValueError`` if ``blocks`` already reference footnotes or have too few
     places for ``count`` references.
@@ -696,7 +779,9 @@ def add_footnotes(
             index, unit, ends.get(unit.block) if unit.kind == "paragraph" else None
         )
     ]
-    chosen = choose_anchors(rng.derive("anchors"), anchors, count, weights)
+    chosen = choose_anchors(
+        rng.derive("anchors"), anchors, count, weights, digit_budget=digit_budget
+    )
     referencing: list[int] = []
     placements: dict[int, list[Placement]] = {}
     for anchor, refs in chosen:
