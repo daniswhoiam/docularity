@@ -9,7 +9,7 @@ and `M2.md` end at Q62).
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
 - **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 built and waiting, and WP1
-  back with its implementer after all four reviews came in.
+  through three review rounds and waiting on Q88.
 
 ## Overview
 
@@ -39,6 +39,8 @@ and `M2.md` end at Q62).
 | Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | open, not applied | — |
 | Q85 | WP1 review | A footnote's label can stand in for dropped content | open, not applied | — |
 | Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
+| Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
+| Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **open, blocking** | Merging WP1; then WP2 and WP3 |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -88,6 +90,42 @@ changes no schema, contract, metric definition or verify check. It stays open un
   between the copies) score 1.0 with 1.1.0 and 0.889 with the WP1 code. That is a defect, not
   part of this question: it is being fixed, and the family is being added to the comparison.
   Reading (a) only holds once that fix is in and the comparison is rerun.
+- **Decision:**
+
+### Q88. Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2
+
+- **From:** the orchestrator, after three review rounds of WP1. A change to the order of the
+  work packages, so it is the maintainer's.
+- **Question:** Q58 and Q59 are built and hold in `heading_f1`, `table_cell_f1` and `teds`. In
+  `text_f1`, each repair of the placement of marker-shaped words against copies of headers,
+  footers and merged values has closed the reviewer's cases and opened a neighbouring one:
+
+  | Code | Reviewer cases met, of those written by then | Faithful outputs that score 1.0 with 1.1.0 and lower here |
+  |---|---|---|
+  | `53671f9`, first build | 77 of 94 | label before a footer copy (4); shared header and footer text (5) |
+  | `73f0308`, first repair | 133 of 152 | shared header and footer text (5); one accidental-occurrence case |
+  | `a5eeb24`, second repair | 164 of 185 | two adjacent references against a footer "Page 12" (3); the same accidental-occurrence case |
+
+  Of the 21 cases failing on `a5eeb24`, 12 are Q65 and Q83 (also failing on 1.1.0), 5 are Q87
+  (4 of them also on 1.1.0) and 4 come from the last repair. Every corpus tree's own rendering
+  scores 1.0 on all four metrics with both 1.1.0 and `a5eeb24` (200 trees, 531 applicable
+  scores), so no S1 score depends on these corners today.
+  WP2 rebuilds exactly this part: under decision D1, whole header, footer and footnote texts
+  are found first and taken out, and `text_f1` reads only the body. The competition between a
+  footnote's markers and a footer's copy then no longer runs through one shared placement.
+- **Options:**
+  - (a) Keep repairing 1.2.0 until the `text_f1` review passes, then merge, then start WP2.
+    Unknown number of further rounds; part of the repaired logic is replaced in WP2.
+  - (b) Stop repairing. Merge `a5eeb24` as the base for WP2 with the failing reviewer cases
+    recorded as open disputes, and make all 185 reviewer cases part of WP2's exit: WP2 is not
+    done until they pass or are decided. WP3 can start at once. No run is ever made with 1.2.0.
+  - (c) As (b), and in addition write D1's allocation as a precise definition first and have
+    it reviewed on paper against the 185 cases before any of it is coded.
+- **Field practice:** OmniDocBench's furniture "participates in matching but is excluded from
+  metric calculations" (ADR 0022), which is the whole-texts-first shape of D1.
+- **Recommendation:** (c).
+- **Applied now:** nothing merged; no fourth repair ordered. The definition draft of (c) has
+  been started, because WP2 needs it under every option.
 - **Decision:**
 
 ## Open, not applied
@@ -208,8 +246,8 @@ a change touches. They are meant to be decided with the S2 spec.
 ## From the independent review of WP1
 
 All four reviews are in: `heading_f1` 99 of 100 hand-derived cases met, `table_cell_f1` 92 of
-93, `teds` 105 of 110, `text_f1` 77 of 94. The fixtures are staged in
-`/tmp/claude-501/wp1-review/` until they are merged.
+93, `teds` 105 of 110, and `text_f1` over three rounds, 164 of 185 on the latest code. The
+fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 
 - **Q58 (c) and Q59 hold in `heading_f1`, `table_cell_f1` and `teds`:** every sanctioned
   marker spelling, nesting and merged-cell form scores 1.0, and every leniency probe costs what
@@ -420,8 +458,38 @@ All four reviews are in: `heading_f1` 99 of 100 hand-derived cases met, `table_c
 - **Applied now:** (a).
 - **Decision:**
 
+### Q87. A repeated text that also arises by accident across two texts of the document
+
+- **From:** the third round of the `text_f1` review; first seen by the implementer's property
+  test. Four of the five failing cases score the same on 1.1.0.
+- **Question:** the scorer counts how often the document's own tokens hold a header, footer or
+  merged-cell text, and counts across the boundary of two texts. Heading "First Draft" followed
+  by the footnote "Report due." spells the header "Draft Report" a second time by accident. An
+  output that writes the header twice then gets no copy absorbed. The tree's **own reference
+  rendering scores 0.875**, against the property of SPEC §3.6. Without any footnote: heading
+  "First Draft", paragraph "Report due in May.", header "Draft Report" written again at a page
+  break between the two scores 0.9.
+- **Options:**
+  - (a) Count the document's own occurrences inside single units only (a paragraph, heading,
+    list item, cell, footnote or region), never across two.
+  - (b) Keep counting across units, and have the corpus generator reject trees in which a
+    repeated text arises across units. The metric stays wrong for real documents of that shape.
+  - (c) Accept and document.
+- **Field practice:** none.
+- **Recommendation:** (a), built in WP2, plus the generator check of (b) used as a
+  measurement only. Every tree of today's corpus scores 1.0 on its own rendering, so none has
+  this shape in a way that costs it.
+- **Applied now:** (c) in effect; the implementer's new property test leaves such trees out,
+  which has to end with (a).
+- **Decision:**
+
 ### Needing no decision
 
+- **Third round of the `text_f1` review (on `a5eeb24`): the shared-text repair holds, the
+  reordered placement criteria open a new regression.** Two adjacent footnote references
+  written as `<sup>1</sup><sup>2</sup>` spell "12" keeping two elements and win the reference
+  word over a footer copy "Page [12](#p12)": three faithful outputs go from 1.0 to 0.968. No
+  repair is ordered until Q88 is decided.
 - **Second round of the `text_f1` review (on `73f0308`): both repairs hold, one area is still
   wrong.** 52 new hand-derived cases on labels against copies and nested markers meet their
   values, and no leniency from the new tie-break was found. A document whose header and footer
