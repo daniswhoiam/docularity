@@ -33,7 +33,7 @@ one part is generated does not shift the content of another.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Final, Literal
@@ -50,9 +50,9 @@ from docularity.corpus.content import (
     fill,
     sentence,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import href
 from docularity.corpus.content.lists import (
-    LIST_KINDS,
     LIST_VOCABULARIES,
     ListKind,
     capitalize_first,
@@ -282,51 +282,63 @@ DEFAULT_STYLE: Final = TextStyle()
 # Lists and their items
 # --------------------------------------------------------------------------
 
-type ItemRole = Literal["heads", "details", "markdown"]
-
-
-class _Dealer[T]:
-    """Deals the entries of a pool in shuffled rounds: an entry comes up again
-    only after every other entry of the pool has been dealt."""
-
-    def __init__(self, rng: Rng, pool: Sequence[T]) -> None:
-        self._rng = rng
-        self._pool = pool
-        self._queue: list[T] = []
-        self._rounds = 0
-
-    def __len__(self) -> int:
-        return len(self._pool)
-
-    def draw(self) -> T:
-        if not self._queue:
-            self._queue = self._rng.derive("round", self._rounds).shuffled(self._pool)
-            self._rounds += 1
-        return self._queue.pop()
+type ItemRole = Literal["heads", "details", "deep", "markdown"]
 
 
 class SentenceDeck:
-    """The sentences one document puts after its items and around its lists.
+    """Everything one document deals in one language: its items, the
+    explanations after them, the remarks around its lists and its general
+    sentences.
 
-    Explanations and each kind's remarks are dealt like shuffled decks, so a
-    document repeats one only after it has used all the others. A deck serves
-    one language of one document.
+    Every pool is dealt (see :mod:`docularity.corpus.content.deal`), so a
+    document repeats an item or a sentence only after it has used every other
+    one of its pool, whichever list or section draws it. A deck serves one
+    language of one document.
     """
 
     def __init__(self, rng: Rng, language: Language) -> None:
-        vocabulary = LIST_VOCABULARIES[language]
         self.language: Language = language
-        self._explanations = _Dealer(rng.derive("explanations"), vocabulary.explanations)
-        self._remarks = {
-            kind: _Dealer(rng.derive("remarks", kind), vocabulary.kinds[kind].remarks)
-            for kind in LIST_KINDS
-        }
+        self.decks: Decks = Decks(rng)
+        self._vocabulary = LIST_VOCABULARIES[language]
 
     def explanation(self) -> str:
-        return self._explanations.draw()
+        return self.decks.draw(("explanations",), self._vocabulary.explanations)
 
     def remark(self, kind: ListKind) -> str:
-        return self._remarks[kind].draw()
+        return self.decks.draw(("remarks", kind), self._vocabulary.kinds[kind].remarks)
+
+    def lead_in(self, kind: ListKind) -> str:
+        return self.decks.draw(("lead-ins", kind), self._vocabulary.kinds[kind].lead_ins)
+
+    def purpose(self, kind: ListKind) -> str:
+        return self.decks.draw(("purposes", kind), self._vocabulary.kinds[kind].purposes)
+
+    def pool(self, kind: ListKind, role: ItemRole, group: str | None = None) -> tuple[str, ...]:
+        """The templates of ``role`` for lists of ``kind``; ``group`` names a packing group."""
+        if role == "markdown":
+            return self._vocabulary.markdown_details
+        if group is not None and role == "details":
+            return self._vocabulary.packing_groups[group]
+        words = self._vocabulary.kinds[kind]
+        return {"heads": words.heads, "details": words.details, "deep": words.deep}[role]
+
+    def item(
+        self,
+        kind: ListKind,
+        role: ItemRole,
+        *,
+        group: str | None = None,
+        accept: Callable[[str], bool] | None = None,
+    ) -> str:
+        """The next item template of ``role`` that ``accept`` takes."""
+        key = ("item", "markdown") if role == "markdown" else ("item", kind, role, group or "")
+        return self.decks.draw(key, self.pool(kind, role, group), accept)
+
+    def note(
+        self, kind: ListKind, *, accept: Callable[[tuple[str, str]], bool] | None = None
+    ) -> tuple[str, str]:
+        """(label, body template) of a labelled note among the items of ``kind``."""
+        return self.decks.draw(("notes", kind), self._vocabulary.kinds[kind].notes, accept)
 
 
 def _sentence_deck(rng: Rng, language: Language, sentences: SentenceDeck | None) -> SentenceDeck:
@@ -338,44 +350,41 @@ def _sentence_deck(rng: Rng, language: Language, sentences: SentenceDeck | None)
 
 
 class ItemDeck:
-    """Where one list draws the texts of its items from.
+    """Where one list draws the texts of its items from: the document's
+    :class:`SentenceDeck`, which deals every pool across all of the
+    document's lists.
 
-    Each pool is dealt like a shuffled deck, and list sizes stay within the
-    pool sizes, so the items of one list never repeat themselves. A deck
-    serves one list; the explanations after its items come from the
-    document's :class:`SentenceDeck`.
+    A list never takes a template twice, and list sizes stay within the pool
+    sizes, so the items of one list never repeat themselves, also where the
+    document's deal of a pool starts a new round inside the list.
     """
 
     def __init__(
-        self,
-        rng: Rng,
-        sentences: SentenceDeck,
-        kind: ListKind,
-        *,
-        things: Sequence[str] | None = None,
+        self, sentences: SentenceDeck, kind: ListKind, *, group: str | None = None
     ) -> None:
-        """``things`` replaces the kind's details: the things of one packing group."""
-        vocabulary = LIST_VOCABULARIES[sentences.language]
-        words = vocabulary.kinds[kind]
+        """``group`` names a packing group: its things replace the kind's details."""
         self.sentences: SentenceDeck = sentences
         self.language: Language = sentences.language
         self.kind: ListKind = kind
-        self._dealers: dict[ItemRole, _Dealer[str]] = {
-            "heads": _Dealer(rng.derive("heads"), words.heads),
-            "details": _Dealer(rng.derive("details"), words.details if things is None else things),
-            "markdown": _Dealer(rng.derive("markdown"), vocabulary.markdown_details),
-        }
-        self._notes = _Dealer(rng.derive("notes"), words.notes)
+        self.group: str | None = group
+        self._taken: set[str] = set()
+        self._notes: set[tuple[str, str]] = set()
 
     def size(self, role: ItemRole) -> int:
-        return len(self._dealers[role])
+        return len(self.sentences.pool(self.kind, role, self.group))
 
     def template(self, role: ItemRole) -> str:
-        return self._dealers[role].draw()
+        template = self.sentences.item(
+            self.kind, role, group=self.group, accept=lambda t: t not in self._taken
+        )
+        self._taken.add(template)
+        return template
 
     def note(self) -> tuple[str, str]:
-        """(label, body template) of a labelled note."""
-        return self._notes.draw()
+        """(label, body template) of a labelled note this list does not have yet."""
+        note = self.sentences.note(self.kind, accept=lambda n: n not in self._notes)
+        self._notes.add(note)
+        return note
 
 
 def build_list(
@@ -458,32 +467,30 @@ def _list(
     depth: int,
     level: int,
     style: TextStyle,
-    things: Sequence[str] | None = None,
+    group: str | None = None,
 ) -> ListBlock:
     """A list of exactly ``depth`` levels: one item (the carrier) holds a
     sublist of ``depth - 1`` levels, others may hold shallower ones.
 
     A packing list with sublists is grouped: each top-level item names a
-    group and its sublist holds that group's ``things``.
+    group and its sublist holds the things of that ``group``.
     """
-    deck = ItemDeck(rng.derive("deck"), sentences, kind, things=things)
+    deck = ItemDeck(sentences, kind, group=group)
     grouped = kind == "packing" and level == 0 and depth > 1
-    source: ItemRole = "heads" if grouped or (level == 0 and kind != "packing") else "details"
+    source = item_role(kind, level, grouped=grouped)
     size = min(_size(rng.derive("size"), kind, level, grouped=grouped), deck.size(source))
     share = _sublist_share(kind, level, size, grouped=grouped)
     child_ordered = rng.derive("child-ordered").chance(
         CHILD_ORDERED_SHARE[kind][0 if ordered else 1]
     )
     carrier = rng.derive("carrier").below(size)
-    groups = LIST_VOCABULARIES[sentences.language].packing_groups
     items: list[ListItem] = []
     for position in range(size):
         item_rng = rng.derive("item", position)
-        group_things: Sequence[str] | None = None
+        group_name: str | None = None
         if grouped:
-            name = deck.template("heads")
-            text = _group_name(item_rng.derive("text"), name, style)
-            group_things = groups[name]
+            group_name = deck.template("heads")
+            text = _group_name(item_rng.derive("text"), group_name, style)
         else:
             text = list_item(item_rng.derive("text"), deck, level, style=style)
         sublists: tuple[ListBlock, ...] = ()
@@ -501,7 +508,7 @@ def _list(
                 child_depth,
                 level + 1,
                 style,
-                group_things,
+                group_name,
             )
             sublists = (first,)
             if not grouped and item_rng.derive("sibling").chance(SIBLING_SUBLIST_SHARE):
@@ -517,6 +524,21 @@ def _list(
                 sublists = (first, sibling)
         items.append(ListItem(inlines=text, sublists=sublists))
     return ListBlock(type="list", ordered=ordered, items=tuple(items))
+
+
+def item_role(kind: ListKind, level: int, *, grouped: bool = False) -> ItemRole:
+    """Which pool an item at nesting ``level`` (0 for the top) draws from.
+
+    Top-level items (and the groups of a grouped packing list) are heads, the
+    level below them details, and every level further down the fine print of
+    the kind's deep pool, so a third-level item never reads like a
+    second-level one. A packing list's things are its details.
+    """
+    if grouped or (level == 0 and kind != "packing"):
+        return "heads"
+    if level >= 2 and kind != "packing":
+        return "deep"
+    return "details"
 
 
 def _filled(rng: Rng, language: Language, template: str) -> str:
@@ -537,10 +559,12 @@ def list_item(
     """The text of one item at nesting ``level`` (0 for the top) of the list ``deck`` serves.
 
     Top-level items say what the list is about (a task, a step, an agenda
-    item, a requirement, a thing to pack); nested items are details, labelled
-    notes ("Hinweis: ..."), now and then a detail with Markdown characters as
-    literal text. Some items are followed by explanatory sentences, end with
-    an emoji or carry inline formatting, all as ``style`` says.
+    item, a requirement, a thing to pack); nested items are details, deeper
+    ones the fine print below a detail (see :func:`item_role`), with labelled
+    notes ("Hinweis: ...") among them and now and then a detail with Markdown
+    characters as literal text. Some items are followed by explanatory
+    sentences, end with an emoji or carry inline formatting, all as
+    ``style`` says.
     """
     kind, language = deck.kind, deck.language
     if level > 0:
@@ -550,8 +574,7 @@ def list_item(
         if kind != "packing" and role.chance(MARKDOWN_SENTENCE_RATE):
             text = _filled(rng.derive("text"), language, deck.template("markdown"))
             return _formatted(rng.derive("format"), style.typeset(text), style)
-    source: ItemRole = "heads" if level == 0 and kind != "packing" else "details"
-    text = _filled(rng.derive("text"), language, deck.template(source))
+    text = _filled(rng.derive("text"), language, deck.template(item_role(kind, level)))
     elaboration = ELABORATION_SHARE[kind] * (1.0 if level == 0 else 0.5)
     if len(text.split()) >= _ELABORATED_WORDS and rng.derive("elaborate").chance(elaboration):
         text = _elaborate(rng.derive("elaboration"), deck.sentences, text, style)
@@ -576,7 +599,7 @@ def _elaborate(rng: Rng, sentences: SentenceDeck, text: str, style: TextStyle) -
     language = sentences.language
     added = [_filled(rng, language, sentences.explanation()) for _ in range(rng.randint(1, 2))]
     if rng.chance(GENERAL_SENTENCE_SHARE):
-        added.append(sentence(rng, language, emoji_rate=style.emoji_rate))
+        added.append(sentence(rng, language, emoji_rate=style.emoji_rate, decks=sentences.decks))
     first = text if text.endswith((".", "!", "?", "…")) else f"{text}."
     return " ".join((first, *added))
 
@@ -617,7 +640,9 @@ def context_sentences(
     written: list[str] = []
     for _ in range(count):
         if rng.chance(GENERAL_SENTENCE_SHARE):
-            written.append(sentence(rng, language, emoji_rate=style.emoji_rate))
+            written.append(
+                sentence(rng, language, emoji_rate=style.emoji_rate, decks=sentences.decks)
+            )
         elif rng.chance(0.5):
             written.append(_filled(rng, language, sentences.remark(kind)))
         else:
@@ -636,7 +661,7 @@ def purpose_paragraph(
     """The opening paragraph: what the document is for, sometimes with more context."""
     deck = _sentence_deck(rng, language, sentences)
     text_rng = rng.derive("text")
-    first = phrase(text_rng, language, LIST_VOCABULARIES[language].kinds[kind].purposes)
+    first = _filled(text_rng, language, deck.purpose(kind))
     count = text_rng.weighted_choice(_LEAD_SENTENCES)
     extra = context_sentences(text_rng, deck, kind, count, style)
     return _paragraph(rng.derive("format"), " ".join((first, *extra)), style)
@@ -656,7 +681,7 @@ def lead_in_paragraph(
     text_rng = rng.derive("text")
     count = text_rng.weighted_choice(_LEAD_SENTENCES)
     parts = context_sentences(text_rng, deck, kind, count, style)
-    parts.append(phrase(text_rng, language, LIST_VOCABULARIES[language].kinds[kind].lead_ins))
+    parts.append(_filled(text_rng, language, deck.lead_in(kind)))
     return _paragraph(rng.derive("format"), " ".join(parts), style)
 
 

@@ -92,7 +92,9 @@ def region(kind: Literal["header", "footer"]) -> Region:
 
 
 #: The tags of prose documents 0 to 4 for seed 2026, pinned when the structural
-#: tags were introduced: the prose category's output must not change.
+#: tags were introduced: the prose category's output must not change within a
+#: generator version. Re-pinned for generator 0.3.0 (ADR 0024: sentences are
+#: dealt per document), which changed document 4.
 PROSE_2026: Final = (
     ("feature:emphasis", "feature:markdown-chars", "feature:strong", "lang:en", "length:short"),
     (
@@ -129,7 +131,6 @@ PROSE_2026: Final = (
         "feature:headings",
         "feature:nbsp",
         "feature:strong",
-        "feature:typographic-quotes",
         "lang:en",
         "length:short",
     ),

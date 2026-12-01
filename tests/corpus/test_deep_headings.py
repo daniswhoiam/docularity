@@ -50,7 +50,14 @@ from docularity.corpus.categories.deep_headings import (
     section_labels,
     skip_levels,
 )
-from docularity.corpus.content import LANGUAGES, POOLS, Language, detect_language, language_scores
+from docularity.corpus.content import (
+    LANGUAGES,
+    POOLS,
+    Language,
+    detect_language,
+    fill,
+    language_scores,
+)
 from docularity.corpus.content.outline import (
     TIERS,
     VOCABULARIES,
@@ -789,11 +796,42 @@ def _templates(language: Language, genre: Genre) -> list[str]:
         *words.sections,
         *words.details,
         *words.long_headings,
-        *words.sentences,
+        *_sentence_templates(language, genre),
         *vocabulary.details,
         *vocabulary.long_headings,
+    ]
+
+
+def _sentence_templates(language: Language, genre: Genre) -> list[str]:
+    """Every sentence a document of ``genre`` can say: its chapters', its own and the shared."""
+    vocabulary = VOCABULARIES[language]
+    words = vocabulary.genres[genre]
+    return [
+        *(sentence for chapter in words.chapters for sentence in chapter.sentences),
+        *words.sentences,
         *vocabulary.sentences,
     ]
+
+
+#: The least each pool holds (ADR 0024): sentences that belong under one
+#: chapter, sentences that fit the whole genre, and sentences that fit any genre.
+CHAPTER_SENTENCES: Final = 5
+GENRE_SENTENCES: Final = 50
+SHARED_SENTENCES: Final = 50
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize("genre", GENRES)
+def test_sentence_pools_are_large_and_distinct(language: Language, genre: Genre) -> None:
+    vocabulary = VOCABULARIES[language]
+    words = vocabulary.genres[genre]
+    for chapter in words.chapters:
+        assert len(chapter.sentences) >= CHAPTER_SENTENCES, chapter.title
+    assert len(words.sentences) >= GENRE_SENTENCES
+    assert len(vocabulary.sentences) >= SHARED_SENTENCES
+    every = _sentence_templates(language, genre)
+    repeated = [template for template, count in Counter(every).items() if count > 1]
+    assert repeated == []
 
 
 def _heading_templates(language: Language, genre: Genre) -> list[str]:
@@ -845,6 +883,11 @@ def test_every_template_fills(language: Language, genre: Genre) -> None:
     for _ in range(DRAWS):
         outline_title(rng, language, genre)
         outline_sentence(rng, language, genre)
+    for position in range(chapter_count(genre)):
+        for template in VOCABULARIES[language].genres[genre].chapters[position].sentences:
+            filled = fill(template, pool, rng)
+            assert text_problems(filled) == [], filled
+            assert detect_language(filled) == language, filled
 
 
 @pytest.mark.parametrize("genre", GENRES)
@@ -886,8 +929,7 @@ def test_german_noun_phrases_have_their_articles(genre: Genre) -> None:
 @pytest.mark.parametrize("language", LANGUAGES)
 @pytest.mark.parametrize("genre", GENRES)
 def test_sentences_identify_their_language(language: Language, genre: Genre) -> None:
-    vocabulary = VOCABULARIES[language]
-    for template in (*vocabulary.genres[genre].sentences, *vocabulary.sentences):
+    for template in _sentence_templates(language, genre):
         assert _margin(_literal(template), language) >= 1, template
     for value in _phrases(language, genre):
         for form in _forms(value):

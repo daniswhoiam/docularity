@@ -46,7 +46,6 @@ after what it decides, as in the other categories.
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from types import MappingProxyType
@@ -58,11 +57,11 @@ from docularity.corpus.categories.deep_headings import (
     HeadingWriter,
     OutlineStyle,
     chapter_positions,
+    document_sentences,
     heading_languages,
     outline_levels,
     outline_paragraph,
     plan_outline_style,
-    recent_sentences,
     section_labels,
 )
 from docularity.corpus.categories.footnotes import (
@@ -98,9 +97,10 @@ from docularity.corpus.categories.prose import LANGUAGE_PLANS, LanguagePlan
 from docularity.corpus.categories.table_blocks import GENRE_MERGES, TableSpec, table_section
 from docularity.corpus.categories.table_blocks import Genre as TableGenre
 from docularity.corpus.content import LANGUAGES, Language
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.lists import ListKind
 from docularity.corpus.content.notes import NOTES_POOLS
-from docularity.corpus.content.outline import chapter_count
+from docularity.corpus.content.outline import OutlineSentences, chapter_count
 from docularity.corpus.content.outline_model import Genre
 from docularity.corpus.content.stress import plain_typography
 from docularity.corpus.tree import (
@@ -197,51 +197,43 @@ PARAGRAPH_SIZES: Final = (
     (((2, 2), (3, 3), (4, 1)), 30),
 )
 
-#: The lists each genre has: steps in a manual, requirements in a
-#: specification. Requirement lists are about software, so no other genre has them.
+#: The lists each genre has, only kinds whose vocabulary fits it (ADR 0024):
+#: steps in a manual, requirements in a specification, procedures and
+#: checklists in house rules, a packing list for an outing in a handbook. The
+#: office checklists, agendas and trade-fair packing lists would not belong
+#: in a device manual.
 GENRE_LISTS: Final[Mapping[Genre, tuple[tuple[ListKind, int], ...]]] = MappingProxyType(
     {
-        "manual": (("procedure", 5), ("checklist", 2), ("packing", 1)),
+        "manual": (("procedure", 1),),
         "specification": (("requirements", 5), ("checklist", 2), ("agenda", 2), ("procedure", 1)),
-        "rules": (("procedure", 4), ("checklist", 4), ("packing", 1)),
-        "handbook": (("checklist", 4), ("procedure", 3), ("agenda", 2), ("packing", 2)),
+        "rules": (("procedure", 4), ("checklist", 4)),
+        "handbook": (("checklist", 4), ("procedure", 3), ("agenda", 2), ("packing", 1)),
     }
 )
-#: The tables each genre has: technical data in a manual, a budget in a
-#: specification, opening hours in house rules, contacts in a handbook.
+#: The tables each genre has, only kinds whose settings fit it (ADR 0024):
+#: technical data, readings and service contacts in a manual; tasks, a budget
+#: and quotes in a specification; room bookings, contacts and the events of a
+#: venue in house rules; contacts, courses and a training budget in a
+#: handbook. A café price list, a programme of community courses or an
+#: office to-do table would not belong in a device manual, and no genre gets a
+#: school timetable (:func:`table_specs`).
 GENRE_TABLES: Final[Mapping[Genre, tuple[tuple[TableGenre, int], ...]]] = MappingProxyType(
     {
-        "manual": (
-            ("facts", 4),
-            ("measurements", 2),
-            ("price-list", 2),
-            ("tasks", 2),
-            ("comparison", 2),
-            ("contacts", 1),
-        ),
+        "manual": (("facts", 4), ("measurements", 3), ("contacts", 2)),
         "specification": (
             ("tasks", 3),
             ("budget", 3),
             ("comparison", 2),
-            ("events", 2),
             ("facts", 2),
             ("contacts", 1),
             ("timetable", 1),
         ),
-        "rules": (
-            ("timetable", 3),
-            ("price-list", 2),
-            ("contacts", 2),
-            ("facts", 2),
-            ("events", 1),
-            ("tasks", 1),
-        ),
+        "rules": (("timetable", 3), ("contacts", 2), ("facts", 2), ("events", 1)),
         "handbook": (
             ("contacts", 3),
             ("timetable", 2),
             ("events", 2),
             ("facts", 2),
-            ("price-list", 1),
             ("budget", 1),
             ("tasks", 1),
         ),
@@ -265,10 +257,6 @@ _REGION_WORDS: Final = 20
 #: How many times more paragraphs one section may get than another.
 _SECTION_WEIGHTS: Final = (1, 4)
 _NOTE_REDRAWS: Final = 20
-#: No two sentences of a joined paragraph share this many opening words, as
-#: within one outline paragraph; a part that would break this is redrawn.
-_OPENING_WORDS: Final = 3
-_PART_REDRAWS: Final = 20
 #: A document longer than :data:`MAX_WORDS` is built again from a target
 #: lowered by its excess and this margin, at most this many times.
 _SHORTEN_MARGIN: Final = 100
@@ -398,7 +386,8 @@ class GroupSpec:
 
 def table_specs(rng: Rng, genre: Genre, count: int, *, merged: int | None) -> tuple[TableSpec, ...]:
     """The ``count`` tables of a document of ``genre``: kinds that belong in it,
-    no kind twice while the genre has others left.
+    no kind twice while the genre has others left, and no timetable of a
+    school (the genres are about devices, systems, buildings and workplaces).
 
     Table number ``merged`` merges cells, built around a merge its kind
     allows, and the others then merge cells now and then
@@ -416,7 +405,7 @@ def table_specs(rng: Rng, genre: Genre, count: int, *, merged: int | None) -> tu
         used.add(kind)
         mergeable = merged is not None and bool(GENRE_MERGES[kind])
         merges = must_merge or (mergeable and draw.chance(OTHER_MERGED_SHARE))
-        specs.append(TableSpec(kind, merged=merges))
+        specs.append(TableSpec(kind, merged=merges, school=False))
     return tuple(specs)
 
 
@@ -527,68 +516,43 @@ def group_blocks(
 # --------------------------------------------------------------------------
 
 
-def _opening(text: str) -> tuple[str, ...]:
-    return tuple(text.split()[:_OPENING_WORDS])
-
-
-def _part(
-    rng: Rng,
-    language: Language,
-    style: OutlineStyle,
-    said: deque[str],
-    openings: set[tuple[str, ...]],
-) -> tuple[Paragraph, list[str]]:
-    """An outline paragraph none of whose sentences opens like one of ``openings``,
-    and its sentences; redrawn up to :data:`_PART_REDRAWS` times.
-
-    The part writes into a copy of the document's memory ``said``, so a
-    rejected draw leaves no trace in it; the caller records the sentences of
-    the part it keeps.
-    """
-
-    def draft(draw: Rng) -> tuple[Paragraph, list[str]]:
-        memory = deque(said)
-        piece = outline_paragraph(draw, language, style, recent=memory)
-        return piece, list(memory)[len(said) :]
-
-    piece, written = draft(rng)
-    for attempt in range(_PART_REDRAWS):
-        if openings.isdisjoint(map(_opening, written)):
-            break
-        piece, written = draft(rng.derive("redraw", attempt))
-    return piece, written
-
-
 def joined_paragraph(
     rng: Rng,
     language: Language,
     style: OutlineStyle,
     *,
     parts: int,
-    recent: deque[str] | None = None,
+    sentences: OutlineSentences | None = None,
+    chapter: int | None = None,
 ) -> Passage:
     """One paragraph of ``parts`` outline paragraphs (each of one to five sentences).
 
     Reports and handbooks write longer paragraphs than a manual's notes under
     a heading; joining outline paragraphs gives them, each part with its own
     inline formatting. As within one outline paragraph, no two sentences of
-    the joined paragraph open with the same words: a part that would repeat
-    a template of an earlier part is redrawn. The joins are sentence ends,
-    which the passage records for footnote references, unless a part ends in
-    an emoji. ``recent`` is the document's sentence memory (see
+    the joined paragraph open with the same words: each part continues the
+    openings of the parts before it. The joins are sentence ends, which the
+    passage records for footnote references, unless a part ends in an emoji.
+    ``sentences`` is the document's sentence supply and ``chapter`` the
+    genre chapter the paragraph stands in (see
     :func:`~.deep_headings.outline_paragraph`).
     """
     if parts < 1:
         raise ValueError(f"a paragraph needs at least one part, got {parts}")
-    said = recent_sentences() if recent is None else recent
+    said = sentences if sentences is not None else document_sentences(rng.derive("deck"), style)
     openings: set[tuple[str, ...]] = set()
     joined: list[Part] = []
     ends: list[int] = []
     offset = 0
     for number in range(parts):
-        piece, written = _part(rng.derive("part", number), language, style, said, openings)
-        said.extend(written)
-        openings.update(map(_opening, written))
+        piece = outline_paragraph(
+            rng.derive("part", number),
+            language,
+            style,
+            sentences=said,
+            chapter=chapter,
+            openings=openings,
+        )
         if joined:
             joined.append(" ")
             offset += 1
@@ -608,6 +572,8 @@ class _Section:
     index: int
     heading: Heading
     language: Language
+    chapter: int | None
+    """The genre chapter the section belongs to (None beyond the genre's chapters)."""
     leaf: bool
     """No subheadings: the section is filled with paragraphs."""
     weight: int
@@ -666,7 +632,8 @@ def _outline(rng: Rng, plan: MixedLongPlan, writer: HeadingWriter) -> _Outline:
             chapter=chapter,
         )
         leaf = index + 1 == len(levels) or levels[index + 1] <= level
-        sections.append(_Section(index, head, language, leaf, weights.randint(*_SECTION_WEIGHTS)))
+        weight = weights.randint(*_SECTION_WEIGHTS)
+        sections.append(_Section(index, head, language, chapter, leaf, weight))
     return _Outline(title, sections, languages[0])
 
 
@@ -741,7 +708,7 @@ def _body(rng: Rng, plan: MixedLongPlan) -> _Body:
     """Title, preamble and sections, the paragraphs filling what headings and
     groups leave of the body's words."""
     style = plan.style
-    said = recent_sentences()
+    said = document_sentences(rng.derive("outline-sentences"), style)
     outline = _outline(rng.derive("outline"), plan, HeadingWriter(style))
     sections, first = outline.sections, outline.first
     decks: dict[Language, SentenceDeck] = {
@@ -750,13 +717,13 @@ def _body(rng: Rng, plan: MixedLongPlan) -> _Body:
     }
     _place_groups(rng.derive("groups"), plan, sections, decks)
 
-    def paragraph(draw: Rng, language: Language) -> Passage:
+    def paragraph(draw: Rng, language: Language, chapter: int | None) -> Passage:
         parts = draw.derive("parts").weighted_choice(plan.paragraph_parts)
-        return joined_paragraph(draw, language, style, parts=parts, recent=said)
+        return joined_paragraph(draw, language, style, parts=parts, sentences=said, chapter=chapter)
 
     preamble_rng = rng.derive("preamble")
     preamble = [
-        paragraph(preamble_rng.derive("paragraph", number), first)
+        paragraph(preamble_rng.derive("paragraph", number), first, None)
         for number in range(preamble_rng.weighted_choice(_INTRO_PARAGRAPHS))
     ]
     words = body_words([outline.title]) + sum(passage.words for passage in preamble)
@@ -767,7 +734,9 @@ def _body(rng: Rng, plan: MixedLongPlan) -> _Body:
     for section in sections:
         before, after = section.planned
         written = [
-            paragraph(rng.derive("paragraph", section.index, number), section.language)
+            paragraph(
+                rng.derive("paragraph", section.index, number), section.language, section.chapter
+            )
             for number in range(before + after)
         ]
         section.before, section.after = written[:before], written[before:]
@@ -778,7 +747,7 @@ def _body(rng: Rng, plan: MixedLongPlan) -> _Body:
     added = 0
     while words < plan.body_target:
         section = extra.weighted_choice(growing)
-        passage = paragraph(extra.derive("paragraph", added), section.language)
+        passage = paragraph(extra.derive("paragraph", added), section.language, section.chapter)
         section.grow(passage)
         words += passage.words
         added += 1
@@ -929,6 +898,7 @@ def add_cell_footnotes(
     style: NoteStyle | None = None,
     start: int = 1,
     avoid: Sequence[Footnote] = (),
+    decks: Decks | None = None,
 ) -> tuple[tuple[Block, ...], tuple[Footnote, ...]]:
     """Give ``count`` table cells of ``blocks`` a footnote reference at the end of their text.
 
@@ -937,13 +907,16 @@ def add_cell_footnotes(
     :func:`cell_anchors`, each into another table while some table has none
     yet. Each note is written in the language of its table (``languages``
     by block index, else ``fallback``) and never says what a note of
-    ``avoid`` or an earlier one says. Ids run ``footnote_id(start)``,
-    ``footnote_id(start + 1)``, ...; :func:`number_footnotes` numbers them in
-    reading order. Raises ``ValueError`` if fewer cells than ``count`` take a
-    reference.
+    ``avoid`` or an earlier one says; its templates are dealt from ``decks``
+    (pass the document's, as given to ``add_footnotes``).
+    Ids run
+    ``footnote_id(start)``, ``footnote_id(start + 1)``, ...;
+    :func:`number_footnotes` numbers them in reading order. Raises
+    ``ValueError`` if fewer cells than ``count`` take a reference.
     """
     if count < 0:
         raise ValueError(f"count must be >= 0, got {count}")
+    dealt = decks if decks is not None else Decks(rng.derive("decks"))
     new = list(blocks)
     notes: list[Footnote] = []
     written = {_note_text(note) for note in avoid}
@@ -963,12 +936,12 @@ def add_cell_footnotes(
         noted.add(table)
         language = languages.get(table, fallback)
         note_rng = rng.derive("note", number)
-        note = build_footnote(note_rng, identifier, language, style=style)
+        note = build_footnote(note_rng, identifier, language, style=style, decks=dealt)
         for attempt in range(_NOTE_REDRAWS):
             if _note_text(note) not in written:
                 break
             redraw = note_rng.derive("redraw", attempt)
-            note = build_footnote(redraw, identifier, language, style=style)
+            note = build_footnote(redraw, identifier, language, style=style, decks=dealt)
         written.add(_note_text(note))
         notes.append(note)
     return tuple(new), tuple(notes)
@@ -1023,6 +996,7 @@ def _document(rng: Rng, plan: MixedLongPlan) -> DocTree:
         rng.derive("note-style"), document_kind="report", plain=plan.style.plain_typography
     )
     cells = min(plan.cell_notes, len(cell_anchors(body.blocks)))
+    note_decks = Decks(rng.derive("note-decks"))
     blocks, notes = add_footnotes(
         rng.derive("footnotes"),
         body.blocks,
@@ -1030,6 +1004,7 @@ def _document(rng: Rng, plan: MixedLongPlan) -> DocTree:
         language=body.first,
         style=note_style,
         sentence_ends=body.sentence_ends,
+        decks=note_decks,
     )
     blocks, more = add_cell_footnotes(
         rng.derive("cell-notes"),
@@ -1040,6 +1015,7 @@ def _document(rng: Rng, plan: MixedLongPlan) -> DocTree:
         style=note_style,
         start=len(notes) + 1,
         avoid=notes,
+        decks=note_decks,
     )
     blocks, footnotes = number_footnotes(blocks, (*notes, *more))
     title = blocks[0]

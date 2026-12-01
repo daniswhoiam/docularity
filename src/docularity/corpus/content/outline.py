@@ -24,7 +24,8 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections.abc import Mapping, Sequence
+from collections import deque
+from collections.abc import Callable, Mapping, Sequence
 from types import MappingProxyType
 from typing import Final, Literal
 
@@ -38,6 +39,7 @@ from docularity.corpus.content import (
     outline_english,
     outline_german,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.outline_model import GENRES, Genre, OutlineVocabulary, Phrase
 from docularity.corpus.content.stress import NBSP, plain_typography
 from docularity.rng import Rng
@@ -53,8 +55,12 @@ VOCABULARIES: Final[Mapping[Language, OutlineVocabulary]] = MappingProxyType(
 #: Share of detail and long headings drawn from the genre's own templates;
 #: the rest come from those every genre shares.
 GENRE_HEADING_SHARE: Final = 0.5
-#: Share of sentences drawn from the genre's own templates.
+#: Share of sentences drawn from the genre's own templates (the rest are
+#: shared by every genre).
 GENRE_SENTENCE_SHARE: Final = 0.6
+#: Share of sentences under a chapter drawn from that chapter's own sentences,
+#: as long as a document has some of them left.
+CHAPTER_SENTENCE_SHARE: Final = 0.5
 
 _WORD: Final = re.compile(r"\w+")
 
@@ -152,12 +158,106 @@ def outline_heading(rng: Rng, language: Language, genre: Genre, tier: Tier) -> s
     return _filled(rng, templates, language, genre)
 
 
-def outline_sentence(rng: Rng, language: Language, genre: Genre) -> str:
-    """One sentence that belongs under a heading of ``genre``."""
+def chapter_sentences(language: Language, genre: Genre, chapter: int | None) -> tuple[str, ...]:
+    """The sentences that belong under chapter ``chapter`` of ``genre`` only (none for None)."""
+    if chapter is None:
+        return ()
+    return VOCABULARIES[language].genres[genre].chapters[chapter].sentences
+
+
+def outline_sentence(rng: Rng, language: Language, genre: Genre, chapter: int | None = None) -> str:
+    """One sentence that belongs under a heading of ``genre``, in chapter ``chapter`` if given.
+
+    Drawn independently each time; a document deals its sentences with
+    :class:`OutlineSentences` instead.
+    """
     vocabulary = VOCABULARIES[language]
     words = vocabulary.genres[genre]
-    templates = words.sentences if rng.chance(GENRE_SENTENCE_SHARE) else vocabulary.sentences
+    own = chapter_sentences(language, genre, chapter)
+    if own and rng.chance(CHAPTER_SENTENCE_SHARE):
+        templates = own
+    elif rng.chance(GENRE_SENTENCE_SHARE):
+        templates = words.sentences
+    else:
+        templates = vocabulary.sentences
     return _filled(rng, templates, language, genre)
+
+
+class OutlineSentences:
+    """The sentences of one outline document, dealt from its pools.
+
+    Under a chapter, a sentence comes from the chapter's own sentences
+    (:data:`CHAPTER_SENTENCE_SHARE`) while the document has not said all of
+    them: each is said at most once, so a chapter's topic shows without its
+    few sentences coming back. Otherwise it comes from the genre's sentences
+    or from those every genre shares (:data:`GENRE_SENTENCE_SHARE`), dealt
+    (see :mod:`docularity.corpus.content.deal`): a document says one again
+    only after it has said every other one of its pool. The prose pool's
+    Markdown stress sentences are dealt the same way.
+
+    A sentence is never one of the last ``recent`` sentences said, and the
+    caller may refuse more (one that opens like a sentence before it in the
+    paragraph). Use one instance per document.
+    """
+
+    def __init__(self, rng: Rng, genre: Genre, *, recent: int) -> None:
+        self.decks: Decks = Decks(rng)
+        self.genre: Genre = genre
+        self._said_once: set[tuple[Language, int, str]] = set()
+        self._recent: deque[str] = deque(maxlen=recent)
+
+    def remember(self, text: str) -> None:
+        """Count ``text`` as said, so it does not come back within the window."""
+        self._recent.append(text)
+
+    @property
+    def recent(self) -> tuple[str, ...]:
+        """The sentences said lately, oldest first."""
+        return tuple(self._recent)
+
+    def sentence(
+        self,
+        rng: Rng,
+        language: Language,
+        *,
+        chapter: int | None = None,
+        accept: Callable[[str], bool] | None = None,
+    ) -> str:
+        """A filled sentence for a paragraph in ``chapter``.
+
+        It is none of the sentences said lately, and ``accept`` takes it.
+        """
+
+        def ok(text: str) -> bool:
+            return text not in self._recent and (accept is None or accept(text))
+
+        own = [
+            template
+            for template in chapter_sentences(language, self.genre, chapter)
+            if (language, chapter, template) not in self._said_once
+        ]
+        if own and chapter is not None and rng.chance(CHAPTER_SENTENCE_SHARE):
+            for template in rng.shuffled(own):
+                text = _fill(rng.derive("fill", template), template, language, self.genre)
+                if ok(text):
+                    self._said_once.add((language, chapter, template))
+                    return text
+        vocabulary = VOCABULARIES[language]
+        if rng.chance(GENRE_SENTENCE_SHARE):
+            key = ("genre", language, self.genre)
+            templates = vocabulary.genres[self.genre].sentences
+        else:
+            key, templates = ("shared", language), vocabulary.sentences
+        filled: dict[str, str] = {}
+
+        def fits(template: str) -> bool:
+            filled[template] = _fill(rng.derive("fill", template), template, language, self.genre)
+            return ok(filled[template])
+
+        template = self.decks.draw(key, templates, accept=fits)
+        return filled.get(template) or _fill(
+            rng.derive("fill", template), template, language, self.genre
+        )
 
 
 def section_label(language: Language, number: int, *, no_break: bool) -> str:

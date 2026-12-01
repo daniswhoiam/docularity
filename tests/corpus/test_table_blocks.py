@@ -5,7 +5,7 @@ from __future__ import annotations
 import dataclasses
 import re
 import string
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from datetime import date
 from functools import cache
 from typing import Final
@@ -42,6 +42,7 @@ from docularity.corpus.content.tables import (
     TimeStyle,
 )
 from docularity.corpus.tree import (
+    Block,
     Heading,
     Paragraph,
     Table,
@@ -539,6 +540,37 @@ def test_a_table_section_avoids_the_headings_it_is_told_to() -> None:
         text = inline_text(first.inlines)
         assert text not in texts
         texts.append(text)
+
+
+def _school_subjects(language: Language) -> frozenset[str]:
+    return frozenset(WORDS[language].timetable.subjects)
+
+
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize("merged", [False, True])
+def test_a_timetable_can_be_kept_out_of_school(language: Language, merged: bool) -> None:
+    """ADR 0021 finding 2: a document about a workplace or a building gets
+    course or booking timetables, never a school's, also when its table is
+    built around runs of equal values."""
+    schools = 0
+    for seed in range(60):
+        rng = Rng.from_labels("timetable-setting", seed)
+        free = table_section(rng, language, TableSpec("timetable", merged=merged))
+        kept = table_section(rng, language, TableSpec("timetable", merged=merged, school=False))
+        schools += bool(_cell_texts(free) & _school_subjects(language))
+        assert not _cell_texts(kept) & _school_subjects(language)
+    assert schools > 0, "without the restriction, school timetables occur"
+
+
+def _cell_texts(blocks: Sequence[Block]) -> set[str]:
+    return {
+        inline_text(run)
+        for block in blocks
+        if isinstance(block, Table)
+        for row in block.rows
+        for cell in row.cells
+        for run in iter_inline_runs(cell_blocks(cell))
+    }
 
 
 @pytest.mark.parametrize("language", ["de", "en"])

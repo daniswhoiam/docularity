@@ -45,6 +45,7 @@ from docularity.corpus.categories.note_blocks import (
     body_words,
     main_language,
     plan_text_style,
+    prose_writer,
     running_text,
     section_picker,
     section_starts,
@@ -57,6 +58,7 @@ from docularity.corpus.content import (
     detect_language,
     document_title,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import href
 from docularity.corpus.content.notes import (
     NOTES_POOLS,
@@ -98,6 +100,7 @@ type DocumentKind = Literal["report", "article", "terms"]
 type UnitKind = Literal["heading", "paragraph", "item"]
 type AnchorKind = Literal["sentence", "clause", "word", "formatted", "heading", "item"]
 type PlacementKind = Literal["sentence", "clause", "word", "formatted", "heading", "item", "pair"]
+type NotePool = Literal["short_notes", "explanations", "terms_notes", "addenda"]
 
 MIN_FOOTNOTES: Final = 2
 MAX_FOOTNOTES: Final = 40
@@ -185,8 +188,6 @@ _EMOJI_TAIL: Final = frozenset("\ufe0e\ufe0f\u200d")
 _FUNCTION_WORDS: Final = frozenset[str]().union(*(POOLS[code].function_words for code in LANGUAGES))
 #: Quotes and brackets around a word, which do not change which word it is.
 _WORD_EDGE: Final = "„“”‘’»«\"'()"
-
-
 # --------------------------------------------------------------------------
 # One footnote
 # --------------------------------------------------------------------------
@@ -220,8 +221,10 @@ def plan_note_style(
     )
 
 
-def _citation(rng: Rng, language: Language, style: NoteStyle) -> list[Part]:
-    before, work, after = citation_parts(rng.derive("text"), language)
+def _citation(
+    rng: Rng, language: Language, style: NoteStyle, decks: Decks | None = None
+) -> list[Part]:
+    before, work, after = citation_parts(rng.derive("text"), language, decks)
     before, work, after = style.typeset(before), style.typeset(work), style.typeset(after)
     if style.title_format == "quoted":
         opening, closing = _QUOTES[language]
@@ -247,12 +250,29 @@ def _citation(rng: Rng, language: Language, style: NoteStyle) -> list[Part]:
 
 
 def _sentences(
-    rng: Rng, language: Language, style: NoteStyle, templates: Sequence[str], count: int
+    rng: Rng,
+    language: Language,
+    style: NoteStyle,
+    pool: NotePool,
+    count: int,
+    decks: Decks | None = None,
 ) -> str:
-    """``count`` sentences from ``templates``, no template twice, as one text."""
+    """``count`` sentences from the note pool named ``pool``, no template twice, as one text.
+
+    With ``decks`` (one per document) the templates are dealt, so a document
+    says a template again only after it has said every other one of its pool.
+    """
+    templates: tuple[str, ...] = getattr(NOTES_POOLS[language], pool)
+    if decks is None:
+        chosen = rng.sample(templates, count)
+    else:
+        chosen = list[str]()
+        for _ in range(count):
+            chosen.append(
+                decks.draw(("note", pool, language), templates, accept=lambda t: t not in chosen)
+            )
     return " ".join(
-        capitalize_first(style.typeset(fill_note(template, language, rng)))
-        for template in rng.sample(templates, count)
+        capitalize_first(style.typeset(fill_note(template, language, rng))) for template in chosen
     )
 
 
@@ -270,29 +290,29 @@ def _formatted_note(rng: Rng, language: Language, style: NoteStyle, text: str) -
 
 
 def footnote_paragraphs(
-    rng: Rng, language: Language, style: NoteStyle, kind: NoteKind
+    rng: Rng, language: Language, style: NoteStyle, kind: NoteKind, decks: Decks | None = None
 ) -> list[list[Part]]:
     """The paragraphs of one note of ``kind``, as parts.
 
     Notes of several sentences continue with sentences of the same note
     pools, never with running text from elsewhere, so they read as one note.
+    With ``decks`` (one per document) the note templates are dealt.
     """
-    pool = NOTES_POOLS[language]
     text_rng = rng.derive("text")
     if kind == "short":
-        return [[_sentences(text_rng, language, style, pool.short_notes, 1)]]
+        return [[_sentences(text_rng, language, style, "short_notes", 1, decks)]]
     if kind == "terms":
-        return [[_sentences(text_rng, language, style, pool.terms_notes, 1)]]
+        return [[_sentences(text_rng, language, style, "terms_notes", 1, decks)]]
     if kind == "source":
-        return [_citation(rng, language, style)]
+        return [_citation(rng, language, style, decks)]
     extra_rng = rng.derive("extra")
     if kind == "explanation":
         count = 1 + (extra_rng.randint(1, 2) if extra_rng.chance(MORE_SENTENCES_SHARE) else 0)
-        text = _sentences(text_rng, language, style, pool.explanations, count)
+        text = _sentences(text_rng, language, style, "explanations", count, decks)
         return [_formatted_note(rng, language, style, text)]
-    first = _sentences(text_rng, language, style, pool.explanations, extra_rng.randint(2, 3))
+    first = _sentences(text_rng, language, style, "explanations", extra_rng.randint(2, 3), decks)
     second = _sentences(
-        rng.derive("addendum"), language, style, pool.addenda, extra_rng.randint(1, 2)
+        rng.derive("addendum"), language, style, "addenda", extra_rng.randint(1, 2), decks
     )
     return [_formatted_note(rng, language, style, first), [second]]
 
@@ -304,17 +324,19 @@ def build_footnote(
     *,
     style: NoteStyle | None = None,
     kind: NoteKind | None = None,
+    decks: Decks | None = None,
 ) -> Footnote:
     """One footnote with id ``footnote_id``, written in ``language``.
 
     ``kind`` is drawn from the style's weights unless given: ``short`` (two
     to six words), ``source`` (a citation, maybe linked), ``explanation``
     (one to three sentences), ``terms`` (a contract clause note) or ``long``
-    (two paragraphs).
+    (two paragraphs). Pass the document's ``decks`` to deal the note
+    templates across its notes.
     """
     style = style if style is not None else NoteStyle()
     chosen = kind if kind is not None else rng.derive("kind").weighted_choice(style.kinds)
-    paragraphs = footnote_paragraphs(rng, language, style, chosen)
+    paragraphs = footnote_paragraphs(rng, language, style, chosen, decks)
     blocks = tuple(Paragraph(type="paragraph", inlines=make_inlines(parts)) for parts in paragraphs)
     return Footnote(type="footnote", id=footnote_id, blocks=blocks)
 
@@ -639,6 +661,7 @@ def add_footnotes(
     style: NoteStyle | None = None,
     sentence_ends: Mapping[int, Sequence[int]] | None = None,
     weights: Sequence[tuple[PlacementKind, int]] = PLACEMENT_WEIGHTS,
+    decks: Decks | None = None,
 ) -> tuple[tuple[Block, ...], tuple[Footnote, ...]]:
     """Give ``blocks`` ``count`` footnotes: references placed, notes written.
 
@@ -649,9 +672,11 @@ def add_footnotes(
     an abbreviation or a date rather than a sentence. Each note is written in
     the language of the text that references it (``language`` when that
     cannot be told), and a note that would say exactly what an earlier one
-    says is drawn again. Returns the new blocks and the footnotes in reference
-    order. Raises ``ValueError`` if ``blocks`` already reference footnotes or
-    have too few places for ``count`` references.
+    says is drawn again. The note templates are dealt from ``decks`` (the
+    document's own when it writes further notes elsewhere, else fresh ones).
+    Returns the new blocks and the footnotes in reference order. Raises
+    ``ValueError`` if ``blocks`` already reference footnotes or have too few
+    places for ``count`` references.
     """
     if count < 0:
         raise ValueError(f"count must be >= 0, got {count}")
@@ -688,11 +713,14 @@ def add_footnotes(
         return insert_references(run, placements[index]) if index in placements else run
 
     languages = _unit_languages(units, language)
+    dealt = decks if decks is not None else Decks(rng.derive("decks"))
     notes: list[Footnote] = []
     written: set[tuple[str, ...]] = set()
     for number, unit in enumerate(referencing, start=1):
         note_rng = rng.derive("note", number)
-        note = build_footnote(note_rng, footnote_id(number), languages[unit], style=style)
+        note = build_footnote(
+            note_rng, footnote_id(number), languages[unit], style=style, decks=dealt
+        )
         for attempt in range(NOTE_REDRAWS):
             if _note_texts(note) not in written:
                 break
@@ -701,6 +729,7 @@ def add_footnotes(
                 footnote_id(number),
                 languages[unit],
                 style=style,
+                decks=dealt,
             )
         written.add(_note_texts(note))
         notes.append(note)
@@ -765,41 +794,33 @@ def terms_sentence(rng: Rng, language: Language) -> str:
 class TermsWriter:
     """Writes the clauses of one document's terms and conditions.
 
-    The clause pools are small, so clauses drawn one by one soon follow
-    themselves ("Eine Kündigung bedarf der Textform. Eine Kündigung bedarf der
-    Textform."). This writer deals each language's clauses from a deck
-    shuffled by its own stream and skips the last :data:`RECENT_CLAUSES` it
-    wrote, so every clause comes once before any comes twice, and no
-    paragraph or list says one twice. ``rng`` of a call fills the clause's
-    slots. Use one writer per document.
+    Clauses drawn one by one soon follow themselves ("Eine Kündigung bedarf
+    der Textform. Eine Kündigung bedarf der Textform."). This writer deals
+    each language's clauses (see :mod:`docularity.corpus.content.deal`) and
+    passes over the last :data:`RECENT_CLAUSES` it wrote, so every clause
+    comes once before any comes twice, and no paragraph or list says one
+    twice. ``rng`` of a call fills the clause's slots. Use one writer per
+    document.
     """
 
     rng: Rng
-    _decks: dict[Language, list[int]] = field(
-        default_factory=dict[Language, list[int]], init=False, repr=False
+    _decks: Decks = field(init=False, repr=False)
+    _recent: dict[Language, list[str]] = field(
+        default_factory=dict[Language, list[str]], init=False, repr=False
     )
-    _rounds: dict[Language, int] = field(
-        default_factory=dict[Language, int], init=False, repr=False
-    )
-    _recent: dict[Language, list[int]] = field(
-        default_factory=dict[Language, list[int]], init=False, repr=False
-    )
+
+    def __post_init__(self) -> None:
+        self._decks = Decks(self.rng)
 
     def __call__(self, rng: Rng, language: Language) -> str:
         templates = NOTES_POOLS[language].terms_sentences
-        deck = self._decks.setdefault(language, [])
-        if not deck:
-            round_number = self._rounds.get(language, 0)
-            self._rounds[language] = round_number + 1
-            deck.extend(
-                self.rng.derive("deck", language, round_number).shuffled(range(len(templates)))
-            )
         recent = self._recent.setdefault(language, [])
-        index = next(candidate for candidate in deck if candidate not in recent)
-        deck.remove(index)
-        recent.append(index)
+        template = self._decks.draw(
+            ("deck", language), templates, accept=lambda candidate: candidate not in recent
+        )
+        recent.append(template)
         del recent[:-RECENT_CLAUSES]
-        return capitalize_first(fill_note(templates[index], language, rng))
+        return capitalize_first(fill_note(template, language, rng))
 
 
 def _terms_heading(language: Language, number: int, title: str) -> str:
@@ -817,7 +838,11 @@ def _section_count(rng: Rng, plan: FootnotesPlan, paragraphs: int) -> int:
 def _body(rng: Rng, plan: FootnotesPlan) -> Body:
     style = plan.text
     terms = plan.kind == "terms"
-    writer: SentenceWriter | None = TermsWriter(rng.derive("clauses")) if terms else None
+    writer: SentenceWriter = (
+        TermsWriter(rng.derive("clauses"))
+        if terms
+        else prose_writer(style, Decks(rng.derive("decks")))
+    )
     passages = running_text(
         rng.derive("text"),
         style,
