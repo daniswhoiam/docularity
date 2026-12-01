@@ -4,7 +4,7 @@ name: xberg
 engine: Xberg
 engine_version: "1.5.4"
 # 'docularity adapter build xberg' pins this line to the digest of the image it builds.
-image: docularity/adapter-xberg@sha256:cc53a7ba2b6fc3e2d1b6902b33e2f3ff1e3ee87831aefb4e452a5e05b93f86a9
+image: docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a
 configs:
   default:
     description: >-
