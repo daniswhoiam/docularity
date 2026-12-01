@@ -59,6 +59,7 @@ from docularity.corpus.content import (
     tables_en,
 )
 from docularity.corpus.content.links import MAIL_HOSTS, href
+from docularity.corpus.content.outline import continuation_word
 from docularity.corpus.content.stress import EN_DASH, NBSP, plain_typography
 from docularity.corpus.content.tables import (
     DateStyle,
@@ -2136,13 +2137,25 @@ class _Writer:
         self.used: set[str] = set()
         self.languages: set[Language] = set()
 
-    def heading(self, rng: Rng, draw: Callable[[Rng], str]) -> str:
+    def heading(self, rng: Rng, language: Language, draw: Callable[[Rng], str]) -> str:
+        """A heading ``draw`` gives that this document does not have yet.
+
+        Once the draws keep repeating headings the document has (a genre has
+        six to eight table headings), the last one drawn is numbered on ("…,
+        Teil 2") as an outline numbers a second part, so the writer never
+        runs out (ADR 0021, finding 7).
+        """
+        text = ""
         for attempt in range(_MAX_DRAWS):
             text = draw(rng.derive("draw", attempt))
             if text not in self.headings:
                 self.headings.add(text)
                 return text
-        raise RuntimeError("no unused heading text left")
+        number = 2
+        while (numbered := f"{text}, {continuation_word(language)} {number}") in self.headings:
+            number += 1
+        self.headings.add(numbered)
+        return numbered
 
     def templates(
         self,
@@ -2217,7 +2230,7 @@ def _prose_after(rng: Rng, plan: TableDocumentPlan) -> list[int]:
 
 
 def _prose_section(rng: Rng, writer: _Writer, language: Language) -> list[Block]:
-    title = writer.heading(rng.derive("heading"), lambda r: section_title(r, language))
+    title = writer.heading(rng.derive("heading"), language, lambda r: section_title(r, language))
     low, high = _PARAGRAPHS[writer.plan.prose]
     paragraphs = [
         writer.running_text(rng.derive("paragraph", i), language)
@@ -2242,7 +2255,8 @@ def _table_blocks(
         def draw(r: Rng) -> str:
             return _fill(r, language, r.choice(words.headings), built.slots, capitalize=True)
 
-        blocks.append(heading(heading_level, writer.heading(rng.derive("heading"), draw)))
+        text = writer.heading(rng.derive("heading"), language, draw)
+        blocks.append(heading(heading_level, text))
     if intro:
         blocks.append(
             _intro(rng.derive("intro"), writer, language, built, notes=int(rng.chance(0.3)))

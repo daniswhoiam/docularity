@@ -541,6 +541,21 @@ def test_a_table_section_avoids_the_headings_it_is_told_to() -> None:
         texts.append(text)
 
 
+@pytest.mark.parametrize("language", ["de", "en"])
+@pytest.mark.parametrize("genre", GENRES)
+def test_a_table_section_never_runs_out_of_headings(language: Language, genre: Genre) -> None:
+    """ADR 0021 finding 7: once every heading of the genre is taken, the next
+    one is numbered ("…, Teil 2") instead of refusing."""
+    texts: list[str] = []
+    for _ in range(20):
+        (first, *_) = table_section(Rng(9), language, TableSpec(genre), avoid=texts)
+        assert isinstance(first, Heading)
+        text = inline_text(first.inlines)
+        assert text not in texts
+        texts.append(text)
+    assert any(" 2" in text for text in texts)
+
+
 def test_a_document_needs_one_spec_per_planned_table() -> None:
     plan = plan_table_document(Rng(1))
     specs = [TableSpec("facts")] * (plan.tables + 1)
