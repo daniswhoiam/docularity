@@ -1,0 +1,30 @@
+{
+  "commit": "84c1cb66ec363d907db262778240e2c707242580",
+  "files": {
+    "LICENSE": {
+      "git_blob": "88d67cc1411ea1b4077f8a87e51bd9fce629cbfe",
+      "sha256": "44296778ccca3351a247e9a8889d4fc2a6a4a004259f9d7281057cc6a77423ad",
+      "source_path": "LICENSE",
+      "url": "https://raw.githubusercontent.com/evaleval/every_eval_ever/84c1cb66ec363d907db262778240e2c707242580/LICENSE"
+    },
+    "eval.schema.json": {
+      "git_blob": "ed4276611149ed6514ae9a519b8dbe0fec21b378",
+      "sha256": "c9c6195aec8a9dfa0b2aba4924ac1aa8a184c9d8ca97cee778cb531088e39b48",
+      "source_path": "every_eval_ever/schemas/eval.schema.json",
+      "url": "https://raw.githubusercontent.com/evaleval/every_eval_ever/84c1cb66ec363d907db262778240e2c707242580/every_eval_ever/schemas/eval.schema.json"
+    },
+    "instance_level_eval.schema.json": {
+      "git_blob": "12ec8d4cd599540c97a8642ac034057837549ac9",
+      "sha256": "b16b7fa7f0aa32763444179d94ffb2336ddb12c3fd2903835fe491666c1ff3e6",
+      "source_path": "every_eval_ever/schemas/instance_level_eval.schema.json",
+      "url": "https://raw.githubusercontent.com/evaleval/every_eval_ever/84c1cb66ec363d907db262778240e2c707242580/every_eval_ever/schemas/instance_level_eval.schema.json"
+    }
+  },
+  "license": "MIT",
+  "note": "Copied byte for byte from the tagged commit, once, at development time. The exporter never fetches anything; it refuses files whose sha256 differs from the pins in src/docularity/export/eee_schema.py.",
+  "project": "Every Eval Ever",
+  "repository": "https://github.com/evaleval/every_eval_ever",
+  "retrieved": "2026-12-01",
+  "tag": "v0.3.0",
+  "version": "0.3.0"
+}
