@@ -150,7 +150,7 @@ def test_many_small_tables_against_ten_tables_cost_about_what_projecting_them_co
 
 
 # ---------------------------------------------------------------------------
-# Step (c) of text_f1 reads running text only
+# Step (d) of text_f1 (step (c) in the reviewed rework) reads running text only
 # ---------------------------------------------------------------------------
 
 
