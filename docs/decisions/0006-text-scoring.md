@@ -160,25 +160,31 @@ rather than arithmetic:
    - (b) A word *spells* a reference word if one of its readings, normalized as a whole, is that
      word. Each reference word can be spelled as often as it occurs, less the plain output words
      equal to it, plus once per further copy of a header or footer text the document carries more
-     than once. Besides, the surplus occurrences of repeatable texts (item 1), found on all
-     readings, give *copy slots* (Q59, see "Q58 and Q59, decided"). Words are placed on the words
-     they spell or on copy slots (`matching.best_placement`): most words
+     than once. Besides, the occurrences of repeatable texts (item 1), found first on all
+     readings, mark the copies the output adds (Q59, see "Q58 and Q59, decided"): a plain word
+     wholly in a surplus occurrence does not use up its word, and a word with elements in one has
+     a *copy slot* of its own for the stretch it stands for there. Words are placed on the words
+     they spell or on their copy slot (`matching.best_placement`): most words
      with text of their own first, then most other words, then the fewest copy slots, then the
-     most elements kept in the
+     most words placed on a stretch they stand for in an occurrence taken, then the most elements
+     kept in the
      words placed (for the same words placed, the fewest set apart); words are added in output
      order along cheapest augmenting paths, and an earlier word keeps its place unless moving it
-     gains something. A placed word takes the reading that spells its word
+     gains something; that order settles what these criteria leave equal. A placed word takes
+     the reading that spells its word
      and sets apart the fewest elements, keeping an earlier element rather than a later one.
    - (c) *Repetitions among the words left* (Q59). Whole occurrences of every repeatable text are
      found on all readings of the undecided words; if the occurrences taken are more than the
      reference's own, each undecided word in one takes the reading that spells its stretch.
-   - (d) Other words with text of their own, in output order: of the readings that keep or set
-     apart each element (every combination if the word has at most 6 elements, otherwise all
+   - (d) Other words with text of their own, and words with an element inside another, in output
+     order: of the readings that keep or set apart each element (an element inside one set apart
+     going with it; every combination if the word has at most 6 elements, otherwise all
      kept and all set apart), the one matching the most reference tokens not yet matched, then
      the one with the fewest tokens, then the one setting apart the fewest elements, then the one
      keeping earlier elements.
-   - (e) Other words made of elements only: each token of each outermost element is running text
-     if the reference still holds an unmatched token like it, otherwise it is set apart.
+   - (e) Other words made of elements only, none inside another: each token of each element is
+     running text if the reference still holds an unmatched token like it, otherwise it is set
+     apart.
    - Sanctioned repetition (1) is absorbed once, on the chosen reading; (b) and (c) choose
      readings so that it is found there.
 
@@ -203,7 +209,8 @@ rather than arithmetic:
      the bag of tokens this metric is, the reading of each word is what matters; whole-element
      decisions are made where a unit is compared exactly (headings, cells, ADR 0014);
    - in (e), a token of a marker-only word can match a reference token while the rest of the
-     element is set apart (`[1]` contributing its `1`). The element then counts against the
+     element is set apart (`[1]` contributing its `1`); not across nesting, where it would keep
+     an inner element while its outer one is set apart. The element then counts against the
      budget, so its other tokens cost precision once the document's markers are used up, and the
      token matched is one the reference holds and nothing else in the output accounts for. This
      is the reviewer's concern of 1.0.0 (a marker hiding a dropped number) in a narrow form: only
@@ -371,10 +378,14 @@ occurrences among decided tokens as before, then, up to the allowance, occurrenc
 undecided word, left to right; those beyond the reference's own number are surplus. This is
 used twice:
 
-- *Before the placement*, with every word undecided, the surplus occurrences give *copy slots*:
-  each plain word in one and each stretch a word in one stands for. The placement may put a word
-  on a copy slot, but ranks using the fewest copy slots right after placing the most words, so a
-  copy slot is used only where it lets a word be placed that could not be placed otherwise.
+- *Before the placement*, with every word undecided, the surplus occurrences mark the copies the
+  output adds: a plain word in one does not use up its word, and a word with marker-shaped
+  elements in one gets a *copy slot* of its own for its stretch. The placement may put a word on
+  its copy slot, but ranks using the fewest copy slots right after placing the most words, so a
+  copy slot is used only where it lets its word be placed that could not be placed otherwise.
+  Here a header or footer text the document carries more than once counts that often as its own
+  (`Repeatable.carried`; `spare_words` already gives those copies their room), and occurrences
+  among plain tokens are counted among the own ones first.
 - *After the placement*, among the words left: if the occurrences taken are more than the
   reference's own, every undecided word in them takes the reading that spells its stretch.
 
@@ -389,6 +400,24 @@ as ordinary capacity was tried first and broke the property of SPEC 3.6 twice (a
 marker, `2<sup>1</sup>`, took a footer "21" the document carries twice; a footnote's "2²" read as
 a copy of a footer "2"); ranking copy slots below every placement that needs none keeps the
 reference rendering's placement the best one, which is the argument of section 5.
+
+**Repairs after the independent review of WP1.** Two defects in the code above, each with tests
+written first:
+
+- *A footnote label took the reference word from a later copy of a repeated text* (a regression
+  against 1.1.0 on faithful outputs: a footer "Page [1](#p1)" written twice with the label
+  `<sup>1</sup>` before or between the copies scored 26/27). The label and the footer's linked "1"
+  both spell "1" and tied on every stated criterion of the placement, so output order decided;
+  and a copy slot was open to any word spelling its stretch, so the label could take the slot a
+  copy created. Now a copy slot belongs to the word of the surplus occurrence, plain copies no
+  longer create slots (they only do not use up their word), and the placement ranks words placed
+  on a stretch they stand for in an occurrence of a repeatable text above elements kept: the
+  footer's "1" is placed, the label stays a marker. Output order settles only what all stated
+  criteria leave equal.
+- *Step (e) kept an inner element while its outer one was set apart*: the token-by-token
+  reading of a marker-only word read `<a href="#c">9-<sup>1</sup></a>` as "1" (1.0 where the
+  output writes the wrong number). A marker-only word with an element inside another is now read
+  as in step (d), among the readings Q58 allows ("9-1", "9-", nothing); here "9-1" (F1 12/14).
 
 **Evidence.** The reviewer's cases, as fixtures and tests written before the change and failing
 on `e332ef3` (33 failures there): the merged cell written in every covered cell with its marker
