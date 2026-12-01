@@ -15,9 +15,11 @@ from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.html_dom import Segment, extract_segments, parse_markdown
 from docularity.scoring.lattice import Trie, cheapest_reading, spelled
+from docularity.scoring.metrics import text_f1
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.noted import NotedRun, NotedText
 from docularity.scoring.pieces import UnitText, text_pieces
+from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
@@ -47,6 +49,10 @@ def tree(*blocks: dict[str, object], **parts: object) -> DocTree:
 def values(document: DocTree, markdown: str) -> dict[str, float | None]:
     reference, candidate = build_reference(document), project_markdown(markdown)
     return {name: scorer.score(reference, candidate).value for name, scorer in SCORERS.items()}
+
+
+def text_f1_score(document: DocTree, markdown: str) -> MetricScore:
+    return text_f1.score(build_reference(document).text, project_markdown(markdown).text)
 
 
 def tokens(value: str) -> tuple[str, ...]:
@@ -198,6 +204,43 @@ def test_the_wrong_number_with_a_marker_inside_is_still_wrong() -> None:
     result = values(LINKED_NUMBER, markdown)
     assert result["text_f1"] == 8 / 9
     assert result["table_cell_f1"] == 0.5
+
+
+#: "Chapter 1 ends" with a footnote reference before the full stop, and the note.
+#: 6 reference tokens: Chapter, 1, ends, ".", Note, ".".
+CHAPTER = tree(
+    {"type": "paragraph", "inlines": [text("Chapter 1 ends"), ref("f"), text(".")]},
+    footnotes=[note("f", "Note.")],
+)
+
+
+def test_an_inner_element_is_not_kept_while_its_outer_text_is_set_apart() -> None:
+    """Found by the independent review of WP1: in ``<a href="#c">9-<sup>1</sup></a>``
+    the outer element's text "9-1" is marker-shaped, and reading it token by token
+    kept the inner "1" while "9" and "-" were set apart, a reading Q58 (c) does
+    not have. The word's readings are "9-1", "9-" and nothing; it is read like a
+    word with text of its own: "9-1" matches the one "1" the reference still
+    holds, the others match nothing. 8 running tokens (Chapter, 9, -, 1, ends,
+    ".", Note, "."), all 6 reference tokens matched: P = 6/8, R = 1, F1 = 12/14."""
+    result = text_f1_score(CHAPTER, 'Chapter <a href="#c">9-<sup>1</sup></a> ends.\n\nNote.\n')
+    assert result.value == 12 / 14
+    assert result.counts["matched"] == 6
+    assert result.counts["output"] == 8
+
+
+def test_a_word_of_nested_elements_alone_takes_only_q58_readings() -> None:
+    """A word of nested elements none of whose readings ("9-2", "9-", nothing)
+    matches a token the reference still holds: the fewest tokens win, the whole
+    element is set apart, one marker element of the footnote's three. The note
+    says "7" for "1": 5 of 6 reference tokens matched by 6 output tokens
+    (Chapter, ends, ".", Note, 7, "."), F1 = 10/12."""
+    document = tree(
+        {"type": "paragraph", "inlines": [text("Chapter ends"), ref("f"), text(".")]},
+        footnotes=[note("f", "Note 1.")],
+    )
+    markdown = 'Chapter <a href="#c">9-<sup>2</sup></a> ends.\n\nNote 7.\n'
+    result = text_f1_score(document, markdown)
+    assert result.value == 10 / 12
 
 
 # ---------------------------------------------------------------------------

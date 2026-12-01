@@ -110,23 +110,27 @@ c. *Sanctioned repetitions among the words left.* Before the remaining words
    apart the fewest elements, keeping an earlier element rather than a later
    one.
 
-d. *Other words with text of their own,* in output order: of the readings that
-   keep or set apart each of its marker-shaped elements (every combination if
-   the word has at most :data:`MAX_TRIED_MARKERS` of them, otherwise all kept
-   and all set apart), the one whose tokens match the most tokens of R not yet
-   matched by (a) to (c) and earlier words of this step, then the one with the
-   fewest tokens, then the one that sets apart the fewest elements, then the
-   one that keeps earlier elements. Its matched tokens are used up.
+d. *Other words with text of their own, and other words with a marker-shaped
+   element inside another,* in output order: of the readings that keep or set
+   apart each of its marker-shaped elements, an element inside one set apart
+   going with it (every combination if the word has at most
+   :data:`MAX_TRIED_MARKERS` elements, otherwise all kept and all set apart),
+   the one whose tokens match the most tokens of R not yet matched by (a) to (c)
+   and earlier words of this step, then the one with the fewest tokens, then the
+   one that sets apart the fewest elements, then the one that keeps earlier
+   elements. Its matched tokens are used up.
 
-e. *Other words made of marker-shaped elements only,* in output order: each
-   token of the text of each outermost element is running text if R still holds
-   an unmatched token like it (which it then uses up), and is set apart
-   otherwise. This is more lenient than deciding whole elements: an element such
-   as ``[1]`` can contribute its ``1`` while its brackets are set apart. It is
+e. *Other words made of marker-shaped elements only,* none inside another, in
+   output order: each token of each element is running text if R still holds an
+   unmatched token like it (which it then uses up), and is set apart otherwise.
+   This is more lenient than deciding whole elements: an element such as
+   ``[1]`` can contribute its ``1`` while its brackets are set apart. It is
    acceptable because the element then counts as a marker element (step 2), so
    its brackets cost precision once the document's markers are used up, and
    because the token it contributes matches a token the reference holds and
-   nothing else accounts for.
+   nothing else accounts for. It is not applied across nesting: an element
+   inside another would contribute its text while the outer one is set apart,
+   a reading Q58 does not have (``9-<sup>1</sup>`` linked would read "1").
 
 Why a tree's own reference rendering scores 1.0 (SPEC 3.6): every word of the
 rendering is either a word of the reference, or such a word with footnote
@@ -672,13 +676,16 @@ def resolve_markers(
     for index, kept in readings.items():
         _take(available, pieces[index].running(kept))
 
-    # (d) the other words with text of their own, in output order
+    # (d) the other words with text of their own, or with an element inside
+    # another, in output order
     loose: list[int] = []
     for index in marked:
         piece = pieces[index]
         if index in readings:
             continue
-        if not any(not part.marker for part in piece.parts):
+        if not any(not part.marker for part in piece.parts) and all(
+            len(path) <= 1 for path in piece.paths
+        ):
             loose.append(index)
             continue
         best: tuple[tuple[int, int, int], tuple[bool, ...], tuple[str, ...]] | None = None
@@ -691,8 +698,8 @@ def resolve_markers(
         readings[index] = best[1]
         _take(available, best[2])
 
-    # (e) words made of marker-shaped elements only: token by token, the text of
-    # each outermost element taken as a whole
+    # (e) words made of marker-shaped elements only, none inside another: token
+    # by token
     running_loose: dict[int, list[tuple[object, list[str], list[str]]]] = {}
     for index in loose:
         elements: list[tuple[object, list[str], list[str]]] = []
