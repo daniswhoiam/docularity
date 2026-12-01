@@ -48,6 +48,7 @@ and `M2.md` end at Q62).
 | Q93 | D1 draft | A footnote text written more than once | open, in the draft | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | open, in the draft | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | open, in the draft | — |
+| Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | open, in the draft | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -198,7 +199,23 @@ draft" means exactly that.
 | Q94 | N5 | One line required by several furniture texts (two regions sharing a paragraph; a note equal to a header line) | Each requirement needs its own occurrence (A6 carried over) | One occurrence serves all |
 | Q95 | N7 | Markers inside a found header, footer or footnote, and labels | They count toward the marker budget with all others | They are free |
 
-Decisions: write them in the table's last column once taken; none is applied in code.
+**Version 2 of the draft (2026-12-01)** is written around Q89 (b). Under it Q90 is answered by
+the amendment itself (the body claims first) and Q91 is withdrawn (a tree's own rendering
+scores 1.0 again). Both stay listed until Q89 is decided. Version 2 adds eight choices, N8 to
+N15 in its section 10:
+
+| # | ADR 0028 | Question | The draft's reading (recommended) | Alternative |
+|---|---|---|---|---|
+| Q96 | N8 | A footnote label typed as plain text ("1 Checked twice.", "(1) …") | Content, like every typed marker so far: it costs precision. Measure in the S1 run. | A first word shaped like a marker, directly before a footnote's first line, is a label |
+| Q97 | N9 | A label with punctuation outside its element (`<sup>1</sup>.`, "¹)") | A label; the punctuation is its typography | Not a label: the punctuation costs precision |
+| Q98 | N10 | Header and footer with the same words but split into paragraphs differently | One required text; the other region's lines count as copies | Both required (an output writing the words once loses half); or the first region's lines only (the rendering scores 0.5) |
+| Q99 | N11 | Partial credit for a header, footer or footnote found nowhere whole | From any token the body did not need (D1's words). A duplicated full stop then earns a dropped note 1/3. | Only from runs of at least two consecutive tokens of the text; stricter, but deleting a separator can then create credit |
+| Q100 | N12 | The body needs a sentence whose only occurrence in the output carries a footnote label | The body takes it (the body claims first): body 1.0, footnote 0 | A labelled occurrence is never released to the body: body 2/3, footnote 1.0 |
+| Q101 | N13 | A duplicated merged value stands in for a missing header with the same text | Accept as a known limit of counting tokens | An occurrence inside a table cell never credits a header or footer; engines that write headers as tables would lose them |
+| Q102 | N14 | A one-token footer ("1") credited from a footnote's reference marker | A marker-only occurrence counts only if it fills its block | Accept (benefit of the doubt) |
+| Q103 | N15 | A body text dropped while the identical header is written twice goes unnoticed | Accept as a known limit; `heading_f1` catches it when the text is a heading | Use the output's structure (a heading cannot be a header copy) |
+
+Decisions: none is applied in code.
 
 | # | Decision |
 |---|---|
@@ -208,6 +225,14 @@ Decisions: write them in the table's last column once taken; none is applied in 
 | Q93 | |
 | Q94 | |
 | Q95 | |
+| Q96 | |
+| Q97 | |
+| Q98 | |
+| Q99 | |
+| Q100 | |
+| Q101 | |
+| Q102 | |
+| Q103 | |
 
 ## Open, not applied
 
