@@ -2,7 +2,7 @@
 
 ::
 
-    docularity corpus generate|validate
+    docularity corpus generate|validate|build-producer
     docularity adapter build|test <name>
     docularity run <run.yaml>
     docularity score <run_dir>
@@ -30,8 +30,17 @@ from docularity.adapters.contract import AdapterError
 from docularity.adapters.docker import DockerRuntime
 from docularity.adapters.runtime import ContainerRuntimeError
 from docularity.corpus.categories import CATEGORY_ORDER
-from docularity.corpus.generator import CorpusDirectoryNotEmptyError, generate_corpus
+from docularity.corpus.generator import (
+    CorpusDirectoryNotEmptyError,
+    CorpusRefusedError,
+    generate_corpus,
+)
 from docularity.corpus.manifest import MANIFEST_FILENAME
+from docularity.corpus.producers import (
+    REGISTERED_PRODUCERS,
+    ProducerUnavailableError,
+)
+from docularity.corpus.producers import libreoffice as libreoffice_producer
 from docularity.corpus.validate import validate_corpus
 from docularity.export.eee import ExportError, InvalidExportError, export_run
 from docularity.export.eee_schema import EEE_SCHEMA_VERSION, eee_schema_dir
@@ -109,12 +118,24 @@ def main(
 @corpus_app.command("generate")
 def corpus_generate(
     seed: Annotated[int, typer.Option(help="Seed. The same seed gives the same corpus.")],
-    size: Annotated[int, typer.Option(help="Number of documents, spread over the categories.")],
+    size: Annotated[
+        int,
+        typer.Option(
+            help="Number of ground-truth trees, spread over the categories. Every producer "
+            "renders each of them."
+        ),
+    ],
     out: Annotated[Path, typer.Option(help="Directory to write the corpus into.")] = Path("corpus"),
     categories: Annotated[
         str | None,
         typer.Option(
             help=f"Comma-separated categories. Default: all of {', '.join(CATEGORY_ORDER)}."
+        ),
+    ] = None,
+    producers: Annotated[
+        str | None,
+        typer.Option(
+            help=f"Comma-separated producers. Default: all of {', '.join(REGISTERED_PRODUCERS)}."
         ),
     ] = None,
     force: Annotated[
@@ -123,9 +144,14 @@ def corpus_generate(
 ) -> None:
     """Generate a corpus: trees, the documents rendered from them, and the manifest."""
     selected = [name.strip() for name in categories.split(",")] if categories else None
+    chosen = [name.strip() for name in producers.split(",")] if producers else None
     try:
-        manifest = generate_corpus(out, seed=seed, size=size, categories=selected, force=force)
-    except (CorpusDirectoryNotEmptyError, ValueError) as exc:
+        manifest = generate_corpus(
+            out, seed=seed, size=size, categories=selected, producers=chosen, force=force
+        )
+    except CorpusRefusedError as exc:
+        _fail(str(exc), EXIT_NOT_OK)
+    except (CorpusDirectoryNotEmptyError, ValueError, ProducerUnavailableError) as exc:
         _fail(str(exc))
     typer.echo(f"wrote {len(manifest.manifest.documents)} documents to {out}")
     typer.echo(f"manifest: {manifest.path}")
@@ -146,7 +172,7 @@ def corpus_validate(
     path = manifest / MANIFEST_FILENAME if manifest.is_dir() else manifest
     if not path.is_file():
         _fail(f"corpus manifest not found: {path}")
-    problems = validate_corpus(path, rerender=rerender)
+    problems = validate_corpus(path, rerender=rerender, runtime=DockerRuntime())
     for problem in problems:
         where = problem.doc_id or "corpus"
         typer.echo(f"{problem.severity}: {where}: {problem.code}: {problem.message}")
@@ -156,6 +182,18 @@ def corpus_validate(
         typer.echo(f"corpus is NOT valid: {errors} error(s), {warnings} warning(s)")
         raise typer.Exit(EXIT_NOT_OK)
     typer.echo(f"corpus is valid ({warnings} warning(s))")
+
+
+@corpus_app.command("build-producer")
+def corpus_build_producer() -> None:
+    """Build the LibreOffice producer image and pin producers/libreoffice to its digest."""
+    runtime = DockerRuntime()
+    try:
+        description = libreoffice_producer.build_image(runtime, runtime)
+    except (ProducerUnavailableError, ContainerRuntimeError) as exc:
+        _fail(str(exc))
+    typer.echo(f"built {description.image}")
+    typer.echo(f"LibreOffice {description.libreoffice_version}, pinned in producer.yaml")
 
 
 # ---------------------------------------------------------------------------

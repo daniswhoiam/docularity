@@ -68,6 +68,8 @@ def test_corpus_generate_then_validate(tmp_path: Path) -> None:
             "2",
             "--categories",
             "prose",
+            "--producers",
+            "python-docx",
             "--out",
             str(out),
         ],
@@ -80,7 +82,7 @@ def test_corpus_generate_then_validate(tmp_path: Path) -> None:
     assert valid.exit_code == 0, valid.output
     assert "corpus is valid" in valid.output
 
-    (out / "docs" / "prose-000.docx").write_bytes(b"tampered")
+    (out / "docs" / "prose-000-python-docx.docx").write_bytes(b"tampered")
     invalid = runner.invoke(app, ["corpus", "validate", str(out / "corpus.json")])
     assert invalid.exit_code == EXIT_NOT_OK
     assert "doc-hash-mismatch" in invalid.output
@@ -97,6 +99,8 @@ def test_corpus_generate_refuses_to_overwrite_without_force(tmp_path: Path) -> N
         "1",
         "--categories",
         "prose",
+        "--producers",
+        "python-docx",
         "--out",
         str(out),
     ]
@@ -118,11 +122,32 @@ def test_corpus_generate_refuses_a_category_that_does_not_exist(tmp_path: Path) 
 def test_corpus_generate_spreads_documents_over_every_category(tmp_path: Path) -> None:
     out = tmp_path / "c"
     result = runner.invoke(
-        app, ["corpus", "generate", "--seed", "7", "--size", "8", "--out", str(out)]
+        app,
+        [
+            "corpus",
+            "generate",
+            "--seed",
+            "7",
+            "--size",
+            "8",
+            "--producers",
+            "python-docx",
+            "--out",
+            str(out),
+        ],
     )
     assert result.exit_code == 0, result.output
     assert "wrote 8 documents" in result.output
     assert runner.invoke(app, ["corpus", "validate", str(out)]).exit_code == 0
+
+
+def test_corpus_generate_refuses_a_producer_that_is_not_registered(tmp_path: Path) -> None:
+    out = tmp_path / "c"
+    args = ["corpus", "generate", "--seed", "7", "--size", "1", "--out", str(out)]
+    result = runner.invoke(app, [*args, "--producers", "python-docx,typewriter"])
+    assert result.exit_code == EXIT_CANNOT_RUN
+    assert "typewriter" in result.output
+    assert not out.exists()
 
 
 @pytest.mark.usefixtures("two_checks")

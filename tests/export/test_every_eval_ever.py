@@ -51,6 +51,7 @@ from support.factories import RunEnv, write_adapter, write_run_spec
 from support.fake_runtime import FakeRuntime
 from support.generated_run import (
     ENGINES,
+    PRODUCERS,
     SEED,
     copy_run,
     faithful_and_failing,
@@ -110,7 +111,11 @@ def tables_run(tmp_path_factory: pytest.TempPathFactory) -> ScoredRun:
     """A generated corpus of prose and tables: every metric applies to some documents only."""
     root = tmp_path_factory.mktemp("tables")
     corpus = generate_corpus(
-        root / "corpus", seed=SEED, size=4, categories=("prose", "tables-simple")
+        root / "corpus",
+        seed=SEED,
+        size=4,
+        categories=("prose", "tables-simple"),
+        producers=PRODUCERS,
     )
     for engine in ENGINES:
         write_adapter(root / "adapters", engine)

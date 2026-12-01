@@ -841,8 +841,10 @@ def test_rendering_is_identical_across_processes_and_hash_seeds(tmp_path: Path) 
 # --------------------------------------------------------------------------
 
 
-def test_registry_holds_exactly_python_docx() -> None:
-    assert set(REGISTERED_PRODUCERS) == {"python-docx"}
+def test_registry_holds_exactly_python_docx_and_libreoffice() -> None:
+    """The second producer is LibreOffice (decision D5), in that order."""
+    assert list(REGISTERED_PRODUCERS) == ["python-docx", "libreoffice"]
+    assert get_producer("libreoffice").format == "docx"
     producer = get_producer("python-docx")
     assert producer.name == "python-docx"
     assert producer.format == "docx"
@@ -861,5 +863,5 @@ def docx_version() -> str:
 
 
 def test_unknown_producer_is_a_value_error() -> None:
-    with pytest.raises(ValueError, match="unknown producer 'libreoffice'"):
-        get_producer("libreoffice")
+    with pytest.raises(ValueError, match="unknown producer 'typewriter'"):
+        get_producer("typewriter")

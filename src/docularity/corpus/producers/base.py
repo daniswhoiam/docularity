@@ -8,8 +8,9 @@ Producers must be deterministic, because documents are pinned by SHA-256 and
 
 from __future__ import annotations
 
-from typing import Protocol
+from typing import Protocol, Self
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.corpus.tree import DocTree
 
 
@@ -19,6 +20,26 @@ class UnsupportedNodeError(ValueError):
     Producers raise instead of skipping: a document that silently lacks part
     of its tree would make the ground truth wrong.
     """
+
+
+class UnfaithfulDocumentError(UnsupportedNodeError):
+    """The producer made a document, but it does not hold its tree's content.
+
+    The fidelity check (:mod:`docularity.corpus.fidelity`) found the difference;
+    the message says where. Such a document is refused, never kept.
+    """
+
+
+class ProducerUnavailableError(RuntimeError):
+    """The producer cannot run here: no container runtime, no image, no pin.
+
+    That says nothing about the tree. A corpus cannot be generated, and a
+    document cannot be rendered again, until it is fixed.
+    """
+
+
+class ProducerImageMismatchError(ProducerUnavailableError):
+    """The producer's container image is not the one its pin records."""
 
 
 class Producer(Protocol):
@@ -42,5 +63,22 @@ class Producer(Protocol):
         ...
 
     def render(self, tree: DocTree) -> bytes:
-        """The document for ``tree``. Equal trees give byte-identical output."""
+        """The document for ``tree``. Equal trees give byte-identical output.
+
+        Raises :class:`UnsupportedNodeError` (or :class:`UnfaithfulDocumentError`)
+        when the tree cannot be rendered faithfully, and
+        :class:`ProducerUnavailableError` when the producer cannot run at all.
+        """
+        ...
+
+    def using(self, runtime: ContainerRuntime) -> Self:
+        """This producer, running whatever containers it needs on ``runtime``.
+
+        A producer that runs no container returns itself.
+        """
+        ...
+
+    @property
+    def parallelism(self) -> int:
+        """How many documents may be rendered at once. Output never depends on it."""
         ...

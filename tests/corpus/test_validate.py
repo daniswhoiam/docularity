@@ -18,6 +18,7 @@ from typing import Any
 import pytest
 from pydantic import ValidationError
 
+from docularity.adapters.runtime import ContainerRuntime
 from docularity.canonical import pretty_json, sha256_file
 from docularity.corpus import validate
 from docularity.corpus.generator import generate_corpus
@@ -32,12 +33,14 @@ from docularity.corpus.tree import DocTree
 from docularity.corpus.validate import CorpusProblem, validate_corpus
 
 SEED = 31
+FIRST = "prose-000-python-docx"
+SECOND = "prose-001-python-docx"
 
 
 @pytest.fixture(scope="module")
 def pristine(tmp_path_factory: pytest.TempPathFactory) -> Path:
     out = tmp_path_factory.mktemp("pristine") / "corpus"
-    generate_corpus(out, seed=SEED, size=2, categories=["prose"])
+    generate_corpus(out, seed=SEED, size=2, categories=["prose"], producers=["python-docx"])
     return out
 
 
@@ -159,7 +162,7 @@ def test_doc_missing(corpus: Path) -> None:
     (corpus / _first(corpus).path).unlink()
     problems = _validate(corpus)
     assert _codes(problems) == {"doc-missing"}
-    assert problems[0].doc_id == "prose-000"
+    assert problems[0].doc_id == FIRST
 
 
 def test_doc_hash_mismatch(corpus: Path) -> None:
@@ -265,8 +268,15 @@ class _RefusingProducer:
     def format(self) -> str:
         return self._registered.format
 
+    @property
+    def parallelism(self) -> int:
+        return 1
+
     def version(self) -> str:
         return self._registered.version()
+
+    def using(self, runtime: ContainerRuntime) -> _RefusingProducer:
+        return self
 
     def render(self, tree: DocTree) -> bytes:
         raise UnsupportedNodeError("this producer does not write paragraphs")
@@ -280,7 +290,7 @@ def test_rerender_mismatch_when_the_producer_cannot_render_the_tree(
     monkeypatch.setitem(REGISTERED_PRODUCERS, registered.name, _RefusingProducer(registered))
     problems = _validate(corpus)
     assert _codes(problems) == {"rerender-mismatch"}
-    assert {problem.doc_id for problem in problems} == {"prose-000", "prose-001"}
+    assert {problem.doc_id for problem in problems} == {FIRST, SECOND}
     assert "cannot render" in problems[0].message
     assert "does not write paragraphs" in problems[0].message
 
@@ -318,8 +328,8 @@ def test_ground_truth_too_deep_to_check_is_reported_and_validation_goes_on(corpu
     (corpus / second.path).unlink()
     problems = _validate(corpus)
     assert [(p.doc_id, p.code) for p in problems] == [
-        ("prose-000", "gt-schema-invalid"),
-        ("prose-001", "doc-missing"),
+        (FIRST, "gt-schema-invalid"),
+        (SECOND, "doc-missing"),
     ]
     assert "nested too deeply" in problems[0].message
 
@@ -491,7 +501,7 @@ def test_a_consistent_forgery_is_caught_only_by_regenerating(corpus: Path) -> No
     assert _validate(corpus) == []
     problems = _validate(corpus, regenerate=True)
     assert [(problem.doc_id, problem.code, problem.severity) for problem in problems] == [
-        ("prose-000", "regenerate-mismatch", "error")
+        (FIRST, "regenerate-mismatch", "error")
     ]
     assert "did not come from the generator" in problems[0].message
 
@@ -510,11 +520,23 @@ def test_tags_the_generator_does_not_derive_are_a_regenerate_mismatch(corpus: Pa
     assert "tags" in problems[0].message
 
 
-@pytest.mark.parametrize("new_id", ["prose-777", "prose-0", "prose-0000", "prose", "essay-000"])
+@pytest.mark.parametrize(
+    "new_id",
+    [
+        "prose-777-python-docx",
+        "prose-0-python-docx",
+        "prose-0000-python-docx",
+        "prose-python-docx",
+        "essay-000-python-docx",
+        "prose-000",
+        "prose-000-libreoffice",
+    ],
+)
 def test_an_id_the_generator_does_not_assign_is_a_regenerate_mismatch(
     corpus: Path, new_id: str
 ) -> None:
-    """Index 777 gives another tree; the other ids are not of the generator's form at all."""
+    """Index 777 gives another tree; the other ids are not of the generator's form at all,
+    and an id must name the producer its provenance names."""
     _replace_first(corpus, id=new_id)
     assert _validate(corpus) == []
     assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch"}
@@ -524,7 +546,7 @@ def test_an_id_the_generator_does_not_assign_is_a_regenerate_mismatch(
 def test_a_category_the_generator_does_not_know_is_a_regenerate_mismatch(
     corpus: Path, category: str
 ) -> None:
-    _replace_first(corpus, id=f"{category}-000", category=category)
+    _replace_first(corpus, id=f"{category}-000-python-docx", category=category)
     assert _validate(corpus) == []
     problems = _validate(corpus, regenerate=True)
     assert _codes(problems) == {"regenerate-mismatch"}
@@ -558,14 +580,14 @@ def test_all_problems_are_collected(corpus: Path) -> None:
     _replace_first_provenance(corpus, policy_version="9.9")
     problems = _validate(corpus)
     assert [(p.doc_id, p.code) for p in problems] == [
-        ("prose-000", "doc-missing"),
-        ("prose-000", "policy-version-mismatch"),
-        ("prose-001", "gt-missing"),
+        (FIRST, "doc-missing"),
+        (FIRST, "policy-version-mismatch"),
+        (SECOND, "gt-missing"),
     ]
 
 
 def test_problem_is_immutable() -> None:
-    problem = CorpusProblem("prose-000", "doc-missing", "error", "gone")
+    problem = CorpusProblem(FIRST, "doc-missing", "error", "gone")
     with pytest.raises(dataclasses.FrozenInstanceError):
         problem.code = "other"  # pyright: ignore[reportAttributeAccessIssue]
 

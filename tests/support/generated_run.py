@@ -47,6 +47,9 @@ SEED = 1130
 SIZE = 4
 #: Only ``prose``, which keeps these runs small. The table metrics then apply to no document.
 CATEGORIES: tuple[str, ...] = ("prose",)
+#: python-docx only, which needs no container. The runs with both producers are in the
+#: Docker-marked tests (``tests/mutation/test_v10_libreoffice.py``).
+PRODUCERS: tuple[str, ...] = ("python-docx",)
 
 #: ``steady`` converts every document faithfully; ``shaky`` fails in a different way on each.
 ENGINES: tuple[str, ...] = ("steady", "shaky")
@@ -105,9 +108,12 @@ def generated_env(
     repetitions: int = 1,
     size: int = SIZE,
     metrics: Sequence[str] = ("text_f1",),
+    producers: Sequence[str] = PRODUCERS,
 ) -> RunEnv:
     """A generated corpus, an adapter per engine and a run spec, under ``root``."""
-    corpus = generate_corpus(root / "corpus", seed=SEED, size=size, categories=CATEGORIES)
+    corpus = generate_corpus(
+        root / "corpus", seed=SEED, size=size, categories=CATEGORIES, producers=producers
+    )
     adapters_dir = root / "adapters"
     for engine in engines:
         write_adapter(adapters_dir, engine)
@@ -139,9 +145,17 @@ def make_generated_run(
     size: int = SIZE,
     metrics: Sequence[str] = ("text_f1",),
     behavior: BehaviorFactory = faithful_and_failing,
+    producers: Sequence[str] = PRODUCERS,
 ) -> ScoredRun:
     """Generate a corpus under ``root``, execute, score and report a run on it."""
-    env = generated_env(root, engines=engines, repetitions=repetitions, size=size, metrics=metrics)
+    env = generated_env(
+        root,
+        engines=engines,
+        repetitions=repetitions,
+        size=size,
+        metrics=metrics,
+        producers=producers,
+    )
     acting = behavior(reference_outputs(env.corpus))
     outcome = env.execute(FakeRuntime(acting))
     assert outcome.complete
