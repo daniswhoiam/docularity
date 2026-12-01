@@ -27,9 +27,17 @@ import pytest
 
 from docularity.corpus.build import em, fn_ref, heading, link, para, strong
 from docularity.corpus.build import inlines as make_inlines
-from docularity.corpus.categories.base import BuiltDocument, document_tags, word_count
+from docularity.corpus.categories.base import (
+    BuiltDocument,
+    document_tags,
+    references_after_digits,
+    word_count,
+)
 from docularity.corpus.categories.footnotes import (
+    DATE_WORDS,
+    ENGLISH_TERMS,
     MAX_FOOTNOTES,
+    MAX_REFERENCES_AFTER_DIGITS,
     MIN_FOOTNOTES,
     RECENT_CLAUSES,
     Anchor,
@@ -376,6 +384,33 @@ def test_a_reference_after_a_word_follows_a_content_word_and_never_splits_a_name
     assert checked > 100
 
 
+def test_a_reference_in_mid_sentence_follows_a_term() -> None:
+    """ADR 0021 finding 6: a reference inside a sentence annotates a term.
+
+    A capitalised word that does not open its sentence (a German noun, a name
+    in either language, but not a month or a weekday), or in English text the
+    head noun of one of the vocabulary's noun phrases; never an adjective, a
+    verb or a numeral."""
+    checked = 0
+    for built in population():
+        for ref in references(built.tree):
+            if not ref.after.startswith(" "):
+                continue
+            head, _, word = ref.before.rpartition(" ")
+            word = word.strip(WORD_EDGE)
+            if not word or not word[-1].isalpha():
+                continue
+            checked += 1
+            if word[0].isupper():
+                assert head.strip(), ref
+                assert head.rstrip()[-1] not in ".!?:…", ref
+                assert word not in DATE_WORDS, ref
+            else:
+                assert detect_language(ref.before + ref.after) == "en", ref
+                assert word.lower() in ENGLISH_TERMS, ref
+    assert checked > 30
+
+
 def test_sentence_references_sit_after_any_sentence_of_a_paragraph() -> None:
     """The known sentence ends are used: a reference after a sentence often
     has more of its paragraph after it, not only the paragraph's end."""
@@ -599,9 +634,10 @@ def test_insert_references_refuses_to_split_a_formatted_run() -> None:
 
 
 def test_anchors_never_split_words_formatting_or_emoji() -> None:
-    """After the comma (outside the bold run), after a content word, at the
-    end of each formatted run, after the full stop; not after the title
-    "Frau", not after the first word of a sentence, not after the emoji."""
+    """After the comma (outside the bold run), at the end of the bold run,
+    after the full stop; not after the title "Frau", not after the verb
+    "stiegen" (no term), not after "Ende", which opens a sentence, not after
+    the emoji."""
     run = make_inlines(
         ["Die Zahlen, so ", strong("Frau Köhler,"), " stiegen deutlich. ", em("Ende"), " 👍"]
     )
@@ -612,9 +648,7 @@ def test_anchors_never_split_words_formatting_or_emoji() -> None:
         ("clause", 11, None),
         ("clause", 27, None),
         ("formatted", 27, 1),
-        ("formatted", len("Die Zahlen, so Frau Köhler, stiegen deutlich. Ende"), 3),
         ("sentence", sentence_end, None),
-        ("word", len("Die Zahlen, so Frau Köhler, stiegen"), None),
     ]
     for anchor in anchors:
         assert not text[: anchor.offset][-1].isspace()
@@ -623,8 +657,8 @@ def test_anchors_never_split_words_formatting_or_emoji() -> None:
 
 def test_anchors_skip_function_words_forms_of_address_and_names() -> None:
     """No place after "von", "und", "die" or "Frau", and none inside the name
-    "Isla Doyle", whether the first name is emphasised or not; the content
-    words "Bericht", "Köhler", "Doyle", "nennt" and "Zahlen" take one."""
+    "Isla Doyle", whether the first name is emphasised or not; none after the
+    verb "nennt"; the terms "Bericht", "Köhler", "Doyle" and "Zahlen" take one."""
     plain = "Der Bericht von Frau Köhler und Isla Doyle nennt die Zahlen genau."
     formatted = make_inlines(
         [
@@ -635,7 +669,7 @@ def test_anchors_skip_function_words_forms_of_address_and_names() -> None:
             " Zahlen genau.",
         ]
     )
-    words = ("Bericht", "Köhler", "Doyle", "nennt", "Zahlen")
+    words = ("Bericht", "Köhler", "Doyle", "Zahlen")
     expected = [*(("word", plain.index(w) + len(w)) for w in words), ("sentence", len(plain))]
     for run in (make_inlines([plain]), formatted):
         anchors = unit_anchors(0, Unit("paragraph", 0, run), [len(plain)])
@@ -645,9 +679,77 @@ def test_anchors_skip_function_words_forms_of_address_and_names() -> None:
 
 def test_headings_and_items_take_a_reference_at_their_end_only() -> None:
     title = make_inlines(["Jahresbericht 2025"])
-    assert unit_anchors(3, Unit("heading", 0, title)) == [Anchor(3, 18, "heading")]
-    assert unit_anchors(4, Unit("item", 1, title)) == [Anchor(4, 18, "item")]
+    assert unit_anchors(3, Unit("heading", 0, title)) == [
+        Anchor(3, 18, "heading", after_digit=True)
+    ]
+    assert unit_anchors(4, Unit("item", 1, title)) == [Anchor(4, 18, "item", after_digit=True)]
+    assert unit_anchors(4, Unit("item", 1, make_inlines(["Bericht"]))) == [Anchor(4, 7, "item")]
     assert unit_anchors(5, Unit("item", 1, make_inlines(["Fertig. 👍"]))) == []
+
+
+def _word_anchors(text: str) -> list[str]:
+    anchors = unit_anchors(0, Unit("paragraph", 0, make_inlines([text])), [len(text)])
+    return [text[: a.offset].split()[-1] for a in anchors if a.kind == "word"]
+
+
+def test_mid_sentence_anchors_follow_german_nouns_only() -> None:
+    """Not after the adjectives "neue" and "weitere", the verb "gilt", the
+    adverb "sofort" or the numeral "drei"; after the nouns."""
+    text = "Die neue Regel gilt ab sofort für drei weitere Standorte in der Region."
+    assert _word_anchors(text) == ["Regel", "Standorte"]
+
+
+def test_mid_sentence_anchors_follow_english_terms_only() -> None:
+    """After the head noun of a noun phrase, not after the verb "rose", the
+    adverb "sharply" or the month."""
+    assert "machine" in ENGLISH_TERMS
+    text = "The cost of the coffee machine rose sharply in March and stayed high."
+    assert _word_anchors(text) == ["machine"]
+
+
+def test_months_and_words_that_open_a_sentence_take_no_reference() -> None:
+    """ "März" dates rather than names; "Schäfer" opens a sentence, which the
+    anchors cannot tell from a noun; "Weiß" in mid-sentence is a name."""
+    text = "Im März kamen alle. Schäfer und Weiß blieben bis Juni im Büro."
+    assert _word_anchors(text) == ["Weiß"]
+
+
+def test_choose_anchors_keeps_to_the_digit_budget() -> None:
+    digits = [Anchor(unit, 9, "item", after_digit=True) for unit in range(10)]
+    plain = [Anchor(10 + unit, 20, "sentence") for unit in range(20)]
+    for budget in (0, 1, 2):
+        for seed in range(20):
+            chosen = choose_anchors(
+                Rng(seed),
+                [*digits, *plain],
+                15,
+                (("item", 9), ("sentence", 1)),
+                digit_budget=budget,
+            )
+            assert sum(anchor.after_digit for anchor, _ in chosen) <= budget
+            assert sum(refs for _, refs in chosen) == 15
+
+
+def test_add_footnotes_puts_at_most_one_reference_after_a_digit() -> None:
+    rooms = ListBlock(
+        type="list",
+        ordered=False,
+        items=tuple(ListItem(inlines=make_inlines([f"Raum {n}"])) for n in range(101, 109)),
+    )
+    blocks: tuple[Block, ...] = (
+        para("Die Räume sind gebucht. Die Schlüssel liegen bereit, so heißt es."),
+        rooms,
+        para("Die Liste wird jede Woche geprüft, und Änderungen gehen an alle."),
+    )
+    seen = 0
+    for seed in range(40):
+        new, _ = add_footnotes(Rng(seed), blocks, count=5, language="de")
+        found = references_after_digits(new)
+        assert found <= MAX_REFERENCES_AFTER_DIGITS
+        seen += found
+        none, _ = add_footnotes(Rng(seed), blocks, count=5, language="de", digit_budget=0)
+        assert references_after_digits(none) == 0
+    assert seen > 0, "the one reference after a digit stays possible"
 
 
 def test_add_footnotes_on_blocks_built_elsewhere() -> None:

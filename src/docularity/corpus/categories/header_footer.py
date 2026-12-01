@@ -41,6 +41,7 @@ from docularity.corpus.categories.note_blocks import (
     body_words,
     main_language,
     plan_text_style,
+    prose_writer,
     running_text,
     section_picker,
     section_starts,
@@ -48,6 +49,7 @@ from docularity.corpus.categories.note_blocks import (
     write_passage,
 )
 from docularity.corpus.content import POOLS, Language
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.notes import (
     NOTES_POOLS,
     REGION_ROLES,
@@ -429,14 +431,14 @@ def plan_header_footer(rng: Rng) -> HeaderFooterPlan:
     )
 
 
-def _first_sentence(sentence: str, style: TextStyle) -> SentenceWriter:
-    """A writer whose first sentence is ``sentence`` and the rest the general pool."""
+def _first_sentence(sentence: str, writer: SentenceWriter) -> SentenceWriter:
+    """A writer whose first sentence is ``sentence`` and the rest ``writer``'s."""
     written = 0
 
     def write(rng: Rng, language: Language) -> str:
         nonlocal written
         written += 1
-        return sentence if written == 1 else style.sentence(rng, language)
+        return sentence if written == 1 else writer(rng, language)
 
     return write
 
@@ -459,7 +461,9 @@ def _sections(
     }
 
 
-def _letter(rng: Rng, plan: HeaderFooterPlan, letterhead: Letterhead) -> Body:
+def _letter(
+    rng: Rng, plan: HeaderFooterPlan, letterhead: Letterhead, writer: SentenceWriter
+) -> Body:
     """A letter. Its opener keeps the case of its pool: after the salutation's
     comma a German letter goes on in lower case, an English one does not."""
     style, language = plan.text, plan.first
@@ -476,7 +480,7 @@ def _letter(rng: Rng, plan: HeaderFooterPlan, letterhead: Letterhead) -> Body:
         language,
         style,
         sentences=first_count,
-        writer=_first_sentence(opener, style),
+        writer=_first_sentence(opener, writer),
     )
     rest_words = plan.target_words - opening.words
     passages = [opening]
@@ -484,14 +488,14 @@ def _letter(rng: Rng, plan: HeaderFooterPlan, letterhead: Letterhead) -> Body:
         follow: Language = language
         if style.language == "mixed":
             follow = "en" if language == "de" else "de"
-        passages += running_text(rng.derive("text"), style, rest_words, first=follow)
+        passages += running_text(rng.derive("text"), style, rest_words, first=follow, writer=writer)
     passages.append(
         write_passage(
             rng.derive("closing"),
             language,
             style,
             sentences=1,
-            writer=_first_sentence(closer, style),
+            writer=_first_sentence(closer, writer),
         )
     )
     name, role = pool.signatory(rng.derive("signatory"))
@@ -507,7 +511,7 @@ def _letter(rng: Rng, plan: HeaderFooterPlan, letterhead: Letterhead) -> Body:
     return assemble_body(passages, before=before, after=after)
 
 
-def _memo(rng: Rng, plan: HeaderFooterPlan, title: str) -> Body:
+def _memo(rng: Rng, plan: HeaderFooterPlan, title: str, writer: SentenceWriter) -> Body:
     style, language = plan.text, plan.first
     pool = NOTES_POOLS[language]
     to_label, from_label, date_label, subject_label = pool.memo_labels
@@ -521,15 +525,19 @@ def _memo(rng: Rng, plan: HeaderFooterPlan, title: str) -> Body:
     ]
     before: list[Block] = [heading(1, title)]
     before += [para(strong(label), " ", value) for label, value in fields]
-    passages = running_text(rng.derive("text"), style, plan.target_words, first=language)
+    passages = running_text(
+        rng.derive("text"), style, plan.target_words, first=language, writer=writer
+    )
     count = 0 if plan.target_words < 700 else rng.derive("sections").randint(1, 3)
     headings = _sections(rng.derive("headings"), passages, count, 2, style)
     return assemble_body(passages, before=before, headings=headings)
 
 
-def _report(rng: Rng, plan: HeaderFooterPlan, title: str | None) -> Body:
+def _report(rng: Rng, plan: HeaderFooterPlan, title: str | None, writer: SentenceWriter) -> Body:
     style = plan.text
-    passages = running_text(rng.derive("text"), style, plan.target_words, first=plan.first)
+    passages = running_text(
+        rng.derive("text"), style, plan.target_words, first=plan.first, writer=writer
+    )
     count_rng = rng.derive("sections")
     count = max(1, min(10, len(passages), plan.target_words // 450 + count_rng.randint(0, 2)))
     level = 1 if title is None else 2
@@ -564,13 +572,14 @@ def build_header_footer(rng: Rng, index: int) -> BuiltDocument:
     letterhead = draw_letterhead(rng.derive("letterhead"), plan.first)
     title = _title(rng.derive("title"), plan, letterhead)
     body_rng = rng.derive("body")
+    writer = prose_writer(plan.text, Decks(rng.derive("decks")))
     if plan.kind == "letter":
-        body = _letter(body_rng, plan, letterhead)
+        body = _letter(body_rng, plan, letterhead, writer)
     elif plan.kind == "memo":
         assert title is not None
-        body = _memo(body_rng, plan, title)
+        body = _memo(body_rng, plan, title, writer)
     else:
-        body = _report(body_rng, plan, title)
+        body = _report(body_rng, plan, title, writer)
     regions = build_regions(
         rng.derive("regions"),
         plan.first,

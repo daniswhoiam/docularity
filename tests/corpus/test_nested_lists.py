@@ -52,6 +52,7 @@ from docularity.corpus.categories.nested_lists import (
     build_list_section,
     build_nested_lists,
     estimated_lines,
+    item_role,
     plan_nested_lists,
 )
 from docularity.corpus.content import (
@@ -658,6 +659,7 @@ def _vocabulary_templates(vocabulary: ListVocabulary) -> Iterator[str]:
         yield from words.remarks
         yield from words.heads
         yield from words.details
+        yield from words.deep
         for _, body in words.notes:
             yield body
     yield from vocabulary.explanations
@@ -685,22 +687,39 @@ def test_both_languages_cover_every_kind() -> None:
         assert set(LIST_VOCABULARIES[language].kinds) == set(LIST_KINDS)
 
 
+#: The least a pool of each kind holds (ADR 0024): documents deal their items
+#: and sentences, so a pool this large is used up before any text comes twice
+#: in all but the longest documents.
+ITEM_POOL: Final = 80
+DEEP_POOL: Final = 40
+EXPLANATION_POOL: Final = 60
+REMARK_POOL: Final = 12
+LEAD_IN_POOL: Final = 8
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_vocabulary_sizes(language: Language) -> None:
     vocabulary = LIST_VOCABULARIES[language]
     for kind, words in vocabulary.kinds.items():
         assert len(words.titles) >= 5, kind
         assert len(words.sections) >= MAX_SECTIONS, kind
-        assert len(words.purposes) >= 3, kind
-        assert len(words.lead_ins) >= 5, kind
-        assert len(words.remarks) >= 5, kind
-        assert len(words.heads) >= 12, kind
-        assert len(words.details) >= 15, kind
-        assert len(words.notes) >= 4, kind
-        for pool in (words.titles, words.sections, words.heads, words.details, words.notes):
+        assert len(words.purposes) >= 6, kind
+        assert len(words.lead_ins) >= LEAD_IN_POOL, kind
+        assert len(words.remarks) >= REMARK_POOL, kind
+        assert len(words.notes) >= 6, kind
+        if kind == "packing":
+            assert words.deep == (), kind
+        else:
+            assert len(words.heads) >= ITEM_POOL, kind
+            assert len(words.details) >= ITEM_POOL, kind
+            assert len(words.deep) >= DEEP_POOL, kind
+        pools = (words.titles, words.sections, words.heads, words.details, words.deep, words.notes)
+        for pool in pools:
             assert len(set(pool)) == len(pool), kind
-    assert len(vocabulary.explanations) >= 15
-    assert len(vocabulary.markdown_details) >= 4
+        assert not {*words.heads, *words.details} & set(words.deep), kind
+    assert len(vocabulary.explanations) >= EXPLANATION_POOL
+    assert len(set(vocabulary.explanations)) == len(vocabulary.explanations)
+    assert len(vocabulary.markdown_details) >= 6
     sections = [title for words in vocabulary.kinds.values() for title in words.sections]
     assert len(set(sections)) == len(sections)
 
@@ -820,12 +839,33 @@ def test_lead_ins_end_with_a_colon(language: Language) -> None:
             assert template.endswith("."), template
 
 
+#: Words that give a list a status ("already done", "still open"). A lead-in
+#: or remark with one contradicts a section titled with the opposite status.
+STATUS_WORDS: Final[dict[Language, frozenset[str]]] = {
+    "de": frozenset({"bereits", "schon", "erledigt", "offen", "ausstehend", "noch"}),
+    "en": frozenset({"already", "still", "done", "open", "outstanding"}),
+}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_lead_ins_and_remarks_never_name_a_status(language: Language) -> None:
+    """A lead-in or remark fits under every section of its kind (ADR 0024, finding 2)."""
+    for words in LIST_VOCABULARIES[language].kinds.values():
+        for template in (*words.lead_ins, *words.remarks):
+            found = set(re.findall(r"\w+", template.lower())) & STATUS_WORDS[language]
+            assert not found, (template, found)
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_item_templates_never_start_like_a_marker(language: Language) -> None:
     vocabulary = LIST_VOCABULARIES[language]
     templates = [
         *vocabulary.markdown_details,
-        *(t for words in vocabulary.kinds.values() for t in (*words.heads, *words.details)),
+        *(
+            t
+            for words in vocabulary.kinds.values()
+            for t in (*words.heads, *words.details, *words.deep)
+        ),
     ]
     for template in templates:
         for text in _fills(template, language):
@@ -986,15 +1026,64 @@ def test_a_sentence_deck_deals_every_sentence_before_repeating_one(language: Lan
 @pytest.mark.parametrize("kind", LIST_KINDS)
 def test_an_item_deck_deals_every_template_once_per_round(kind: ListKind) -> None:
     sentences = SentenceDeck(Rng(3), "en")
-    deck = ItemDeck(Rng.from_labels("item-deck", kind), sentences, kind)
+    deck = ItemDeck(sentences, kind)
     words = LIST_VOCABULARIES["en"].kinds[kind]
     assert sorted(deck.template("heads") for _ in words.heads) == sorted(words.heads)
     assert sorted(deck.template("details") for _ in words.details) == sorted(words.details)
+    assert sorted(deck.template("deep") for _ in words.deep) == sorted(words.deep)
     assert sorted(deck.note() for _ in words.notes) == sorted(words.notes)
     things = LIST_VOCABULARIES["en"].packing_groups["Tools"]
-    group = ItemDeck(Rng(4), sentences, kind, things=things)
+    group = ItemDeck(sentences, kind, group="Tools")
     assert group.size("details") == len(things)
     assert sorted(group.template("details") for _ in things) == sorted(things)
+
+
+@pytest.mark.parametrize("kind", ["checklist", "agenda"])
+def test_items_are_dealt_per_document_across_its_lists(kind: ListKind) -> None:
+    """ADR 0024: two lists of one document share the deal, so the second list
+    goes on with the templates the first has not used; a list never takes a
+    template twice, also across the end of a round."""
+    sentences = SentenceDeck(Rng(8), "de")
+    heads = LIST_VOCABULARIES["de"].kinds[kind].heads
+    lists = [ItemDeck(sentences, kind) for _ in range(3)]
+    taken = [[deck.template("heads") for _ in range(len(heads) // 3)] for deck in lists]
+    assert not set(taken[0]) & set(taken[1])
+    for texts in taken:
+        assert len(set(texts)) == len(texts)
+
+
+def test_items_below_the_second_level_come_from_the_deep_pool() -> None:
+    assert item_role("checklist", 0) == "heads"
+    assert item_role("checklist", 1) == "details"
+    assert item_role("checklist", 2) == "deep"
+    assert item_role("requirements", 4) == "deep"
+    assert item_role("packing", 1) == "details"
+    assert item_role("packing", 0, grouped=True) == "heads"
+    assert item_role("packing", 0) == "details"
+
+
+def test_deep_items_appear_from_the_third_level_down() -> None:
+    """ADR 0021 finding 2: levels three and below no longer share the second
+    level's vocabulary."""
+    details = {
+        text
+        for language in LANGUAGES
+        for kind, words in LIST_VOCABULARIES[language].kinds.items()
+        if kind != "packing"
+        for text in _filled_variants(words.details, language)
+    }
+    found = 0
+    for built in population():
+        for block, level in all_lists(built.tree):
+            if level < 2:
+                continue
+            for item in block.items:
+                text = _without_emoji(inline_text(item.inlines))
+                if ":" in text or contains_markdown_char(text):
+                    continue
+                found += 1
+                assert text not in details, text
+    assert found > 100
 
 
 def test_a_sentence_deck_must_match_the_language() -> None:

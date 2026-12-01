@@ -29,6 +29,7 @@ from typing import Final
 from docularity.corpus.categories.inline import SpanKind, format_text
 from docularity.corpus.categories.prose import LanguagePlan, plan_prose
 from docularity.corpus.content import LANGUAGES, POOLS, Language, sentence
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import href
 from docularity.corpus.content.notes import capitalize_first, fill_note
 from docularity.corpus.content.stress import contains_emoji, plain_typography
@@ -105,6 +106,20 @@ def plan_text_style(rng: Rng) -> TextStyle:
         kinds=plan.kinds,
         plain_typography=plan.plain_typography,
     )
+
+
+def prose_writer(style: TextStyle, decks: Decks) -> SentenceWriter:
+    """Writes the general pool's sentences for one document, dealt from its ``decks``.
+
+    A document says a template again only after it has said every other one
+    (see :mod:`docularity.corpus.content.deal`); pass the same ``decks`` for
+    all of a document's running text.
+    """
+
+    def write(rng: Rng, language: Language) -> str:
+        return sentence(rng, language, emoji_rate=style.emoji_rate, decks=decks)
+
+    return write
 
 
 def main_language(rng: Rng, plan: LanguagePlan) -> Language:

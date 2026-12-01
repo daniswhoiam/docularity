@@ -35,12 +35,16 @@ after what it decides, as in the prose category. The building blocks are
 public so that other categories can compose documents from them:
 :func:`plan_outline_style`, :func:`outline_levels`, :func:`skip_levels`,
 :func:`heading_languages`, :func:`section_labels`, :func:`chapter_positions`,
-:class:`HeadingWriter`, :func:`outline_paragraph` and :func:`outline_blocks`.
+:class:`HeadingWriter`, :func:`document_sentences`, :func:`outline_paragraph` and
+:func:`outline_blocks`.
+
+The sentences of a document are dealt from its pools (ADR 0024): a template
+comes back only once its pool is used up, and a paragraph in a chapter draws
+on the sentences that belong to that chapter.
 """
 
 from __future__ import annotations
 
-from collections import deque
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from types import MappingProxyType
@@ -52,13 +56,13 @@ from docularity.corpus.categories.inline import SpanKind, format_text
 from docularity.corpus.content import LANGUAGES, MARKDOWN_SENTENCE_RATE, Language, sentence
 from docularity.corpus.content.links import href
 from docularity.corpus.content.outline import (
+    OutlineSentences,
     Tier,
     chapter_count,
     chapter_sections,
     continuation_word,
     outline_chapter,
     outline_heading,
-    outline_sentence,
     outline_title,
     phrase_key,
     section_label,
@@ -582,59 +586,77 @@ class HeadingWriter:
         return Heading(type="heading", level=level, inlines=inlines)
 
 
-def _sentence(rng: Rng, language: Language, style: OutlineStyle) -> str:
-    """A sentence of the genre, or now and then a Markdown stress sentence.
-
-    The stress sentences come from the prose pool at their corpus-wide rate
-    (about one in forty); its other sentences (recipes, travel notes) would
-    not belong in a manual.
-    """
-    if rng.chance(MARKDOWN_SENTENCE_RATE):
-        return sentence(rng, language, emoji_rate=style.emoji_rate, markdown_rate=1.0)
-    text = outline_sentence(rng, language, style.genre)
-    if rng.chance(style.emoji_rate):
-        text = f"{text} {rng.choice(EMOJI)}"
-    return text
-
-
-def _opening(text: str) -> tuple[str, ...]:
+def opening(text: str) -> tuple[str, ...]:
+    """The first words of a sentence, which no two sentences of a paragraph share."""
     return tuple(text.split()[:_OPENING_WORDS])
 
 
-def recent_sentences() -> deque[str]:
-    """An empty memory of a document's last :data:`RECENT_SENTENCES` sentences."""
-    return deque(maxlen=RECENT_SENTENCES)
+def document_sentences(rng: Rng, style: OutlineStyle) -> OutlineSentences:
+    """The sentence supply of one document: its pools dealt, its last
+    :data:`RECENT_SENTENCES` sentences kept from coming back."""
+    return OutlineSentences(rng, style.genre, recent=RECENT_SENTENCES)
+
+
+def _sentence(
+    rng: Rng,
+    language: Language,
+    style: OutlineStyle,
+    said: OutlineSentences,
+    chapter: int | None,
+    openings: set[tuple[str, ...]],
+) -> str:
+    """A sentence of the genre (of ``chapter`` where it can), or now and then a
+    Markdown stress sentence, opening unlike every sentence in ``openings``.
+
+    The stress sentences come from the prose pool at their corpus-wide rate
+    (about one in forty), dealt like the others; the prose pool's other
+    sentences (recipes, travel notes) would not belong in a manual.
+    """
+    if rng.chance(MARKDOWN_SENTENCE_RATE):
+        text = sentence(rng, language, markdown_rate=1.0, decks=said.decks)
+        for _ in range(_SENTENCE_REDRAWS):
+            if opening(text) not in openings:
+                break
+            text = sentence(rng, language, markdown_rate=1.0, decks=said.decks)
+    else:
+        text = said.sentence(
+            rng, language, chapter=chapter, accept=lambda text: opening(text) not in openings
+        )
+    said.remember(text)
+    if rng.chance(style.emoji_rate):
+        return f"{text} {rng.choice(EMOJI)}"
+    return text
 
 
 def outline_paragraph(
-    rng: Rng, language: Language, style: OutlineStyle, *, recent: deque[str] | None = None
+    rng: Rng,
+    language: Language,
+    style: OutlineStyle,
+    *,
+    sentences: OutlineSentences | None = None,
+    chapter: int | None = None,
+    openings: set[tuple[str, ...]] | None = None,
 ) -> Paragraph:
     """A short paragraph, one to five sentences, that belongs under a heading of the genre.
 
     No two sentences of a paragraph open with the same three words, so a
-    template never repeats within it with only its slots changed. ``recent``
-    (see :func:`recent_sentences`) holds the document's last sentences: they
-    are redrawn too, and the paragraph's own sentences are appended. Templates
-    without slots would otherwise recur word for word every few paragraphs.
-    The memory is a window, not the whole document, because a long document
-    outgrows the templates: forbidding every repeat would leave it to the few
-    templates whose slots never run out.
+    template never repeats within it with only its slots changed; pass
+    ``openings`` to continue a paragraph (the new sentences' openings are
+    added to it). ``sentences`` is the document's supply (see
+    :func:`document_sentences`; a fresh one if None): it deals the templates,
+    keeps the last sentences said from coming back, and gives a paragraph in
+    ``chapter`` that chapter's own sentences.
     """
     count = rng.derive("length").weighted_choice(_SENTENCES_PER_PARAGRAPH)
     text_rng = rng.derive("text")
-    said = recent_sentences() if recent is None else recent
-    sentences: list[str] = []
-    openings: set[tuple[str, ...]] = set()
+    said = sentences if sentences is not None else document_sentences(rng.derive("deck"), style)
+    used = openings if openings is not None else set[tuple[str, ...]]()
+    written: list[str] = []
     for _ in range(count):
-        candidate = _sentence(text_rng, language, style)
-        for _ in range(_SENTENCE_REDRAWS):
-            if _opening(candidate) not in openings and candidate not in said:
-                break
-            candidate = _sentence(text_rng, language, style)
-        sentences.append(candidate)
-        openings.add(_opening(candidate))
-        said.append(candidate)
-    text = style.typeset(" ".join(sentences))
+        text = _sentence(text_rng, language, style, said, chapter, used)
+        written.append(text)
+        used.add(opening(text))
+    text = style.typeset(" ".join(written))
     format_rng = rng.derive("format")
     inlines = format_text(
         format_rng,
@@ -669,21 +691,23 @@ def outline_blocks(
     languages: Sequence[Language],
     style: OutlineStyle,
     writer: HeadingWriter,
-    recent: deque[str] | None = None,
+    sentences: OutlineSentences | None = None,
 ) -> list[Heading | Paragraph]:
     """Headings at ``levels``, each followed by its paragraphs.
 
     The headings at the lowest level are chapters, named after the genre's
     chapters in order (:func:`chapter_positions`), and the headings below one
-    belong to its topic. A heading with subheadings gets an introduction of
-    zero to two paragraphs, so a chapter is often followed straight by its
-    first section. A heading without subheadings gets as many paragraphs as
+    belong to its topic, as do the paragraphs, which draw on the chapter's
+    own sentences. A heading with subheadings gets an introduction of zero
+    to two paragraphs, so a chapter is often followed straight by its first
+    section. A heading without subheadings gets as many paragraphs as
     ``style`` says, rarely none, but never none where it closes a chapter:
-    every chapter has text, and the blocks end with a paragraph. ``recent`` is
-    the document's sentence memory (see :func:`outline_paragraph`); pass the
-    same one to every call for one document.
+    every chapter has text, and the blocks end with a paragraph.
+    ``sentences`` is the document's sentence supply (see
+    :func:`outline_paragraph`); pass the same one to every call for one
+    document.
     """
-    said = recent_sentences() if recent is None else recent
+    said = sentences if sentences is not None else document_sentences(rng.derive("deck"), style)
     top = min(levels)
     positions = iter(
         chapter_positions(
@@ -715,7 +739,13 @@ def outline_blocks(
         else:
             count = count_rng.weighted_choice(style.leaf_paragraphs)
         blocks.extend(
-            outline_paragraph(rng.derive("paragraph", index, number), language, style, recent=said)
+            outline_paragraph(
+                rng.derive("paragraph", index, number),
+                language,
+                style,
+                sentences=said,
+                chapter=chapter,
+            )
             for number in range(count)
         )
     return blocks
@@ -749,14 +779,14 @@ def build_deep_headings(rng: Rng, index: int) -> BuiltDocument:
     levels = skip_levels(rng.derive("skips"), (*titles, *content), count=plan.skips)
 
     writer = HeadingWriter(style)
-    said = recent_sentences()
+    said = document_sentences(rng.derive("sentences"), style)
     blocks: list[Block] = []
     if plan.titled:
         blocks.append(writer.title(rng.derive("title"), languages[0]))
         preamble = rng.derive("preamble")
         blocks.extend(
             outline_paragraph(
-                preamble.derive("paragraph", number), languages[0], style, recent=said
+                preamble.derive("paragraph", number), languages[0], style, sentences=said
             )
             for number in range(preamble.weighted_choice(_INTRO_PARAGRAPHS))
         )
@@ -768,7 +798,7 @@ def build_deep_headings(rng: Rng, index: int) -> BuiltDocument:
             languages=languages,
             style=style,
             writer=writer,
-            recent=said,
+            sentences=said,
         )
     )
     tree = DocTree(

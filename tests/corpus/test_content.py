@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 import string
 from collections.abc import Iterator
+from typing import Final
 
 import pytest
 
@@ -17,7 +18,9 @@ from docularity.corpus.content import (
     LanguagePool,
     detect_language,
     document_title,
+    english,
     fill,
+    german,
     language_scores,
     section_title,
     sentence,
@@ -369,6 +372,26 @@ def test_hrefs_use_reserved_domains_and_all_three_schemes() -> None:
         assert host == "example.org" or host.endswith(
             (".example.org", "example.com", "example.net")
         ), value
+
+
+#: Names the pools once used that are, or sound like, real brands (ADR 0021
+#: finding 3, ADR 0024). They must not come back as words of any pool text.
+REAL_SOUNDING: Final = frozenset({"Kraft", "Tempo", "Fortis", "Linde", "Weißhaupt", "Weishaupt"})
+
+
+def test_no_pool_names_a_real_sounding_brand() -> None:
+    names = [
+        *german.ORGANISATIONS,
+        *english.ORGANISATIONS,
+        *(str(product.nom) for product in german.PRODUCTS),
+        *english.PRODUCTS,
+        *german.CODENAMES,
+        *english.CODENAMES,
+    ]
+    for language in LANGUAGES:
+        names.extend(_all_templates(POOLS[language]))
+    for name in names:
+        assert not set(re.findall(r"\w+", name)) & REAL_SOUNDING, name
 
 
 def test_content_package_does_not_expose_mutable_pools() -> None:

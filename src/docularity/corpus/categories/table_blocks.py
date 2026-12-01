@@ -58,7 +58,9 @@ from docularity.corpus.content import (
     tables_de,
     tables_en,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import MAIL_HOSTS, href
+from docularity.corpus.content.outline import continuation_word
 from docularity.corpus.content.stress import EN_DASH, NBSP, plain_typography
 from docularity.corpus.content.tables import (
     DateStyle,
@@ -327,6 +329,9 @@ class _Request:
     """The share of note-like cells written as paragraphs or a list."""
     links: bool = False
     """Some cells link somewhere (a profile, a booking form)."""
+    school: bool = True
+    """A timetable may be a school's (lessons, a grade); False keeps it to
+    courses and room bookings, for documents about a workplace or a building."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -739,11 +744,12 @@ def _timetable(rng: Rng, style: _Style, request: _Request) -> _Sheet:
     words = style.words.timetable
     plan = rng.derive("plan")
     calendar = style.words.calendar
-    domain = (
-        "school"
-        if request.double_row or request.runs
-        else plan.weighted_choice((("school", 3), ("courses", 2), ("bookings", 2)))
-    )
+    if not request.school:
+        domain = plan.weighted_choice((("courses", 1), ("bookings", 1)))
+    elif request.double_row or request.runs:
+        domain = "school"
+    else:
+        domain = plan.weighted_choice((("school", 3), ("courses", 2), ("bookings", 2)))
     names = calendar.weekdays if plan.chance(0.4) else calendar.weekdays_short
     columns: list[_Column] = [_Column(words.labels["time"])]
     if request.groups:
@@ -784,6 +790,8 @@ def _timetable(rng: Rng, style: _Style, request: _Request) -> _Sheet:
         for column in range(width)
     ]
     if request.runs:
+        if not days[0][0]:
+            days[0][0] = rng.derive("run").choice(pool)
         days[0][1] = days[0][0]
     rows: list[tuple[_Content, ...]] = []
     run_rows: set[int] = set()
@@ -1844,7 +1852,7 @@ def _require(table: Table, *, covered_rows_allowed: bool = False) -> Table:
     return table
 
 
-def _simple(rng: Rng, language: Language, genre: Genre | None) -> _Built:
+def _simple(rng: Rng, language: Language, genre: Genre | None, *, school: bool = True) -> _Built:
     plan = rng.derive("simple")
     kind = genre if genre is not None else plan.choice(GENRES)
     header: _HeaderForm = "row" if plan.chance(HEADER_ROW_SHARE[kind]) else "none"
@@ -1863,6 +1871,7 @@ def _simple(rng: Rng, language: Language, genre: Genre | None) -> _Built:
         runs=plan.chance(0.3),
         blocks=BLOCK_CELL_SHARE if plan.chance(BLOCK_TABLE_SHARE) else 0.0,
         links=plan.chance(LINK_TABLE_SHARE),
+        school=school,
     )
     style = _style(rng.derive("style"), language)
     sheet = _GENERATORS[kind](rng.derive("sheet"), style, request)
@@ -1873,7 +1882,12 @@ def _simple(rng: Rng, language: Language, genre: Genre | None) -> _Built:
 
 
 def _merged(
-    rng: Rng, language: Language, genre: Genre | None, featured: MergeKind | None
+    rng: Rng,
+    language: Language,
+    genre: Genre | None,
+    featured: MergeKind | None,
+    *,
+    school: bool = True,
 ) -> _Built:
     plan = rng.derive("merged")
     if genre is None:
@@ -1925,6 +1939,7 @@ def _merged(
         double_row="double-row" in merges,
         blocks=BLOCK_CELL_SHARE if plan.chance(BLOCK_TABLE_SHARE) else 0.0,
         links=plan.chance(LINK_TABLE_SHARE),
+        school=school,
     )
     style = _style(rng.derive("style"), language)
     sheet = _GENERATORS[genre](rng.derive("sheet"), style, request)
@@ -2062,6 +2077,8 @@ class TableSpec:
     genre: Genre
     merged: bool = False
     featured: MergeKind | None = None
+    school: bool = True
+    """Whether a timetable may be a school's (see :class:`_Request`)."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -2114,8 +2131,8 @@ def table_genres(rng: Rng, count: int, primary: Genre, position: int = 0) -> tup
 
 def _build(rng: Rng, language: Language, spec: TableSpec) -> _Built:
     if spec.merged:
-        return _merged(rng, language, spec.genre, spec.featured)
-    return _simple(rng, language, spec.genre)
+        return _merged(rng, language, spec.genre, spec.featured, school=spec.school)
+    return _simple(rng, language, spec.genre, school=spec.school)
 
 
 def _paragraph(rng: Rng, text: str) -> Paragraph:
@@ -2127,22 +2144,36 @@ def _paragraph(rng: Rng, text: str) -> Paragraph:
 
 
 class _Writer:
-    """Prose around the tables: headings that never repeat, and a template for a
-    sentence about the tables used at most once per document."""
+    """Prose around the tables: headings that never repeat, a template for a
+    sentence about the tables used at most once per document, and running
+    text dealt from the document's ``decks``."""
 
-    def __init__(self, plan: TableDocumentPlan) -> None:
+    def __init__(self, plan: TableDocumentPlan, decks: Decks) -> None:
         self.plan = plan
+        self.decks = decks
         self.headings: set[str] = set()
         self.used: set[str] = set()
         self.languages: set[Language] = set()
 
-    def heading(self, rng: Rng, draw: Callable[[Rng], str]) -> str:
+    def heading(self, rng: Rng, language: Language, draw: Callable[[Rng], str]) -> str:
+        """A heading ``draw`` gives that this document does not have yet.
+
+        Once the draws keep repeating headings the document has (a genre has
+        six to eight table headings), the last one drawn is numbered on ("…,
+        Teil 2") as an outline numbers a second part, so the writer never
+        runs out (ADR 0021, finding 7).
+        """
+        text = ""
         for attempt in range(_MAX_DRAWS):
             text = draw(rng.derive("draw", attempt))
             if text not in self.headings:
                 self.headings.add(text)
                 return text
-        raise RuntimeError("no unused heading text left")
+        number = 2
+        while (numbered := f"{text}, {continuation_word(language)} {number}") in self.headings:
+            number += 1
+        self.headings.add(numbered)
+        return numbered
 
     def templates(
         self,
@@ -2168,7 +2199,12 @@ class _Writer:
         low, high = _SENTENCES[self.plan.prose]
         count = rng.randint(max(2, low), max(2, high))
         texts = [
-            sentence(rng.derive("sentence", i), language, emoji_rate=self.plan.emoji_rate)
+            sentence(
+                rng.derive("sentence", i),
+                language,
+                emoji_rate=self.plan.emoji_rate,
+                decks=self.decks,
+            )
             for i in range(count)
         ]
         return self.paragraph(rng, language, texts)
@@ -2217,7 +2253,7 @@ def _prose_after(rng: Rng, plan: TableDocumentPlan) -> list[int]:
 
 
 def _prose_section(rng: Rng, writer: _Writer, language: Language) -> list[Block]:
-    title = writer.heading(rng.derive("heading"), lambda r: section_title(r, language))
+    title = writer.heading(rng.derive("heading"), language, lambda r: section_title(r, language))
     low, high = _PARAGRAPHS[writer.plan.prose]
     paragraphs = [
         writer.running_text(rng.derive("paragraph", i), language)
@@ -2242,7 +2278,8 @@ def _table_blocks(
         def draw(r: Rng) -> str:
             return _fill(r, language, r.choice(words.headings), built.slots, capitalize=True)
 
-        blocks.append(heading(heading_level, writer.heading(rng.derive("heading"), draw)))
+        text = writer.heading(rng.derive("heading"), language, draw)
+        blocks.append(heading(heading_level, text))
     if intro:
         blocks.append(
             _intro(rng.derive("intro"), writer, language, built, notes=int(rng.chance(0.3)))
@@ -2267,7 +2304,7 @@ def compose_table_document(
         raise ValueError(f"the plan has {plan.tables} tables, but {len(specs)} were specified")
     languages = _section_languages(rng.derive("languages"), plan)
     built = [_build(rng.derive("table", i), languages[i], spec) for i, spec in enumerate(specs)]
-    writer = _Writer(plan)
+    writer = _Writer(plan, Decks(rng.derive("decks")))
     first = plan.first_language
     blocks: list[Block] = [heading(1, _title(rng.derive("title"), first, built[0]))]
     blocks.append(_intro(rng.derive("intro"), writer, first, built[0], notes=rng.randint(1, 2)))
@@ -2331,7 +2368,7 @@ def table_section(
     document from several sections passes the heading texts it already has.
     """
     plan = plan_table_document(rng.derive("plan"))
-    writer = _Writer(plan)
+    writer = _Writer(plan, Decks(rng.derive("decks")))
     writer.headings.update(avoid)
     built = _build(rng.derive("table"), language, spec)
     blocks = _table_blocks(

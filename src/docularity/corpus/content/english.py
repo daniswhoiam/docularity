@@ -218,15 +218,17 @@ DISHES: Final = (
     "banana bread",
 )
 
+#: Products carry a type designation ("AK 18") or a plain descriptive name, never
+#: a word that is, or sounds like, a real brand (ADR 0024).
 PRODUCTS: Final = (
     "the Trekking 30 backpack",
     "the Lumo floor lamp",
-    "the Fortis bike lock",
+    "the BS 3 bike lock",
     "the Aqua 2 kettle",
-    "the Tempo radio clock",
+    "the FU 7 radio clock",
     "the Atlas notebook",
     "the Linden garden bench",
-    "the Kraft 18 cordless drill",
+    "the AK 18 cordless drill",
     "the Isola vacuum flask",
     f"the Flitzer children{APOSTROPHE}s bike",
 )

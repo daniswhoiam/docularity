@@ -73,7 +73,11 @@ class KindVocabulary:
     heads: tuple[str, ...]
     """Top-level items. For ``packing``: the group names of a grouped list."""
     details: tuple[str, ...]
-    """Nested items. For ``packing``: every thing, the items of a flat list."""
+    """Items one level down. For ``packing``: every thing, the items of a flat list."""
+    deep: tuple[str, ...]
+    """Items two levels down and deeper: the fine print under a detail (a
+    figure, a condition, who or when). Empty for ``packing``, which nests
+    two levels at most."""
     notes: tuple[tuple[str, str], ...]
     """(label, body template) of labelled notes among the nested items:
     "Hinweis: ...", "Owner: ..."."""
@@ -105,6 +109,7 @@ def _kinds(
     remarks: _ByKind[str],
     heads: _ByKind[str],
     details: _ByKind[str],
+    deep: _ByKind[str],
     notes: _ByKind[tuple[str, str]],
 ) -> Mapping[ListKind, KindVocabulary]:
     return MappingProxyType(
@@ -117,6 +122,7 @@ def _kinds(
                 remarks=remarks[kind],
                 heads=heads[kind],
                 details=details[kind],
+                deep=deep[kind],
                 notes=notes[kind],
             )
             for kind in LIST_KINDS
@@ -136,6 +142,7 @@ LIST_VOCABULARIES: Final[Mapping[Language, ListVocabulary]] = MappingProxyType(
                 lists_german.REMARKS,
                 lists_german.HEADS,
                 lists_german.DETAILS,
+                lists_german.DEEP,
                 lists_german.NOTES,
             ),
             packing_groups=MappingProxyType(dict(lists_german.PACKING_GROUPS)),
@@ -152,6 +159,7 @@ LIST_VOCABULARIES: Final[Mapping[Language, ListVocabulary]] = MappingProxyType(
                 lists_english.REMARKS,
                 lists_english.HEADS,
                 lists_english.DETAILS,
+                lists_english.DEEP,
                 lists_english.NOTES,
             ),
             packing_groups=MappingProxyType(dict(lists_english.PACKING_GROUPS)),

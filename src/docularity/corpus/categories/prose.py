@@ -25,6 +25,7 @@ from docularity.corpus.content import (
     section_title,
     sentence,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import href
 from docularity.corpus.content.stress import plain_typography
 from docularity.corpus.tree import Block, DocTree, Paragraph, RenderHints
@@ -123,6 +124,8 @@ def _paragraph_language(
 
 
 def _paragraphs(rng: Rng, plan: ProsePlan) -> list[tuple[Language, Paragraph]]:
+    """Paragraphs until the target is reached; the document's sentences are dealt."""
+    decks = Decks(rng.derive("decks"))
     paragraphs: list[tuple[Language, Paragraph]] = []
     words = 0
     previous: Language | None = None
@@ -133,7 +136,10 @@ def _paragraphs(rng: Rng, plan: ProsePlan) -> list[tuple[Language, Paragraph]]:
         text_rng = paragraph_rng.derive("text")
         count = text_rng.weighted_choice(_SENTENCES_PER_PARAGRAPH)
         text = plan.typeset(
-            " ".join(sentence(text_rng, language, emoji_rate=plan.emoji_rate) for _ in range(count))
+            " ".join(
+                sentence(text_rng, language, emoji_rate=plan.emoji_rate, decks=decks)
+                for _ in range(count)
+            )
         )
         format_rng = paragraph_rng.derive("format")
         inlines = format_text(

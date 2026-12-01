@@ -28,6 +28,7 @@ from docularity.corpus.content import (
     notes_english,
     notes_german,
 )
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.links import HOSTS, MAIL_HOSTS, MAILBOXES
 from docularity.rng import Rng
 
@@ -280,15 +281,24 @@ def fill_note(
     return fill(template, pool, rng)
 
 
-def citation_parts(rng: Rng, language: Language) -> tuple[str, str, str]:
+def citation_parts(
+    rng: Rng, language: Language, decks: Decks | None = None
+) -> tuple[str, str, str]:
     """A citation as (text before the work, the work's title, text after it).
 
     A year in the work's title is the year of the citation, so a report "for
-    2024" is never cited as published in 2020.
+    2024" is never cited as published in 2020. With ``decks`` (one per
+    document) citation forms and works are dealt, so a document cites a work
+    again only after it has cited every other one.
     """
     pool = NOTES_POOLS[language]
     same_year = {"year": fill_note("{year}", language, rng)}
-    filled = fill_note(rng.choice(pool.citations), language, rng, same_year)
+    if decks is None:
+        citation, cited = rng.choice(pool.citations), rng.choice(pool.works)
+    else:
+        citation = decks.draw(("citation", language), pool.citations)
+        cited = decks.draw(("work", language), pool.works)
+    filled = fill_note(citation, language, rng, same_year)
     before, after = filled.split(WORK_MARK)
-    work = fill_note(rng.choice(pool.works), language, rng, same_year)
+    work = fill_note(cited, language, rng, same_year)
     return capitalize_first(before), work, after

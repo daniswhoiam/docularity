@@ -20,6 +20,7 @@ from types import MappingProxyType
 from typing import Final, Literal
 
 from docularity.corpus.content import english, german
+from docularity.corpus.content.deal import Decks
 from docularity.corpus.content.stress import EMOJI
 from docularity.rng import Rng
 
@@ -194,12 +195,22 @@ def sentence(
     *,
     emoji_rate: float = 0.0,
     markdown_rate: float = MARKDOWN_SENTENCE_RATE,
+    decks: Decks | None = None,
 ) -> str:
-    """One sentence of running text, ending in punctuation (and maybe an emoji)."""
+    """One sentence of running text, ending in punctuation (and maybe an emoji).
+
+    With ``decks`` (one per document) the templates are dealt (see
+    :mod:`.deal`), so a document says a template again only after it has said
+    every other one; without, each is drawn independently.
+    """
     pool = POOLS[language]
     use_markdown = rng.chance(markdown_rate)
     templates = pool.markdown_templates if use_markdown else pool.templates
-    text = _capitalize_first(fill(rng.choice(templates), pool, rng))
+    if decks is None:
+        template = rng.choice(templates)
+    else:
+        template = decks.draw(("markdown" if use_markdown else "prose", language), templates)
+    text = _capitalize_first(fill(template, pool, rng))
     if rng.chance(emoji_rate):
         text = f"{text} {rng.choice(EMOJI)}"
     return text

@@ -301,6 +301,28 @@ def test_page_arithmetic() -> None:
 # --------------------------------------------------------------------------
 
 
+#: The least each pool a document deals from holds (ADR 0024): a footnotes
+#: document has up to forty notes, terms and conditions run to hundreds of
+#: clauses.
+NOTE_POOL_SIZES: Final = {
+    "short_notes": 40,
+    "explanations": 40,
+    "terms_notes": 20,
+    "addenda": 16,
+    "citations": 10,
+    "works": 30,
+    "terms_sentences": 100,
+}
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+@pytest.mark.parametrize(("name", "least"), NOTE_POOL_SIZES.items())
+def test_note_pools_are_large_and_distinct(language: Language, name: str, least: int) -> None:
+    pool: tuple[str, ...] = getattr(NOTES_POOLS[language], name)
+    assert len(pool) >= least
+    assert len(set(pool)) == len(pool)
+
+
 @pytest.mark.parametrize("language", LANGUAGES)
 def test_every_note_template_fills(language: Language) -> None:
     slots = NOTES_POOLS[language].slots.slots

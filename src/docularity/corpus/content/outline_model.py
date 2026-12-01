@@ -42,10 +42,18 @@ type Phrase = str | NounPhrase
 
 @dataclass(frozen=True, slots=True)
 class Chapter:
-    """A chapter heading and the section headings that belong under it."""
+    """A chapter heading, the section headings that belong under it, and the
+    sentences that only fit under it.
+
+    ``sentences`` are about the chapter's topic ("Halten Sie die Fluchtwege
+    frei." belongs under safety, not under the technical data). They fit
+    under every section of the chapter, so a paragraph anywhere in the
+    chapter may use them; nowhere else does.
+    """
 
     title: str
     sections: tuple[str, ...]
+    sentences: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,6 +74,7 @@ class GenreVocabulary:
     """Headings of ten words or more, whatever their slots draw."""
     parts: tuple[Phrase, ...]
     sentences: tuple[str, ...]
+    """Sentences that fit under every chapter of the genre."""
 
     @property
     def sections(self) -> tuple[str, ...]:

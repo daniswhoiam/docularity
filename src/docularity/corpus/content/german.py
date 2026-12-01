@@ -109,7 +109,7 @@ ORGANISATIONS: Final = (
     "Brenner Logistik",
     "Hausmann Bau",
     "Kranich Software",
-    "Weißhaupt Medizintechnik",
+    "Hollerbach Medizintechnik",
     "Grünfeld Gartenbau",
     "Ebert Innenausbau",
     "Schäfer Druck",
@@ -298,6 +298,8 @@ DISHES: Final = (
     Np("das Bananenbrot", "das Bananenbrot", "dem Bananenbrot"),
 )
 
+#: Products carry a type designation ("AK 18") or a plain descriptive name, never
+#: a word that is, or sounds like, a real brand (ADR 0024).
 PRODUCTS: Final = (
     Np(
         "der Wanderrucksack Trekking 30",
@@ -305,12 +307,12 @@ PRODUCTS: Final = (
         "dem Wanderrucksack Trekking 30",
     ),
     Np("die Stehlampe Lumo", "die Stehlampe Lumo", "der Stehlampe Lumo"),
-    Np("das Fahrradschloss Fortis", "das Fahrradschloss Fortis", "dem Fahrradschloss Fortis"),
+    Np("das Fahrradschloss BS 3", "das Fahrradschloss BS 3", "dem Fahrradschloss BS 3"),
     Np("der Wasserkocher Aqua 2", "den Wasserkocher Aqua 2", "dem Wasserkocher Aqua 2"),
-    Np("die Funkuhr Tempo", "die Funkuhr Tempo", "der Funkuhr Tempo"),
+    Np("die Funkuhr FU 7", "die Funkuhr FU 7", "der Funkuhr FU 7"),
     Np("das Notizbuch Atlas", "das Notizbuch Atlas", "dem Notizbuch Atlas"),
-    Np("die Gartenbank Linde", "die Gartenbank Linde", "der Gartenbank Linde"),
-    Np("der Akkuschrauber Kraft 18", "den Akkuschrauber Kraft 18", "dem Akkuschrauber Kraft 18"),
+    Np("die Gartenbank Sommerwiese", "die Gartenbank Sommerwiese", "der Gartenbank Sommerwiese"),
+    Np("der Akkuschrauber AK 18", "den Akkuschrauber AK 18", "dem Akkuschrauber AK 18"),
     Np("die Thermoskanne Isola", "die Thermoskanne Isola", "der Thermoskanne Isola"),
     Np("das Kinderfahrrad Flitzer", "das Kinderfahrrad Flitzer", "dem Kinderfahrrad Flitzer"),
 )

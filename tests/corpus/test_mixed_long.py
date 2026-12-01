@@ -16,7 +16,7 @@ import os
 import subprocess
 import sys
 import time
-from collections import Counter, deque
+from collections import Counter
 from collections.abc import Iterator, Sequence
 from functools import cache
 from pathlib import Path
@@ -30,10 +30,12 @@ from docularity.corpus.build import em, fn_ref, heading, para, strong
 from docularity.corpus.build import inlines as make_inlines
 from docularity.corpus.categories import mixed_long
 from docularity.corpus.categories.base import BuiltDocument, document_tags, word_count
-from docularity.corpus.categories.deep_headings import plan_outline_style, recent_sentences
+from docularity.corpus.categories.deep_headings import document_sentences, plan_outline_style
 from docularity.corpus.categories.footnotes import NoteStyle, build_footnote, footnote_id
 from docularity.corpus.categories.mixed_long import (
     CELL_NOTE_SHARE,
+    GENRE_LISTS,
+    GENRE_TABLES,
     MAX_FOOTNOTES,
     MAX_LISTS,
     MAX_TABLES,
@@ -63,6 +65,7 @@ from docularity.corpus.categories.mixed_long import (
 from docularity.corpus.categories.nested_lists import SentenceDeck, TextStyle
 from docularity.corpus.categories.table_blocks import (
     GENRE_MERGES,
+    WORDS,
     TableSpec,
     has_merged_cells,
     table_problems,
@@ -812,7 +815,8 @@ def test_list_items_never_start_like_a_marker() -> None:
 def test_joined_paragraph_records_its_inner_sentence_ends(language: Language) -> None:
     style = plan_outline_style(Rng(3))
     for seed in range(30):
-        passage = joined_paragraph(Rng(seed), language, style, parts=3, recent=recent_sentences())
+        said = document_sentences(Rng(seed), style)
+        passage = joined_paragraph(Rng(seed), language, style, parts=3, sentences=said)
         text = inline_text(passage.paragraph.inlines)
         assert text == text.strip()
         assert "  " not in text
@@ -829,15 +833,15 @@ def test_no_two_sentences_of_a_joined_paragraph_open_alike(language: Language) -
     """As within one outline paragraph, a template never comes back within a
     joined paragraph with only its slots changed ("Events must be registered
     at least 4 weeks in advance. [...] Events must be registered at least
-    four weeks in advance."). An unbounded memory collects exactly the
+    four weeks in advance."). A fresh sentence supply remembers exactly the
     paragraph's sentences."""
     for genre in GENRES:
         style = plan_outline_style(Rng.from_labels("style", genre), genre)
         for seed in range(40):
-            memory: deque[str] = deque()
-            joined_paragraph(Rng(seed), language, style, parts=4, recent=memory)
-            openings = [tuple(text.split()[:3]) for text in memory]
-            assert len(set(openings)) == len(openings), list(memory)
+            said = document_sentences(Rng(seed), style)
+            joined_paragraph(Rng(seed), language, style, parts=4, sentences=said, chapter=1)
+            openings = [tuple(text.split()[:3]) for text in said.recent]
+            assert len(set(openings)) == len(openings), said.recent
 
 
 def _table(*rows: Sequence[str]) -> Table:
@@ -1004,6 +1008,42 @@ def test_plan_groups_holds_exactly_the_planned_tables_and_lists() -> None:
         assert bool(merged) >= plan.merged
 
 
+#: Table kinds and list kinds whose settings do not belong in a genre: a café
+#: price list, a community course programme, an office to-do table or a
+#: packing list for a trade fair in a device manual, a school timetable
+#: anywhere (ADR 0021 finding 2).
+MISFITS: Final[dict[str, frozenset[str]]] = {
+    "manual": frozenset(
+        {"price-list", "events", "tasks", "timetable", "budget", "comparison"}
+        | {"packing", "checklist", "agenda", "requirements"}
+    ),
+    "specification": frozenset({"events", "price-list", "packing"}),
+    "rules": frozenset(
+        {"price-list", "tasks", "comparison", "measurements", "budget"}
+        | {"packing", "agenda", "requirements"}
+    ),
+    "handbook": frozenset({"price-list", "measurements", "comparison", "requirements"}),
+}
+
+
+def test_composed_parts_fit_the_genre() -> None:
+    for genre, kinds in GENRE_TABLES.items():
+        assert not {kind for kind, _ in kinds} & MISFITS[genre], genre
+    for genre, kinds in GENRE_LISTS.items():
+        assert not {kind for kind, _ in kinds} & MISFITS[genre], genre
+
+
+def test_no_document_has_a_school_timetable() -> None:
+    """A school timetable shows several subjects; a single word such as
+    "Sport" may name a course as well."""
+    subjects = {*WORDS["de"].timetable.subjects, *WORDS["en"].timetable.subjects}
+    for built in population():
+        for block in built.tree.blocks:
+            if isinstance(block, Table):
+                found = {inline_text(run) for run in iter_inline_runs([block])} & subjects
+                assert len(found) < 2, found
+
+
 def test_table_specs_fit_the_genre_and_merge_where_asked() -> None:
     others = 0
     for genre in GENRES:
@@ -1011,7 +1051,18 @@ def test_table_specs_fit_the_genre_and_merge_where_asked() -> None:
             specs = table_specs(Rng(seed), genre, 5, merged=seed % 5)
             assert specs[seed % 5].merged
             assert all(GENRE_MERGES[spec.genre] for spec in specs if spec.merged)
-            assert len({spec.genre for spec in specs[:4]}) == 4
+            assert not any(spec.school for spec in specs)
+            used: set[str] = set()
+            for position, spec in enumerate(specs):
+                fitting = {
+                    kind
+                    for kind, _ in GENRE_TABLES[genre]
+                    if position != seed % 5 or GENRE_MERGES[kind]
+                }
+                assert spec.genre in fitting
+                if spec.genre in used:
+                    assert fitting <= used, "a kind repeats only once every fitting kind is used"
+                used.add(spec.genre)
             others += sum(spec.merged for spec in specs) - 1
             plain = table_specs(Rng(seed), genre, 5, merged=None)
             assert not any(spec.merged for spec in plain)

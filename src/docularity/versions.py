@@ -21,4 +21,4 @@ REPORT_SCHEMA_VERSION: Final = "2"
 
 #: Bumped whenever the generator would build different trees for the same seed
 #: and request. How a tree is rendered is versioned by its producer.
-GENERATOR_VERSION: Final = "0.2.0"
+GENERATOR_VERSION: Final = "0.3.0"
