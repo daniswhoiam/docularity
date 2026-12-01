@@ -8,7 +8,7 @@ only. The decision record behind it is
 | | |
 |---|---|
 | Engine | MarkItDown `0.1.9`, installed from PyPI as `markitdown[docx]==0.1.9` |
-| Engine licence | MIT |
+| Engine licence | MIT (`LICENSE` in the GitHub repository; PyPI `license_expression`; checked 2026-12-01) |
 | Configs | `default` |
 | Supports | `docx` (lower-cased file extension) |
 | Declared deterministic | yes (`nondeterministic: false`) |
@@ -53,10 +53,18 @@ It is informational: the harness measures each attempt itself.
 ## Build and test
 
 ```sh
-docularity adapter build markitdown   # builds the image and pins its digest in adapter.yaml
+docularity adapter build markitdown   # builds the image reproducibly and pins its digest
 docularity adapter test markitdown    # runs the conformance suite against the pinned image
 pytest adapters/markitdown/tests      # the entrypoint's rules, without Docker or the engine
 ```
+
+The build is reproducible (`docs/decisions/0026-reproducible-image-builds.md`): only the
+build inputs reach it (this directory without `adapter.yaml`, `README.md` and `tests/`),
+`SOURCE_DATE_EPOCH` is 0, and no layer comes from the build cache, so building the same files
+again gives the same digest. The image is labelled
+`org.opencontainers.image.licenses=MIT`, `org.opencontainers.image.revision` (the git
+tree object name of the build inputs) and `org.opencontainers.image.base.digest` (the digest
+the `FROM` line pins).
 
 To run the image by hand, use exactly the harness's isolation flags:
 
@@ -71,11 +79,14 @@ must be readable by it. On a Linux host that usually means a world-writable outp
 
 ## Runtime environment
 
-- Every Python package is pinned in the `Dockerfile`, including all transitive dependencies,
-  and installed with `--no-deps` followed by `pip check`. Rebuilding the image therefore cannot
-  change the converter stack while `engine_version` stays the same.
+- Every Python package is pinned in `requirements.lock`, including all transitive dependencies,
+  each with the SHA-256 of the file pip installs for linux/arm64 and for linux/amd64, and
+  installed with `--require-hashes --no-deps` followed by `pip check`. Rebuilding the image
+  therefore cannot change the converter stack while `engine_version` stays the same, not even
+  through a file uploaded later for a pinned version.
 - `HOME`, `TMPDIR` and `XDG_CACHE_HOME` point into `/tmp`, and `PYTHONDONTWRITEBYTECODE=1` is set.
-  Bytecode is compiled at build time.
+  Bytecode is compiled at build time, hash-checked rather than timestamped (the build's
+  `SOURCE_DATE_EPOCH` reaches pip through `ARG SOURCE_DATE_EPOCH`).
 - The engine identifies file types with `magika`, which runs an ONNX model bundled in its wheel
   through `onnxruntime`. Nothing is downloaded at run time.
 - `onnxruntime` writes a telemetry device identifier and a small database under `$HOME`, which is
