@@ -8,8 +8,10 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-01, with WP4a, WP4b and WP7 merged, WP6 built and waiting, and WP1
-  through three review rounds and waiting on Q88.
+- **Last updated:** 2026-12-02: field practice added per question (my own checks for Q63 and
+  Q64; a research agent's findings for the marker and table questions, marked as such and not
+  yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
+  and waiting, WP1 through three review rounds and waiting on Q88.
 
 ## Overview
 
@@ -66,8 +68,12 @@ changes no schema, contract, metric definition or verify check. It stays open un
   - (a) Keep the rule, and name it in SPEC §3.3 at its next revision.
   - (b) Leave out only `adapter.yaml`. Every README or test edit then changes the image digest
     and breaks the pin.
-- **Field practice:** build contexts are routinely narrowed with ignore files; no benchmark
-  convention on this.
+- **Field practice (checked 2026-12-02):** Docker's documentation defines the build context as
+  "the set of files that your build can access" and gives `.dockerignore` "to exclude files or
+  directories from the build context" (https://docs.docker.com/build/concepts/context/). So
+  narrowing is standard; the usual mechanism is an ignore file written by the image's author,
+  where here the harness fixes the exclusions. Two searches for a benchmark convention on
+  per-engine build contexts found nothing usable. With the grain in substance.
 - **Recommendation:** (a).
 - **Applied now:** (a), on the unmerged branch.
 - **Decision:**
@@ -90,7 +96,14 @@ changes no schema, contract, metric definition or verify check. It stays open un
     1.1.0".
   - (b) Bring back 1.1.0's search over readings, and with it the leniency the second review
     rejected.
-- **Field practice:** none; internal.
+- **Field practice (checked 2026-12-02):** no benchmark promises that a new version of its
+  evaluation never lowers a score. The practice is to version the evaluation and keep the old
+  one runnable: OmniDocBench changed its matching in v1.5 and again in v1.6 and notes "if you
+  still want to evaluate your model in v1.0, please checkout to branch v1_0"
+  (https://github.com/opendatalab/OmniDocBench); Post (2018) shows that BLEU scores computed
+  with different settings "cannot be directly compared" and has the tool print a version
+  signature (https://aclanthology.org/W18-6319/). Scorer versions are already in every receipt
+  here. (a) is with the grain.
 - **Recommendation:** (a).
 - **Applied now:** nothing is merged.
 - **Added after the `text_f1` review:** the comparison missed one family. Four faithful outputs
@@ -239,6 +252,19 @@ N15 in its section 10:
 | Q102 | N14 | A one-token footer ("1") credited from a footnote's reference marker | A marker-only occurrence counts only if it fills its block | Accept (benefit of the doubt) |
 | Q103 | N15 | A body text dropped while the identical header is written twice goes unnoticed | Accept as a known limit; `heading_f1` catches it when the text is a heading | Use the output's structure (a heading cannot be a header copy) |
 
+Field practice for the marker rows, from the research agent (2026-12-02):
+
+| # | Finding | Verdict on the draft's reading |
+|---|---|---|
+| Q95 | No benchmark has a marker budget. OmniDocBench leaves page footnotes, headers and footers out of the metrics entirely, so markers inside them cost nothing there. | No practice found; stricter than anything found, the field leans towards "free" |
+| Q96 | Nothing on note labels typed as plain text. Omni Parse Bench keeps a bracketed marker as a number ("Smith[1] → smith 1"). | No practice found |
+| Q97 | Pandoc and GitHub number the notes themselves ("footnotes will be numbered sequentially"), so a label's look belongs to the renderer. | No practice found; supports the draft's reading by analogy |
+| Q102 | olmOCR-bench looks for "simple page numbers appearing in the first or last few characters of a page" (an absence test: that benchmark penalizes furniture). | With the grain, by analogy only |
+
+A correction to ADR 0022 from the same research: the benchmark it calls "OmniParseBench" is
+Datalab's `omni_parse_bench` (also Marker's benchmark now), not LlamaIndex's, whose benchmark is
+ParseBench (arXiv 2604.08538). To be verified and corrected in the ADR.
+
 Decisions: none is applied in code.
 
 | # | Decision |
@@ -280,6 +306,11 @@ Decisions: none is applied in code.
     reference a surplus copy carries. Only merged cells can carry one.
 - **Field practice:** GriTS and RD-TableBench repeat a span's value into every covered cell;
   OmniParseBench treats markers as free; no benchmark has a marker budget.
+- **Field practice (research agent, 2026-12-02):** confirmed that no benchmark has a marker
+  budget. Datalab's Omni Parse Bench frees markers without counting them: a present test
+  "retries with a footnote marker, written in brackets or set as a superscript, dropped where
+  it falls inside a phrase" (its `docs/design.md`). No practice found for the question itself;
+  (c) is stricter than that benchmark, which sits nearer to (b).
 - **Recommendation:** (c), built in WP2. It is the narrowest change that makes every sanctioned
   form score 1.0; (b) frees more than the copies need. The `text_f1` reviewer recommends (c),
   the implementer (b).
@@ -403,7 +434,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (a) A maximal run is one element, marker-shaped only with 1 to 3 digits, as for `<sup>`.
   - (b) Any length is a marker everywhere, which makes `Results <sup>2024</sup>` droppable.
   - (c) Keep the cutting and document it.
-- **Field practice:** none; internal.
+- **Field practice (research agent, 2026-12-02):** no benchmark documents a rule on the length
+  of a superscript run. Omni Parse Bench turns `<sup>` into a space and folds Unicode
+  superscripts by NFKC ("m² → m2") without counting digits. No practice found.
 - **Recommendation:** (a). It makes the spellings agree and is the stricter reading.
 - **Applied now:** (c) in effect, undocumented. The generator puts no superscript digits into
   content.
@@ -423,7 +456,8 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (b) Do not count an unpaired output table whose text is footnote text. More lenient: any
     table could absorb a note.
   - (c) Keep the behaviour and record it as a known limit.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02):** nothing found. OmniDocBench leaves out
+  `table_footnote`, but those are notes below a table, not a table of references.
 - **Recommendation:** (a), for both table metrics.
 - **Applied now:** (c) in effect. No corpus tree has such a table.
 - **Decision:**
@@ -439,9 +473,16 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Options:**
   - (a) Keep: a marker-only line is structure.
   - (b) A line with no content, markers taken as markers, is treated like an empty line.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02):** **(b) goes against TEDS and GriTS.** TEDS
+  was built to count empty cells (the adjacency metric "cannot detect errors caused by empty
+  cells", https://arxiv.org/abs/1911.10683 §II), and its cell content treats HTML tags as
+  tokens, so a `<sup>` marker makes a cell non-empty. GriTS: "DAR mostly ignores the insertion
+  of contiguous blank cells into a table, while TEDS does not" (https://arxiv.org/abs/2203.12555).
+  (b) agrees with the ICDAR 2013 adjacency metric and extends the deviation ADR 0022 §E
+  already accepted (blank lines ignored).
 - **Recommendation:** (b), for both table metrics alike. It is more lenient, so an inserted
-  marker-only row would no longer shift a table.
+  marker-only row would no longer shift a table. **To be reconsidered against the finding
+  above when the question is decided.**
 - **Applied now:** (a).
 - **Decision:**
 
@@ -457,7 +498,14 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (a) Exact placement only, as now, and say so in policy §2.
   - (b) Also accept brackets or parentheses around the note at its reference.
   - (c) Accept the note anywhere in the cell.
-- **Field practice:** not researched. The two reviewers differ: one recommends (b), one (a).
+- **Field practice (research agent, 2026-12-02):** the Markdown specifications define an inline
+  note as a note in brackets at its reference, rendered as an ordinary footnote: Pandoc `^[…]`
+  ("Inline and regular footnotes may be mixed freely", https://pandoc.org/MANUAL.html#footnotes),
+  MultiMarkdown `[^text of the note]`. The scorers' Markdown reader already turns Pandoc's
+  form into an ordinary footnote; MultiMarkdown's stays literal text. No source supports
+  parentheses, and no benchmark covers notes in cells. Presence tests in olmOCR-bench and Omni
+  Parse Bench are position-free, so (a) is stricter than those. The two reviewers differ: one
+  recommends (b), one (a).
 - **Recommendation:** (a) for slice 1, and count in the S1 run how often engines write notes
   this way before changing the policy.
 - **Applied now:** (a).
@@ -476,7 +524,11 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (a) Keep: markers are free anywhere, stated in the definitions.
   - (b) A reading with elements set apart may pair only with a ground-truth unit that holds a
     reference.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02):** mixed. Omni Parse Bench drops markers only
+  in present-text tests ("order, repeat and table_cell do not"). ParseBench
+  (arXiv 2604.08538) penalizes superscript where there should be none, in a separate formatting
+  score. (a) is with the grain for headings and running text and **against it for cells**: no
+  benchmark frees markers there.
 - **Recommendation:** (a) for slice 1, the same in every metric, and written into the
   definitions. The heading reviewer recommends (b), which costs a faithful output nothing; it
   would have to be built for cells and running text too.
@@ -495,7 +547,12 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (a) Keep, and correct ADR 0015.
   - (b) Recognize an anchor-only area by its shape alone and price the anchor's text by
     distance.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02):** no metric makes a wrong value cost the same
+  across forms. Standard TEDS charges a full substitution when a span differs; GriTS and
+  RD-TableBench repeat a span's value into every covered cell. Omni Parse Bench's `table_cell`
+  tests accept a label "merged (`colspan`, `rowspan`), repeated in each, or written once beside
+  … empty cells", which corrects ADR 0022 A2 (Hassan 2010 is not the only source that credits
+  anchor-only). (a) goes against nothing.
 - **Recommendation:** (a) for slice 1. The metric is secondary and the output is defective
   either way.
 - **Applied now:** (a); the ADR is not corrected yet.
@@ -511,7 +568,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Options:**
   - (a) Keep.
   - (b) Add a third reading: outer elements kept, innermost elements set apart.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02):** nothing found. Standard TEDS keeps markup
+  in the cell text as tokens; other benchmarks strip it. None scores alternative readings of
+  one cell.
 - **Recommendation:** (b). Small, and in line with Q58 (c). No corpus tree has a link into the
   document, so no score of the S1 run depends on it.
 - **Applied now:** (a).
@@ -568,6 +627,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
     never content.
 - **Field practice:** OmniParseBench treats the footnote marker as free (ADR 0022); nothing on
   labels standing in for content.
+- **Field practice (research agent, 2026-12-02):** Omni Parse Bench counts a number "without
+  the digits a footnote mark or a list adds" (its `repeat` tests), so a mark never stands in
+  for content there. (b) is with the grain.
 - **Recommendation:** (b), built in WP2. Decision D1 already has every footnote text found
   whole and taken out for `footnote_recall`; the label can go with it.
 - **Applied now:** (a).
@@ -582,9 +644,16 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   (10/11).
 - **Options:** (a) most matched tokens, then fewest tokens, as words with text of their own
   have always been read; (b) the reading with the best F1.
-- **Field practice:** none; internal.
+- **Field practice (research agent, 2026-12-02):** **(a) goes mildly against the grain.** Where
+  the field chooses among alternatives, the rule is the best score under the metric itself:
+  SQuAD takes "the maximum F1 over all of the ground truth answers"
+  (https://aclanthology.org/D16-1264.pdf §6.1); OmniDocBench "merges and splits paragraphs in
+  both GTs and Preds to achieve the best possible match" (https://arxiv.org/abs/2412.07626 §4).
+  Only Omni Parse Bench's case is about readings of one output; the others choose among
+  references or splits. No source uses "most matched tokens, then fewest tokens".
 - **Recommendation:** (a). The policy does not choose between two readings of an output that
-  is wrong either way, and (a) keeps one rule for all words.
+  is wrong either way, and (a) keeps one rule for all words. **To be reconsidered against the
+  finding above when the question is decided.**
 - **Applied now:** (a).
 - **Decision:**
 
