@@ -216,6 +216,23 @@ draft" means exactly that.
     **Not written or reviewed yet.**
 - **Field practice:** OmniDocBench matches whole blocks and then drops the furniture pairs
   (ADR 0022), which is nearest to (c): an intact block is not taken apart to fill another.
+- **Field practice (research agent, 2026-12-02, not yet verified):**
+  - No benchmark found splits individual tokens between body and furniture. They work on whole
+    blocks or spans (OmniDocBench, Granite-Docling V2), on whole strings in pass/fail tests
+    (olmOCR-Bench, OmniParseBench), or without separation (ParseBench-2: one token F1 per page,
+    running heads counted as content; READoc: the whole document concatenated).
+  - Property 1 (a tree's own rendering scores 1.0) is the only one found enforced. ParseBench-2
+    (arXiv 2611.17400): "We check that each page's annotations receive a perfect score when used
+    as both the expected content and the parser output." ROUGE-L "is 1 when X = Y".
+  - Property 2 (a loss is charged where it happened) holds by construction in block-matching
+    benchmarks, though none states it (an inference): a token missing from a body block counts
+    against that block.
+  - Property 3 (deletion never raises recall) is stated by no parsing benchmark. The axiomatic
+    literature (Amigó et al. 2009; Moffat 2013) treats violations of such constraints as
+    documented trade-offs.
+  - Verdict: (c) is with the grain; (b)'s borrowing of tokens from an intact block has no
+    precedent. Caveat: OmniDocBench does split and merge blocks on the prediction side, but only
+    to match whole reference units.
 - **Recommendation:** (c), written as version 3 of ADR 0028 and reviewed on paper before any
   code, with the property of SPEC §3.6 restated to what version 3 can prove. Reason: 2 affects
   the meaning of every score an engine gets, while 3 is a sanity property whose known violations
@@ -261,9 +278,26 @@ Field practice for the marker rows, from the research agent (2026-12-02):
 | Q97 | Pandoc and GitHub number the notes themselves ("footnotes will be numbered sequentially"), so a label's look belongs to the renderer. | No practice found; supports the draft's reading by analogy |
 | Q102 | olmOCR-bench looks for "simple page numbers appearing in the first or last few characters of a page" (an absence test: that benchmark penalizes furniture). | With the grain, by analogy only |
 
-A correction to ADR 0022 from the same research: the benchmark it calls "OmniParseBench" is
-Datalab's `omni_parse_bench` (also Marker's benchmark now), not LlamaIndex's, whose benchmark is
-ParseBench (arXiv 2604.08538). To be verified and corrected in the ADR.
+Field practice for the other rows, from the second research agent (2026-12-02, not yet
+verified):
+
+| # | Finding | Verdict on the draft's reading |
+|---|---|---|
+| Q90 | "One occurrence serves one requirement" matches the one-to-one matching every benchmark uses. On who claims first: matching in the field is blind to the category, and no tie-break is published. | With the grain for one-to-one; no practice found for the order |
+| Q91 | ParseBench-2 checks that "each page's annotations receive a perfect score when used as both the expected content and the parser output"; ROUGE-L is 1 when both sides are equal. | **Against the grain**: accepting a tree's own rendering below 1.0 contradicts this |
+| Q92 | The units are reference paragraphs (OmniDocBench "aligning with reading order annotation units"; Granite-Docling "one per paragraph"), with tolerance for merged or split blocks. | With the grain |
+| Q93 | Repeated sentences and paragraphs count as errors (ParseBench, ParseBench-2; olmOCR fails long repeated n-grams). | With the grain |
+| Q94 | Matching is one to one (READoc "maximum bipartite matching", ParseBench-2 "Hungarian assignment"). In unit-test benchmarks one occurrence can pass several tests. | With the grain for a recall metric |
+| Q98 | Nothing: OmniDocBench ignores furniture, ParseBench groups it by position, not by text. | No practice found |
+| Q99 | Block-level benchmarks give partial credit only to one matched span and only above a threshold (OmniDocBench: "pairs whose similarity exceeds a specific threshold"; ParseBench: token F1 ≥ 0.80). Credit from scattered tokens exists only in bag-of-words metrics over the whole document. | **Against the grain.** Neither listed option has a precedent. Established: credit is the similarity of the best single output span, zero below a fixed threshold |
+| Q100 | No benchmark gives the body the first claim; all categories are matched together on content. | No practice found; matching on content would tend towards the alternative (an inference) |
+| Q101 | OmniDocBench takes tables out first and treats "the remaining content" as text, so text inside a table never meets a text unit. | **Against the grain, by analogy** (that benchmark ignores headers anyway) |
+| Q103 | Matching on content alone, "independent of their labels and positions" (Granite-Docling), has the same blind spot. | With the grain |
+
+Naming, checked against ADR 0022: "OmniParseBench" is Datalab's `omni_parse_bench`, as the ADR
+says (also Marker's benchmark now). LlamaIndex's benchmark is a different one, ParseBench
+(arXiv 2604.08538), which ADR 0022 did not consult. The research brief had mixed the two up; the
+ADR needs no correction.
 
 Decisions: none is applied in code.
 
@@ -595,6 +629,10 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (c) Keep the per-token formula.
 - **Field practice:** none for repeated copies. For furniture, OmniDocBench's rule is that it
   "participates in matching but is excluded from metric calculations" (ADR 0022).
+- **Field practice (research agent, 2026-12-02, not yet verified):** (a) is with the grain.
+  BLEU clips repeated tokens: "a reference word should be considered exhausted after a matching
+  candidate word is identified" (https://aclanthology.org/P02-1040). OmniParseBench has
+  whole-unit rules for repetition ("this line appears exactly N times").
 - **Recommendation:** (a), built in WP2. It is the rule decision D1 of the spec already sets
   for headers and footers ("whole texts first"), applied to merged-cell copies as well.
 - **Applied now:** (c).
@@ -607,7 +645,8 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   value is absorbed wherever it stands, also as a stray paragraph outside the table.
 - **Options:** (a) accept as a known limit of a multiset metric; (b) tie absorption to the
   table the value belongs to.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02, not yet verified):** (a) is with the grain:
+  multiset metrics have no positions (READoc's vocabulary F1, CC-OCR's "Word F1 (multiset)").
 - **Recommendation:** (a) for slice 1. The table metrics see the stray paragraph as no part of
   the table, and `text_f1` has no positions.
 - **Applied now:** (a).
@@ -674,7 +713,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   - (b) Keep counting across units, and have the corpus generator reject trees in which a
     repeated text arises across units. The metric stays wrong for real documents of that shape.
   - (c) Accept and document.
-- **Field practice:** none.
+- **Field practice (research agent, 2026-12-02, not yet verified):** (a) is with the grain by
+  analogy only (an inference): BLEU counts "n-gram matches sentence by sentence", never across
+  two sentences.
 - **Recommendation:** (a), built in WP2, plus the generator check of (b) used as a
   measurement only. Every tree of today's corpus scores 1.0 on its own rendering, so none has
   this shape in a way that costs it.
