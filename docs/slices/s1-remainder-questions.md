@@ -345,7 +345,7 @@ Decisions: none is applied in code.
 | Q96 | **The alternative**, 2026-12-03: a first word of a block that has the shape of a marker, directly before a footnote's first line, is that note's label; it is free and never read as content. Reason: the same argument as ADR 0022 A4 for typed list labels (the ground truth holds no labels, and the position tells a label from content), and no penalty for one spelling of the same note. Engine outputs were not consulted. ADR 0006's rule for typed markers in running text is unchanged. |
 | Q97 | The draft's reading, 2026-12-03: a word made only of a marker and punctuation, directly before a footnote's first line, is a label as a whole; the punctuation costs nothing. Follows from Q96. |
 | Q98 | The draft's reading, 2026-12-03: a header and a footer with the same words are one required text, however the words are split into paragraphs; the other region's paragraphs count as sanctioned copies. To be recorded in ADR 0028; one clarifying sentence for policy §2 is proposed at the policy's next revision. |
-| Q99 | |
+| Q99 | **A third option from the field check**, 2026-12-03: partial credit comes from the best single stretch of output only; it is the share of the text that stretch holds, and zero below a fixed threshold. Neither listed reading has a precedent; this one has (checked: OmniDocBench matches whole paragraphs, and only "pairs whose similarity exceeds a specific threshold are considered as successful match", https://arxiv.org/abs/2412.07626 §4.2, no value given). **Open:** the threshold's value, to come back to the maintainer with version 3 of ADR 0028 and the candidate values the field offers. Accepted cost: removing text between two fragments can raise a recall. |
 | Q100 | |
 | Q101 | |
 | Q102 | |
