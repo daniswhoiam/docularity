@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 open, Q120 settled by D4, Q121 deferred. Open: Q119; Q107 at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -64,6 +64,9 @@ and `M2.md` end at Q62).
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
+| Q119 | WP5 | Where the oracle's scores are stored | **open** | The oracle row (exit criterion 5) |
+| Q120 | WP5 | V4 recomputes intervals with trees as the unit | settled by D4, 2026-12-03 | — |
+| Q121 | WP5 | V4 recomputing the producer groups and the oracle row | deferred to the integrity audit (WP10) | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -1327,6 +1330,69 @@ For the record; none of these is open.
 | 2026-12-01 | `docker builder prune` (build cache only) is allowed when disk space gets tight. Volumes stay off limits. |
 | 2026-12-01 | `.claude/agents/*.md` is committed, for now. |
 | 2026-12-03 | "Defer any questions where slice-1 has no dependency/impact." A deferred question keeps today's behaviour, is marked "deferred" with the reason, and comes back at the slice's checkpoint. |
+
+### Q119 to Q121. From WP5 (oracle, statistics, report)
+
+Raised by the WP5 agent on 2026-12-03.
+
+#### Q119. Where the oracle's scores are stored
+
+- **Question:** D3 says the oracle is "a row computed by `score`" that "never enters
+  `attempts.jsonl`". It does not say where its per-document scores live. That touches the run
+  directory and the report schema, so it is the maintainer's.
+- **Options:**
+  - (a) A new file `oracle.jsonl` in the run directory, written by `docularity score` next to
+    `scores.jsonl`. One record per document in the existing score-record schema, with no new
+    field (engine `oracle`, config `default`, repetition 0, status `ok`, the run's id).
+    `scores.jsonl`, aggregation, V3, V4 and the Every Eval Ever export stay as they are. The
+    report reads it into a new `oracle` row (report schema 4, which also adds the breakdown by
+    producer). V6 recomputes the oracle from the pinned ground truth with the installed scorers
+    and requires the file to be present with exactly one record per document, equal to the
+    recomputation, with a mean of at least 0.99 on every applicable metric. V9 regenerates the
+    report from it.
+  - (b) No stored scores. `report` computes the row from the pinned ground truth; `score` only
+    computes it as a check. No change to the run directory, but the row is then not "computed
+    by `score`" as D3 says.
+  - (c) Oracle records inside `scores.jsonl` under a reserved name. Every reader (aggregation,
+    V4, V6, the export) must skip them, `oracle` becomes a reserved adapter name in the
+    contract, and V12 flags any branch on that name.
+- **Field practice (checked 2026-12-03):** Harbor runs its oracle as an agent (`harbor run …
+  -a oracle`, https://docs.harborframework.com/tasks/solution) and writes its results where
+  every agent's go, one directory per trial with a `result.json` (read from a third-party
+  walkthrough, https://laminar.sh/article/terminal-bench-harbor, not from Harbor's own
+  documentation). That is the shape of (c). D3 already left that shape for a stated reason:
+  here the ground truth must never reach a container, so the oracle has no attempt. Of the
+  remaining options (a) is the nearest to the field: the same record schema, kept apart.
+- **Recommendation:** (a).
+- **Applied now:** the agent builds (a) on its unmerged branch in commits of its own, so that
+  another answer removes them cleanly.
+- **Decision:**
+
+#### Q120. V4 recomputes intervals with trees as the unit
+
+- **Question:** V4 recomputes every interval with the bootstrap module, whose docstring says
+  its definitions are "used as they are". With D4 the unit is the tree, so V4 has to pass each
+  document's tree to it, or V4 fails every honest run with two producers.
+- **Settled by the orchestrator, 2026-12-03, under D4:** V4 passes the trees (from the
+  manifest, as aggregation does) and changes in nothing else. What V4 checks is unchanged:
+  that the reported numbers equal an independent recomputation with the published definitions.
+  D4, decided by the maintainer on 2026-12-01, changed the definition. Told to the maintainer.
+- **How trees are found:** the generator's `tree_id` (ADR 0025 §5); the two renderings of a
+  tree must have equal ground-truth hashes or the run is refused; a document whose id the
+  generator did not assign is a tree of its own. With one rendering per tree the intervals
+  equal those of bootstrap version 1.
+
+#### Q121. V4 recomputing the producer groups and the oracle row
+
+- **Question:** the breakdown by producer and the oracle row are new numbers in `report.json`.
+  V4 does not recompute them; V9 covers them by regenerating the report with the report's own
+  code.
+- **Options:** (a) extend V4 to both, which the agent recommends; (b) leave them to V9.
+- **Deferred, 2026-12-03, under the maintainer's rule of that day:** slice 1's exit criteria do
+  not depend on it, and extending a verify check beyond the spec's §4 is the maintainer's.
+  Today's behaviour (b) is kept. The integrity auditor (WP10) tries to pass `verify` with wrong
+  producer or oracle aggregates; if it can, the change comes back with that evidence, as Q114
+  does.
 
 ## Notes from the maintainer, not yet acted on
 
