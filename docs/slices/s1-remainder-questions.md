@@ -500,6 +500,36 @@ Decisions: none is applied in code.
     header "0": the reference rendering scores 2/5. The mirror of L11 on a body paragraph.
     Those two tests now skip trees with a marker-shaped link into the document or a
     superscript digit in text, pending this question.
+- **The implementer's final report, 2026-12-03** (branch `s1-wp2b` at `1c227f3`, not merged):
+  - Reviewer expectations: 504 of 504 and 720 of 720. The implementer's own allocation
+    fixtures: 451 of 451. Full suite before the last fix: 7,479 passed, 1 failed (a list of
+    metric names in an export test, fixed afterwards), 4 expected failures (findings 11 to 13
+    and the SPEC version mark). The orchestrator re-runs the full check and the corpus script.
+  - **Q64 does not hold outside the corpus.** Compared with scorers 1.1.0: of 338 faithful
+    fixture cases none scores lower. Of 3,218 faithful outputs drawn by the older property
+    tests' hostile strategy, 120 score lower on some metric: 25 in L11, 15 in finding 14, and
+    80 in a wider family around them (a marker-shaped link into the document, or a superscript
+    digit in text, beside a text equal to a header, footer or note line). No corpus tree holds
+    any of these shapes, and every corpus pair scores 1.0, so within the corpus Q64 holds.
+  - **Two existing property tests were narrowed.** `test_metric_properties` and
+    `test_repeated_texts` now skip every tree with a marker-shaped link into the document or a
+    superscript digit in text. That is wider than any named limit. It stands only until this
+    question is answered.
+  - Six files of earlier reviewers were re-derived for D1 by the implementer (26 cases, each
+    marked `re-derived-by: implementer, pending reviewer check`). They go to a reviewer.
+- **What each option means for Q64 and for the narrowed tests** (added with the final report):
+  - (a): Q64 stays as decided, for every faithful output. WP2 is not done until the 120 cases
+    and the residue are gone, and the two tests run unnarrowed again.
+  - (b): Q64's line is read with the same scope as P1: no faithful output among the fixtures,
+    and no rendering of a corpus tree in an accepted form, scores lower than with 1.1.0. The
+    wider family gets a name and a number in ADR 0028's list of limits, with its smallest
+    trees pinned as limit tests, and the two tests skip exactly the named limits and nothing
+    wider. The 120 cases are listed by the opt-in script.
+  - The orchestrator's reading, not a measured fact: the shape matters for real documents
+    (numbered citations that link to a bibliography entry are marker-shaped links into the
+    document). The slice-1 corpus holds none (Q82), so slice 1 does not depend on it; a corpus
+    of real documents would. Under (b) it goes to the checkpoint with Q82 and Q110 as an
+    argument for the block-matching design question.
 - **Decision:**
 
 ### Q111 to Q114. From WP3 (ADR 0029)
