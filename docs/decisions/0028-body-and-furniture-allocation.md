@@ -1,603 +1,718 @@
 # 0028 — Body and furniture: how output text is allocated (decision D1)
 
-- **Status:** draft for review, version 2. Version 1 (commit `7a3b1b2`) was reviewed on paper by
-  two reviewers (findings: `/tmp/claude-501/d1-review/findings.md`). Version 2 answers every
-  finding (§8) and needs **one amendment to decision D1** (§1), which only the maintainer can
-  make (Q89). Nothing here is implemented.
-- **Date:** 2026-12-01
-- **Spec:** `docs/slices/s1-remainder.md` WP2 and D1; policy 0.2 §1, §2, §2.1, §4.1, §5; SPEC §3.5
-  to §3.7; ADR 0022 A4 to A6, B5, B6; questions Q65, Q76, Q79, Q83 to Q87, Q89 to Q95.
-- **Builds on:** `text_f1` 1.2.0 and projection 4 (`m1-scorer-rework-2`, `a5eeb24`), ADR 0006.
+- **Status:** draft for review, version 3. Written on the maintainer's decision Q89 (c) of
+  2026-12-03: *body first, but an intact header, footer or footnote is shielded*. Also applied:
+  Q90 and Q91 (settled by Q89 (c)), Q92, Q93, Q94 (as drafted), Q95 (the other reading:
+  markers inside found furniture, and labels, are free), Q96 (the other reading: a label typed
+  as plain text is a label), Q97 and Q98 (as drafted) and Q99 (neither listed reading: partial
+  credit from the best single stretch, zero below a threshold). Q100 to Q103 are still open and
+  appear as named parameters (§2.7), as does the threshold. Nothing here is implemented.
+- **Date:** 2026-12-03
+- **Spec:** `docs/slices/s1-remainder.md` WP2 and D1 as amended by Q89 (c); policy 0.2 §1, §2,
+  §2.1, §4, §4.1, §5; SPEC §3.5 to §3.7; ADR 0022 A4 to A6, B3, B5, B6.
+- **Reviews answered:** `docs/reviews/0028-paper-review-round-1.md` (version 1) and
+  `-round-2.md` (version 2), every finding by number in §5.
+- **Builds on:** `text_f1` 1.2.0 and projection 4 (`a5eeb24`, merged into `s1`), ADR 0006.
   "1.2.0 step (x)" means step (x) of "Choosing the reading" in the `text_f1.py` docstring.
-- **Sources:** OmniDocBench, arXiv 2412.07626 v2, "Ignore handling" and "Adjacency Search Match".
-  No other harness's code was read.
+- **Field practice:** §8, with what I verified myself marked. No other harness's code was read.
 
-## 1. The amendment to D1 that version 2 proposes
+## 1. What changed since version 2
 
-**D1 as settled:** "Find whole occurrences of every header, footer and footnote text … Credit
-them to `region_recall` and `footnote_recall` and **remove them from the output. `text_f1` then
-reads what is left** against the body."
+- **The shield.** Version 2 let the body take any token it lacked from inside a header, footer
+  or footnote, so a lost full stop was charged to an intact note (round 2, review 2, finding 1).
+  Now the body takes an identified occurrence only whole, and only when it needs all of it
+  (B2); otherwise the body takes the loss. The need-driven draw of version 2 is gone.
+- **Overlaps are settled before the body reads anything, by one rule used on both sides** (A3):
+  a block wholly covered by furniture keeps its best cover; elsewhere footnote texts come first.
+  The same rule gives the body's own count `b_λ`, so the two sides cannot disagree.
+- **Order of the tally:** sanctioned copies (merged values, then repeated header lines) are
+  absorbed before partial credit (round 2, review 2, finding 5).
+- **Labels** stay labels when the body takes their note (round 2, review 2, finding 7), and are
+  free, as are markers inside found furniture (Q95). A label typed as plain text ("1", "(1)")
+  is a label too (Q96).
+- **Partial credit** comes from the best single stretch of output, zero below a threshold
+  (Q99), not from any token the body left (round 2, review 2, finding 6).
+- **A table cell is one unit** on the reference side, as Q87 (a) lists it, so a two-paragraph
+  cell written with `<br>` is the body's own text (round 1, review 2, finding 2 (b)).
+- Version 2's §1 (the amendment) is superseded by the decision; its text is in git
+  (`6f5f9c7`).
 
-**Proposed:** whole occurrences of header, footer and footnote texts are still found first, but
-they are only *identified*: the body has the first claim on every output token, and a header,
-footer or footnote text is credited from an identified whole occurrence the body did not need.
-Everything else in D1 stays: whole texts, partial credit only from tokens the body did not need,
-furniture neither rewarded nor penalized in `text_f1`.
+## 2. The definition
 
-**Why.** Removing occurrences before the body is read was the single cause of most findings
-(§8). A reference read as text makes a footer out of body words (`Rev.<sup>1</sup>` against a
-footer "Rev. 1": the tree's own rendering scored `text_f1` 0, which the policy and verify V6 do
-not allow); a header inside a duplicated merged value or a footnote written inline lost body
-words; and "deleting content never raises recall" failed. With the body first, all of these
-score 1.0 (§7, §8) and P1 to P5 hold in the forms of §6.
-
-**What it costs.** A loss can land in a different metric than under version 1:
-
-| Case (smallest) | Version 1 | Version 2 |
-|---|---|---|
-| Body "a b", footer "b c"; output `a` \| `b c` | `text_f1` R 1/2; `region_recall` 1 | `text_f1` 1; `region_recall` 1/2 |
-| Body "See page 2.", footer "Page 2 of 5"; output "See page." and the footer 3 times (Q83) | `text_f1` 6/7 (recall 3/4) | `text_f1` 8/11 (precision 4/7: the broken copy's "Page of 5" count); `region_recall` 1 |
-
-A number the body lost while a repeated furniture copy holds it shows as lost precision, not
-lost recall. The Q83 reviewer's corrected rule ("See page." plus the footer three times: 16/19)
-expected exactly this shape; with the footer out of `text_f1`'s reference the value is 8/11.
-
-## 2. Context
-
-In 1.2.0 one metric scored body and furniture together, and marker-shaped words competed with
-copies of header, footer and merged-cell texts in one placement; unstated tie-breaks decided
-faithful outputs below 1.0 (Q64, Q88). Version 1 of this ADR took furniture out first and was
-shown to fail wherever furniture and body share words. Version 2 keeps version 1's finding of
-whole lines and labels, which both reviews confirmed works, and changes what happens next. Every
-order and tie-break is written down; where the policy does not decide, the choice is a question
-(§10) and the definition is written under its recommended option.
-
-## 3. The definition
-
-### 3.1 Inputs
+### 2.1 Inputs
 
 **Reference** (the tree only):
 
-- **R1 Body units:** every text-bearing unit of `tree.blocks` as `iter_inline_runs` yields it.
-  Tokens per policy §5 (a footnote reference contributes nothing); words as 1.2.0 `run_words`.
-  `B` is the multiset of body tokens.
+- **R1 Units.** A *unit* is a heading, a paragraph, a list item, or a whole table cell (all its
+  paragraphs, policy §4), as Q87 (a) lists them. Tokens per policy §5; a footnote reference
+  contributes nothing. `B` is the multiset of body tokens. Step T's body *words* are 1.2.0's
+  (`run_words`).
 - **R2 Requirements.** A *header/footer text* is a region with at least one token; regions with
-  equal token sequences are one *distinct* text (policy §2). Its *lines* are the units of the
-  first region (tree order) that carries it. Every further region carrying the same text gives
-  its own units as *copy lines* (N10). A *footnote text* is a footnote with at least one token;
-  its lines are its units. A **requirement** is one line of one distinct header/footer text or
-  one footnote. Order: footnotes in tree order, then distinct header/footer texts by first
-  appearance; lines in order.
-- **R3 Line texts.** Lines (requirements and copy lines) with equal token sequences form one
-  line text `λ`; `d_λ` is its number of requirements (0 for a pure copy line). `λ` is a
-  *footnote line text* if a requirement is a footnote line, a *first-line text* if one is a
-  footnote's first line, a *region line text* if one of its lines belongs to a region.
-  **Order `O_F`:** more tokens first; then footnote line texts; then by first line in
-  requirement order (copy lines after all requirements, tree order).
-- **R3b The body's own count `b_λ`:** in each body unit, line texts in order `O_F`, each found
-  left to right, not overlapping each other or a position found for an earlier line text in
-  that unit; `b_λ` is the number found over all units (inside single units, Q87 (a)).
-- **R4 Merged values** (`text_f1` only): value `v` of a merged cell covering `k` positions;
-  `extra_v` = Σ (k − 1) over the merged cells holding `v`; `own_v` = Σ over body units of the
-  non-overlapping left-to-right occurrences of `v` in the unit's tokens (Q87 (a)). Longest
-  first, then by first appearance. `r_v` = the smallest number of footnote references in a
-  merged cell holding `v`.
-- **R5** `n` = number of footnotes. Marker allowance `A = 3n + 2·Σ_v copies_v·r_v` (Q65 (c);
-  `copies_v` from step C3).
+  equal token sequences are one *distinct* text (policy §2). Its *lines* are the paragraphs of
+  the first region that carries it (Q92, decided); the paragraphs of every further region
+  carrying it are *copy lines* (Q98, decided: this is the reading of the policy's "distinct", so
+  a header and a footer with the same words are one required text however their paragraphs are
+  split, and the other region's lines are sanctioned copies). A *footnote text* is a footnote
+  with at least one token; its lines are its paragraphs. A **requirement** is one line of one
+  distinct header/footer text or footnote. Requirement order: footnotes in tree order, then
+  header/footer texts by first appearance; lines in order.
+- **R3 Line texts.** Lines (requirements and copy lines) with equal tokens form one *line text*
+  `λ`; `d_λ` is its number of requirements (Q94, decided: each needs its own occurrence).
+  **Order `O_F`:** footnote line texts before header/footer line texts; within each, more
+  tokens first; then by the first line in requirement order (copy lines last).
+- **R4 Merged values** (`text_f1` only), as 1.2.0 without regions: `extra_v` = Σ (k − 1) over
+  merged cells holding `v`; `own_v` = non-overlapping occurrences of `v` inside single units.
+- **R5 Allowance** `A = 3n`, `n` the number of footnotes; raised by Q65 (c) to
+  `3n + 2·Σ_v copies_v·r_v` (`r_v` the smallest number of references in a merged cell holding
+  `v`; `copies_v` from C3).
+- **R6 The body's own count `b_λ`:** apply A3 (below) to every body unit's tokens (no marker
+  words, nothing kept or set apart) and count the occurrences of `λ` left standing.
 
 **Output** (projection 4, normalization of policy 0.2):
 
-- **O1 Blocks.** Every word lies in one block: a maximal stretch of text not interrupted by the
-  start or end of an element in `html_dom._BLOCK`, except `br`, which is whitespace (policy §4).
-  Output order: blocks in document order, then position. (The back-links of Markdown footnotes
-  stand in a block of their own.)
-- **O2 Words.** A *plain word* has fixed tokens. A *marker word* holds marker-shaped elements
-  (Q76 (a)); its readings are those Q58 (c) allows. A *marker-only word* has no text outside its
-  elements. A reading gives running tokens and elements set apart. An element *kept* in a
-  reading is read as content.
-- **O3 Entries** of a block: its plain tokens and its marker words, in order.
+- **O1 Blocks.** A block is a maximal stretch of text not interrupted by the start or end of an
+  element in `html_dom._BLOCK`, except `br` (whitespace, policy §4). Back-links of Markdown
+  footnotes stand in a block of their own. Output order: blocks, then position.
+- **O2 Words.** A *marker word* holds marker-shaped elements (Q76); its readings are those
+  Q58 (c) allows. A *marker-only word* has nothing outside its elements. A reading gives running
+  tokens and elements set apart; an element *kept* is read as content.
 
-### 3.2 Step A: identify (nothing is taken out)
+### 2.2 Step A: identify
 
-- **A1 Occurrences.** For each line text `λ`, independently of all others: in each block, an
-  occurrence is a run of consecutive entries whose running tokens are exactly `λ`. A plain token
-  matches one token; a marker word stands for a stretch `λ[i:j]` (`j > i`) that one of its
-  readings spells as a whole. It may begin or end inside a plain word at a token boundary. It
-  contains every word into which any of its elements reaches (an element is decided once).
-  Left to right, from the first entry where one begins, take the one that (1) ends first, (2)
-  uses fewest marker words, (3) sets apart fewest elements, (4) keeps earlier elements (words in
-  order, element by element, kept before set apart); continue after its end. Its reading is the
-  occurrence's *tentative reading*. **N14 (b):** an occurrence whose every token comes from a
-  kept element of a marker-only word counts only if it fills its block (below).
-- **A2 Labels (Q85 (b)).** For an occurrence of a first-line text that begins a word: if the
-  word directly before it is the *first word of its block* and is marker-only, possibly with
-  punctuation characters besides its elements (N9), that word is the occurrence's *label*.
-- An occurrence *fills its block* if every word of the block lies in it or is its label or a
-  marker-only word. Two occurrences *overlap* if they share a position or one's label is in the
-  other.
+- **A1 Occurrences** (1.2.0's repeated-text matching, per block). For each line text `λ`: a run
+  of consecutive entries of one block whose running tokens are exactly `λ`; a plain token
+  matches one token, a marker word stands for a whole stretch that one of its readings spells.
+  It may begin or end inside a plain word at a token boundary; it contains every word that any
+  of its elements reaches into. Left to right, from the first entry where one begins: the one
+  that ends first, then uses fewest marker words, then sets apart fewest elements, then keeps
+  earlier elements. Its reading is its *tentative reading*. **Q102 (`marker-only-fills`):** an
+  occurrence all of whose tokens come from kept elements of marker-only words counts only if it
+  fills its block.
+- **A2 Labels** (Q85 (b), Q96 (b)). The first word of a block is the *label* of an occurrence
+  of a footnote's first line that begins at the block's second word, if the word has a label
+  shape (an occurrence A3 drops takes its label with it):
+  - a marker-only word (its elements marker-shaped, `<sup>1</sup>`, `[^1]`, `¹`); or
+  - **a plain word whose text, as plain text, is marker text of the versioned marker grammar**
+    (`html_dom._MARKER_TEXT`: a number of one to three digits, a letter, a roman numeral, one to
+    three of `* † ‡ § ¶`, or several of these joined by commas, semicolons or hyphens, with an
+    optional opening and an optional closing bracket or parenthesis: "1", "(1)", "[1]", "1)",
+    "*", "1,2") (Q96, decided).
 
-### 3.3 Step B: the body first, then credit
+  A word made of such a shape and punctuation characters only ("1.", `<sup>1</sup>.`, "¹)") is
+  a label as a whole, its punctuation included (Q97, decided). A label belongs to its
+  occurrence. It is never content and never counts toward `A` (Q95), whatever happens to the
+  occurrence afterwards (credited, held or claimed by the body). Three cases make "directly
+  before" exact:
+  - *The note is found whole and stays intact:* the word before it, if first in its block and
+    label-shaped, is its label.
+  - *The note is not intact* (dropped in A3) *or found only in part* (no occurrence; C2 may give
+    partial credit later): there is no occurrence for a label to belong to, so no label; the
+    word is read by step T like any other, and a typed "1" can then still be read as content.
+    This is the one place a typed label can still stand in for a lost body number.
+  - *The note's own text begins with label-shaped text* ("1990 was the first year.", "1 was
+    chosen."): A1 finds the occurrence first, so that text belongs to it; only a further word
+    before the occurrence can be its label (`1 1990 was …`).
+- **A3 Overlaps.** Two occurrences *overlap* if they share a position or one holds the other's
+  label. In each block:
+  - If some non-empty set of pairwise non-overlapping occurrences, with their labels, contains
+    every word of the block except marker-only words, the block is a **furniture block**. Its *cover* is the
+    set with (1) fewest filler words (marker-only words that are neither in an occurrence of the
+    set nor its label), (2) fewest kept elements, (3) fewest occurrences, (4) line texts earliest
+    in `O_F`, compared position by position. Occurrences overlapping the cover are dropped.
+  - Otherwise, occurrences are taken in order `O_F`, and left to right within a line text; one
+    that overlaps an occurrence already taken is dropped.
 
-- **B1 What the body needs.** The *outside words* are the words in no identified occurrence and
-  no label. Step T (§3.4) reads them alone; `C_out` is their running tokens.
-  `need[t] = B[t] − min(B[t], C_out[t])`.
-- **B2 Draw.** First, the body's own occurrences: for each line text `λ` in order `O_F`, the
-  body *releases* `b_λ` of its occurrences that are neither released nor broken (all of them
-  if fewer), chosen by criteria 2 to 5 below, and
-  `need` falls by their tokens. (Without this, scattered foreign words could stand in for a title
-  equal to a header while the title passes as a neutral header copy: review 1, D1.) Then, while
-  some `need[t] > 0` and some occurrence that is neither released nor broken holds `t` on its
-  tentative reading, the body releases one of them, chosen by:
-  1. fewest plain tokens it would leave unneeded: Σ_t max(0, plain_o[t] − need[t]), counting
-     only tokens outside kept elements;
-  2. overlapping no other identified occurrence before overlapping one;
-  3. not filling its block before filling it;
-  4. unlabelled before labelled (N12);
-  5. earlier in output order.
+  The occurrences left are **intact**. Dropped ones are not occurrences any more.
 
-  Then `need[t] −= min(need[t], o[t])` for every `t`. A released occurrence and its label belong
-  to the body; every occurrence that overlaps it is *broken* and is no longer a candidate.
-- **B3 Credit.** Line texts in order `O_F`; for each requirement, in requirement order, the
-  available occurrences of its line text are those neither released nor broken and overlapping
-  no occurrence credited so far. The requirement is *credited* with the one that is:
-  1. for a footnote's first line, labelled before unlabelled;
-  2. filling its block before not;
-  3. keeping the fewest elements;
-  4. earlier in output order.
+### 2.3 Step B: the body first, under the shield
 
-  A credited occurrence and its label leave the output. A requirement with no available
-  occurrence is uncredited.
-- **B4 Held.** The remaining whole occurrences, in order `O_F` then output order, are *held*,
-  except one that overlaps an occurrence credited or held before it, which is broken. A held
-  occurrence keeps its tentative reading and its label (set apart) and stays out of the body.
-- **B5 The body stream** is every word that lies in no credited or held occurrence and is not
-  the label of one. Step T reads it once more, from scratch; that reading, and the tentative
-  readings of credited and held occurrences, are the *final readings*. `C` is the body stream's
-  running tokens.
+- **B1 What the body needs.** *Outside words* are words in no intact occurrence and no label.
+  Step T reads them alone; `C_out` is their running tokens; `need[t] = max(0, B[t] − C_out[t])`.
+  `o_λ` counts whole occurrences of `λ` in `C_out` inside blocks, intact occurrences and labels
+  skipped and their neighbours adjacent.
+- **B2 Claims.** For each line text `λ` in order `O_F`, its intact occurrences in this order:
+  (1) unlabelled first, (2) outside a furniture block first, (3) inside an output table cell
+  first, (4) earlier. The body *claims* an occurrence `o` when **it needs all of it**:
+  - (a) some reading of `o`'s words other than its tentative one gives at least one running
+    token, and all of them are needed (`Rev.<sup>1</sup>` read with the reference set apart
+    beside a footer "Rev. 1"; a reading that sets everything apart gives no token and never
+    counts, so a footer "[1](#p1)" is never claimed this way); or
+  - (b) fewer than `b_λ` occurrences of `λ` have been claimed under (b), and `o`'s tentative
+    tokens are all needed (a title equal to the running header).
 
-### 3.4 Step T: how the body stream is read
+  "All needed" means: for every token `t`, its count is at most `need[t]`. After a claim,
+  `need` falls by those tokens (never below 0). A claimed occurrence's label stays a label.
+  Q100 (`labelled-claim`): under its other reading a labelled occurrence is never claimed.
+- **B3 Credit.** Requirements in order `O_F`, then requirement order. Each takes one intact,
+  unclaimed, uncredited occurrence of its line text, preferring: (1) for a footnote's first
+  line, labelled; (2) in a furniture block; (3) not inside a table cell; (4) fewest kept
+  elements; (5) earlier. Q101 (`cell-credits-region`): under its field reading an occurrence
+  inside a table cell never credits a header/footer requirement. A requirement left without one
+  is *uncredited*.
+- **B4 Held.** Intact occurrences neither claimed nor credited are *held*: they keep their
+  tentative reading and stay out of the body.
+- **B5 The body stream** is every word in no credited or held occurrence and not a label. Step T
+  reads it once more, from scratch. Its reading and the tentative readings of credited and held
+  occurrences are the *final readings*; `C` is the body stream's running tokens.
 
-1.2.0 steps (a) to (e), with these changes and nothing else:
+### 2.4 Step T: how the body stream is read
 
-- **T-i** The repeatable texts are the merged values of R4 only (own count `own_v`, allowance
-  `own_v + extra_v`). The reference of step (b) is the body words.
-- **T-ii Holes are joined.** In every occurrence search of step T, positions not in the body
-  stream are skipped and the tokens on either side are adjacent. C3 does the same with
-  credited occurrences and labels only (held occurrences count there). A plain word cut by an
-  occurrence keeps its other tokens and still counts as the word it was for the room of step (b).
-- **T-iii Step (b)'s criteria,** in this order (a5eeb24's, with the change F3 asked for):
-  1. most words with text of their own placed;
-  2. most other words placed;
-  3. fewest copy slots;
-  4. most marker-only words placed on a stretch they stand for in an occurrence taken (moved
-     up from fifth, for marker-only words only: review 1, F3);
-  5. most elements kept;
-  6. most words with text of their own placed on a stretch they stand for in an occurrence
-     taken;
-  7. last tie: the marker words in output order; at the first that differs, placed before not
-     placed, then the reading keeping an earlier element, then a body word before a copy slot.
-- **T-iv Step (c)** finds occurrences as 1.2.0 states, with A1's criterion (4) as last tie:
-  those among decided tokens first, then those needing an undecided word, taken in output order
-  until the allowance is filled; if more than `own_v` are taken, each undecided word in one
-  takes the reading that spells its stretch with fewest elements set apart, earlier kept.
-- **T-v Typed list labels** (ADR 0022 A4) are judged after step A, only on words of the body
-  stream at the start of an output list item.
+1.2.0 steps (a) to (e), with only these changes:
 
-### 3.5 Step C: the tally
+- **T-i** Repeatable texts are the merged values (R4), own count `own_v`, allowance
+  `own_v + extra_v`. The reference of step (b) is the body words.
+- **T-ii** Every occurrence search of step T and of C3 skips credited occurrences and labels,
+  and the tokens on either side are adjacent ("a [note] b" holds "a b"). Held occurrences stay
+  visible to these searches as decided tokens, though they are not in the body stream (round 2,
+  review 2, finding 4). A plain word cut by an occurrence still counts as itself for the room of
+  step (b).
+- **T-iii** Step (b)'s criteria, in this order: (1) most words with text of their own placed;
+  (2) most other words placed; (3) fewest copy slots; (4) most *marker-only* words placed on a
+  stretch they stand for in an occurrence taken (moved up from a5eeb24's fifth place: round 1,
+  review 1, F3); (5) most elements kept; (6) most words with text of their own placed on such a
+  stretch; (7) last tie: marker words in output order, at the first that differs placed before
+  not, then the reading keeping an earlier element, then a body word before a copy slot.
+- **T-iv** Step (c) finds occurrences as 1.2.0 states (decided tokens first, then those needing
+  an undecided word, taken in output order up to the allowance), with A1's last criterion as
+  its last tie.
+- **T-v** Typed list labels (ADR 0022 A4) are judged after step A, on body-stream words only.
 
-- **C1 Matching.** `matched = Σ_t min(C[t], B[t])`. The pool `P` is `C − matched` (per token)
-  plus the running tokens of held occurrences.
-- **C2 Partial credit** (D1; N11 (a)): uncredited requirements, in order `O_F` of their line
-  text and then requirement order, take each token of their line from `P` while it lasts.
-  These tokens are neutral.
-- **C3 Merged copies** (Q83 (a)): values in R4 order. `occ_v` = occurrences of `v` in all
-  blocks on the final readings (credited occurrences and labels skipped, T-ii), left to right;
-  the first `own_v` are its own, the next are surplus; positions of earlier values' surplus
-  occurrences are masked.
+### 2.5 Step C: the tally
+
+- **C1** `matched = Σ_t min(C[t], B[t])`. The pool `P` = `C − matched` (per token) plus the
+  running tokens of held occurrences.
+- **C3 Merged copies** (Q83 (a)), values in R4 order: `occ_v` = occurrences of `v` in all blocks
+  on the final readings (T-ii), left to right, earlier values' surplus positions masked;
   `surplus_v = min(extra_v, max(0, occ_v − own_v))`;
-  `copies_v = min(surplus_v, min over t of ⌊P[t] / v[t]⌋)`; `P −= copies_v · v`. Neutral.
-- **C4 Header and footer copies:** each region line text `λ` in order `O_F`:
-  `c_λ = min(s_λ, min over t of ⌊P[t] / λ[t]⌋)` with `s_λ` its number of held occurrences;
-  `P −= c_λ · λ`. Neutral. Held occurrences of footnote-only line texts are not (N4).
-- **C5 Markers.** Every element set apart, wherever (body stream, credited or held occurrence,
-  label), counted once in output order; the first `A` are free; each further one adds its
-  set-apart tokens to `counted`.
+  `copies_v = min(surplus_v, min over t of ⌊P[t]/v[t]⌋)`; `P −= copies_v·v`. Neutral.
+- **C4 Repeated header and footer lines**, each region line text `λ` in order `O_F`:
+  `s_λ = max(0, held_λ − max(0, b_λ − claimed_λ − o_λ))` (`claimed_λ` under B2 (b) only);
+  `c_λ = min(s_λ, min over t of ⌊P[t]/λ[t]⌋)`; `P −= c_λ·λ`. Neutral. The correction keeps a
+  held copy that is really the body's own text from passing as a header copy when stray tokens
+  stood in for it (round 1, review 1, D1). Held copies of footnote-only line texts stay in `P`
+  (Q93, decided).
+- **C2 Partial credit** (D1's last sentence; Q99, decided: the best single stretch). For each
+  uncredited requirement, in order `O_F` then requirement order:
+  - A *stretch* is a run of consecutive tokens, on the final readings, inside one block, made of
+    words that lie in no intact occurrence (credited, held or claimed) and are no label; it does
+    not cross such a word.
+  - For a stretch `s` and the line `λ`, `m` is the length of their longest common subsequence
+    (tokens in order), and the similarity is `2m/(|s| + |λ|)` (the LCS F-measure, ROUGE-L with
+    β = 1).
+  - The *best stretch* has the highest similarity, then is the shortest, then the earliest.
+  - If its similarity is at least `θ` (`partial-threshold`, §7), the requirement is credited
+    with the tokens of that common subsequence that are still in `P`, counted per token type
+    (the body and the sanctioned copies come first, so a token they used cannot be credited);
+    they leave `P` and are neutral. Below `θ` it gets nothing, and the stretch's tokens stay in
+    `P`.
+- **C5 Markers** (Q95, decided). An element set apart in a word of the body stream counts; one
+  in a word of a credited or held occurrence is free, and so is every label. "In a word of" an
+  occurrence includes an element glued directly before its first token or directly after its
+  last (`¹Checked`, `5¹`); a marker-only word standing apart before or after it is not inside it
+  (unless it is its label). Counted elements in output order: the first `A` are free; each
+  further one adds its set-apart tokens to `counted`.
 - **Result.** `extra = |P|`; `n_output = matched + extra + counted`;
-  `P = matched / n_output` (0 if `n_output = 0`), `R = matched / |B|`,
-  `F1 = 2·matched / (n_output + |B|)`.
+  `P = matched/n_output` (0 if `n_output = 0`), `R = matched/|B|`,
+  `F1 = 2·matched/(n_output + |B|)`. `region_recall` and `footnote_recall`: per requirement, all
+  its tokens if credited, else its C2 tokens, over all requirement tokens of that kind.
+  Each metric applies when its reference has a token; a failed attempt scores 0 on each that
+  applies; an empty output scores 0, 0, 0. `text_f1` is bumped in WP2; the two new metrics start
+  at 1.0.0.
 
-### 3.6 What the terms of the brief mean here
+### 2.6 The terms of the decision, exactly
 
-- **Occurrence:** inside one output block, on any reading (A1); on the reference side, inside
-  one unit (`own_v`, Q87 (a)). Multi-paragraph furniture is matched line by line (N3).
-- **Whole:** every token of the line, contiguous. A fragment is never an occurrence; it can only
-  give partial credit (C2). An occurrence the body took from is no longer whole: all its words
-  belong to the body stream, and whatever the body does not need is in `P` (extra unless C2 to
-  C4 neutralize it).
-- **Readings:** tentative (A1) for credited and held occurrences; a label sets everything
-  apart; everything else is read by step T. Q58 (c) everywhere.
-- **Labels and reference markers:** a label goes with its occurrence while that is credited or
-  held, and is read as an ordinary word once it is released or broken. A reference marker in the
-  body is read by step T (1.2.0's benefit of the doubt). Every element set apart counts toward
-  `A`.
+- **An identified whole occurrence** is an occurrence of A1: every token of one line,
+  contiguous, inside one block, on one reading of its words. A fragment is never one.
+- **Intact** means identified and left standing by A3. An occurrence whose words another
+  occurrence took (an inline note inside a header-shaped run, a header line read across a
+  label) is not intact.
+- **The body needs all of it** when B2 (a) or (b) holds. Then the body takes the whole
+  occurrence; otherwise none of it, and a token it lacks is lost (`text_f1` recall).
+- **Not intact** (one word cut out of a footer copy, a word inserted, a line split over two
+  blocks, an occurrence dropped in A3): its words are outside words. The body uses what it needs
+  of them; the rest goes to `P`, where C2 can credit it to the furniture. **This is where P3
+  fails:** cutting one word out of an intact copy hands its other words to the body (§4, P3,
+  V1). The maintainer accepted this with Q89 (c).
 
-## 4. The three metrics
+### 2.7 Named parameters
 
-| Metric | Value | Applies when |
+Each open choice is one named switch; a decision changes one place.
+
+| Name | Question | Readings | Written under |
+|---|---|---|---|
+| `per-line` | Q92 | line by line / whole text | line by line (decided) |
+| `footnote-repeats` | Q93 | extra / neutral | extra (decided) |
+| `own-occurrence` | Q94 | per requirement / one serves all | per requirement (decided) |
+| `markers-in-furniture` | Q95 | counted / free | free (decided) |
+| `plain-labels` | Q96 | content / label | label (decided) |
+| `label-punctuation` | Q97 | label / content | label (decided) |
+| `split-copies` | Q98 | copy lines / both required / first region only | copy lines (decided; the reading of "distinct") |
+| `partial-credit` | Q99 | any token / best stretch | best stretch (decided) |
+| `partial-threshold` | Q99 | 0.5, 0.8, 0.85 (§7) | open: the maintainer's |
+| `labelled-claim` | Q100 | claimable / never | claimable (recommended; §7 on its P2 cost) |
+| `cell-credits-region` | Q101 | yes / no | both, §7 |
+| `marker-only-fills` | Q102 | required / not | required (recommended) |
+| `structure-hint` | Q103 | none / headings are no copies | none (recommended) |
+| `marker-allowance` | Q65 | `3n` / free in copies / `+2` per copy reference | `+2` per copy reference (recommended) |
+| Q76, Q79, Q83, Q84, Q86, Q87 | as in §7 | | as recommended |
+
+## 3. Properties
+
+The maintainer asked for P1 and P2 and accepted that P3 fails in constructed cases (Q89).
+
+### P1. A tree's own reference rendering scores 1.0 on every applicable metric
+
+**Holds; no counterexample is known.** The rendering (`reference_markdown.py`): (i) every unit
+is a block of its own, except that a table footnote's first paragraph follows its label
+`<sup>N</sup>`; back-links stand in a block of their own; (ii) every region is written once, so
+a text carried by `r` regions is written `r` times, and every footnote once; (iii) references
+stand only in body units, each footnote referenced once; (iv) tables use spans. Read as the tree
+means it (references, labels and back-links set apart, content kept), its running tokens are
+`R* = B + D + S`, with `D` the requirements' tokens and `S` the further copies of (ii).
+
+1. **Both sides resolve alike.** In a body block, the occurrences A1 finds on the tree reading
+   are those R6 finds in its unit (same tokens, same scan), and A3 treats them alike: a cover on
+   the tree reading has no filler words, and elsewhere both sides use `O_F`. Other readings can
+   only add *spurious* occurrences (a reference read as text, `Rev.<sup>1</sup>` as "Rev . 1"; a
+   content element set apart). A spurious occurrence holds, on the tree reading, body tokens
+   only; if it wins an overlap against a body occurrence, that one's words become outside
+   words. In a furniture block the tree cover (the line and its label) has no filler and the
+   fewest kept elements, so it stands: a rival cover would have to read the label as text or set
+   content apart (round 1, review 2, finding 3 (iii)).
+2. **The body gets `B`.** Outside words, read by step T, give body tokens only. An intact
+   occurrence in a body block, or a spurious one in a table cell, holds body tokens that nothing
+   outside supplies, so B2 claims it: a spurious one by (a), on the tree reading; the body's own
+   by (b), since R6 counted it (step 1). Where B2 claims a furniture copy of the same line
+   instead (a header line written before the equal title), the body's own occurrence stays and
+   is credited or held in its place: the tokens are the same. So `matched = |B|`.
+3. **Every requirement is credited.** By (ii) each line text has at least `d_λ` copies in
+   furniture blocks; each claim of a copy leaves a body occurrence of the same line in its place.
+4. **Nothing is extra.** `P` holds only held occurrences: the copies `S`, or body occurrences
+   swapped in step 2. In C4, `b_λ ≤ claimed_λ + o_λ`, because each body occurrence of `λ` is
+   claimed, replaced by a claimed copy, or not intact, and then contiguous among the outside
+   words (`o_λ`: the reference glued to "Draft." makes "Draft.[1]" no occurrence, round 2,
+   review 1). So `s_λ` = held, C3 and C4 empty `P`.
+5. **Markers.** Counted elements are in the body stream: one reference per footnote and, for
+   Markdown notes, one back-link: `2n ≤ A`. Labels and elements inside credited or held
+   occurrences are free (Q95). A swap in step 2 replaces one set-apart element with another.
+
+The shapes that broke P1 before are worked in §4: the reference at the end of a word that spells
+a footer (E10), the body occurrence atomic with its reference (E13), "a b c" with note "a b" and
+header and footer "b c" (E14). The faithful shapes of the reviews that are not renderings follow
+from the same steps: the letterhead on one line beside a duplicated merged value (E15), the
+superscript marker in every merged copy (E16). The sanctioned merged copy beside a missing note
+is a P2 case (E17).
+
+### P2. A loss shows in the metric where it happened
+
+**Statement.** Let `F` be a faithful output (1.0 on every applicable metric). Change it once:
+
+1. delete body tokens that lie in no intact occurrence: only `text_f1` falls;
+2. delete or damage copies of a header, footer or footnote: only that metric falls;
+3. add tokens found in no reference text: only `text_f1` precision falls;
+4. write a footnote twice: only `text_f1` precision falls (Q93).
+
+**Why (1) holds.** The deleted tokens raise `need`; an intact occurrence holding them is taken
+only if the body needs all of it (B2), which a lost token or word inside a sentence never
+makes true unless the exceptions below apply. Credits and copies are untouched. Checked on round
+2, review 2, finding 1: body "Results hold.", note "Checked twice.", output `Results hold` |
+`¹ Checked twice.`: the note is intact and shielded, the body loses its "." → **0.8, –, 1** (the
+policy's value; version 2 gave 1, –, 2/3). The 100-token body with five lost full stops and a
+12-token footer on ten pages: the footer copies are credited or held, the body loses five
+tokens → `text_f1` **190/195 = 0.974** (version 2: 0.78).
+
+**Exceptions** (the loss lands elsewhere or nowhere). Each needs the body and a furniture line to
+share a whole text, or a marker:
+
+| # | Shape (smallest) | Scores | Cause |
+|---|---|---|---|
+| X1 | Title "Annual Report" equal to the running header, title lost, header written once | 1, 0 (header charged) | B2 (b): the body owns the text (A6, Q90) |
+| X2 | As X1 with the header written twice | 1, 1 (nothing shows) | same; Q103 |
+| X3 | Body word "Page", footer "Page [1](#p1)" written once, body's "Page" lost | 1, 0 | B2 (a): set apart, the link leaves only needed tokens |
+| X4 | Body sentence equal to a note, sentence lost, labelled note kept | 1, –, 0 | Q100 claimable; under "never": 2/3, –, 1 |
+| X5 | Merged "Total" duplicated, equal header "Total" missing | 1, 1, 1 | Q101 "yes"; under "no": 1, 0, 1 |
+| X6 | Output joins two units into one block, so that a header line arises across them, header line missing | body loses the line's tokens, header credited | Q87 residual |
+| X7 | A copy damaged so far that its best stretch stays below `θ` (header "Annual Report 2024" written "Annual" only) | its words count as extra: `text_f1` precision falls too | Q99 (decided): below the threshold a stretch earns nothing and is not neutral |
+
+Merged copies are no exception but worth knowing: a body token lost while a sanctioned copy holds
+it is matched from the copy, whose other tokens then count as extra. The loss stays in
+`text_f1`, as precision.
+
+### P3. Deleting content never raises a recall (SPEC §3.6)
+
+**Fails, as accepted with Q89 (c).** The smallest counterexamples, one per cause:
+
+| # | Tree | Output → after deleting | Scores before → after |
+|---|---|---|---|
+| V1 | body "a b", footer "b c" | `a` \| `b c` → delete "c" | `text_f1` R 1/2 → 1 (a word cut out of an intact copy reaches the body) |
+| V2 | body "a b", footer "a b" | `b` \| `a b` → delete block `b` | `text_f1` R 1/2 → 1 (the body now needs all of the copy and takes it) |
+| V3 | body "a b c", header "a c" | `a b c` → delete "b" | `region_recall` 0 → 1 (the deletion makes a copy) |
+| V4 | merged "x y" (rowspan 2), paragraph "x"+ref, note "y z" | both copies and the paragraph, note dropped → delete the paragraph | `footnote_recall` 0 → 1/2 (the copy is no longer absorbable) |
+| V5 | body "z", note "a b", header "b c" | `z` \| `a b c` → delete "a" | `region_recall` 1/2 → 1 (A3 lets the other overlap stand) |
+| V6 | body "Chapter 1 ends"+ref, note "Note." | `Chapter ends¹.` \| `¹ Note.` → delete "Note" | `text_f1` R 3/4 → 1 (no note, no label: a reading changes) |
+| V7 | body "z", note "a b c d", `θ` = 0.85 | `z` \| `a b x x c d` → delete "x x" | `footnote_recall` 0 → 1 (removing output between two fragments; with "x" only once, the best stretch's 8/9 = 0.89 already passes) |
+
+**What can be proven.** Say a deletion *keeps the allocation* if every intact occurrence stays
+intact or vanishes whole (none is created, broken or freed by A3), B2 claims the same
+occurrences, and `copies_v` and `c_λ` do not change. With readings held fixed, such a deletion
+never raises any recall: the body stream loses tokens and none comes in, so `matched` cannot
+rise; credits draw on the same or fewer occurrences; `P` loses tokens and the same copies are
+absorbed, so C2 can only find less, provided no stretch's similarity rises past `θ` (Q99:
+removing output between two fragments can lift it, V7). V1 to V7 each change the allocation or
+a best stretch.
+
+**Proposed wording for SPEC §3.6** (the maintainer's to approve):
+
+> Deleting output never raises `text_f1` recall, `region_recall` or `footnote_recall`, with the
+> reading of every output word held fixed, unless the deletion creates, breaks or exposes a
+> complete copy of a header, footer, footnote or merged-cell text, changes which complete copies
+> the body takes, changes how many count as sanctioned repetitions, or lifts a fragment of a
+> text found nowhere whole past the partial-credit threshold (ADR 0028 §3, P3, lists the
+> smallest case of each). For a document without headers, footers, footnotes or merged cells,
+> deleting output never raises `text_f1` recall.
+
+The property test generates deletions, asks the scorer for its allocation before and after,
+checks the deletions that keep it, and holds V1 to V7 as fixed cases.
+
+### P4. Writing a header or footer again changes no score
+
+**Holds** once the line is written at least once as furniture beyond the body's claims: adding a
+block that holds exactly that line, spelled any way A1 finds it, makes a furniture block whose
+cover is the new copy. The outside words, `need` and the claims do not change (B2 or B3 may pick
+the new copy instead of an equal one: same tokens); held occurrences grow by one, `P` by `λ`, and
+C4 (or C3, where a merged value equals `λ`) neutralizes it. Its markers are free (Q95), so the
+version 2 condition "sets apart no element" is gone.
+
+### P5. A footnote's marker or label never changes a score
+
+**Holds** for an output that holds every body word, with counted elements within `A`: a
+reference in the body is set apart by step T (no open room in a complete output) and counted; a
+reference moved to form a spurious occurrence (`Page <sup>1</sup>` against a footer "Page 1",
+round 1, review 2, finding 5) is claimed by B2 (a) and set apart; a label, marker or typed, is
+free and never content while it stands before its note. Not covered: a typed label moved away
+from its note is plain text again (content, so precision falls); in an incomplete output a
+reference standing as a word can still be read as a lost body word (1.2.0's benefit of the
+doubt), a label cannot (Q85 (b), Q96 (b)).
+
+## 4. Worked examples
+
+Notation: `|` separates blocks, `¹` is a marker-shaped element, `[1](#p1)` a link into the
+document; scores are `text_f1`, `region_recall`, `footnote_recall`, "–" where a metric does not
+apply. Trees are the reviewers' files named in brackets. "Same as v2" means the derivation of
+version 2 §7 still holds step for step under the new step names.
+
+| # | Case | Version 3 | Changed? |
+|---|---|---|---|
+| E1 | Label before, between, after copies of footer "Page [1](#p1)" (`reviewer3-footer-vs-label`) | Note credited with its label, footer copies credited and held, the body needs nothing: **1, 1, 1** | same as v2 |
+| E2 | Header and footer sharing "Draft [1](#v1)", written 1 to 3 times (`reviewer4-shared-region-text`) | **1, 1, 1**; `drops-second-paragraph` 0.6, 1, 1 | same |
+| E3 | `<sup>1</sup><sup>2</sup>` against footer "Page [12](#p12)" (`reviewer5-pair-against-copy`) | **1, 1, 1**; `…-drops-sentence` 0.6, 1, 1 | same |
+| E4 | Header "Draft Report" across heading and paragraph (`reviewer5-accidental-body`, `-rendering`) | top 1, 1; at the page break 1, 1; missing **1, 0**; the footnote variant's rendering 1, 1, 1 | same |
+| E5 | Running title = title heading (`reviewer3-footer-repeat`) | title only: B2 (b) claims it, **1, 2/3, –**; header line and title: B2 claims the earlier, B3 credits the other: 1, 1, –; three times 1, 1, – | same |
+| E6 | Body lost "2", footer "Page [2](#p2) of 5" written three times | the copies are shielded; the body loses its "2": **24/25 = 0.96 (R 12/13), 1, –** | **changed** (v2 26/29): the loss is recall again |
+| E7 | Note inline, at the end, missing; label beside a lost number | 1, –, 1; 1, –, 1; parentheses 0.8 (Q79 (a)); missing 1, –, 0; label: **6/7, –, 1** | same |
+| E8 | Merged "Wert" duplicated with Markdown references (Q65) | 6/7 under Q65 (a); **1.0** under (c); footnote 1. Merged copies are body text, so Q95 does not free their markers | same |
+| E9 | Header "Annual Report 2024" missing, half written, whole plus a stray half | 1, 0; half: the best stretch "Annual Report" scores 0.8, so **1, 2/3** for `θ` ≤ 0.8 and **0.75, 0** for `θ` = 0.85; whole + stray: 0.75, 1 | changed only at `θ` = 0.85 |
+| E10 | `Rev.<sup>1</sup>` in a cell, footer "Rev. 1", note "Note." (rendering) | B2 (a): set apart, the reference leaves "Rev ." , which the body needs: **1, 1, 1** | same |
+| E11 | Cell "Draft Report" rowspan 2 duplicated, header "Draft" (round 1, review 2, finding 1) | B2 (b) claims a cell's "Draft" (outside a furniture block), B3 credits the header block, C3 counts the held "Draft" of the other cell: **1, 1**; header after the table: 1, 1 | same |
+| E12 | Inline note "a b c", header "b c" (round 1, review 2, finding 2 (a)) | A3: the block is no furniture block, the note comes first, the header occurrence there is dropped: **1, 1, 1**; header dropped **1, 0, 1** under both Q99 readings | same |
+
+New examples, one for each shape the reviews added:
+
+**E13. "Draft." plus reference, header and footer "Draft"** (round 2, review 1). Rendering
+`Draft` | `Draft\.[^f]` | `Draft` | `[^f]: Note\.` | back-link. `b("Draft") = 1`. A1: "Draft"
+in blocks 1 and 3; "Draft.[1]" spells no "Draft" on any reading, so the body's word is outside.
+B1: `need` 0, `o = 1`. B3: header ← block 1; block 3 held. C4: `s = 1 − max(0, 1 − 0 − 1) = 1`,
+neutral. **1, 1, 1** (version 2: 4/5). The natural form ("We read the Annual Report." plus
+reference, header on every page) the same way: 1, 1.
+
+**E14. Paragraph "a b c" + reference, note "a b", header and footer "b c"** (round 2, review 2,
+finding 2). R6: the unit has no cover; `O_F` puts the note first: `b(note) = 1`,
+`b(header) = 0`. Rendering `b c` | `a b c[^f]` | `b c` | `[^f]: a b` | back-link. A3 in block 2:
+no cover, the note's "a b" stands, the header's "b c[1]" is dropped (its "c[1]" becomes outside).
+B1: `need` {a, b}. B2 (b) claims block 2's "a b" (outside a furniture block, before the note
+block). B3: note ← note block, header ← block 1; block 3 held, neutral. **1, 1, 1** (version 2:
+0.75, 1, 1).
+
+**E15. Letterhead "ACME" / "Berlin" written on one line, cell "ACME Group" rowspan 2 duplicated**
+(round 2, review 2, finding 3). Output `ACME Berlin` | `ACME Group` | `ACME Group`. A3: block 1 is
+a furniture block (cover {ACME, Berlin}); the cells are not. B2 (b) claims cell 1's "ACME"
+(outside a furniture block first); B3 credits both lines from block 1; cell 2's "ACME" held.
+C3: `occ_v = 2`, one copy absorbed (cell 2's "Group" and its held "ACME"). **1, 1** (version 2:
+0.8, 1).
+
+**E16. Cell "Draft Report<sup>1</sup>" rowspan 2 duplicated, header "Draft", a note** (round 2,
+review 2, finding 4). Claims and credit as E11. Step T sees cell 2's held "Draft" (T-ii), so the
+pre-pass finds "Draft Report<sup>1</sup>" there as a copy of the merged value, gives its marker
+word a copy slot, and reads "Report"; C3 absorbs it. **1, 1, 1** (version 2: 0.8, 1, 1).
+
+**E17. Cell "x y" rowspan 2 duplicated, paragraph "w" + reference, note "y z" missing** (round 2,
+review 2, finding 5). C1: `P` = {x, y}. C3 before C2 absorbs the copy, so C2 finds nothing for
+the note: **1, –, 0** (version 2: 6/7, –, 1/2). The cost is V4 in P3.
+
+**E18. Typed labels** (Q96 (b)). Tree `reviewer4-q4-neighbours` ("Chapter 1 ends" + reference,
+note "Note."), output `Chapter ends.` | `1 Note.`: "1" is the first word of its block, has marker
+shape and stands directly before the intact note, so it is its label, free and never content;
+the body loses its "1": **6/7, –, 1**. Before Q96 the typed "1" was content and stood in for the
+lost number (1.0). With a body sentence equal to the note (round 2, review 2, finding 7):
+`Chapter ends.` | `1 Checked twice.` gives **12/13, –, 0** (Q100 claimable: the body takes the
+sentence, the label stays a label) or **0.6, –, 1** (Q100 never). A note that itself begins with a
+number: `1990 was the first year.` has no label; `1 1990 was the first year.` has the label "1".
+
+## 5. Every finding of both review rounds
+
+Values are for each finding's minimal case, derived by hand under version 3.
+
+**Round 1 (on version 1), review 1**
+
+| Finding | Version 3 | By |
 |---|---|---|
-| `text_f1` | §3.5 | the body has a token |
-| `region_recall` | Σ over header/footer requirements of (all its tokens if credited, else its C2 tokens) ÷ their total tokens | a distinct header/footer text exists |
-| `footnote_recall` | the same over footnote requirements | a footnote has a token |
+| Back-link description | back-links stand in a block of their own (O1, P1) | — |
+| F1 merged "Total" = header, Markdown references | B2 (b) claims a cell (inside a table cell first), B3 credits the header line, the other cell is held; C3 absorbs it; elements counted: `[1]` and two back-links (the held cell's `[1:1]` is free, Q95): **1, 1, 1** even under Q65 (a) | B2, C3, C5 |
+| F2 (i) plain footer first, cell `Page <sup>1</sup>` | B2 (a) claims the cell; footer credited: **1, 1, 1** | B2 (a) |
+| F2 (ii) marker omitted, footer `Page [1](#p1)` | no spurious occurrence; footer credited: **1, 1, 1** | A1 |
+| F3 pair word after merged copies of linked "12" | **1.0** | T-iii 4 |
+| D1 perfect output plus scattered "Annual", "Report" | the title is held; C4's correction keeps it from passing as a header copy: **26/28, 1** | C4 |
+| D2 duplicated merged "Total" for a missing header | **1, 1, 1** under Q101 "yes", **1, 0, 1** under "no" (X5) | B3, §7 |
+| D3 title dropped, equal header written twice | **1, 1** (X2, Q103) | B2 (b) |
+| D4 footer "1" from a reference standing as a word | the occurrence does not fill its block: **1, 0, 1** | A1, Q102 |
+| Open 1, holes in a block | joined (T-ii) | T-ii |
+| Open 2, an element in several words | decided once: an occurrence contains every word its elements reach | A1 |
+| Open 3, a label on the body's own occurrence | a label is only the first word of a block (round 1, review 2, 3 (i) gives 1, –, 1) | A2 |
+| Open 4, a label with punctuation | a label as a whole, punctuation included (Q97, decided): `<sup>1</sup>. Note.` scores 1, –, 1 | A2 |
+| Open 5, the ties of step (c) and of C3 | stated | T-iv, C3 |
+| Open 6, the order of step (b)'s criteria | stated, with F3's change | T-iii |
 
-- **A6** holds by construction: every occurrence ends released, broken, credited or held; the
-  body is served first (B1, B2); overlapping occurrences never both count (B3, B4); each
-  requirement of a shared line needs its own occurrence (N5).
-- **Each distinct text counts once:** R2, and C4 for further copies.
-- Failed attempts score 0; an empty output scores 0, 0, 0. `text_f1` is bumped in WP2; the two
-  new metrics start at 1.0.0.
+**Round 1, review 2**
 
-## 5. What stays and what goes
-
-**From 1.2.0, stays:** the projection (marker-shaped elements, Q58 nesting, reading lattices,
-`spelled` on tries; a word now also carries its block); the repeated-text matching (A1 and C3);
-for merged values, the B5 pre-pass on all readings, copy slots, steps (b) to (e); the allowance
-of three markers per footnote; the integer F1.
-
-**From 1.2.0, goes:** headers, footers and footnotes in `text_f1`'s reference and as repeatable
-texts; `spare_words`; `in_reference` over the concatenated tokens (now `own_v` inside units);
-occurrences across blocks; per-token absorption (now whole copies, Q83 (a)); labels as
-competitors in the placement; the unstated output-order tie of step (b) (now T-iii 7); the
-criteria order of step (b) for marker-only words (T-iii 4).
-
-**From version 1, stays:** finding whole lines and labels (A1, A2, with labels narrowed to the
-first word of a block); the body's own count `b_λ`, now used to release, not to reserve.
-**Goes:** removal before the body is read (A4), masking between line texts at identification
-(overlaps are settled in B2 to B4), step T6d, and partial credit after merged copies (now
-before, C2). The appendix keeps version 1's steps in short.
-
-## 6. Properties
-
-The two lemmas below carry P1, P2 and P5. *Readings fixed* means every word keeps the reading
-it has (a label counts as a reading that sets everything apart). `R` is the running tokens of
-all words on the final readings; `D` the tokens of all requirements.
-
-- **Lemma 1.** `matched = Σ_t min(B[t], R[t])`. B2 releases an occurrence holding `t` as long as
-  the body still needs `t` and one exists, so after B2 either the body stream holds `B[t]`
-  tokens `t`, or no credited or held occurrence holds `t` and every `t` is in the body stream.
-- **Lemma 2.** Credited plus partially credited tokens of type `t` equal
-  `min(R[t] − matched[t], D[t])`. Credited occurrences hold only tokens the body did not take;
-  C2 runs before C3 and C4 on everything else the body did not take, greedily per token, which
-  is exact for one token type.
-
-**P1. A tree's own reference rendering scores 1.0 on all three. Holds; no limit is known.**
-
-The rendering (`reference_markdown.py`): (i) every unit is its own block, except a table
-footnote's first paragraph, which follows its label `<sup>N</sup>`; back-links stand in their own
-block; (ii) every region is written once, so a text carried by `r` regions is written `r` times,
-and every footnote once; (iii) references stand only in body units, each footnote referenced
-once; (iv) tables use spans. Under the tree reading (references, labels, back-links set apart,
-content kept) its running tokens are `R* = B + D + S`, `S` the further copies of (ii).
-
-1. *`R = R*`.* Final readings differ from the tree reading only where a credited or held
-   occurrence keeps a reference as text ("Rev.¹" read "Rev. 1") or step T sets apart content.
-   If an occurrence that keeps a reference stays credited or held, B2 released another
-   occurrence of the same line text in its place, one with no unneeded plain token (B2
-   criterion 1). That one's token at the reference's position is then inside a kept element,
-   which the body does not need and step T sets apart. The two swap one token of the same text.
-2. *Recalls.* By the lemmas and `R ⊇ B + D`, `matched = |B|` and the furniture total is `|D|`, so
-   every requirement gets all its tokens: `region_recall = footnote_recall = 1`.
-3. *Precision.* After C2, `P = S` as a multiset. Each copy in `S` fills its own block and is
-   identified; B2 releases a copy only in place of a body occurrence of the same line text,
-   which then stays whole, so held occurrences of `λ` number at least the copies of `λ` in `S`,
-   and C4 (or C3, where a merged value equals the text) empties `P`.
-4. *Markers.* At most a reference and one label or back-link per footnote are set apart; a swap
-   in step 1 trades one for another. `2n ≤ A`.
-
-Checked by hand on every rendering in §7 and on the reviewers' trees for N6, F2 and 3 (i) to
-(iii). It is the argument I am least sure of (§12).
-
-**P2. Deleting content never raises a recall.**
-
-- *Holds (proven), readings fixed, for any deletion:* `text_f1` recall (Lemma 1) and the sum of
-  credited `region_recall` and `footnote_recall` tokens (Lemma 2) are non-increasing functions
-  of `R`. No unit join, N6 reading or merged absorption can break this: C2 precedes C3.
-- *Fails* for each furniture metric alone. Smallest: body "z", footnote "a b", header "b c";
-  output `z` | `a b c` gives 1, 1/2, 1 (the note is credited first, the header gets "c" from
-  C2); delete "a": 1, 1, 0.
-- *Fails* when a deletion changes a reading. Smallest: body "Chapter 1 ends"+ref, note "Note.";
-  output `Chapter ends¹.` | `¹ Note.` gives `text_f1` recall 3/4 (the label is no content);
-  delete "Note": the "¹" is no longer a label, step (b) places it on "1": recall 1 (F1 8/9).
-  Also, as in 1.2.0, step (b) chosen again is not proven monotone.
-
-**P3. Adding content never raises `text_f1` precision. Holds for a block none of whose readings
-holds a token of any reference text:** it holds no occurrence, spells no body word, cannot be
-partial credit, so `matched` and every neutral count stay and `n_output` grows (an element it
-sets apart counts or pushes a later one past `A`). Added *furniture* tokens can raise precision
-by completing a copy that C4 neutralizes, by design (body "x", footer "p q": `x` | `p q` | `q`
-gives P 1/2; adding "p" gives 1).
-
-**P4. Writing a header or footer any number of times changes no score. Holds** for a block
-holding exactly one region line text `λ`, written plainly or as an existing copy is written:
-B1's outside words do not change, so `need` does not; B2 and B3 may pick the new copy instead of
-an equal one; the held count and `P` grow by one copy of `λ`, which C4 neutralizes (or C3, if a
-merged value equals `λ`, which only moves the same tokens).
-
-**P5. A footnote's marker or label never changes a score. Holds** for an output that holds every
-body word, with the marker elements within `A`. By Lemma 1 and `R ⊇ B`, recall is 1 wherever the
-marker stands; a marker made into a spurious occurrence (review 2, finding 5) is released by B2
-and read by step T; a label is set apart, and moved away from its note it is read by step T,
-which finds no open room for it in a complete output. Not for incomplete outputs: a reference
-standing as a word of its own can still be read as a missing body word (1.2.0's benefit of the
-doubt); a label cannot (Q85 (b)).
-
-## 7. Worked examples
-
-Notation: `|` separates output blocks; `¹` is a marker-shaped element; scores are `text_f1`,
-`region_recall`, `footnote_recall` ("–" where a metric does not apply). "Rel." = released in B2,
-"cred." = credited in B3, "held" = B4.
-
-**E1. A footnote label before, between and after copies of a footer "Page [1](#p1)"**
-(`reviewer3-footer-vs-label`: body "Results¹ are final." "Second page text.", `|B| = 8`; footer
-"Page 1"; note "Checked twice."; `A = 3`). Output (between): `Results¹ are final.` |
-`Page [1](#p1)` | `Second page text.` | `¹ Checked twice.` | `Page [1](#p1)`.
-A: the note in block 4 with its label; the footer in blocks 2 and 5 (link kept). B1: the body
-needs nothing (blocks 1, 3 suffice). B3: note ← block 4, footer ← block 2; block 5 held. C:
-matched 8, `P` = {Page, 1}, C4 neutralizes it; markers 2. **1, 1, 1**; label first or last: the
-same. Reviewers' 1.0 carries over and extends to both metrics. Under Q85 (a) the label is read by
-step T, spells no body word, is set apart: still 1, 1, 1.
-
-**E2. A header and a footer sharing "Draft [1](#v1)"** (`reviewer4-shared-region-text`,
-`|B| = 7`). Written once, twice, three times: one occurrence credited, the rest held and
-neutralized by C4; the body needs none. **1, 1, 1** each. Known-bad `drops-second-paragraph`:
-0.6, 1, 1 (reviewers' combined 0.8: the denominator is the body now).
-
-**E3. Two references `<sup>1</sup><sup>2</sup>` against a footer "Page [12](#p12)"**
-(`reviewer5-pair-against-copy`, `|B| = 7`, `A = 6`). Notes credited with their labels; footer
-copies credited and held, never in the body stream; the pair word spells no body word and step
-(e) sets it apart. **1, 1, 1** in all five orders; `…-drops-sentence` 0.6, 1, 1. The `a5eeb24`
-regression cannot arise: no footer copy competes with the pair.
-
-**E4. A header text that also arises across two body texts (Q87)** (`reviewer5-accidental-body`:
-heading "First Draft", paragraph "Report due in May.", header "Draft Report").
-
-| Output | Allocation | Scores |
+| Finding | Version 3 | By |
 |---|---|---|
-| `Draft Report \| # First Draft \| Report due in May.` | one occurrence (blocks are not joined), cred. | 1, 1, – |
-| `Draft Report \| # First Draft \| Draft Report \| Report due in May.` | cred. + held, C4 | 1, 1, – |
-| `# First Draft \| Report due in May.` | none; `P` empty | 1, 0, – |
+| 1 header "Draft" inside duplicated "Draft Report" | **1, 1** (E11) | B2, B3, C3 |
+| 2 (a) inline note against header "b c" | **1, 1, 1**; real words 1, 1, 1 (E12) | A3 |
+| 2 (b) two-paragraph cell, header "a b", output `a b` \| `a<br>b` | a cell is one unit, so `b = 1`; B2 (b) claims one occurrence, B3 credits the other: **1, 1** | R1, B2 |
+| 3 (i) "Go to [1](#s1) Checked twice." | no label (not first in its block); B2 (b) claims the paragraph's occurrence (outside a furniture block): **1, –, 1** | A2, B2 |
+| 3 (ii) `Page <sup>1</sup> of 5`, `Rev.<sup>1</sup>` | **1, 1, 1** (E10) | B2 (a) |
+| 3 (iii) footer "1 Note." against `<sup>1</sup> Note.` | A3's cover: the note with its label has fewer kept elements: **1, 1, 1** | A3 |
+| 4 P2 and T6b | superseded: P3 is given up; V4 is this tree | P3 |
+| 5 P5 through N6 | B2 (a) claims the moved reference's occurrence: **1, 1, 1** | B2 |
+| 6 partial credit ignores position | Q99 decided: one best stretch inside one block. The body written twice with the note dropped: the best stretch "." scores 2/4: footnote **1/3** at `θ` = 0.5, **0** at 0.8 and 0.85 | C2 |
+| 7 label evidence | X4; E18 | B2, Q100 |
+| Open: "distinct" with different splits | copy lines (Q98, decided): the rendering of header ["a b", "c"], footer ["a", "b c"], body "w" scores **1, 1** | R2, C4 |
+| Open: a run across a removed entry | joined: cells `a c b` / `a<sup>1</sup> b` give **1, –, 1** | T-ii |
+| Open: typed list labels and step A | step A first: "- A. Smith." **1, –, 1** | T-v |
+| Open: plain labels | labels (Q96 (b)), E18 | A2 |
+| Properties: P4's "roles shift between identical copies" | P4 now argues from the furniture block of the new copy | P4 |
+| On N2 | C3 now precedes C2; the property is restated (P3) | C, P3 |
+| On N3 | a letterhead on one line still pays for a separator between its lines (Q92 as decided) | — |
+| On N4 | a note equal to a header line is a region line text in C4, so its repeats are neutral | C4 |
+| On N6 | P1 holds without a limit | P1 |
+| On N7 | Q95 decided: such a marker is free | C5 |
+| Body first | version 3 is the middle path the review proposed, plus the shield | B |
 
-The rendering of the footnote variant (`reviewer5-accidental-rendering`): note credited (no
-label), "Draft Report" credited + held, back-link set apart: **1, 1, 1** (1.2.0: 0.875).
+**Round 2 (on version 2), review 1**
 
-**E5. A running title equal to the title heading (A6)** (`reviewer3-footer-repeat`: heading
-"Annual Report", two paragraphs, `|B| = 13`; header "Annual Report"; footer "Page [2](#p2) of
-5"; `n = 0`).
-Title only: the heading is the header's only occurrence; the body needs it, B2 releases it; the
-header is uncredited and `P` is empty: **1, 2/3, –**. Header line and title: B2 releases the
-earlier (the header line), B3 credits the title; tokens are identical: **1, 1, –**. Three times:
-one released, one credited, one held: **1, 1, –**. `running-title-missing` (combined 34/36)
-moves entirely to `region_recall`.
-
-**E6. The body lost a number a footer written three times also holds (Q83)** (tree of E5;
-`footer-thrice-drops-body-number`). B1: the body needs "Annual Report" and "2". B2 releases the
-header line (`b = 1`; the earlier of two equal candidates), then the first footer copy for the
-"2" (all copies leave Page, of, 5 unneeded: tie, earliest). B3: header ← title, footer ← second copy; third copy held. Step T reads
-the released copy's linked "2" as the body's "2". C: matched 13; `P` = {Page, of, 5} + the held
-copy; C4 neutralizes one copy; extra 3. **26/29 (P 13/16, R 1), 1, –.** Version 1: 24/25. The
-reviewers' Q83 (a) value 38/41 was for the combined metric; the shape (the broken copy's other
-tokens count) carries over.
-
-**E7. A note inline, at the end, missing; a label beside a lost number**
-(body "Results"+ref+" are final.", `|B| = 4`, note "Checked twice.").
-
-| Output | Allocation | Scores |
+| Finding | Version 3 | By |
 |---|---|---|
-| `Results¹ are final. \| ¹ Checked twice.` | note cred. with label | 1, –, 1 |
-| `Results Checked twice. are final.` | the occurrence inside block 1 is cred.; the body needs none of it | 1, –, 1 |
-| `Results (Checked twice.) are final.` | cred.; under Q79 (a) "(" and ")" are extra: 8/10 | 0.8, –, 1 |
-| `Results are final.` | none; `P` empty | 1, –, 0 |
+| Phase 1 released `b_λ` whatever the body needed ("Draft." plus reference) | no forced release; `o_λ` in C4: **1, 1, 1** (E13); natural form 1, 1 | B2, C4 |
+| P1 step 3 assumed the body's occurrence is identified | P1 step 4 counts unidentified ones through `o_λ` | P1 |
+| Choice 1, the clamp | stated in B2 | B2 |
+| Choice 2, breaking after any release | overlaps are settled once, in A3, before any claim | A3 |
+| Choice 3, adjacency in B1 | joined (B1, T-ii) | B1 |
+| Choice 4, marker-only words as filler | A3's cover counts them and prefers fewer | A3 |
+| The two reads | B5 only adds claimed words; no loss found | B5 |
 
-`reviewer4-q4-neighbours` ("Chapter 1 ends"+ref, note "Note."), output `Chapter ends¹.` |
-`¹ Note.`: Q85 (b) takes the label with the note; the body cannot have it: **6/7, –, 1**. Under
-Q85 (a) step (b) places the label on "1": 1.0 (the stand-in Q85 reports).
+**Round 2, review 2**
 
-**E8. A merged value duplicated with its marker in Markdown footnote syntax (Q65)** (cell
-"Wert"+ref, rowspan 2, cells "a", "b"; `|B| = 3`; note "Geschätzt."). Output `| Wert[^1] | a |`
-over `| Wert[^1] | b |`, `[^1]: Geschätzt.`. Note credited. Step T: pre-pass finds two "Wert",
-the later gets a copy slot; matched 3, `P` = {Wert}; C3: `occ_v = 2`, one copy absorbed. Markers
-`[1]`, `[1:1]`, ↩, ↩. Q65 (a) `A = 3`: **6/7**; (b): 1.0; (c) `A = 5`: **1.0**; footnote 1.
-Merged copies are the only repeatable texts of step T; C3 counts their occurrences in the whole
-output, with credited furniture skipped, so a copy whose words a header shares still counts
-(E11).
-
-**E9. A header missing, half written, and whole plus a stray half** (body "Results hold.",
-header "Annual Report 2024"): `Results hold.` **1, 0**; `Annual Report | Results hold.` C2 gives
-2/3, the two tokens are neutral: **1, 2/3**; `Annual Report 2024 | Results hold. | Annual Report`
-the line is credited, nothing is uncredited, the stray half is extra: **0.75, 1**.
-
-**E10. `Rev.<sup>1</sup>` against a footer "Rev. 1"** (table cell "Rev."+ref, note "Note.",
-footer "Rev. 1"; rendering `Rev.<sup>1</sup>` | `<sup>1</sup> Note.` | `Rev. 1`). A: the footer
-line in the cell (reference kept: Rev . 1) and in the footer block; the note in block 2 with its
-label. B1: the body needs "Rev" and ".". B2: the cell leaves no unneeded plain token, the footer
-block leaves "1": the cell is released. B3: footer ← footer block, note ← block 2. Step T reads
-"Rev.¹" as "Rev." with the reference set apart. **1, 1, 1** (version 1: 0). Footer first, the
-reference as its own word, or omitted: 1, 1, 1.
-
-**E11. A duplicated merged value "Draft Report" against a header "Draft"** (review 2, finding 1:
-one-column table, cell "Draft Report" rowspan 2; `own_v = 1`, `extra_v = 1`). Output `Draft` |
-`Draft Report` | `Draft Report`. A: "Draft" in all three blocks. B2: the body needs one "Draft";
-the cell occurrences do not fill their blocks: the first cell's is released. B3: the header block
-fills its block: credited. B4: the second cell's "Draft" held. C: matched 2, `P` = {Report,
-Draft}; C3: `occ_v = 2` (the held "Draft" counts), one copy absorbed. **1, 1**. The header after
-the table, spans, anchor-only: 1, 1.
-
-**E12. An inline note "a b c" against a header "b c"** (review 2, finding 2 (a): body "a b"+ref,
-note "c", header "b c"). Output `b c` | `a b c`. A: header in both blocks, note "c" in both. B2:
-the body needs "b"; both header occurrences leave "c" unneeded and overlap a note occurrence; the
-second does not fill its block: released, which breaks the note's "c" there. B3: header ← block
-1; the note's block-1 "c" overlaps it: the note is uncredited. C: matched 2, `P` = {c}; C2 gives
-the note its "c". **1, 1, 1** (version 1: 2/3, 1, 0). The real-words form (header "Annual Report
-2024", body "See the Annual Report"+ref, note "2024."): **1, 1, 1**, the note by C2.
-
-## 8. Every finding of the two reviews
-
-Values are for the finding's minimal case, derived by hand under version 2.
-
-| Finding | Version 2 gives | By |
+| Finding | Version 3 | By |
 |---|---|---|
-| R1, back-link block | back-links stand in a block of their own; no score depended on it | O1, P1 (i) |
-| R1 F1, merged "Total" = header, Markdown references | 1, 1, 1 under Q65 (c) (12/13 under (a)): the copy is absorbed in C3 and counts in `A` | B2, C3, R5 |
-| R1 F2 (i), plain footer first, cell `Page <sup>1</sup>` | 1, 1, 1: B2 releases the cell (no unneeded plain token; the footer leaves "1") | B2 1 |
-| R1 F2 (ii), marker omitted, footer `Page [1](#p1)` | 1, 1, 1: no spurious occurrence; the footer is credited | A1, B3 |
-| R1 F3, pair word after merged copies of linked "12" | 1.0: the copy's marker-only word wins the body word on "stands in an occurrence" | T-iii 4 |
-| R1 D1, perfect output plus scattered "Annual", "Report" | 26/28, 1, –: B2 releases the header line for the title; no held copy is left to neutralize the foreign words | R3b, B2 |
-| R1 D2, a duplicated merged "Total" stands in for a missing header "Total" | 1, 1, 1 (unchanged) | N13 |
-| R1 D3, a body text dropped while the equal header is written twice | 1, 1 (unchanged) | N15 |
-| R1 D4, footer "1" credited from a reference standing as a word | 1, 0, 1: under N14 (b) a marker-only occurrence must fill its block | A1, N14 |
-| R1 open 1, holes in a block | joined: credited occurrences, labels (and, in step T, held ones) are skipped | T-ii |
-| R1 open 2, an element in several words | decided once: an occurrence contains every word its elements reach | A1 |
-| R1 open 3, A3 on the body's own occurrence | a label is only the first word of a block, and is released with its occurrence | A2, §3.6 |
-| R1 open 4, label with punctuation | taken (N9 (b)) | A2, N9 |
-| R1 open 5, tie-breaks of step (c) and C3 | stated | T-iv, C3 |
-| R1 open 6, criteria order of step (b) | stated (a5eeb24's) and changed for F3 | T-iii |
-| R2 1, header "Draft" inside duplicated "Draft Report" | 1, 1 (E11) | B2 3, B3 2, C3 |
-| R2 2 (a), inline note against header "b c" | 1, 1, 1; real words 1, 1, 1 (E12) | B2, C2 |
-| R2 2 (b), two-paragraph cell, header "a b", output `a b` \| `a<br>b` | 1, 1: `br` is whitespace; B2 releases the earlier occurrence, B3 credits the other | O1, B2, B3 |
-| R2 3 (i), paragraph "Go to [1](#s1) Checked twice." | 1, –, 1: "[1](#s1)" is not first in its block, so no label; B2 releases the paragraph's occurrence (it does not fill its block), B3 credits the note | A2, B2 3 |
-| R2 3 (ii), `Page <sup>1</sup> of 5` and `Rev.<sup>1</sup>` | 1, 1, 1 (E10) | B2 1 |
-| R2 3 (iii), footer "1 Note." against `<sup>1</sup> Note.` | 1, 1, 1: B3 credits the footer with the footer block (fewest kept), the note with the labelled block | B3 3 |
-| R2 4, P2 and T6b | C2 before C3; P2 proven in the form of §6 (`footnote_recall` stays 1/2 on deleting the paragraph: no rise) | C2, §6 |
-| R2 5, P5 through N6 | 1, 1, 1: the spurious occurrence is released | B2 |
-| R2 6, partial credit ignores position | kept (N11 (a)); the duplicated body still gives 1/3 to the dropped note | N11 |
-| R2 7, N1 ignores label evidence | B2 releases unlabelled occurrences first and B3 credits labelled ones first; the case with only a labelled occurrence is N12: 1, –, 0 | B2 4, B3 1, N12 |
-| R2 open, R2's "distinct" | copy lines (N10 (c)): the rendering of header ["a b", "c"], footer ["a", "b c"], body "w" scores 1, 1 | R2, C4 |
-| R2 open, a run across a removed entry | joined: cells `a c b` / `a<sup>1</sup> b` with the merged "a b" and note "c": 1, –, 1 | T-ii |
-| R2 open, typed list labels and step A | step A first: "- A. Smith." against note "A. Smith." 1, –, 1 | T-v |
-| R2 open, plain labels | content (N8 (a)) | N8 |
-| R2 on N3, a letterhead on one line | each line is still found; a separator between them is extra | N3 |
-| R2 on N4, a note equal to a header line | its further copies are neutral (it is a region line text) | C4 |
-| R2 on N7, a stray marker on a header copy | counts in `text_f1` when `A` is exceeded | C5, N7 |
+| 1 body defects charged to furniture | shielded: **0.8, –, 1**; the 100-token case **190/195** | B2, P2 |
+| 2 P1 ("a b c" + reference) | **1, 1, 1** (E14) | A3, R6 |
+| 3 letterhead on one line, duplicated "ACME Group" | **1, 1** (E15) | A3, B2 |
+| 4 step T and C3 see held occurrences differently | both see them (T-ii): **1, 1, 1** (E16) | T-ii |
+| 5 C2 before C3 | C3 first: **1, –, 0** (E17) | C |
+| 6 N11 (a) lenient | Q99 decided; re-derived in §7: "Results Annual hold Report." **1, 1** for `θ` ≤ 0.8, **0.75, 0** for 0.85; E12 with the header dropped **1, 0, 1** for every `θ` | A3, C2 |
+| 7 N12 (a) and the label stand-in | the label stays a label: **12/13, –, 0** under Q100 "claimable", **0.6, –, 1** under "never" (E18) | B2, A2 |
+| P2, the per-token statement | no longer true: the shield can leave a needed token unused; this is why P3 fails | P3 |
+| On N8 | a typed label is a label (Q96 (b)), so the note's block is a furniture block | A2, A3 |
+| On N13 | C3 now precedes C2; D2 becomes Q101's choice (X5) | §7 |
+| On N15 | X2, Q103 | — |
 
-## 9. Open parameters
+## 6. Hand check against the 185 `text_f1` reviewer cases
 
-The definition reads each under the recommended option of the questions log; the column on the
-right is the sentence that changes under each other option.
+The cases (`tests/fixtures/scorer-review/wp1/text_f1/`) were written for one combined
+`text_f1`. Per family, one faithful and one defective case, derived by hand under version 3
+(Q65 (c); Q101 under either reading; every candidate `θ`: no case below needs partial credit,
+the best stretches found hold only tokens the body needs). "Reviewer" is the combined value
+they expect.
 
-| Q | Read as | Other options |
+| Family | Faithful case → v3 | Defective case: reviewer → v3 | Why it differs |
+|---|---|---|---|
+| `reviewer3-footer-repeat` | `footer-thrice-link` → 1, 1, – | `footer-thrice-drops-body-number`: 38/41 → **24/25, 1, –** | shield: the lost "2" is recall, not three extra tokens (E6) |
+| `reviewer3-footer-vs-label` | `footer-twice-label-between` → 1, 1, 1 | `footer-twice-drops-sentence`: 18/22 → **8/12, 1, 1** | `text_f1`'s reference is the body alone |
+| `reviewer3-merged-colspan` | `pipe-dup-sup-all-four` → 1, –, 1 | `dup-drops-body-cost`: 42/44 → **36/38, –, 1** | body alone; same Q83 (a) shape |
+| `reviewer3-merged-link-value` | `dup-links-all-three` → 1 | `dup-plus-stray-link`: 18/19 → **18/19** | none (no furniture) |
+| `reviewer3-merged-rowspan` | `dup-md-footnote-both` → 1, –, 1 | `dup-drops-body-word`: 48/49 → **44/45, –, 1** | body alone |
+| `reviewer3-nested-markers` | `perfect` → 1, –, 1 | `notes-dropped`: 70/82 → **1, –, 0** | the loss moves entirely to `footnote_recall` |
+| `reviewer4-labels-copies` | `footer-thrice-label-between` → 1, 1, 1 | `drops-sentence-footer-thrice`: 24/27 → **8/11, 1, 1** | body alone; footer copies shielded |
+| `reviewer4-merged-nested-labels` | `dup-markdown` → 1, –, 1 | `copy-wrong-number`: 34/35 → **22/23, –, 1** | body alone |
+| `reviewer4-nested-readings` | `perfect` → 1, –, 1 | `wrong-number-set-apart`: 48/49 → **30/31, –, 1** | body alone |
+| `reviewer4-q4-neighbours` | `linked-number` → 1, –, 1 | `q4-repro-9-dash-1`: 12/14 → **8/10, –, 1** | body alone (Q86 unchanged) |
+| `reviewer4-shared-marker-word` | `both-twice-label-between` → 1, 1, 1 | `header-dropped`: 16/18 → **1, 1/2, 1** | the loss moves to `region_recall` |
+| `reviewer4-shared-region-text` | `written-thrice-label-between` → 1, 1, 1 | `drops-second-paragraph`: 0.8 → **0.6, 1, 1** | body alone |
+| `reviewer5-accidental-body` | `header-at-page-break` → 1, 1 | `header-missing`: 0.875 → **1, 0** | moves to `region_recall` |
+| `reviewer5-accidental-footnote` | `header-twice-note-first` → 1, 1, 1 | none in the file | — |
+| `reviewer5-accidental-rendering` | `reference-rendering` → 1, 1, 1 | none | — |
+| `reviewer5-label-shapes` | `label-with-backlink-between` → 1, 1, 1 | none | — |
+| `reviewer5-merged-equals-header` | `dup-header-thrice-label` → 1, 1, 1 | `header-missing`: 16/17 → **1, 0, 1** | B2 (b) claims the anchor cell; moves to `region_recall` |
+| `reviewer5-pair-against-copy` | `pair-word-footer-twice` → 1, 1, 1 | `…-drops-sentence`: 22/26 → **0.6, 1, 1** | body alone |
+| `reviewer5-title-carried-thrice` | `written-thrice-label-between` → 1, 1, 1 | `running-text-missing`: 16/18 → **1, 0, 1** | B2 (b) claims the title (X1 does not apply: the running text, not the title, is missing) |
+
+- **Faithful cases.** Every faithful case derived reaches 1.0 on each applicable metric,
+  including the five Q65 cases under Q65 (c). Under Q65 (a) those five still fail: Q95 frees
+  markers inside furniture, not inside merged copies, which are body text.
+- **Defective cases.** None reaches 1.0 everywhere. Values differ from the reviewers' for two
+  reasons only: the body alone is `text_f1`'s denominator, and a furniture loss now shows in its
+  own metric. The single change of shape is the Q83 footer family: the reviewers' corrected rule
+  (match the multiset, then whole copies from the excess) charged the lost "2" to precision;
+  under the shield it is recall, as P2 wants.
+
+## 7. Open parameters
+
+### Q99: partial credit from the best single stretch (decided), and its threshold
+
+The rule is C2. The choices inside it, and why:
+
+- **Inside one block.** Occurrences are found inside blocks and lines are matched one by one
+  (Q92), so a stretch is too. *Alternative:* allow adjacent blocks, as OmniDocBench merges
+  adjacent paragraphs to find a match (§8); a note split over two paragraphs would then be
+  credited whole, at the price of a search over block pairs.
+- **The longest common subsequence of tokens**, not a bag of tokens: a stretch holds the text's
+  words in order, so "Report Annual" is no stretch of "Annual Report". Similarity is its
+  F-measure (ROUGE-L, β = 1), so a stretch padded with other words scores lower; credit is the
+  share of the text the stretch holds. *Alternatives:* token F1 over bags (ParseBench's measure,
+  order-blind), or normalized character edit distance (OmniDocBench's; finer than tokens, which
+  every other count here uses).
+- **With the shield.** Stretches never run through an intact occurrence (credited, held or
+  claimed) or a label, and only tokens still in `P` are credited: what the body needed, what a
+  sanctioned copy absorbed and what an earlier requirement took cannot be credited again. The
+  best stretch is chosen first and then capped, so a stretch of body text can be best and earn
+  nothing (E12 with the header dropped).
+
+**The threshold `θ` (`partial-threshold`) is the maintainer's.** Candidates, with their sources
+(§8 says which I verified):
+
+| `θ` | Source | Kind of similarity there |
 |---|---|---|
-| Q65 | **(c):** R5's `A = 3n + 2·Σ_v copies_v·r_v` | **(a):** `A = 3n` (E8: 6/7; F1: 12/13). **(b):** `A = 3n`, and an element set apart inside one of the first `copies_v` surplus occurrences of `v` is not counted (leaves back-links: `pipe-dup-md-all-four` still fails). |
-| Q76 | **(a):** O2: a maximal run of superscript digits (optional superscript parentheses) is one element, marker-shaped only with one to three digits | **(b):** at any length. **(c):** cut into pieces of at most three, each its own element. |
-| Q79 | **(a):** brackets around an inline note are body-stream text (E7: 0.8) | **(b):** A2 adds: a bracket or parenthesis directly before an occurrence of a footnote's first line and its match directly after its last, in the same block, go with it. **(c):** as (a) here; position inside a block does not matter to these metrics. |
-| Q83 | **(a):** C3 as written; for furniture the amendment of §1 settles it (body first, a broken copy's other tokens are extra) | **(b):** before C1, the tokens of `v`'s surplus occurrences leave `C`. **(c):** C3 absorbs `Σ_t min(P[t], Σ_v surplus_v·v[t])`. |
-| Q84 | **(a):** `occ_v` counts occurrences in any block | **(b):** only in blocks that are output table cells. |
-| Q85 | **(b):** A2, narrowed to the first word of a block (review 2, 3 (i)) | **(a):** no labels; A2 is deleted and the word is read by step T (E7: it can stand in). |
-| Q86 | **(a), applied:** 1.2.0 step (d) unchanged | **(b):** step (d) takes the reading with the highest `text_f1` on the readings decided so far; ties as in (a). |
-| Q87 | **(a):** `b_λ`, `own_v` inside one unit; A1 and C3 inside one block | **(b):** `b_λ` and `own_v` over the concatenated body tokens, occurrences across blocks, and the generator rejects trees where a line text or value arises across two units. **(c):** as (b) without the check. Version 2 no longer needs (a) for furniture in faithful outputs: an accidental occurrence is released by B2 because the body needs its tokens. |
+| 0.5 | DocVQA's ANLS, "the usual 0.5 edit-distance threshold" | normalized edit distance per answer |
+| 0.8 | ParseBench, attribution at token F1 ≥ 0.80 (not verified) | token F1 |
+| 0.85 | FinTOC, titles "match at normalized Levenshtein similarity ≥ 0.85" | normalized edit distance per title |
 
-## 10. Questions for the maintainer
+None measures what C2 measures, so the numbers transfer only loosely. Consequences (scores:
+the metric of the damaged text, then `text_f1` where it changes):
 
-Version 1's N1 to N7 are Q90, Q89, Q92, Q93, Q94, Q91 and Q95 in the questions log.
+| Example | Best stretch | `θ` = 0.5 | 0.8 | 0.85 |
+|---|---|---|---|---|
+| A note with a typo: "Checked twice." written "Checkd twice." | "Checkd twice ." `m` = 2, 4/6 = 0.67 | 2/3 | 0; 3 extra tokens | 0; 3 extra |
+| A note cut in half: 8 tokens, the first 4 written | `m` = 4, 8/12 = 0.67 | 4/8 | 0; 4 extra | 0; 4 extra |
+| A header with one word lost: "Annual Report 2024" written "Annual Report" | `m` = 2, 4/5 = 0.8 | 2/3 | 2/3 | 0; 2 extra |
+| Round 2, review 2, finding 6: "Results Annual hold Report." against header "Annual Report" | "Annual hold Report", `m` = 2, 4/5 = 0.8 | 1, 1 | 1, 1 | 0, `text_f1` 0.75 |
+| Round 1, review 2, finding 6: the body written twice, note "Checked twice." dropped | ".", `m` = 1, 2/4 = 0.5 | 1/3 | 0 | 0 |
+| E12 with the header dropped | "b", 2/3, but "b" is the body's | 0 (1, 0, 1) | 0 | 0 |
 
-| # | Log | Status under version 2 |
+Short texts suffer most: one typo in a ten-token note leaves 9/10 tokens and similarity 0.9,
+credited at every candidate. **Accepted costs:** below `θ` a damaged copy earns nothing and its
+words count as extra in `text_f1` (P2, X7); removing output between two fragments can lift a
+stretch past `θ` and raise a recall (P3, V7); the threshold is a constant, where ADR 0022 B3
+avoided one for table pairing. Work: only stretches of at most `|λ|·(2 − θ)/θ` tokens can reach
+`θ`, so the search is `O(N·|λ|²/θ)` per uncredited requirement.
+
+### Q101 (`cell-credits-region`): both readings
+
+- **Yes** (recommended in the log): any intact occurrence may credit a header or footer.
+  D2 / X5: a duplicated merged "Total" stands in for a missing header "Total": **1, 1, 1**.
+- **No** (the field's analogy, §8): an occurrence inside an output table cell never credits a
+  header/footer requirement; it can still be claimed (B2), held and neutralized (C3, C4). D2:
+  **1, 0, 1**. Cost: an output that writes a running header as a table row gets no credit for it
+  (no `text_f1` cost: the copy is held and neutral). P1 is untouched (the rendering writes no
+  furniture in tables); footnotes written inline in cells still credit.
+
+**Recommendation:** no; the S1 generator writes headers as paragraphs, so it costs nothing on
+the corpus, and it removes a hidden loss.
+
+### Q100 (`labelled-claim`)
+
+Written under the log's recommendation (claimable). Under Q89 (c) that reading is exception X4
+of P2: the body takes a labelled note equal to its own lost sentence (E18: 12/13, –, 0 against
+0.6, –, 1). "Never" costs one more P3 exception (deleting the label then frees the note to the
+body), which Q89 (c) has made cheap. **I recommend reconsidering it as "never".**
+
+### The others
+
+| Q | Written under | Other readings: what changes |
 |---|---|---|
-| N1 | Q90 | Answered by the amendment: the body claims first (B2), its own count `b_λ` included. Moot once Q89 is decided. |
-| N2 | Q89 | Replaced by the amendment itself (§1). The restated property is §6 P2. |
-| N3 | Q92 | Unchanged: lines are matched one by one. A letterhead written on one line pays for each separator. |
-| N4 | Q93 | Unchanged: further copies of a footnote-only text are extra (C4 skips them); a note equal to a header line becomes a region line text and its copies are neutral. |
-| N5 | Q94 | Unchanged: each requirement needs its own occurrence. |
-| N6 | Q91 | Withdrawn: P1 now holds without a limit (E10). |
-| N7 | Q95 | Unchanged: markers inside found furniture count toward `A`. |
+| Q65 | `+2` per copy reference (R5) | `3n`: E8 6/7; "free in absorbed copies": back-links still count |
+| Q76 | a maximal superscript run is one element, marker-shaped with one to three digits | any length; or cut into pieces of three |
+| Q79 | brackets around an inline note are body text (E7: 0.8) | A2 also takes a bracket pair directly around the note; or anywhere in the cell (same as the first here) |
+| Q83 | C3: whole copies out of `P` (merged values only; furniture is settled by the shield) | set copies aside before C1; or per-token absorption |
+| Q84 | `occ_v` counts any block | only output table cells |
+| Q86 | 1.2.0 step (d) unchanged | the reading with the best `text_f1` |
+| Q87 | `b_λ`, `own_v` inside units (a cell is one unit); occurrences inside blocks | count across units, with or without a generator check |
+| Q102 | a marker-only occurrence must fill its block | not required: D4 gives 1, 1, 1 |
+| Q103 | no structure hint (X2) | a heading in the output is never a header copy |
 
-New questions (none decided by the policy; field practice is "none" unless stated):
+## 8. Field practice
 
-**N8. A label typed as plain text** ("1 Checked twice.", "(1) …"). (a) Content, as every typed
-marker since ADR 0006 ("Aufbau1", "[1]"): it costs precision and can stand in for a lost
-number. (b) A first word of a block that matches the marker grammar of `html_dom` as plain text,
-before a footnote's first line, is a label. *Recommendation:* (a) for S1; measure in the S1 run.
+| Point | Source | Verified by me |
+|---|---|---|
+| Furniture "participates in matching but is excluded from metric calculations"; matching "merges and splits paragraphs in both GTs and Preds to achieve the best possible match"; "pairs whose similarity exceeds a specific threshold are considered as successful match" | OmniDocBench, arXiv 2412.07626 v2, "Ignore handling", "Adjacency Search Match" | yes (2026-12-01). That block matchers never take an intact block apart to fill another is an inference from this, not a quote |
+| "We check that each page's annotations receive a perfect score when used as both the expected content and the parser output" (P1) | ParseBench-2, arXiv 2611.17400 v1 | yes (2026-12-03) |
+| Running headers and footers: "ParseBench v2.1 counts them as content. olmOCR-bench requires their omission, while OmniDocBench ignores them" | same | yes |
+| Repeated content is an error ("Row repeated", a major error) (Q93) | same, appendix tables | yes |
+| Span credit only above a similarity threshold: DocVQA ANLS "with the usual 0.5 edit-distance threshold"; FinTOC titles "match at normalized Levenshtein similarity ≥ 0.85" (Q99) | as described in ParseBench-2's appendix | yes, there; not in the original papers |
+| ParseBench: token F1 ≥ 0.80 (a candidate `θ`) | arXiv 2604.08538, per the questions log | no |
+| The LCS F-measure (ROUGE-L), equal to 1 when both sides are equal (C2's similarity) | Lin 2004; per the questions log for "1 when X = Y" | no |
+| BLEU's clipped counts: "a reference word should be considered exhausted after a matching candidate word is identified" (C3, Q83 (a)) | Papineni et al. 2002, per the questions log | no |
+| Tables are taken out before text is matched, so text inside a table never meets a text unit (Q101) | OmniDocBench, per the questions log | no |
+| No parsing benchmark states deletion monotonicity; constraint violations are treated as documented trade-offs | Amigó et al. 2009; Moffat 2013, per the questions log | no |
 
-**N9. A label with punctuation outside its element** (`<sup>1</sup>.`, "¹)"). (a) Not a label:
-the punctuation costs precision. (b) A word made of marker-shaped elements and punctuation
-characters only is a label (all set apart). *Recommendation:* (b); the punctuation is the label's
-typography. Written under (b).
+## 9. Cost
 
-**N10. "Distinct" header/footer texts with different paragraph splits** (header ["a b", "c"],
-footer ["a", "b c"]). (a) Distinct means equal line sequences: both texts are required (an
-output writing the words once loses half). (b) Equal token sequences, lines of the first region
-only (version 1): the rendering scores 0.5. (c) As (b), with the other regions' lines as copy
-lines whose occurrences C4 can neutralize. *Recommendation:* (c); written under (c).
+`N` output entries, `U = |B|`, `Λ` = Σ |λ| over line texts, `m` intact occurrences.
 
-**N11. Partial credit from any token the body did not need, or only from fragments** (review 2,
-finding 6). (a) Any token (D1's words: "only from words the body did not need"): a duplicated
-body "." gives a dropped note 1/3, and Lemma 2 holds. (b) Only tokens inside a run of at least
-two consecutive tokens of the line in one block: stricter, but deleting a separator can then
-create credit, so the furniture total is no longer monotone. *Field:* OmniDocBench gives partial
-credit only inside matched blocks (edit distance per pair) and none to furniture.
-*Recommendation:* (a).
+- A1 and R6: `O((N + U)·Λ)` naive, `O(K·(N + U) + Λ)` with a KMP automaton per line text.
+- A3: per block, the cover is a shortest path over positions with lexicographic costs
+  (fillers, kept elements, occurrences, `O_F`): linear in the block's occurrences.
+- B2 (a): a search over the readings of an occurrence's marker words, at most 64 per word as in
+  1.2.0 step (d), beyond that all kept and all set apart only (a stated limit).
+- Step T runs twice (B1, B5): at most twice 1.2.0's cost.
+- C: linear, except C2's best stretch: `O(N·|λ|²/θ)` per uncredited requirement (§7).
 
-**N12. The body needs a text whose only occurrence is labelled** (review 2, finding 7: the
-output drops a body sentence equal to the note and keeps `¹ Checked twice.`). (a) The body takes
-it: body "Results¹ hold." and "Checked twice.", note "Checked twice.", output `Results¹ hold.` |
-`¹ Checked twice.` gives 1, –, 0. (b) A labelled occurrence is never released: 2/3, –, 1; but
-deleting the label then raises `text_f1` recall, so P2 would need the label held fixed.
-*Recommendation:* (a): the body claims first, and P2 holds as stated.
+Worst shape: as in version 2 (long notes, near-copies of them, a footer alternating words and
+punctuation), bounded by the contract's output limits.
 
-**N13. A merged copy equal to a header text stands in for a missing header** (review 1, D2).
-(a) Accept: a bag of tokens cannot tell the copy from the header. (b) An occurrence inside an
-output table cell never credits a header or footer (engines that write headers as tables would
-lose them). *Recommendation:* (a), recorded as a known limit; the generator writes no header equal
-to a merged value.
+## 10. Where I am least sure
 
-**N14. A one-token furniture text credited from a reference marker** (review 1, D4: footer "1").
-(a) Accept (benefit of the doubt). (b) An occurrence all of whose tokens come from a kept element
-of a marker-only word counts only if it fills its block. *Recommendation:* (b); a page-number
-footer written alone still counts. Written under (b).
+1. **P1, step 1**: that A3 on the output and R6 on the units agree on the rendering's tree
+   reading, with spurious occurrences competing in A3. Argued and checked on every reviewed
+   shape, not exhaustively.
+2. **B2 (a) is broad** (X3): any furniture copy with marker-shaped content whose other words the
+   body lost is taken. The narrower alternative counts the body's own reference-spelled
+   occurrences (references as wildcards in R6), at the price of more machinery.
+3. **The preference orders of B2 and B3** (furniture block, table cell) were found by working
+   cases (E11, E14, E15, F1), not derived.
+4. **Q99's threshold** decides three of the six examples in §7, and two reviewed cases sit
+   exactly on 0.8; the candidate values measure other similarities than C2's, so none
+   transfers cleanly.
+5. **The proposed SPEC wording** is conditional; a property test can check it only if the scorer
+   reports its allocation (intact set, claims, absorbed copies).
 
-**N15. A body text dropped while the equal header text is written twice** (review 1, D3). (a)
-Accept as a known limit of a bag of tokens; `heading_f1` catches it when the body text is a
-heading. (b) Use output structure (a heading cannot be a header copy). *Recommendation:* (a).
+## Appendix: versions 1 and 2, in short
 
-## 11. Cost
-
-`N` output entries, `W` marker words, `U = |B|`, `Λ` = Σ |λ| over line texts, `K` their number,
-`S` = stretches a word can spell (at most Σ |λ|², 1.2.0's limit).
-
-- R3b and A1: `O((U + N)·Λ)` naive; `O(K·(U + N) + Λ)` with a KMP automaton per line text for
-  plain text. Without masking each line text is scanned on its own, as before.
-- B1 and B5: step T twice, so at most twice 1.2.0's cost; T-iii 7 adds `W`-bit weight
-  components to the placement.
-- B2 to B4: the candidates holding a needed token are rescanned after each release: `O(m²)` for
-  `m` occurrences, `O(m log m)` with a priority queue keyed on B2's criteria.
-- C: linear in `Λ`, the number of values, and `|C|`.
-
-Bound: `O((U + N)·Λ + S + m²)` beyond twice 1.2.0's cost. Worst shape: many long footnotes, an
-output of near-copies of them (each start runs a long partial match), and a footer alternating
-words and punctuation (quadratic `S`). The contract's output limits (WP3) bound `N`.
-
-## 12. Alternatives, and where I am least sure
-
-1. **Version 1, whole texts first** (appendix): simpler to state, but fails P1 (E10), the
-   duplicated merged form (E11), the inline note (E12) and P2.
-2. **Body first without identification** (match the multiset, then whole copies out of the
-   excess): no labels, no positions for copies, so scattered tokens make copies and a label can
-   stand in (review 2, "Body first").
-3. **One joint assignment** of occurrences to body and requirements by maximum weight: removes
-   the greedy orders of B2 and B3 but cannot be derived by hand.
-
-Least sure: (1) P1's step 1 to 3 argument, checked by hand on the reviewed trees but not
-exhaustively; (2) B2's criteria order, which now decides several faithful cases (E11, E12, R2
-3 (i)) and was found by working cases, not derived; (3) whether two passes of step T can give a
-different reading in pass 2 than B1 assumed, which the lemmas cover only with readings fixed.
-
-## Appendix: version 1's superseded steps
-
-Version 1 (`7a3b1b2`) found occurrences of line texts in order `O_F` with masking, took a
-footnote's label, and then removed occurrences before the body was read: the first `b_λ` in
-output order stayed with the body, the next `d_λ` were credited, the rest left the output
-(header copies) or returned to the body (footnote copies). Step T then read what was left; a
-step T6d forgave reserved header copies the body did not need; partial credit ran after merged
-copies. The two reviews traced to the removal: `text_f1` 0 on `Rev.<sup>1</sup>` against a footer
-"Rev. 1" (and wider: R2 3 (ii), (iii)); the duplicated merged form at 0.8 (R2 1); the inline note
-at 2/3, 1, 0 (R2 2 (a)); P5 through N6 (R2 5); and P2, for which its restricted form was false
-(R2 4). Its worked examples E1 to E5 and E7 to E9 give the same values under version 2; E6
-moves from 24/25 to 26/29 (§1).
+- **Version 1** (`7a3b1b2`) found whole lines and labels, then removed them before the body was
+  read. It failed P1 widely (`Rev.<sup>1</sup>` scored 0), the duplicated merged form and the
+  inline note.
+- **Version 2** (`6f5f9c7`) let the body take any token it lacked from any identified occurrence
+  (a need-driven draw) and released `b_λ` occurrences up front. It kept P1 in most shapes and
+  made deletion monotone, but charged body losses to intact furniture (round 2, review 2,
+  finding 1), released the body's own count blindly (round 2, review 1) and broke two faithful
+  shapes (E14, E15). Q89 (c) chose the shield over its monotonicity.
 
