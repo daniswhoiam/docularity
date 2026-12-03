@@ -21,6 +21,12 @@ exceeds a published output limit (:mod:`docularity.adapters.limits`) is
 ``unscorable``, assigned by ``docularity score`` in the score record while the
 attempt record keeps ``ok``. Every status except ``ok`` scores 0 on every metric
 that applies and stays in every denominator.
+
+docularity never retries an attempt (SPEC 3.3; ADR 0022, addition D2). An
+infrastructure failure records nothing and stops the run; it is fixed and the
+attempt is run by an explicit re-run of the same run spec (ADR 0004, rule 7).
+The limits, the statuses and the absence of retries are documented for adapter
+authors in ``docs/adapter-contract.md``.
 """
 
 from __future__ import annotations

@@ -18,6 +18,11 @@ interrupted run would have. The one thing the runner removes is a torn last
 line, the record an interrupted append left incomplete. A run with a receipt is
 never repaired.
 
+Nothing is retried (SPEC 3.3; ADR 0022, addition D2). Each attempt identity runs
+once, whatever its outcome. An infrastructure failure stops the run without a
+record for that attempt, and only an explicit re-run, running the same spec on
+the run directory again, executes it (``tests/runner/test_no_retries.py``).
+
 The runner never reads ground-truth files; scoring does.
 """
 

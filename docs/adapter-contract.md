@@ -67,3 +67,25 @@ Every attempt ends with exactly one status, and every attempt counts.
 - Only a published limit makes an output `unscorable`. Anything else that goes wrong while
   scoring is a defect of docularity: scoring stops and names the attempt, and nothing is
   charged to the engine.
+
+## No retries
+
+docularity never retries an attempt (SPEC §3.3; ADR 0022, addition D2). Every engine gets
+exactly one chance per document and repetition, the same for all.
+
+- An attempt is identified by engine, config, document and repetition. The runner runs each
+  identity once. Whatever the outcome (a crash, a timeout, garbage, a refusal), it is recorded
+  as it is and not tried again, and running the same run spec on a finished run directory
+  runs nothing.
+- An infrastructure failure (the container runtime itself fails) is not an outcome of the
+  engine. The runner records nothing for that attempt and stops (ADR 0004, rule 7). The
+  failure is fixed, and the run is resumed by running `docularity run` again on the same run
+  directory: an explicit re-run, which executes exactly the attempts that have no record.
+- A finished attempt is never run again, also when an interruption kept its record from
+  being written: the resumed run adopts it from its evidence (ADR 0004, rule 11).
+- `docularity verify` converts a sample of documents again to check determinism (V11). That
+  is a separate, explicit run outside the run directory; it never replaces a recorded
+  outcome.
+
+`tests/runner/test_no_retries.py` shows that no attempt identity runs twice except by an
+explicit re-run.

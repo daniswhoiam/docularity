@@ -198,6 +198,9 @@ Rules for adapters:
   an engine failure with status `error`. The harness never skips a document.
 - The container has no network, a read-only root filesystem, and may write only
   to `/tmp` and `/out`. The image declares no volume.
+- An output is read and scored within published limits on its size, nesting and
+  table size; an output beyond them scores 0 as `unscorable`. Nothing is ever
+  retried. Both are stated in `docs/adapter-contract.md`.
 
 `docularity adapter build <name>` builds and pins the image.
 `docularity adapter test <name>` runs the conformance suite against the built
