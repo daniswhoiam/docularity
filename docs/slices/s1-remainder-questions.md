@@ -344,7 +344,7 @@ Decisions: none is applied in code.
 | Q95 | **The alternative**, 2026-12-03: markers inside a found header, footer or footnote, and labels, are free and do not count toward the marker allowance. Closer to the field, where markers are free and furniture is outside the metrics. The draft read it the other way; version 3 of ADR 0028 is written under this decision. |
 | Q96 | **The alternative**, 2026-12-03: a first word of a block that has the shape of a marker, directly before a footnote's first line, is that note's label; it is free and never read as content. Reason: the same argument as ADR 0022 A4 for typed list labels (the ground truth holds no labels, and the position tells a label from content), and no penalty for one spelling of the same note. Engine outputs were not consulted. ADR 0006's rule for typed markers in running text is unchanged. |
 | Q97 | The draft's reading, 2026-12-03: a word made only of a marker and punctuation, directly before a footnote's first line, is a label as a whole; the punctuation costs nothing. Follows from Q96. |
-| Q98 | |
+| Q98 | The draft's reading, 2026-12-03: a header and a footer with the same words are one required text, however the words are split into paragraphs; the other region's paragraphs count as sanctioned copies. To be recorded in ADR 0028; one clarifying sentence for policy §2 is proposed at the policy's next revision. |
 | Q99 | |
 | Q100 | |
 | Q101 | |
@@ -832,3 +832,9 @@ For the record; none of these is open.
 | 2026-12-01 | WP3 stays one package and starts after WP1 is merged (not split). |
 | 2026-12-01 | `docker builder prune` (build cache only) is allowed when disk space gets tight. Volumes stay off limits. |
 | 2026-12-01 | `.claude/agents/*.md` is committed, for now. |
+
+## Notes from the maintainer, not yet acted on
+
+| Date | Note | Where it is taken up |
+|---|---|---|
+| 2026-12-03 | "All these rules that we set up, together with the ADRs, should be easy to inspect and verify all across the codebase, ideally." Not to be acted on immediately. | A proposal at WP11 (definition of done and README), or earlier if the maintainer asks: one place that lists each rule with its decision record, the code that implements it and the fixture or test that checks it, and a test that keeps that list true. |
