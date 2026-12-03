@@ -22,7 +22,7 @@ and `M2.md` end at Q62).
 | Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | **decided 2026-12-03: (b)**, built in WP2 | — |
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | **decided 2026-12-03: (b), applied** | — |
 | Q67 | WP6 | The `source` label while there is no remote | **decided 2026-12-03: (a)** | — |
-| Q68 | WP6 | Always building without the layer cache | applied as recommended | — |
+| Q68 | WP6 | Always building without the layer cache | **decided 2026-12-03: (a)** | — |
 | Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | applied as recommended | — |
 | Q70 | WP4b | LibreOffice headings carry outline numbering | applied as recommended | — |
 | Q71 | WP7 | Every Eval Ever: publisher and evaluator relationship | applied as recommended | — |
@@ -512,9 +512,13 @@ Decisions: none is applied in code.
   the cache key ignores it), so `docularity adapter build` always builds without the cache. A
   docling build then takes about 3.5 minutes and downloads about 1.5 GB.
 - **Options:** (a) keep it; (b) add a cached development build that is never pinned.
+- **Checked 2026-12-03:** Docker's build guide gives `--no-cache` as the way to rebuild "all
+  layers from scratch" (https://docs.docker.com/build/building/best-practices/); the cache is
+  the everyday default. Neither option goes against the grain.
 - **Recommendation:** (a) for slice 1, since builds are rare.
-- **Applied now:** (a), on the unmerged branch.
-- **Decision:**
+- **Applied now:** (a), merged.
+- **Decision:** (a), 2026-12-03. One build path, always without the cache. A cached development
+  build can be added later without touching a pin.
 
 ### Q69. The LibreOffice half of the corpus depends on the machine's architecture
 
