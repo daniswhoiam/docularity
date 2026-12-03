@@ -576,6 +576,15 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
     with Markdown references and notes at the end scores `text_f1` 2/3 and `footnote_recall`
     1/3. The alternative was a change to the cover rule that limit L1 depends on. The generator
     never writes such a note.
+  - L11, recorded on 2026-12-03 by the orchestrator, under the deferral rule (finding 10 of the
+    implementation; not yet in the ADR's text): a header or footer line with a linked number
+    before punctuation, beside another line that equals it with the link left out. Header
+    "Annual [1](#p1)." and footer "Annual.": the tree's own rendering scores `region_recall`
+    2/5, because the header block is read as the footer's text. It is the other side of L1: the
+    output cannot tell a reference glued before punctuation from a content link. The
+    alternative, a change to the order of the cover criteria, was not tested. No corpus tree is
+    known to hold a link into the document; the run of all accepted forms over the corpus
+    trees is the check.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
