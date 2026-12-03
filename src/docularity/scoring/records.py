@@ -7,7 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from docularity.adapters.contract import OK_STATUS, AdapterName, AttemptStatus, ConfigName
+from docularity.adapters.contract import OK_STATUS, AdapterName, ConfigName, ScoreStatus
 from docularity.corpus.manifest import DocId
 from docularity.jsonl import read_records
 from docularity.runner.attempts import AttemptKey
@@ -41,12 +41,20 @@ class MetricScore(_Model):
 
 
 class ScoreRecord(_Model):
+    """The scores of one attempt.
+
+    ``status`` is the attempt's status, except that an ``ok`` output beyond a
+    published output limit is ``unscorable`` here while its attempt record keeps
+    ``ok`` (SPEC 3.3; ADR 0022, decision B4). Every status other than ``ok``
+    scores 0 wherever a metric applies.
+    """
+
     run_id: Annotated[str, Field(min_length=1)]
     engine: AdapterName
     config: ConfigName
     doc_id: DocId
     repetition: Annotated[int, Field(ge=0)]
-    status: AttemptStatus
+    status: ScoreStatus
     metrics: dict[str, MetricScore]
 
     @model_validator(mode="after")

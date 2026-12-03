@@ -18,6 +18,7 @@ from dataclasses import KW_ONLY, dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from docularity.adapters.reproducible import REVISION_LABEL, git_tree_id
 from docularity.adapters.runtime import (
     IN_MOUNT,
     NETWORK_NONE,
@@ -171,12 +172,28 @@ def ok_by_doc(request: ContainerRequest) -> FakeBehavior:
     return ok_markdown(markdown_for(doc_of(request)))
 
 
-def fake_image(reference: str) -> ImageInfo:
-    """An image known by ``reference`` with a stable fake ID derived from it."""
+#: The build inputs every fake adapter directory holds (``support.factories``
+#: writes them), and the ``revision`` label an image built from them carries
+#: (ADR 0026, section 4). Every fake image claims to be built from them, so a
+#: fake adapter whose files are untouched runs; one whose files were edited
+#: after its "build" is refused (question Q104).
+FAKE_BUILD_INPUTS: Mapping[str, bytes] = {
+    "Dockerfile": b"# The one build input of every fake adapter in the tests.\nFROM scratch\n"
+}
+FAKE_REVISION = git_tree_id({path: (False, data) for path, data in FAKE_BUILD_INPUTS.items()})
+
+
+def fake_image(reference: str, *, revision: str | None = FAKE_REVISION) -> ImageInfo:
+    """An image known by ``reference`` with a stable fake ID derived from it.
+
+    It carries the ``revision`` label of :data:`FAKE_BUILD_INPUTS`, or the one
+    given, or none (``revision=None``).
+    """
     return ImageInfo(
         reference=reference,
         image_id="sha256:" + sha256_text(f"fake-image:{reference}"),
         repo_digests=(reference,),
+        labels={} if revision is None else {REVISION_LABEL: revision},
     )
 
 

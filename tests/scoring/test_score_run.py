@@ -108,12 +108,14 @@ def test_an_unknown_metric_is_refused(tmp_path: Path) -> None:
         score_run(outcome.run_dir)
 
 
-def test_output_the_scorers_cannot_interpret_is_refused_loudly(tmp_path: Path) -> None:
+def test_output_past_a_published_limit_is_scored_unscorable_not_refused(tmp_path: Path) -> None:
+    """Until WP3 such output stopped scoring (question Q24). ADR 0022, decision B4,
+    replaced that: the attempt is ``unscorable`` and scores 0 (tests/scoring/test_unscorable.py)."""
     env = make_run_env(tmp_path, docs=1)
     too_deep = "> " * 300 + "text"
     outcome = env.execute(FakeRuntime(lambda _request: ok_markdown(too_deep)))
-    with pytest.raises(ScoreError, match="cannot be interpreted"):
-        score_run(outcome.run_dir)
+    scored = score_run(outcome.run_dir)
+    assert (scored.n_records, scored.n_failed, scored.n_unscorable) == (1, 0, 1)
 
 
 def test_not_a_run_directory_is_refused(tmp_path: Path) -> None:

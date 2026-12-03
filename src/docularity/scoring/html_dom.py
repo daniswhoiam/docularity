@@ -43,6 +43,7 @@ from markdown_it.rules_core import StateCore
 from markdown_it.token import Token
 from mdit_py_plugins.footnote import footnote_plugin
 
+from docularity.adapters.limits import MAX_BLOCK_NESTING, MAX_HTML_NESTING, MAX_NESTING_WORK
 from docularity.scoring.normalize import normalize_text
 
 #: Bump when the parsed tree, the visible-text rules or the marker rules change
@@ -118,25 +119,10 @@ _SUPERSCRIPT_RUN: Final = re.compile(rf"(⁽?[{_SUPERSCRIPT_DIGITS}]{{1,3}}⁾?)
 _MARKER_TEXT_LIMIT: Final = 32
 _MARKER_NODE_LIMIT: Final = 32
 
-#: How deep Markdown block structure (quotes, list items, footnote definitions)
-#: may nest. The Markdown parser silently discards whatever lies deeper than its
-#: limit, so output that reaches the limit is refused instead of being scored on
-#: partial text.
-MAX_BLOCK_NESTING: Final = 200
-
-#: How deep elements may nest in the parsed document. HTML5 tree construction
-#: walks the stack of open elements for most tags, so its cost grows with the
-#: depth. Markdown nested as deep as :data:`MAX_BLOCK_NESTING` allows gives about
-#: 400 open elements; nothing a converter writes comes near this.
-MAX_HTML_NESTING: Final = 512
-
-#: The most work the parser may spend on depth: the sum, over every token the
-#: tree builder processes (start tags, end tags, text, comments), of the number of
-#: elements open when it is processed. Tree construction walks the stack of open
-#: elements for end tags and scope checks as well as for pushes, so each token
-#: costs up to that much. A megabyte of ordinary markup stays below a tenth of
-#: this; a megabyte of tags hundreds of levels deep exceeds it.
-MAX_NESTING_WORK: Final = 20_000_000
+# How deep Markdown blocks (MAX_BLOCK_NESTING) and parsed elements
+# (MAX_HTML_NESTING) may nest, and how much work the parser may spend on depth
+# (MAX_NESTING_WORK), are output limits of the adapter contract, published in
+# docularity.adapters.limits.
 
 #: Tokens that open a container whose content is parsed as blocks one level down.
 _CONTAINER_OPENERS: Final = frozenset(

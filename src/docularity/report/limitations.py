@@ -39,13 +39,16 @@ def known_limitations(
     receipt: Receipt,
     metrics: Sequence[str],
     baseline_attempts: Mapping[str, tuple[int, int]],
+    baseline_unscorable: Mapping[str, int] | None = None,
 ) -> tuple[str, ...]:
     """What a reader of this run's report has to know before relying on it.
 
     ``metrics`` are the metrics the run computed. ``baseline_attempts`` gives,
     for each baseline adapter of the run, how many of its attempts failed and
-    how many it had.
+    how many it had; ``baseline_unscorable`` how many were ``unscorable``
+    (decision D8 of the S1 remainder spec: both score 0).
     """
+    baseline_unscorable = baseline_unscorable or {}
     derived: list[str] = []
     if len(corpus.producers) == 1:
         (producer,) = corpus.producers
@@ -82,6 +85,14 @@ def known_limitations(
                 f"The baseline `{name}` failed on {failed} of its {total} attempts. A failed "
                 "attempt scores 0 without any scorer running, so what this baseline scored "
                 "says nothing about the scorers in this run, whatever its bounds show."
+            )
+        unscorable = baseline_unscorable.get(name, 0)
+        if unscorable:
+            derived.append(
+                f"The baseline `{name}` wrote {unscorable} of its {total} outputs beyond a "
+                "published output limit. An unscorable attempt scores 0 without its output "
+                "being compared, so what this baseline scored says nothing about the scorers "
+                "in this run, whatever its bounds show."
             )
     omitted = [name for name in SCORERS if name not in metrics]
     if omitted:

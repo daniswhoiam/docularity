@@ -22,6 +22,7 @@ from docularity.adapters.conformance import ConformanceReport, render_text, run_
 from docularity.adapters.contract import load_adapter
 from docularity.adapters.docker import DockerRuntime
 from docularity.adapters.registry import pin_image
+from support.factories import revision_labelled
 
 pytestmark = pytest.mark.docker
 
@@ -46,7 +47,8 @@ def fixture_adapters(runtime: DockerRuntime, tmp_path_factory: pytest.TempPathFa
         shutil.copyfile(ENTRYPOINT, target / ENTRYPOINT.name)
         spec = load_adapter(target)
         tag = build_tag(spec)
-        runtime.build_image(target, tag)
+        # Labelled with the revision of its files, as C2 requires (question Q104).
+        runtime.build_image(target, tag, revision_labelled(target))
         image = runtime.inspect_image(tag)
         assert image is not None
         pinned = [

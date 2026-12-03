@@ -4,8 +4,9 @@ Each attempt runs in a fresh container with a fresh output directory, and gets
 exactly one attempt record whatever happened (SPEC principle 2). Before
 anything runs, the runner refuses every condition under which the results would
 not mean what they claim: a corpus that differs from the pinned one, an image
-that is not pinned by digest or does not resolve to its pin, an adapter or
-config the spec names but nobody declared.
+that is not pinned by digest or does not resolve to its pin, a pinned image not
+built from its adapter's current files (question Q104), an adapter or config
+the spec names but nobody declared.
 
 A run directory belongs to exactly one run spec. Running the same spec against
 an existing run directory resumes it: attempts that already have a record are
@@ -17,6 +18,11 @@ the attempt record from the evidence and the stored result exactly as the
 interrupted run would have. The one thing the runner removes is a torn last
 line, the record an interrupted append left incomplete. A run with a receipt is
 never repaired.
+
+Nothing is retried (SPEC 3.3; ADR 0022, addition D2). Each attempt identity runs
+once, whatever its outcome. An infrastructure failure stops the run without a
+record for that attempt, and only an explicit re-run, running the same spec on
+the run directory again, executes it (``tests/runner/test_no_retries.py``).
 
 The runner never reads ground-truth files; scoring does.
 """
@@ -38,6 +44,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from docularity.adapters.build import stale_pin_problem
 from docularity.adapters.contract import (
     OK_STATUS,
     AdapterError,
@@ -45,6 +52,7 @@ from docularity.adapters.contract import (
     AttemptStatus,
     parse_result,
 )
+from docularity.adapters.limits import MAX_RESULT_BYTES as OUTPUT_MAX_RESULT_BYTES
 from docularity.adapters.registry import get_adapter
 from docularity.adapters.runtime import (
     ContainerRequest,
@@ -76,8 +84,10 @@ from docularity.runner.receipt import EngineReceipt, HarnessVersion, Receipt, wr
 from docularity.runner.spec import LoadedRunSpec, RunSpecError, load_run_spec
 from docularity.versions import POLICY_VERSION, RECEIPT_SCHEMA_VERSION
 
-#: Largest ``result.json`` the harness reads. Anything bigger is ``malformed``.
-MAX_RESULT_BYTES = 64 * 1024 * 1024
+#: Largest ``result.json`` the harness reads. Anything bigger is ``malformed``. An
+#: output limit of the adapter contract (:mod:`docularity.adapters.limits`), held
+#: here as a module attribute so that tests can lower it for this module alone.
+MAX_RESULT_BYTES = OUTPUT_MAX_RESULT_BYTES
 
 #: Entries a run directory may hold before its ``run.json`` exists: what an
 #: interrupted start of the same run leaves behind.
@@ -345,6 +355,16 @@ def _plan(spec_path: Path, adapters_dir: Path, runtime: ContainerRuntime) -> _Pl
         else:
             images[name] = image
     _refuse_if(problems, "adapter images do not match their pins")
+
+    # Question Q104 (decided 2026-12-03): the pinned image must have been built
+    # from the adapter's files as they are now. Its revision label is compared
+    # with the revision of the adapter's current build inputs, before any
+    # attempt runs, as the corpus is compared with its pin above.
+    for name, image in images.items():
+        problem = stale_pin_problem(name, adapters_dir / name, image)
+        if problem is not None:
+            problems.append(problem)
+    _refuse_if(problems, "adapter images were not built from the adapters' current files")
 
     engines = tuple(
         EngineReceipt(

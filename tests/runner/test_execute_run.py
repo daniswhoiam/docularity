@@ -308,6 +308,7 @@ def test_the_receipt_keeps_every_name_the_runtime_knew_an_image_by(tmp_path: Pat
             reference,
             "alias/alpha@sha256:" + "a" * 64,
         ),
+        labels=fake_image(reference).labels,
     )
     outcome = env.execute(FakeRuntime(ok_by_doc, images={reference: known}))
     (alpha,) = read_receipt(RunLayout(outcome.run_dir).receipt).engines

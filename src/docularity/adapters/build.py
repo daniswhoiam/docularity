@@ -21,6 +21,7 @@ whether or not the inputs are committed yet.
 from __future__ import annotations
 
 import re
+import tempfile
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -36,11 +37,13 @@ from docularity.adapters.contract import (
 )
 from docularity.adapters.registry import pin_image
 from docularity.adapters.reproducible import (
+    REVISION_LABEL,
     BuildInputError,
     ImageBuilder,
     ImageBuildError,
     build_reproducibly,
     check_source_url,
+    stage_build_inputs,
 )
 from docularity.adapters.runtime import ImageInfo
 
@@ -191,3 +194,56 @@ def choose_digest_reference(spec: AdapterSpec, image: ImageInfo) -> str:
         f"the image built for adapter {spec.name!r} has several digests in repository "
         f"{spec.image_repository!r} and none is its image id: {', '.join(candidates)}"
     )
+
+
+# --------------------------------------------------------------------------
+# Is the pinned image the adapter as it is now? (question Q104)
+# --------------------------------------------------------------------------
+
+
+def build_inputs_revision(adapter_dir: Path) -> str:
+    """The ``revision`` label an image built from ``adapter_dir`` as it is now would carry.
+
+    The git tree object name of the adapter's build inputs (ADR 0026, section 4),
+    computed exactly as a build computes it, from a staged copy, without
+    building anything. Raises :class:`BuildInputError` for inputs that cannot be
+    staged (a symbolic link, no input at all).
+    """
+    with tempfile.TemporaryDirectory(prefix="docularity-revision-") as scratch:
+        staged = stage_build_inputs(
+            adapter_dir, Path(scratch) / "context", excluded=NOT_BUILD_INPUTS
+        )
+    return staged.revision
+
+
+def stale_pin_problem(name: str, adapter_dir: Path, image: ImageInfo) -> str | None:
+    """Why the pinned ``image`` was not built from the adapter's files as they are now, or None.
+
+    Question Q104, decided 2026-12-03 (option c): ``docularity run`` refuses to
+    start, and ``docularity adapter test`` reports it, when the ``revision``
+    label of the pinned image differs from the revision of the adapter's
+    current build inputs, or when the image carries no such label. The pin in
+    ``adapter.yaml`` then names an image built from other files (an entrypoint
+    edited without a rebuild, say), or one that cannot be shown to come from
+    them. The same pattern as a corpus manifest that differs from its pin, and
+    as ``npm ci`` and Cargo's ``--locked``, which exit with an error instead of
+    going on with a lock that no longer matches its source.
+    """
+    rebuild = f"rebuild and pin it with 'docularity adapter build {name}'"
+    try:
+        current = build_inputs_revision(adapter_dir)
+    except BuildInputError as exc:
+        return f"adapter {name!r}: the revision of its build inputs cannot be computed: {exc}"
+    built_from = image.labels.get(REVISION_LABEL)
+    if not built_from:
+        return (
+            f"adapter {name!r}: the pinned image carries no {REVISION_LABEL} label, so nothing "
+            f"shows it was built from the adapter's files (their revision is {current}); "
+            f"{rebuild}"
+        )
+    if built_from != current:
+        return (
+            f"adapter {name!r}: the pinned image was built from build inputs at revision "
+            f"{built_from}, but the adapter's files are now at revision {current}; {rebuild}"
+        )
+    return None

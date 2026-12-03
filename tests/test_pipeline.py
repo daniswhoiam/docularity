@@ -79,7 +79,7 @@ def test_failures_stay_in_the_denominators(tmp_path: Path) -> None:
     assert shaky.overall.n_failed == 4
     assert shaky.overall.failure_rate == pytest.approx(4 / 6)
     assert shaky.overall.status_counts == {
-        "ok": 2, "error": 1, "unsupported": 1, "timeout": 1, "malformed": 1,
+        "ok": 2, "error": 1, "unsupported": 1, "timeout": 1, "malformed": 1, "unscorable": 0,
     }  # fmt: skip
     partial = next(
         record.metrics["text_f1"].value
@@ -147,8 +147,8 @@ def test_the_receipt_records_what_scored_the_run(tmp_path: Path) -> None:
     assert receipt.scoring is not None
     assert receipt.scoring.scorer_versions == {"text_f1": text_f1.VERSION}
     assert set(receipt.scoring.component_versions) == {
-        "bootstrap", "markdown_projection", "normalizer", "reference_projection",
-        "table_projection", "tokenizer",
+        "bootstrap", "markdown_projection", "normalizer", "output_limits",
+        "reference_projection", "table_projection", "tokenizer",
     }  # fmt: skip
 
 

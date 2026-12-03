@@ -21,7 +21,7 @@ from docularity.adapters.docker import DockerRuntime
 from docularity.adapters.runtime import ContainerOutcome, ContainerRequest
 from docularity.runner.attempts import read_attempts, read_evidence
 from docularity.runner.layout import RunLayout
-from support.factories import make_run_env, write_adapter, write_run_spec
+from support.factories import make_run_env, revision_labelled, write_adapter, write_run_spec
 
 pytestmark = pytest.mark.docker
 
@@ -37,7 +37,9 @@ def runtime() -> DockerRuntime:
 
 @pytest.fixture(scope="session")
 def probe_image(runtime: DockerRuntime) -> str:
-    runtime.build_image(PROBE_DIR, PROBE_TAG)
+    # Labelled with the revision of the probe's files, so that the runner accepts it
+    # as the image of an adapter holding exactly those files (question Q104).
+    runtime.build_image(PROBE_DIR, PROBE_TAG, revision_labelled(PROBE_DIR))
     assert runtime.inspect_image(PROBE_TAG) is not None
     return PROBE_TAG
 
@@ -175,6 +177,9 @@ def test_runner_end_to_end_with_the_probe(
         pytest.skip("this image store assigns no content digest to locally built images")
     env = make_run_env(tmp_path, docs=2, engines=("probe",))
     write_adapter(env.adapters_dir, "probe", image=pinned[0], configs=("default", "ok"))
+    # The adapter holds exactly the files the probe image was built from (question Q104).
+    for name in ("Dockerfile", "entrypoint.sh"):
+        shutil.copy(PROBE_DIR / name, env.adapters_dir / "probe" / name)
     write_run_spec(env.spec_path, env.corpus, [("probe", "ok")])
 
     outcome = env.execute(runtime)

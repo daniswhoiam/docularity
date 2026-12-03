@@ -14,7 +14,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from docularity.adapters.build import build_inputs_revision
 from docularity.adapters.contract import ADAPTER_FILENAME, AdapterSpec, load_adapter
+from docularity.adapters.reproducible import BUILD_EPOCH, REVISION_LABEL, BuildSettings
 from docularity.adapters.runtime import ContainerRuntime
 from docularity.canonical import pretty_json, sha256_bytes, sha256_text
 from docularity.corpus.manifest import (
@@ -30,6 +32,7 @@ from docularity.corpus.tree import DocTree
 from docularity.runner.attempts import AttemptKey, AttemptRecord
 from docularity.runner.execute import Progress, RunOutcome, execute_run
 from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
+from support.fake_runtime import FAKE_BUILD_INPUTS
 
 #: Repository prefix of every fake adapter image.
 FAKE_REPOSITORY_PREFIX = "docularity-test"
@@ -68,12 +71,18 @@ def doc_tree(doc_id: str) -> DocTree:
     )
 
 
-def write_corpus(root: Path, docs: int | Sequence[tuple[str, str]] = 3) -> LoadedManifest:
+def write_corpus(
+    root: Path,
+    docs: int | Sequence[tuple[str, str]] = 3,
+    *,
+    trees: Callable[[str], DocTree] | None = None,
+) -> LoadedManifest:
     """Write a small valid corpus under ``root`` and return its loaded manifest.
 
     ``docs`` is a count (ids ``doc-000``..., category ``prose``) or explicit
     ``(doc_id, category)`` pairs. The ``.docx`` files are arbitrary small bytes:
-    the runner only copies and hashes them.
+    the runner only copies and hashes them. ``trees`` gives each document's
+    ground truth (by default :func:`doc_tree`).
     """
     pairs = [(f"doc-{i:03d}", "prose") for i in range(docs)] if isinstance(docs, int) else docs
     entries: list[ManifestEntry] = []
@@ -81,7 +90,7 @@ def write_corpus(root: Path, docs: int | Sequence[tuple[str, str]] = 3) -> Loade
         doc_rel = f"documents/{doc_id}.docx"
         gt_rel = f"ground-truth/{doc_id}.json"
         data = f"not really a docx: {doc_id}\n".encode()
-        gt_text = pretty_json(doc_tree(doc_id))
+        gt_text = pretty_json((trees or doc_tree)(doc_id))
         (root / "documents").mkdir(parents=True, exist_ok=True)
         (root / "ground-truth").mkdir(parents=True, exist_ok=True)
         (root / doc_rel).write_bytes(data)
@@ -141,6 +150,34 @@ def adapter_yaml(
     return "\n".join(lines) + "\n"
 
 
+def write_build_inputs(adapter_dir: Path) -> None:
+    """Write :data:`FAKE_BUILD_INPUTS` into ``adapter_dir``: the files of a fake image.
+
+    A fake image carries the ``revision`` label of exactly these files
+    (:func:`support.fake_runtime.fake_image`), so the runner's check that a
+    pinned image was built from the adapter's current files (question Q104)
+    passes until a test edits them.
+    """
+    for path, data in FAKE_BUILD_INPUTS.items():
+        (adapter_dir / path).write_bytes(data)
+
+
+def revision_labelled(directory: Path) -> BuildSettings:
+    """Build settings for a test image: labelled with the revision of ``directory``'s inputs.
+
+    The Docker tests build tiny images from unpinned base images, which the
+    reproducible build path refuses. A plain build would carry no ``revision``
+    label, and the runner and conformance check C2 would refuse such an image
+    (question Q104). So the test images are built with these settings: the
+    reproducible build flags plus exactly the label the harness computes for
+    the directory's build inputs, as a real build would set it.
+    """
+    return BuildSettings(
+        source_date_epoch=BUILD_EPOCH,
+        labels={REVISION_LABEL: build_inputs_revision(directory)},
+    )
+
+
 def write_adapter(
     adapters_dir: Path,
     name: str,
@@ -150,9 +187,14 @@ def write_adapter(
     supports: Sequence[str] = ("docx",),
     configs: Sequence[str] = ("default",),
 ) -> AdapterSpec:
-    """Write ``<adapters_dir>/<name>/adapter.yaml``, pinned to a fake digest by default."""
+    """Write ``<adapters_dir>/<name>/adapter.yaml``, pinned to a fake digest by default.
+
+    The directory also gets the build inputs every fake image claims to be
+    built from (:func:`write_build_inputs`).
+    """
     adapter_dir = adapters_dir / name
     adapter_dir.mkdir(parents=True, exist_ok=True)
+    write_build_inputs(adapter_dir)
     (adapter_dir / ADAPTER_FILENAME).write_text(
         adapter_yaml(
             name,
@@ -261,9 +303,10 @@ def make_run_env(
     repetitions: int = 1,
     timeout_s: float = 60,
     metrics: Sequence[str] = ("text_f1",),
+    trees: Callable[[str], DocTree] | None = None,
 ) -> RunEnv:
     """Corpus, one adapter per engine (declaring every config used) and a run spec."""
-    corpus = write_corpus(root / "corpus", docs)
+    corpus = write_corpus(root / "corpus", docs, trees=trees)
     adapters_dir = root / "adapters"
     configs: dict[str, list[str]] = {}
     for engine in engines:

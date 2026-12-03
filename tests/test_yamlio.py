@@ -89,3 +89,21 @@ def test_a_value_the_loader_cannot_build_is_refused_like_any_other_bad_document(
 ) -> None:
     with pytest.raises(YamlError, match="a value that cannot be built"):
         parse_yaml(document)
+
+
+def test_a_repeated_key_keeps_the_last_value_unless_unique_keys_are_asked_for() -> None:
+    """The stock behaviour stays for the other files; the run spec asks for unique keys."""
+    assert parse_yaml(b"a: 1\na: 2\n") == {"a": 2}
+    with pytest.raises(YamlError) as refusal:
+        parse_yaml(b"a: 1\nb: {c: 2, c: secret}\n", unique_keys=True)
+    assert str(refusal.value) == "a mapping has a repeated key (line 2, column 11)"
+
+
+def test_unique_keys_still_read_a_plain_document() -> None:
+    document = b"a: 1\nb: [x, {c: 2, d: 3}]\nc: {d: null}\n"
+    assert parse_yaml(document, unique_keys=True) == parse_yaml(document)
+
+
+def test_an_unhashable_key_is_refused_by_the_loader_as_before() -> None:
+    with pytest.raises(YamlError, match="not valid YAML"):
+        parse_yaml(b"? [a, b]\n: 1\n", unique_keys=True)

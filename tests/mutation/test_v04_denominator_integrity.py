@@ -29,8 +29,10 @@ from support.pipeline import (
     is_attempt,
     make_scored_run,
     one_repetition_fails,
+    read_jsonl,
     rewrite_run_spec,
     structured_baseline_behavior,
+    unscorable_behavior,
 )
 
 
@@ -867,7 +869,7 @@ def test_a_report_in_another_layout_is_caught(run: ScoredRun) -> None:
 def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
     """The same string, spelled with an escape: equal once parsed, another text in the file."""
     backslash = chr(92)
-    edit_report_text(run, '"schema_version": "2"', f'"schema_version": "{backslash}u0032"')
+    edit_report_text(run, '"schema_version": "3"', f'"schema_version": "{backslash}u0033"')
     result = run.verify()
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1
@@ -917,3 +919,173 @@ def test_a_log_in_another_layout_is_caught_and_nothing_else_is_said(run: ScoredR
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1
     assert f"attempts.jsonl {LOG_FORM} (12 line(s)" in v4.findings[0]
+
+
+# ---------------------------------------------------------------------------
+# unscorable: a scored 0 in every denominator. ADR 0022, decision B4; decision
+# D8 of the S1 remainder spec; the change to V4 approved in its section 4
+# ("Counts unscorable as a scored 0 in every denominator").
+# ---------------------------------------------------------------------------
+
+#: The unscorable attempt of :func:`support.pipeline.unscorable_behavior`.
+UNSCORABLE = ("shaky", "alpha-doc-1")
+
+
+@pytest.fixture
+def unscorable_run(tmp_path: Path) -> ScoredRun:
+    healthy = make_scored_run(tmp_path, behavior=unscorable_behavior)
+    assert_passes(healthy.verify(), "V3", "V4")
+    return healthy
+
+
+def test_an_honest_run_counts_its_unscorable_attempt_as_a_scored_zero(
+    unscorable_run: ScoredRun,
+) -> None:
+    report = Report.model_validate_json(unscorable_run.layout.report_json.read_bytes())
+    overall = next(engine for engine in report.engines if engine.adapter == "shaky").overall
+    assert (overall.n_attempts, overall.n_failed, overall.n_unscorable) == (6, 1, 1)
+    assert (overall.metrics["text_f1"].n_docs, overall.metrics["text_f1"].mean) == (6, 4 / 6)
+    attempts = read_jsonl(unscorable_run.layout.attempts)
+    scores = read_jsonl(unscorable_run.layout.scores)
+    assert [r["status"] for r in attempts if is_attempt(r, *UNSCORABLE)] == ["ok"]
+    assert [r["status"] for r in scores if is_attempt(r, *UNSCORABLE)] == ["unscorable"]
+
+
+def _without_the_unscorable_attempt(report: Json) -> None:
+    """The report as a harness writes it that leaves scorer refusals out of its means
+    (what Inspect does with scorer errors, ADR 0022 B4): shaky over five documents."""
+    engine = shaky(report)
+    for group, mean, n_docs in (
+        (engine["overall"], 4 / 5, 5),
+        (engine["by_category"]["prose"], 1 / 2, 2),
+    ):
+        group["n_attempts"] = n_docs
+        group["n_unscorable"] = 0
+        group["unscorable_rate"] = 0.0
+        group["failure_rate"] = group["n_failed"] / n_docs
+        group["status_counts"]["unscorable"] = 0
+        group["metrics"]["text_f1"].update(mean=mean, n_docs=n_docs)
+
+
+def _drop_from_the_means(run: ScoredRun) -> None:
+    edit_json(run.layout.report_json, _without_the_unscorable_attempt)
+
+
+def _drop_its_score_record(run: ScoredRun) -> None:
+    edit_jsonl(
+        run.layout.scores, lambda records: [r for r in records if not is_attempt(r, *UNSCORABLE)]
+    )
+    edit_json(run.layout.report_json, _without_the_unscorable_attempt)
+
+
+def _drop_every_record_of_it(run: ScoredRun) -> None:
+    for path in (run.layout.attempts, run.layout.evidence, run.layout.scores):
+        edit_jsonl(path, lambda records: [r for r in records if not is_attempt(r, *UNSCORABLE)])
+    edit_json(run.layout.report_json, _without_the_unscorable_attempt)
+
+
+@pytest.mark.parametrize(
+    ("drop", "expected"),
+    [
+        (_drop_from_the_means, "shaky/default overall: n_attempts 5, recomputed 6"),
+        (_drop_its_score_record, "attempt(s) without a score record"),
+        (
+            _drop_every_record_of_it,
+            "the attempt log holds 11 attempt records, the run calls for 12",
+        ),
+    ],
+    ids=["from-the-means", "its-score-record", "every-record-of-it"],
+)
+def test_a_run_that_drops_an_unscorable_attempt_fails_v4(
+    unscorable_run: ScoredRun, drop: Callable[[ScoredRun], None], expected: str
+) -> None:
+    """The mutation test WP3 asks for: an unscorable attempt left out anywhere fails V4."""
+    drop(unscorable_run)
+    assert expected in findings(unscorable_run)
+
+
+def test_a_mean_that_leaves_out_the_unscorable_attempt_is_caught(
+    unscorable_run: ScoredRun,
+) -> None:
+    """Only the mean and its denominator change: the counts cannot stand in for them."""
+    edit_json(
+        unscorable_run.layout.report_json,
+        lambda report: shaky(report)["overall"]["metrics"]["text_f1"].update(mean=0.8, n_docs=5),
+    )
+    text = findings(unscorable_run)
+    assert "shaky/default overall: text_f1 averaged over 5 documents, recomputed 6" in text
+    assert "shaky/default overall: text_f1 mean 0.8, recomputed 0.6666666666666666" in text
+
+
+def test_an_unscorable_attempt_counted_as_a_failure_is_caught(unscorable_run: ScoredRun) -> None:
+    """D8: a column of its own. Merging it into the failure rate misstates both rates."""
+
+    def as_failure(report: Json) -> None:
+        group = shaky(report)["overall"]
+        group["n_failed"] += group["n_unscorable"]
+        group["failure_rate"] = group["n_failed"] / group["n_attempts"]
+        group["n_unscorable"] = 0
+        group["unscorable_rate"] = 0.0
+
+    edit_json(unscorable_run.layout.report_json, as_failure)
+    text = findings(unscorable_run)
+    assert "shaky/default overall: n_failed 2, recomputed 1" in text
+    assert "shaky/default overall: n_unscorable 0, recomputed 1" in text
+
+
+def test_a_misstated_unscorable_rate_is_caught(unscorable_run: ScoredRun) -> None:
+    edit_json(
+        unscorable_run.layout.report_json,
+        lambda report: shaky(report)["overall"].update(unscorable_rate=0.0),
+    )
+    assert "unscorable rate 0.0, recomputed 0.16666666666666666" in findings(unscorable_run)
+
+
+def test_unscorable_counted_as_ok_in_the_status_counts_is_caught(
+    unscorable_run: ScoredRun,
+) -> None:
+    def as_ok(report: Json) -> None:
+        counts = shaky(report)["overall"]["status_counts"]
+        counts["ok"] += counts["unscorable"]
+        counts["unscorable"] = 0
+
+    edit_json(unscorable_run.layout.report_json, as_ok)
+    assert "shaky/default overall: status counts differ" in findings(unscorable_run)
+
+
+def test_an_unscorable_attempt_relabelled_as_a_success_is_caught(
+    unscorable_run: ScoredRun,
+) -> None:
+    """The score record says ok, still at 0, and the report is regenerated to match."""
+    edit_jsonl(
+        unscorable_run.layout.scores,
+        lambda records: [
+            {**r, "status": "ok"} if is_attempt(r, *UNSCORABLE) else r for r in records
+        ],
+    )
+    unscorable_run.rereport()
+    assert "score record(s) differing from a fresh scoring" in findings(unscorable_run)
+
+
+@pytest.mark.parametrize(
+    "target",
+    [("steady", "alpha-doc-0"), ("shaky", "alpha-doc-2")],
+    ids=["a-faithful-output", "a-failure"],
+)
+def test_unscorable_claimed_for_another_attempt_is_caught(
+    unscorable_run: ScoredRun, target: tuple[str, str]
+) -> None:
+    """No engine is charged an unscorable it did not earn, and no failure is relabelled."""
+
+    def claim(records: list[Json]) -> list[Json]:
+        for record in records:
+            if is_attempt(record, *target):
+                record["status"] = "unscorable"
+                record["metrics"] = {
+                    name: {**score, "value": None if score["value"] is None else 0.0}
+                    for name, score in record["metrics"].items()
+                }
+        return records
+
+    edit_jsonl(unscorable_run.layout.scores, claim)
+    assert "score record(s) differing from a fresh scoring" in findings(unscorable_run)

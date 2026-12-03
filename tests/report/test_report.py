@@ -73,8 +73,8 @@ def test_report_lists_every_engine_metric_and_failure(run: ScoredRun) -> None:
     ):
         assert heading in markdown
     assert (
-        "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 1.0000 [1.000, 1.000] |"
-        in markdown
+        "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 0.0% (0/6) "
+        "| 1.0000 [1.000, 1.000] |" in markdown
     )
     assert "66.7% (4/6)" in markdown
     assert "| shaky (default) | 6 | 2 | 1 | 1 | 1 | 1 |" in markdown
@@ -508,8 +508,9 @@ def test_baselines_are_engines_of_the_run_like_any_other(with_baselines: ScoredR
     markdown = with_baselines.layout.report_md.read_text(encoding="utf-8")
     assert "| steady (default) - empty (default) | +1.0000 [+1.000, +1.000] |" in markdown
     # Metrics that apply to no document of this corpus are shown as such, not as 0.
-    assert "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 1.0000 [1.000, 1.000] | " in (
-        markdown
+    assert (
+        "| steady-engine | 1.0 | steady (default) | 0.0% (0/6) | 0.0% (0/6) "
+        "| 1.0000 [1.000, 1.000] | " in (markdown)
     )
     assert "| n/a | n/a |" in markdown
     assert "`teds_policy` is a secondary metric" in markdown

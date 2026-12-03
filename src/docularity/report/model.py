@@ -70,7 +70,9 @@ class BootstrapSummary(_Model):
 
 
 class Report(_Model):
-    schema_version: Literal["2"]
+    schema_version: Literal["3"]
+    """3: every group carries ``n_unscorable`` and ``unscorable_rate``, and its
+    ``status_counts`` count ``unscorable`` (decision D8 of the S1 remainder spec)."""
     run_id: str
     spec_version: str
     policy_version: str

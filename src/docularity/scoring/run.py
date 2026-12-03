@@ -4,6 +4,13 @@ Every attempt gets a score record, failed ones included (they score 0). Scoring
 refuses to proceed if anything it reads does not match its pin: a missing or
 duplicated attempt, a ground-truth file whose hash differs from the manifest, or
 a stored output whose hash differs from the attempt record.
+
+An ``ok`` output that exceeds a published output limit
+(:mod:`docularity.adapters.limits`) is ``unscorable`` (SPEC 3.3; ADR 0022,
+decision B4): its score record carries that status and 0 on every metric that
+applies, and its attempt record is left as the runner wrote it. Only a published
+limit does that. Anything else the scorers raise is a defect of docularity, and
+scoring stops instead of charging it to the engine.
 """
 
 from __future__ import annotations
@@ -19,11 +26,11 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from docularity.adapters.contract import OK_STATUS, parse_result
+from docularity.adapters.contract import OK_STATUS, UNSCORABLE_STATUS, ScoreStatus, parse_result
 from docularity.canonical import sha256_bytes, sha256_text
 from docularity.corpus.tree import DocTree
 from docularity.jsonl import MAX_DOCUMENT_BYTES, FileReadError, read_regular_file, write_records
-from docularity.runner.attempts import AttemptRecord
+from docularity.runner.attempts import AttemptKey, AttemptRecord
 from docularity.runner.context import RunContext, RunLoadError, load_run
 from docularity.runner.execute import MAX_RESULT_BYTES
 from docularity.runner.host import harness_version
@@ -48,10 +55,26 @@ class ScoreError(Exception):
 
 
 @dataclass(frozen=True)
+class Unscorable:
+    """An attempt whose output exceeds a published output limit, and why."""
+
+    key: AttemptKey
+    limit: str
+    """What the scorers said about the limit the output exceeds."""
+
+
+@dataclass(frozen=True)
 class ScoreOutcome:
     run_dir: Path
     n_records: int
     n_failed: int
+    """Attempts the runner recorded as failed: every status but ``ok``."""
+    unscorable: tuple[Unscorable, ...] = ()
+    """``ok`` attempts whose output exceeds a published output limit."""
+
+    @property
+    def n_unscorable(self) -> int:
+        return len(self.unscorable)
 
 
 def check_attempts_complete(context: RunContext) -> None:
@@ -118,20 +141,25 @@ def read_output(context: RunContext, attempt: AttemptRecord) -> str:
     return result.output.content
 
 
-def _guarded[T](attempt: AttemptRecord, step: Callable[[], T]) -> T:
-    """Run one step of scoring an output, turning any failure into a refusal that names the attempt.
+class _PastALimitError(Exception):
+    """The output exceeds a published output limit; the message says which."""
 
-    An output the scorers cannot interpret, or cannot compare within their
-    limits, is never scored on a guess and never dropped: scoring stops, loudly,
-    until the cause is resolved. That includes failures nobody anticipated, so
-    that no parser error surfaces as a traceback.
+
+def _guarded[T](attempt: AttemptRecord, step: Callable[[], T]) -> T:
+    """Run one step of scoring an output.
+
+    An output beyond a published output limit raises :class:`_PastALimitError`, and
+    the attempt becomes ``unscorable`` (ADR 0022, decision B4). The scorers
+    raise :class:`ProjectionError` exactly there, and nowhere else (a test
+    holds every place that raises it to a published limit). Any other failure,
+    including one nobody anticipated, is a defect in docularity: it is never
+    charged to the engine, never scored on a guess and never dropped. Scoring
+    stops, loudly and naming the attempt, until the cause is resolved.
     """
     try:
         return step()
     except ProjectionError as exc:
-        raise ScoreError(
-            f"output of {tuple(attempt.key)} cannot be interpreted by the scorers: {exc}"
-        ) from exc
+        raise _PastALimitError(str(exc)) from exc
     except Exception as exc:
         raise ScoreError(
             f"the scorers failed on the output of {tuple(attempt.key)} "
@@ -141,6 +169,10 @@ def _guarded[T](attempt: AttemptRecord, step: Callable[[], T]) -> T:
 
 def compute_scores(context: RunContext) -> list[ScoreRecord]:
     """Score every attempt of a run, in run-spec order. Writes nothing."""
+    return _score_attempts(context)[0]
+
+
+def _score_attempts(context: RunContext) -> tuple[list[ScoreRecord], list[Unscorable]]:
     metrics = context.spec.spec.metrics
     try:
         resolve(metrics)
@@ -150,20 +182,33 @@ def compute_scores(context: RunContext) -> list[ScoreRecord]:
     references = load_references(context)
     by_key = {attempt.key: attempt for attempt in context.attempts}
 
-    candidates: dict[str, Candidate] = {}
+    #: Output hash -> its projection, or why it exceeds a limit.
+    candidates: dict[str, Candidate | _PastALimitError] = {}
     records: list[ScoreRecord] = []
+    unscorable: list[Unscorable] = []
     for key in context.expected_keys:
         attempt = by_key[key]
         reference = references[attempt.doc_id]
         scores: dict[str, MetricScore]
+        status: ScoreStatus = attempt.status
         if attempt.status == OK_STATUS:
             content = read_output(context, attempt)
             digest = sha256_text(content)
             if digest not in candidates:
-                candidates[digest] = _guarded(attempt, partial(project_markdown, content))
-            scores = _guarded(
-                attempt, partial(score_output, metrics, reference, candidates[digest])
-            )
+                try:
+                    candidates[digest] = _guarded(attempt, partial(project_markdown, content))
+                except _PastALimitError as exc:
+                    candidates[digest] = exc
+            try:
+                candidate = candidates[digest]
+                if isinstance(candidate, _PastALimitError):
+                    raise candidate
+                scores = _guarded(attempt, partial(score_output, metrics, reference, candidate))
+            except _PastALimitError as exc:
+                # Decision B4: scored 0 wherever a metric applies, and kept.
+                status = UNSCORABLE_STATUS
+                scores = score_failure(metrics, reference)
+                unscorable.append(Unscorable(key=key, limit=str(exc)))
         else:
             scores = score_failure(metrics, reference)
         records.append(
@@ -173,11 +218,11 @@ def compute_scores(context: RunContext) -> list[ScoreRecord]:
                 config=attempt.config,
                 doc_id=attempt.doc_id,
                 repetition=attempt.repetition,
-                status=attempt.status,
+                status=status,
                 metrics=scores,
             )
         )
-    return records
+    return records, unscorable
 
 
 #: Distributions whose behaviour the scores depend on.
@@ -211,12 +256,13 @@ def score_run(
         context = load_run(run_dir, corpus_manifest=corpus_manifest)
     except RunLoadError as exc:
         raise ScoreError(str(exc)) from exc
-    records = compute_scores(context)
+    records, unscorable = _score_attempts(context)
     write_records(context.layout.scores, records)
     receipt = context.receipt.model_copy(update={"scoring": scoring_receipt(context, repo)})
     write_receipt(context.layout.receipt, receipt)
     return ScoreOutcome(
         run_dir=context.layout.root,
         n_records=len(records),
-        n_failed=sum(1 for record in records if record.status != OK_STATUS),
+        n_failed=sum(1 for attempt in context.attempts if attempt.status != OK_STATUS),
+        unscorable=tuple(unscorable),
     )

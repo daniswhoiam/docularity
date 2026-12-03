@@ -26,6 +26,7 @@ from docularity.adapters.conformance import (
     run_conformance,
 )
 from docularity.adapters.contract import ADAPTER_FILENAME, load_adapter
+from docularity.adapters.reproducible import REVISION_LABEL
 from docularity.adapters.runtime import (
     ContainerFacts,
     ContainerRequest,
@@ -36,8 +37,16 @@ from docularity.adapters.runtime import (
 )
 from docularity.adapters.samples import conformance_samples
 from support.conformance_fakes import FakeAdapter, Flaw
-from support.factories import adapter_yaml, pinned_reference, write_adapter
-from support.fake_runtime import Behavior, FakeBehavior, FakeRuntime, result_bytes, runtime_failure
+from support.factories import adapter_yaml, pinned_reference, write_adapter, write_build_inputs
+from support.fake_runtime import (
+    FAKE_REVISION,
+    Behavior,
+    FakeBehavior,
+    FakeRuntime,
+    fake_image,
+    result_bytes,
+    runtime_failure,
+)
 
 NAME = "alpha"
 ENGINE = f"{NAME}-engine"
@@ -422,6 +431,7 @@ def _pinned_spec_dir(tmp_path: Path, image: str, *, nondeterministic: bool = Fal
     (adapter_dir / ADAPTER_FILENAME).write_text(
         adapter_yaml(NAME, image=image, nondeterministic=nondeterministic), encoding="utf-8"
     )
+    write_build_inputs(adapter_dir)
     return adapter_dir
 
 
@@ -463,11 +473,67 @@ def test_an_image_that_resolves_to_another_image_fails_c2(tmp_path: Path) -> Non
 def test_an_image_matched_by_its_id_passes_c2(tmp_path: Path) -> None:
     reference = pinned_reference(NAME)
     digest = reference.split("@", 1)[1]
-    local = ImageInfo(reference=reference, image_id=digest, repo_digests=())
+    local = ImageInfo(
+        reference=reference,
+        image_id=digest,
+        repo_digests=(),
+        labels={REVISION_LABEL: FAKE_REVISION},
+    )
     adapter_dir = _pinned_spec_dir(tmp_path, reference)
     runtime = FakeRuntime(FakeAdapter(ENGINE), images={reference: local})
     report = run_conformance(adapter_dir, runtime, work_dir=tmp_path / "work")
     assert report.passed
+
+
+# Question Q104 (decided 2026-12-03): `adapter test` reports a pinned image that was
+# not built from the adapter's current files, as `docularity run` refuses one.
+
+
+def test_an_image_built_from_other_files_fails_c2_and_runs_nothing(tmp_path: Path) -> None:
+    adapter_dir = _pinned_spec_dir(tmp_path, pinned_reference(NAME))
+    (adapter_dir / "entrypoint.py").write_text("print('edited after the build')\n")
+    runtime = FakeRuntime(FakeAdapter(ENGINE))
+    report = run_conformance(adapter_dir, runtime, work_dir=tmp_path / "work")
+    assert set(report.failed_ids) == ALL - {"C1"}
+    detail = _detail(report, "C2")
+    assert f"was built from build inputs at revision {FAKE_REVISION}" in detail
+    assert f"'docularity adapter build {NAME}'" in detail
+    assert _detail(report, "C3") == (
+        "not run: the pinned image was not built from the adapter's current files (C2 failed)"
+    )
+    assert runtime.requests == []
+
+
+def test_an_image_without_a_revision_label_fails_c2(tmp_path: Path) -> None:
+    reference = pinned_reference(NAME)
+    adapter_dir = _pinned_spec_dir(tmp_path, reference)
+    runtime = FakeRuntime(
+        FakeAdapter(ENGINE), images={reference: fake_image(reference, revision=None)}
+    )
+    report = run_conformance(adapter_dir, runtime, work_dir=tmp_path / "work")
+    assert set(report.failed_ids) == ALL - {"C1"}
+    assert f"carries no {REVISION_LABEL} label" in _detail(report, "C2")
+    assert runtime.requests == []
+
+
+def test_a_build_input_that_cannot_be_staged_fails_c2_naming_only_the_adapter(
+    tmp_path: Path,
+) -> None:
+    adapter_dir = _pinned_spec_dir(tmp_path, pinned_reference(NAME))
+    (adapter_dir / "entrypoint.sh").symlink_to(tmp_path / "elsewhere")
+    report = run_conformance(
+        adapter_dir, FakeRuntime(FakeAdapter(ENGINE)), work_dir=tmp_path / "work"
+    )
+    detail = _detail(report, "C2")
+    assert "is a symbolic link" in detail
+    assert str(tmp_path) not in detail
+
+
+def test_a_passing_c2_names_the_revision_it_confirmed(tmp_path: Path) -> None:
+    report, _ = _conform(tmp_path)
+    assert f"built from the adapter's current files (revision {FAKE_REVISION})" in _detail(
+        report, "C2"
+    )
 
 
 def test_without_an_image_c10_is_still_skipped_when_declared_nondeterministic(

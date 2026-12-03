@@ -428,7 +428,10 @@ def test_adoption_waits_until_every_check_passed(tmp_path: Path) -> None:
     assert not layout.attempts.exists()
     evidence = layout.evidence.read_bytes()
     reference = pinned_reference("alpha")
-    rebuilt = ImageInfo(reference, "sha256:" + "1" * 64, fake_image(reference).repo_digests)
+    original = fake_image(reference)
+    rebuilt = ImageInfo(
+        reference, "sha256:" + "1" * 64, original.repo_digests, labels=original.labels
+    )
     beta = pinned_reference("beta")
     runtime = FakeRuntime(ok_by_doc, images={reference: rebuilt, beta: fake_image(beta)})
 

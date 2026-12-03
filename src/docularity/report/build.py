@@ -12,6 +12,7 @@ from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 
+from docularity.adapters.contract import OK_STATUS, UNSCORABLE_STATUS
 from docularity.baselines import baseline_bounds, is_baseline
 from docularity.canonical import pretty_json, write_text_atomic
 from docularity.jsonl import JsonlError, describe_error
@@ -53,7 +54,13 @@ class ReportOutcome:
 
 
 def check_scores_match_attempts(context: RunContext, scores: list[ScoreRecord]) -> None:
-    """Raise unless every attempt has exactly one score record with the same outcome."""
+    """Raise unless every attempt has exactly one score record with the same outcome.
+
+    The one difference allowed is ``unscorable`` for an ``ok`` attempt: the score
+    step assigns it, and the attempt record stays as the runner wrote it (ADR
+    0022, decision B4). Whether the output really exceeds a limit is not judged
+    here; ``verify`` scores it again (V4).
+    """
     attempts = {attempt.key: attempt for attempt in context.attempts}
     counts = Counter(record.key for record in scores)
     if len(attempts) != len(context.attempts):
@@ -67,7 +74,8 @@ def check_scores_match_attempts(context: RunContext, scores: list[ScoreRecord]) 
         attempt = attempts.get(record.key)
         if attempt is None:
             raise ReportError(f"score record {tuple(record.key)} matches no attempt")
-        if record.status != attempt.status:
+        assigned_by_scoring = record.status == UNSCORABLE_STATUS and attempt.status == OK_STATUS
+        if record.status != attempt.status and not assigned_by_scoring:
             raise ReportError(
                 f"score record {tuple(record.key)} says {record.status!r} but the attempt "
                 f"log says {attempt.status!r}"
@@ -184,6 +192,11 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
             spec.metrics,
             {
                 item.engine: (item.overall.n_failed, item.overall.n_attempts)
+                for item in aggregates
+                if is_baseline(item.engine)
+            },
+            {
+                item.engine: item.overall.n_unscorable
                 for item in aggregates
                 if is_baseline(item.engine)
             },

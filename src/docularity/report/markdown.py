@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from docularity.adapters.contract import ATTEMPT_STATUSES
+from docularity.adapters.contract import SCORE_STATUSES
 from docularity.baselines import BASELINE_ADAPTERS
 from docularity.report.model import BaselineCheck, EngineReport, Report
 from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
@@ -86,21 +86,38 @@ def _confidence(report: Report) -> str:
     return f"{100 * report.bootstrap.confidence:g} %"
 
 
+def _rate_cells(group: GroupAggregate) -> list[str]:
+    """The failure rate and, next to it, the unscorable rate (decision D8)."""
+    return [
+        format_rate(group.n_failed, group.n_attempts),
+        format_rate(group.n_unscorable, group.n_attempts),
+    ]
+
+
 def _engines_section(report: Report) -> list[str]:
-    header = ["Engine", "Version", "Adapter (config)", "Failure rate", *report.metrics]
+    header = [
+        "Engine",
+        "Version",
+        "Adapter (config)",
+        "Failure rate",
+        "Unscorable rate",
+        *report.metrics,
+    ]
     rows = [
         [
             engine.engine,
             engine.engine_version,
             _engine_label(engine),
-            format_rate(engine.overall.n_failed, engine.overall.n_attempts),
+            *_rate_cells(engine.overall),
             *_metric_cells(engine.overall, report.metrics),
         ]
         for engine in report.engines
     ]
     notes = [
         f"Mean over all {report.corpus.n_documents} documents. A failed attempt scores 0 on "
-        "every metric and stays in the mean. Square brackets hold the "
+        "every metric and stays in the mean, and so does an unscorable one: an output that "
+        "exceeds a published output limit of the adapter contract "
+        f"(`docs/adapter-contract.md`). Square brackets hold the "
         f"{_confidence(report)} confidence interval of the mean (bootstrap over documents). "
         "`(n=...)` appears where a metric applies to fewer documents than the group has.",
     ]
@@ -115,15 +132,12 @@ def _engines_section(report: Report) -> list[str]:
 
 def _category_section(report: Report) -> list[str]:
     lines = ["## By category"]
-    header = ["Engine", "Failure rate", *report.metrics]
+    header = ["Engine", "Failure rate", "Unscorable rate", *report.metrics]
     for category, n_documents in report.corpus.categories.items():
         rows = [
             [
                 _engine_label(engine),
-                format_rate(
-                    engine.by_category[category].n_failed,
-                    engine.by_category[category].n_attempts,
-                ),
+                *_rate_cells(engine.by_category[category]),
                 *_metric_cells(engine.by_category[category], report.metrics),
             ]
             for engine in report.engines
@@ -203,6 +217,20 @@ def _baselines_section(report: Report) -> list[str]:
                 f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
                 "scorers.",
             ]
+        unscorable = {
+            engine.adapter: engine.overall
+            for engine in report.engines
+            if engine.adapter in present and engine.overall.n_unscorable
+        }
+        for adapter, overall in unscorable.items():
+            lines += [
+                "",
+                f"`{adapter}` wrote {overall.n_unscorable} of its {overall.n_attempts} outputs "
+                "beyond a published output limit. An unscorable attempt scores 0 without being "
+                "compared, so the row"
+                f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
+                "scorers.",
+            ]
     if missing:
         if report.baselines:
             lines.append("")
@@ -215,20 +243,23 @@ def _baselines_section(report: Report) -> list[str]:
 
 
 def _outcomes_section(report: Report) -> list[str]:
-    header = ["Engine", "Attempts", *ATTEMPT_STATUSES]
+    header = ["Engine", "Attempts", *SCORE_STATUSES]
     rows = [
         [
             _engine_label(engine),
             str(engine.overall.n_attempts),
-            *(str(engine.overall.status_counts[status]) for status in ATTEMPT_STATUSES),
+            *(str(engine.overall.status_counts[status]) for status in SCORE_STATUSES),
         ]
         for engine in report.engines
     ]
     return [
         "## Attempt outcomes",
         "",
-        "Every attempt is counted. `timeout` and `malformed` are assigned by the harness; "
-        "everything except `ok` is a failure.",
+        "Every attempt is counted. `timeout` and `malformed` are assigned by the harness when "
+        "it runs the attempt, and every status the run recorded except `ok` is a failure. "
+        "`unscorable` is assigned when the run is scored, to an `ok` output that exceeds a "
+        "published output limit; it is not counted as a failure and has a rate of its own. "
+        "Failed and unscorable attempts both score 0.",
         "",
         *table(header, rows),
     ]

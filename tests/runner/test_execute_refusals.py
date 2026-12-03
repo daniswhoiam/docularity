@@ -120,7 +120,10 @@ def test_accepts_an_image_whose_id_is_the_pinned_digest(tmp_path: Path) -> None:
     env = make_run_env(tmp_path, docs=1)
     reference = pinned_reference("alpha")
     digest = reference.split("@", 1)[1]
-    runtime = FakeRuntime(ok_by_doc, images={reference: ImageInfo(reference, digest, ())})
+    labels = fake_image(reference).labels  # built from the adapter's files (Q104)
+    runtime = FakeRuntime(
+        ok_by_doc, images={reference: ImageInfo(reference, digest, (), labels=labels)}
+    )
     assert env.execute(runtime).complete
 
 
@@ -419,7 +422,8 @@ def test_refuses_an_image_that_changed_mid_run(tmp_path: Path) -> None:
     env = make_run_env(tmp_path)
     layout = _interrupted_after_one(env)
     reference = pinned_reference("alpha")
-    rebuilt = ImageInfo(reference, _OTHER_ID, fake_image(reference).repo_digests)
+    original = fake_image(reference)
+    rebuilt = ImageInfo(reference, _OTHER_ID, original.repo_digests, labels=original.labels)
     runtime = FakeRuntime(ok_by_doc, images={reference: rebuilt})
     with pytest.raises(RunError, match="changed during the run"):
         env.execute(runtime, run_dir=layout.root)
