@@ -94,6 +94,8 @@ is a contract question; today the run stays unscored until someone looks.
 
 ### Normalization (policy §5 steps 3 to 6), normalizer version 1
 
+*Superseded by normalizer version 2 for policy 0.2; see "Policy 0.2, first part" below.*
+
 NFC; typographic double quotes including `„` and guillemets to `"`; typographic single quotes and
 apostrophes to `'`; en and em dash to `-`; every Unicode whitespace character to a space; collapse
 and trim. Nothing else is mapped: the ellipsis, the minus sign, the Unicode hyphen and superscript
@@ -101,6 +103,8 @@ digits stay as they are, because the policy names exactly quotes, apostrophes, e
 spaces.
 
 ### Tokenizer (policy §5 step 7), tokenizer version 1
+
+*Version 2 (policy 0.2) keeps these rules; see "Policy 0.2, first part" below.*
 
 Whitespace separates tokens. Every character of general category `P*` is a token of its own.
 Everything else (letters, digits, marks, symbols, emoji) forms maximal runs.
@@ -510,3 +514,66 @@ element where the rule of section 5 keeps it. The script lists every one of them
 - Unicode categories and NFC come from the interpreter's Unicode database, and parsing from
   markdown-it-py, mdit-py-plugins and html5lib. Their versions are recorded in the scoring part
   of the receipt, and V4 names them when a re-scoring does not reproduce the stored scores.
+
+## Policy 0.2, first part (WP2a, 2026-12-03)
+
+The choices are recorded in ADR 0030; this section states the definitions as the code has them.
+
+**Normalization, version 2** (ADR 0022 A7, A8). Default-ignorable code points (Unicode 15.0.0,
+4,174 of them: the soft hyphen, the zero-width characters, the direction marks, the variation
+selectors and the like) are removed, then the text is put into NFC. Typographic quotes and
+apostrophes map as before. Every hyphen and dash from U+2010 to U+2015 and the minus sign U+2212
+map to `-`. Whitespace is mapped, collapsed and trimmed as before. Removing before composing
+keeps the result NFC and the normalization idempotent (ADR 0030, question QB).
+
+**Tokenizer, version 2.** The rules are unchanged. The version moves with the normalizer because
+the tokens of a text change through it: `−5` was one token and is now `-` `5`.
+
+**What "marker-shaped" means.** This is stated once in the code, in the comment above
+`_SUPERSCRIPT_DIGITS` in `scoring/html_dom.py`; the metrics refer to it. There are exactly three
+shapes:
+
+- a `<sup>` whose whole visible text, normalized, is a marker;
+- a link to a fragment of the same document (`href="#…"`) whose whole visible text, normalized,
+  is a marker or a back-reference arrow;
+- a run of Unicode superscript digits, optionally in superscript parentheses, wherever it stands.
+
+A marker's text is one of these:
+
+- one to three digits, optionally followed by a colon and one to three more (`[1:1]`);
+- one letter;
+- a roman numeral of up to seven letters in one case;
+- one to three of `* † ‡ § ¶`;
+- one to three superscript digits;
+- up to eight of these joined by commas, semicolons or hyphens.
+
+The text may stand in brackets or parentheses. Nesting follows Q58 (c): an element inside
+another is set apart with it, or decided on its own if the outer one is kept.
+
+**Long runs of superscript digits (Q76, decided (c)).** A run of more than three Unicode
+superscript digits is cut, from its start, into pieces of at most three digits. Each piece is an
+element of its own and may be set apart. The reason is that Unicode digits carry no element
+boundary. Two adjacent references to notes 10 and 11, `¹⁰¹¹`, cannot be told from one number,
+while `<sup>10</sup><sup>11</sup>` says where each reference ends. So `<sup>1011</sup>` is
+content, but `¹⁰¹¹` in a document with footnotes is two free elements. Each piece counts against
+`text_f1`'s marker allowance, and a run that matches content is still read as content. Fixture:
+`tests/fixtures/scorers/heading_f1/superscript-runs.yaml`.
+
+**"The document has footnotes"** always means its ground truth has at least one. The output's
+own footnotes play no part. Without footnotes there is no marker an element could be, so every
+marker-shaped element is content.
+
+**Markers on any heading or cell (Q80, decided (a) for slice 1).** In a document with footnotes,
+a marker-shaped element is free on any heading or table cell, also on one that holds no
+reference. `heading_f1` and the table metrics have no marker allowance. `text_f1` reads the same
+text, and there such elements count against its allowance of three per footnote. This is
+reviewed against the S1 run; no benchmark the research found frees markers in table cells.
+
+**Typed list labels (ADR 0022 A4).** The shape and the places are in `scoring/labels.py`. A label
+is the first word of an output list item, or of a line in a table cell. It must be running text,
+label-shaped, and followed by more text on its line. It may be set apart at no cost in every
+document, or read as content where the ground truth holds that text. In `text_f1` that is decided
+before step (a): a label is content only if it spells a reference word that the plain words leave
+over. A paragraph is not a list item (ADR 0030, question QA). Fixtures:
+`tests/fixtures/scorers/text_f1/typed-list-labels.yaml` and
+`tests/fixtures/scorers/table_cell_f1/typed-labels-in-cells.yaml`.

@@ -23,6 +23,18 @@ any number of them (policy section 2: "Inline placement of the footnote text is
 also accepted"). The comparison is exact and lists no readings
 (:mod:`docularity.scoring.lattice`).
 
+What is marker-shaped is stated once, in :mod:`docularity.scoring.html_dom`
+(a run of more than three Unicode superscript digits is cut into pieces of at
+most three, each an element of its own: Q76, decided (c)). A document *has
+footnotes* when its ground truth has at least one; the output's own footnotes
+play no part. In such a document a marker-shaped element is free on any
+heading, also on one that holds no reference (Q80, decided (a) for slice 1):
+this metric has no marker allowance (``text_f1``, which reads the same headings
+as text, counts them against its own). An element inside another (Q58, ADR 0022
+B6) is set apart with it as a whole or, if the outer one is kept, decided on
+its own. A heading has no typed list label (:mod:`docularity.scoring.labels`):
+a number typed in front of a heading's text is part of it.
+
 **Headings that may be left out.** Three kinds of output heading are *optional*:
 paired if they can be, and otherwise not counted at all.
 

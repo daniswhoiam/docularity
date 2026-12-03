@@ -1,0 +1,61 @@
+schema_version: 1
+author: implementer
+description: >-
+  Q76, decided (c) on 2026-12-03: a run of Unicode superscript digits longer
+  than three is cut into pieces of at most three digits, from its start, and
+  each piece is a marker-shaped element that may be set apart. Unicode digits
+  carry no element boundary, so two adjacent references to notes 10 and 11
+  cannot be told from the number 1011; <sup> marks where a reference ends. One
+  heading with two footnote references, one paragraph, two footnotes. heading_f1:
+  |G| = 1. text_f1: 7 reference tokens (Ergebnisse; Text .; Erste .; Zweite .),
+  marker allowance 3 per footnote = 6 elements.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: Ergebnisse}
+        - {type: footnote_ref, id: a}
+        - {type: footnote_ref, id: b}
+    - {type: paragraph, inlines: [{type: text, text: Text.}]}
+  footnotes:
+    - {type: footnote, id: a, blocks: [{type: paragraph, inlines: [{type: text, text: Erste.}]}]}
+    - {type: footnote, id: b, blocks: [{type: paragraph, inlines: [{type: text, text: Zweite.}]}]}
+cases:
+  - id: adjacent-two-digit-references-in-superscript-digits
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The references to notes 10 and 11 written as one run of four Unicode
+      superscript digits. The run is cut into a piece of three and a piece of
+      one; both are set apart (2 elements, within the allowance of 6).
+      heading_f1 1.0, text_f1 7 of 7.
+    output: "# Ergebnisse¹⁰¹¹\n\nText.\n\n10. Erste.\n11. Zweite.\n"
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: adjacent-two-digit-references-in-sup-elements
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The same references as two <sup> elements, each marker-shaped (two
+      digits); 1.0 on both metrics.
+    output: "# Ergebnisse<sup>10</sup><sup>11</sup>\n\nText.\n\n10. Erste.\n11. Zweite.\n"
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: four-digits-in-one-sup-element
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The same digits in one <sup> element: its whole text "1011" is not a
+      marker (a number has at most three digits), so it is content and the
+      heading reads "Ergebnisse1011". This is the asymmetry Q76 (c) accepts:
+      <sup> says where the element ends, Unicode digits cannot. heading_f1: 0
+      of 1 matched, F1 0. text_f1: "Ergebnisse1011" is one wrong token,
+      6 of 7 matched, P = R = F1 = 6/7 = 0.857143.
+    output: "# Ergebnisse<sup>1011</sup>\n\nText.\n\n10. Erste.\n11. Zweite.\n"
+    expect:
+      heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      text_f1: {value: [0.8571, 0.8572], precision: [0.8571, 0.8572], recall: [0.8571, 0.8572]}
