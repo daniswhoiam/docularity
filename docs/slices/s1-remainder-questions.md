@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Open: Q105 to Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -52,7 +52,7 @@ and `M2.md` end at Q62).
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | **decided 2026-12-03: free** | — |
 | Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses; `verify` judged at WP10** | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
-| Q105 | Q99 | The value of the partial-credit threshold | waits on the paper review of ADR 0028 version 3 | Coding D1 |
+| Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
@@ -395,8 +395,12 @@ Decisions: none is applied in code.
 - **The second reviewer (2026-12-03)** checked the table and now chooses the ANLS rule too: "a
   published rule and threshold, no invented floor, and it charges padding". Truncated notes are
   rare in DOCX output.
-- **State:** ready to be put to the maintainer.
-- **Decision:**
+- **Decision:** the ANLS rule at token level with threshold 0.5, 2026-12-03. A header, footer
+  or footnote found nowhere whole is credited from its best single stretch of output with 1
+  minus the normalised edit distance, when that distance is below 0.5, and with nothing
+  otherwise (Biten et al. 2019, https://arxiv.org/abs/1905.13648; applying it to tokens instead
+  of characters is our adaptation). Accepted cost: a note cut exactly in half earns nothing and
+  its tokens count as extra in `text_f1`.
 
 ### Q106. The new wording of the property in SPEC §3.6
 
