@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 added from WP3 and deferred. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -56,6 +56,10 @@ and `M2.md` end at Q62).
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
+| Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
+| Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
+| Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
+| Q114 | WP3 | V6 and an unscorable baseline attempt | **handed to the integrity audit (WP10)** | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -417,6 +421,19 @@ Decisions: none is applied in code.
   can only be tested as a property if the scorer reports its allocation.
 - **Decision:**
 
+### Q111 to Q114. From WP3 (ADR 0029)
+
+Raised by the WP3 agent on 2026-12-03. Under the maintainer's rule of that day (defer what
+slice 1 does not depend on), none is put now; each keeps today's behaviour and comes back at the
+slice's checkpoint, Q114 through the integrity audit.
+
+| # | Question | Today's behaviour, kept | Alternative | Field practice (the agent's reading) | Why slice 1 does not depend on it |
+|---|---|---|---|---|---|
+| Q111 | Record in the score record which published limit an unscorable attempt exceeded | Not recorded; `docularity score` prints it | An optional reason field (a schema change). The agent recommends it, later | Inspect keeps a reason with every unscored score | No corpus document comes near a limit |
+| Q112 | Past the `teds_policy` pair limit the whole attempt scores 0 | The status belongs to the attempt, as SPEC §3.3 says | `unscorable` per metric (a schema change) | Inspect keeps counts per scorer | No corpus document comes near the limit |
+| Q113 | A mapping that repeats a key is refused in the run spec; in `adapter.yaml` and the producer description it is not | Left as it is | Refuse them there too (touches the adapter's descriptor). The agent recommends it | The YAML specification requires unique keys | No adapter or producer description repeats a key |
+| Q114 | V6 treats an unscorable baseline attempt as a clean success | Left as it is | V6 refuses it, as it refuses a failed baseline attempt (a change to a verify check, so the maintainer's). The agent recommends it | — | A baseline's output cannot exceed a limit on this corpus. The integrity auditor (WP10) tries to pass `verify` with such a run; if it can, the change comes back with that evidence |
+
 ### Q107. Two sentences owed to SPEC §3.3 and policy §2
 
 - **From:** Q63 and Q98.
@@ -426,7 +443,12 @@ Decisions: none is applied in code.
     `README.md` and `tests/` (Q63).
   - Policy §2: a header and a footer with the same words are the same text, however the words
     are split into paragraphs (Q98).
-- **State:** wording to be proposed when the walk through the questions is done.
+- **Added 2026-12-03, from WP3 (ADR 0029, at its end):** five more sentences proposed for the
+  SPEC: where the output limits are defined and published (§3.3); that each attempt identity
+  runs once (§3.3); that the run refuses a stale adapter pin (§3.3, Q104); that a mapping
+  repeating a key is an error (§3.4); "failure rate and unscorable rate" (§3.9).
+- **State:** all wording is put to the maintainer together at the slice's checkpoint, when
+  SPEC v0.2 is closed.
 - **Decision:**
 
 ### Q108. How to go on with ADR 0028 after version 3 failed on paper
