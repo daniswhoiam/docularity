@@ -11,9 +11,11 @@ import pytest
 
 from docularity.adapters.build import (
     build_adapter,
+    build_inputs_revision,
     build_tag,
     choose_digest_reference,
     project_source_url,
+    stale_pin_problem,
 )
 from docularity.adapters.contract import AdapterError, load_adapter
 from docularity.adapters.docker import DockerRuntime, ExecResult
@@ -139,6 +141,23 @@ def test_build_pins_the_digest_of_a_reproducible_build(tmp_path: Path) -> None:
     )
     assert result.image.image_id == IMAGE_ID
     assert load_adapter(adapter).image == BUILT
+
+
+def test_the_revision_of_the_files_is_the_one_a_build_labels_its_image_with(
+    tmp_path: Path,
+) -> None:
+    """Question Q104: the run compares this, computed without building, with the label."""
+    adapter = _adapter(tmp_path)
+    result = build_adapter(adapter, FakeDocker([BUILT]).runtime())
+    assert build_inputs_revision(adapter) == result.revision == REVISION
+    built = ImageInfo(BUILT, IMAGE_ID, (BUILT,), labels=LABELS)
+    assert stale_pin_problem("alpha", adapter, built) is None
+    (adapter / "README.md").write_text("# edited\n", encoding="utf-8")
+    assert stale_pin_problem("alpha", adapter, built) is None
+    (adapter / "entrypoint.sh").write_text("#!/bin/sh\necho edited\n", encoding="utf-8")
+    problem = stale_pin_problem("alpha", adapter, built)
+    assert problem is not None
+    assert f"built from build inputs at revision {REVISION}" in problem
 
 
 def test_the_source_url_reaches_the_build(tmp_path: Path) -> None:

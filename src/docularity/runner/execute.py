@@ -4,8 +4,9 @@ Each attempt runs in a fresh container with a fresh output directory, and gets
 exactly one attempt record whatever happened (SPEC principle 2). Before
 anything runs, the runner refuses every condition under which the results would
 not mean what they claim: a corpus that differs from the pinned one, an image
-that is not pinned by digest or does not resolve to its pin, an adapter or
-config the spec names but nobody declared.
+that is not pinned by digest or does not resolve to its pin, a pinned image not
+built from its adapter's current files (question Q104), an adapter or config
+the spec names but nobody declared.
 
 A run directory belongs to exactly one run spec. Running the same spec against
 an existing run directory resumes it: attempts that already have a record are
@@ -43,6 +44,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
+from docularity.adapters.build import stale_pin_problem
 from docularity.adapters.contract import (
     OK_STATUS,
     AdapterError,
@@ -353,6 +355,16 @@ def _plan(spec_path: Path, adapters_dir: Path, runtime: ContainerRuntime) -> _Pl
         else:
             images[name] = image
     _refuse_if(problems, "adapter images do not match their pins")
+
+    # Question Q104 (decided 2026-12-03): the pinned image must have been built
+    # from the adapter's files as they are now. Its revision label is compared
+    # with the revision of the adapter's current build inputs, before any
+    # attempt runs, as the corpus is compared with its pin above.
+    for name, image in images.items():
+        problem = stale_pin_problem(name, adapters_dir / name, image)
+        if problem is not None:
+            problems.append(problem)
+    _refuse_if(problems, "adapter images were not built from the adapters' current files")
 
     engines = tuple(
         EngineReceipt(

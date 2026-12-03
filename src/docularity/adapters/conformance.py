@@ -11,8 +11,9 @@ check:
 ====  ==================  ====================================================
 C1    descriptor          ``adapter.yaml`` is valid, named after its
                           directory, and declares ``default``
-C2    image-pinned        the image is a ``repo@sha256:...`` reference and
-                          resolves to exactly that image
+C2    image-pinned        the image is a ``repo@sha256:...`` reference,
+                          resolves to exactly that image, and was built from
+                          the adapter's current files (question Q104)
 C3    converts            every sample in a declared format converts with
                           ``default``: status ok, exit code 0, and the engine
                           name and version ``adapter.yaml`` declares
@@ -48,6 +49,7 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from docularity.adapters.build import stale_pin_problem
 from docularity.adapters.contract import (
     DEFAULT_CONFIG,
     OK_STATUS,
@@ -58,6 +60,7 @@ from docularity.adapters.contract import (
     load_adapter,
     parse_result,
 )
+from docularity.adapters.reproducible import REVISION_LABEL
 from docularity.adapters.runtime import (
     IN_MOUNT,
     NETWORK_NONE,
@@ -91,7 +94,7 @@ _EXCERPT_CHARS: Final = 200
 
 _TITLES: Final[dict[str, str]] = {
     "C1": "descriptor: adapter.yaml is valid, named after its directory, declares 'default'",
-    "C2": "image-pinned: the image is pinned by digest and resolves to exactly that image",
+    "C2": "image-pinned: pinned by digest, resolves to exactly that image, built from its files",
     "C3": "converts: every sample converts with 'default' (ok, exit 0, declared engine)",
     "C4": "clean-output: a conversion leaves exactly result.json in /out",
     "C5": "unknown-config: an undeclared config yields status error and exit code 0",
@@ -166,16 +169,12 @@ def run_conformance(
             {"C1": _fail(*reason.splitlines())},
             blocked="not run: adapter.yaml could not be read (C1 failed)",
         )
-    checks = {"C1": _pass(_describe_spec(spec)), "C2": _check_image(spec, runtime)}
+    image_check, blocked = _check_image(spec, runtime, adapter_dir)
+    checks = {"C1": _pass(_describe_spec(spec)), "C2": image_check}
     if checks["C2"].status == "fail":
         if spec.nondeterministic:
             checks["C10"] = _skip_nondeterministic()
-        return _report(
-            spec.name,
-            spec.image,
-            checks,
-            blocked="not run: there is no pinned image to run (C2 failed)",
-        )
+        return _report(spec.name, spec.image, checks, blocked=blocked)
 
     evidence = _Session(spec, runtime, work_dir, timeout_s).collect()
     checks["C3"] = _check_converts(spec, evidence)
@@ -361,20 +360,42 @@ def _describe_spec(spec: AdapterSpec) -> str:
     )
 
 
-def _check_image(spec: AdapterSpec, runtime: ContainerRuntime) -> ConformanceCheck:
-    """The same pin rule the runner applies before a run starts."""
+_NO_IMAGE: Final = "not run: there is no pinned image to run (C2 failed)"
+_STALE_IMAGE: Final = (
+    "not run: the pinned image was not built from the adapter's current files (C2 failed)"
+)
+
+
+def _check_image(
+    spec: AdapterSpec, runtime: ContainerRuntime, adapter_dir: Path
+) -> tuple[ConformanceCheck, str]:
+    """The same pin rules the runner applies before a run starts, and why the rest cannot run.
+
+    That includes question Q104 (decided 2026-12-03): the pinned image must
+    carry the revision of the adapter's current build inputs, or the suite
+    would judge an image built from other files than the ones in front of it.
+    """
     if spec.image_digest is None:
-        return _fail(f"image {spec.image!r} is not a repo@sha256:<64 hex> reference")
+        return _fail(f"image {spec.image!r} is not a repo@sha256:<64 hex> reference"), _NO_IMAGE
     image = runtime.resolve_image(spec.image)
     if image is None:
-        return _fail(f"the container runtime cannot find {spec.image}")
+        return _fail(f"the container runtime cannot find {spec.image}"), _NO_IMAGE
     if spec.image not in image.repo_digests and image.image_id != spec.image_digest:
         known = ", ".join(image.repo_digests) or "no digest"
         return _fail(
             f"{spec.image} resolved to image {image.image_id} (known as {known}), "
             "which is not the pinned image"
-        )
-    return _pass(f"{spec.image} resolves to image {image.image_id}")
+        ), _NO_IMAGE
+    stale = stale_pin_problem(spec.name, adapter_dir, image)
+    if stale is not None:
+        # The report names the adapter, not where its directory happens to be.
+        for location in {str(adapter_dir.resolve()), str(adapter_dir)}:
+            stale = stale.replace(location, adapter_dir.name)
+        return _fail(stale), _STALE_IMAGE
+    return _pass(
+        f"{spec.image} resolves to image {image.image_id}, built from the adapter's current "
+        f"files (revision {image.labels[REVISION_LABEL]})"
+    ), ""
 
 
 def _check_converts(spec: AdapterSpec, evidence: _Evidence) -> ConformanceCheck:

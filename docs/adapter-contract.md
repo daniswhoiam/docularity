@@ -89,3 +89,20 @@ exactly one chance per document and repetition, the same for all.
 
 `tests/runner/test_no_retries.py` shows that no attempt identity runs twice except by an
 explicit re-run.
+
+## The pinned image is the adapter as it is
+
+Every image `docularity adapter build` makes carries the label
+`org.opencontainers.image.revision`: the git tree object name of exactly the adapter's build
+inputs, that is its directory without `adapter.yaml`, `README.md`, `tests/` and hidden files
+(ADR 0026). Before any attempt runs, `docularity run` computes that name from each adapter
+directory as it is now and compares it with the label of the pinned image (question Q104).
+
+- If they differ, an input was changed after the image was built (an edited entrypoint, a new
+  file), and the pin names an image of other files. The run refuses to start, names the
+  adapter and both revisions, and asks for `docularity adapter build <name>`.
+- An image without the label cannot be shown to come from the adapter's files and is refused
+  the same way.
+- Editing `adapter.yaml`, the README or the tests changes nothing: they are not build inputs.
+- `docularity adapter test <name>` reports the same condition as a failure of check C2 and does
+  not run the other checks.
