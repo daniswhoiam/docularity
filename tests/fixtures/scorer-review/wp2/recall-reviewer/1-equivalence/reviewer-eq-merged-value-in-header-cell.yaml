@@ -1,0 +1,106 @@
+schema_version: 1
+author: reviewer
+description: 'A4 by output order. A merged cell ''North'' (rowspan 2) and, in the last row, a cell ''North
+  East'' equal to the header ''North East''. |B| = 6 (North, 10, 20, North, East, 30). v = ''North'':
+  extra_v = 1, own_v = own^cell_v = 2 (the merged cell''s unit and the unit ''North East'' both hold it).
+  Header 2 tokens; R6: the cell ''North East'' is the line, b = 1. No footnotes. Last checked against
+  ADR 0028 v4.3 (9873634).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: North
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: '20'
+    - cells:
+      - inlines:
+        - type: text
+          text: North East
+      - inlines:
+        - type: text
+          text: '30'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: North East
+cases:
+- id: anchor-only
+  kind: perfect
+  policy: '4.1'
+  description: 'Header, then the table anchor-only. A4: cell occurrences of ''North'' are row 1''s and
+    row 3''s, both own (own^cell = 2): no copy. B1: C_out {North, 10, 20, 30}, need {North, East}. B2
+    (b) claims row 3''s ''North East'' (in a table cell first). B3 credits the header block. 6/6, 2/2.'
+  output: |
+    North East
+
+    | North | 10 |
+    |---|---|
+    |  | 20 |
+    | North East | 30 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: duplicated
+  kind: equivalence
+  policy: '4.1'
+  description: 'The duplicated form (policy 4.1), so 1.0. DISAGREEMENT with version 4.3 as written: A4
+    takes the first own^cell = 2 occurrences of ''North'' in output order as the value''s own, rows 1
+    and 2, and marks row 3''s ''North'', the body''s own word inside ''North East'', as the surplus copy,
+    while the real copy (row 2) is read as body. B1: C_out {North x2, 10, 20, 30}, need {East}. B2: row
+    3''s header occurrence also holds ''North'', not needed: no claim. B3 credits the header block; row
+    3 held. Body stream lacks ''East'': matched 5. C1: held ''East'' enters P (''North'' lies in the copy);
+    C4: need[East] = 1, K = 0, but P[North] = 0, so c = 0: ''East'' extra. As written: text_f1 P 5/6,
+    R 5/6, F1 5/6; region 2/2. Anchor-only gives 1.0, so the forms of 4.1 disagree. With the ''North East''
+    row first in the table, A4 picks right.'
+  output: |
+    North East
+
+    | North | 10 |
+    |---|---|
+    | North | 20 |
+    | North East | 30 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

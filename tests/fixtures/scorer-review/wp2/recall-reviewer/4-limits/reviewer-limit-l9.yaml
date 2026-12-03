@@ -1,0 +1,80 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives. L9: a non-intact copy of a header or footer supplies the body in B1 and hides
+  a need. Paragraph ''Annual Report'' equal to the footer ''Annual Report''. |B| = 2; footer 2 tokens;
+  R6: the unit is the line, b = 1. No footnotes. Last checked against ADR 0028 v4.3 (9873634).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Annual Report
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Paragraph and footer. A1: the line in both blocks (furniture). B1 need {Annual, Report};
+    B2 (b) claims the earlier; B3 credits the other. 2/2, 2/2.'
+  output: |
+    Annual Report
+
+    Annual Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: limit-l9-damaged-copy
+  kind: known-bad
+  policy: '2'
+  description: 'Output ''Annual Report'' | ''Annual Budget'' | ''Annual Report''. The middle block is
+    no occurrence; its words are outside words, so B1: C_out {Annual, Budget}, need {Report}. B2: each
+    whole copy also holds ''Annual'', which is not needed: no claim ((a): plain). B3 credits the first
+    block; the third is held. B5: body stream ''Annual Budget'': matched 1. C1: P = {Budget} + held {Annual,
+    Report}. C4: need[Report] = 1, K = 0, s = 1, the held copy is neutral. extra 1: n_output 2, P 1/2,
+    R 1/2, F1 1/2; region 2/2 (ADR: 1/2, 1; policy as the ADR states it: 2/3, 1).'
+  output: |
+    Annual Report
+
+    Annual Budget
+
+    Annual Report
+  expect:
+    text_f1:
+      value:
+      - 0.5
+      - 0.5
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 0.5
+      - 0.5
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
