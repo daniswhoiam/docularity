@@ -517,6 +517,14 @@ Decisions: none is applied in code.
     question is answered.
   - Six files of earlier reviewers were re-derived for D1 by the implementer (26 cases, each
     marked `re-derived-by: implementer, pending reviewer check`). They go to a reviewer.
+    **Checked on 2026-12-03:** the independent `text_f1` reviewer derived all 26 by hand from
+    ADR 0028 version 4.7 and policy 0.2, with the expectations hidden, and agrees with every
+    value; it found no case the ADR leaves open. The marks are changed to say so when the
+    branch is merged.
+  - **Re-run by the orchestrator at `1c227f3`:** both reviewer sets, 504 of 504 and 720 of 720,
+    with the reviewer files unchanged from `s1`. Of the earlier `wp1` review set, the cases
+    for the three other metrics stand as on `s1` (4 not met, the open disputes); its `text_f1`
+    cases were written for policy 0.1 and are superseded by the 720 re-derived expectations.
 - **What each option means for Q64 and for the narrowed tests** (added with the final report):
   - (a): Q64 stays as decided, for every faithful output. WP2 is not done until the 120 cases
     and the residue are gone, and the two tests run unnarrowed again.
