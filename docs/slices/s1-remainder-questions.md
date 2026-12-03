@@ -392,8 +392,10 @@ Decisions: none is applied in code.
   | ANLS at token level, 0.5 | 2/3 | 0 | 2/3 | 0 | 0 | 2/3 |
 
   The author recommends the ANLS rule, with "0.5 and two tokens in common" as the runner-up.
-- **State:** the second reviewer is checking the table and is asked which rule they would choose
-  now; then put to the maintainer.
+- **The second reviewer (2026-12-03)** checked the table and now chooses the ANLS rule too: "a
+  published rule and threshold, no invented floor, and it charges padding". Truncated notes are
+  rare in DOCX output.
+- **State:** ready to be put to the maintainer.
 - **Decision:**
 
 ### Q106. The new wording of the property in SPEC §3.6
@@ -582,7 +584,7 @@ Decisions: none is applied in code.
 - **Reading recorded on 2026-12-03 (ADR 0028 version 4):** in Markdown footnote syntax every
   reference produces a back-link in the notes section, outside the copy. The back-link of a
   freed reference is free as well. Without that, the duplicated form with Markdown references
-  (the reviewer case `pipe-dup-md-all-four`) scores 21/22, and this question was raised to make
+  (the reviewer case `pipe-dup-md-all-four`) scores 18/19, and this question was raised to make
   that form score 1.0. No corpus tree has a merged cell with a reference.
 
 ## Applied as recommended

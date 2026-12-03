@@ -264,3 +264,47 @@ P4's argument; the E1 to E9 rows marked "same".
   text (finding 6, P1-B; the author's own G1 and G2), and C4's correction (finding 3, P2-1).
 - They propose opposite directions for the first fix (make A1 scan as R6 does, or R6 as A1).
 - Every faithful case of the 185 reviewer cases that was re-derived reaches 1.0.
+
+## Confirmation of version 4 (commit `fc485c7`), 2026-12-03
+
+By the maintainer's decision Q108 (b) there is no fourth full round: each reviewer re-derived
+their own round-3 findings under version 4.
+
+**Review 1: confirmed.** Findings 1, 2, 3, 5 and 6 and both determinacy points are answered;
+finding 4 and the cover-filler edge are recorded as limits L2 and L1, with reasons the reviewer
+accepts. The reviewer accepts the author's reason for not taking the need-based fix for typed
+labels (it would make the typed "1" of E18 content again). Values re-derived: the smallest case
+of finding 1, its natural form, E10 and E13 all 1, 1, 1; the title case of finding 2 at 1, 1;
+the heading case of finding 3 at 2/3, 1 with D1 still 26/28; "1 Results" at 1, –, 1. One slip:
+the document's "21/22" for `pipe-dup-md-all-four` with back-links counted uses the old combined
+reference; with `text_f1` reading the body alone it is 36/38. The conclusion is unchanged. Not
+checked: L3 to L5, V1 to V8, V10 to V12, E20 to E23, the four partial-credit rules, P1 for the
+other accepted forms.
+
+**Review 2: confirmed.** P1-A, P1-B, P1-C and P5, the inline note in both copies, P2-1 and the
+determinacy points are answered; P2-2 and the C2 leniency are recorded as limits L3 and L4,
+accepted. The reviewer accepts the author's choice of the other reviewer's direction for P1-A
+(an R6 that treats a glued word as one entry "would have moved the mismatch onto engines that
+write `b. ¹`") and the reason for not taking references as wildcards. A correction to the
+reviewer's own round 3: X3 does bite with two copies (it is L2). T1 to T3 are the tests the
+reviewer proposed; each property now has a test. Two things found while re-deriving:
+
+- Single letters are label-shaped, and the examples E22 and E23 use them. Read literally, E23's
+  "a c b" makes "a" the note's label in both cells (`text_f1` 0.4), and E22's "t" labels the
+  spurious "p 1 q". With words both hold. Fixtures must use words, not letters.
+- The closed form of the partial credit is determinate but ignores order: for "a b c d e"
+  against the stretch "a b e d c" with c, d and e available it credits 3/5, where no common
+  subsequence holds two of those tokens. A line of §5 ("3/5 when only one of c, d is") is wrong
+  under its own formula: it is 4/5 when either is available.
+
+**On the partial-credit rule (Q105):** the reviewer checked the table of version 4 and now
+chooses the ANLS rule at 0.5: "a published rule and threshold, no invented floor, and it charges
+padding". Its costs: a fragment of up to half a line earns nothing and its tokens count as extra
+in `text_f1`, and words sprinkled into body text stay neutral there.
+
+**The orchestrator's note on the first point above.** It is more than a matter of example
+letters. A table cell that holds a number of one to three digits and a footnote reference
+("12" plus reference) is common. Written with the note inline, which the policy accepts, the
+cell reads "12 Estimated.": a label-shaped first word of a block directly before the note's
+first line. If the count on the reference side does not cover this form, the cell's number is
+read as a label and the body loses it. Put to the author as a required fix or a stated reason.
