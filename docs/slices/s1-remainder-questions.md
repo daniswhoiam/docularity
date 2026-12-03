@@ -523,6 +523,12 @@ Decisions: none is applied in code.
     ADR 0028 version 4.7 and policy 0.2, with the expectations hidden, and agrees with every
     value; it found no case the ADR leaves open. The marks are changed to say so when the
     branch is merged.
+  - **Full check by the orchestrator at `1c227f3`:** `ruff` and `pyright --strict` clean;
+    `pytest` without the Docker tests: 7,480 passed, 102 skipped, 4 expected failures
+    (findings 11 to 13 and the SPEC version mark), no failure. Of the skips, 101 are two
+    allocation property tests on fixtures that lack a header, footer or a note text of their
+    own. The reasons on the marks for findings 11 and 12 say "sent to the ADR's author"; they
+    are held pending this question, and the wording is corrected at the merge.
   - **Re-run by the orchestrator at `1c227f3`:** both reviewer sets, 504 of 504 and 720 of 720,
     with the reviewer files unchanged from `s1`. Of the earlier `wp1` review set, the cases
     for the three other metrics stand as on `s1` (4 not met, the open disputes); its `text_f1`
