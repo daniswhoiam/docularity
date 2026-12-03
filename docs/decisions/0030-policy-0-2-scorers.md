@@ -33,7 +33,7 @@ contains a default-ignorable character, this equals NFC, then removal, then NFC 
 reading lattice (`scoring/lattice.py`) needs a matching rule: a default-ignorable character is
 never a stable cut point, because the characters on either side of it may still compose.
 *Alternatives:* the literal order (rejected for the reason above). **This reads an edge case
-the policy does not spell out, so it is listed as question QB below.**
+the policy does not spell out; it was question QB, decided as Q116 below.**
 
 ### 2. The dash mapping (A7) and the tokenizer version
 
@@ -127,15 +127,21 @@ The coordinator approved re-deriving reviewer-written cases that a decided row c
 is marked `re-derived-by: implementer, pending reviewer check` for the independent reviewer of
 WP2. The list is in the WP2a report.
 
-## Open questions
+## Questions, decided (2026-12-03, logged as Q115 to Q117)
 
-- **QA. A list written as paragraphs with typed labels** (`· item`, `1\. item`). (a) The label
-  is text, as built: a paragraph is not a list item. (b) A label-shaped first word of any
-  paragraph outside a heading is free. Recommendation: (a) for slice 1, and count in the S1 run
-  how often engines write lists this way, as Q79 does for inline notes.
-- **QB. The order of normalization steps 3 and 4** (decision 1). (a) Remove, then compose, as
-  built. (b) The literal order, which keeps the edge case above an error. Recommendation: (a),
-  with a sentence in policy §5 if the maintainer agrees.
-- **QC. Bullets in the private use area** (U+F0B7, U+F0A7). They are invisible in a Unicode font,
-  but text extraction from Word emits them. (a) Keep them as labels, as built. (b) Leave them
-  out. Recommendation: (a).
+The maintainer's rule since 2026-12-03 applies: a question slice 1 does not depend on keeps the
+present behaviour.
+
+- **QA (Q115). A list written as paragraphs with typed labels** (`· item`, `1\. item`):
+  (a), no free labels for slice 1; a paragraph is not a list item. The S1 run is to count how
+  often engines write lists this way. That count is not built into the scorers; it is noted for
+  WP8 (the run's analysis), where a script over the stored outputs can count paragraphs whose first
+  word has a label shape (`docularity.scoring.labels.is_label`) in documents whose ground truth has
+  lists.
+- **QB (Q116). The order of normalization steps 3 and 4** (decision 1): kept as built. Removing
+  the default-ignorable code points and then composing gives the same result as NFC, then
+  removal, then NFC again, which follows the order policy §5 lists and its stated reason (an
+  invisible character cannot be an error). The coordinator proposes the clarifying sentence for
+  policy §5 to the maintainer at the slice's checkpoint.
+- **QC (Q117). Bullets in the private use area** (U+F0B7, U+F0A7): kept as built, within A4's
+  "the label shape is versioned in code".
