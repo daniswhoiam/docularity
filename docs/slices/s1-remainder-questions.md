@@ -380,8 +380,20 @@ Decisions: none is applied in code.
   "Checked twice." has distance 2/3 and earns nothing, a stray "Annual" for "Annual Report" has
   1/2 and earns nothing, a note with one wrong token of three has 1/3 and is credited, and a
   note cut exactly in half earns nothing. It would need no two-token floor.
-- **State:** waits for version 4 of ADR 0028 to work the candidates through on the same
-  examples; then put to the maintainer.
+- **Version 4 of ADR 0028 (`fc485c7`) worked four rules through** (credit for the text; the
+  ANLS formula and τ = 0.5 were verified by the author in the paper; applying it to tokens
+  instead of characters is our adaptation):
+
+  | Rule | Note with a typo | Note cut in half | Header with one word lost | A stray "." | A stray "Annual" | "Annual hold Report" |
+  |---|---|---|---|---|---|---|
+  | Share of tokens matched, threshold 0.5 | 2/3 | 1/2 | 2/3 | 1/3 | 1/2 | 1 |
+  | The same with at least two tokens in common | 2/3 | 1/2 | 2/3 | 0 | 0 | 1 |
+  | Share of tokens matched, threshold 0.8 | 0 | 0 | 2/3 | 0 | 0 | 1 |
+  | ANLS at token level, 0.5 | 2/3 | 0 | 2/3 | 0 | 0 | 2/3 |
+
+  The author recommends the ANLS rule, with "0.5 and two tokens in common" as the runner-up.
+- **State:** the second reviewer is checking the table and is asked which rule they would choose
+  now; then put to the maintainer.
 - **Decision:**
 
 ### Q106. The new wording of the property in SPEC §3.6
@@ -478,6 +490,19 @@ Decisions: none is applied in code.
 - **Deferred, 2026-12-03:** none of the shapes occurs in the corpus. Version 4 of ADR 0028
   records the limits that remain, each with its smallest example; they are put to the
   maintainer at the slice's checkpoint with the other deferred questions.
+- **The limits version 4 records (its §8):**
+  - L1: a footnote reference written apart from its word (with a space before it) can be read
+    as text where a header, footer or note line fits, and a tree's own rendering can then lose
+    a body occurrence. Not fixable locally. The slice-1 generator never puts a space before a
+    reference.
+  - L2: a lost body word is hidden when a footer holding a linked number is written twice.
+  - L3: a body sentence that loses its first words and is left equal to a header text, with an
+    inline note, is read as a header copy (0, 1, 0).
+  - L4: a dropped header whose words are written scrambled elsewhere is credited.
+  - L5: a label released to the body can be taken from a note that was kept (the slice-1
+    generator never produces the shape).
+  - X3: the body may claim a short footer or note that holds a linked number when it needs all
+    of its plain tokens.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
@@ -554,6 +579,11 @@ Decisions: none is applied in code.
 - **Decision:** (b), 2026-12-03: markers set apart inside an absorbed surplus copy are free.
   Chosen over (c) for consistency with Q95 (markers inside a found header, footer or footnote
   are free) and because it is nearer to the field, where markers are not counted. Built in WP2.
+- **Reading recorded on 2026-12-03 (ADR 0028 version 4):** in Markdown footnote syntax every
+  reference produces a back-link in the notes section, outside the copy. The back-link of a
+  freed reference is free as well. Without that, the duplicated form with Markdown references
+  (the reviewer case `pipe-dup-md-all-four`) scores 21/22, and this question was raised to make
+  that form score 1.0. No corpus tree has a merged cell with a reference.
 
 ## Applied as recommended
 
