@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63, Q64, Q88 and Q89 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63, Q64, Q88 to Q103 decided or settled; Q104 to Q107 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -51,7 +51,10 @@ and `M2.md` end at Q62).
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | **decided 2026-12-03: each needs its own occurrence** | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | **decided 2026-12-03: free** | — |
 | Q104 | Q63 | A check that a pinned image still matches its adapter's files | open, not applied | — |
-| Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | open, in the draft | — |
+| Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
+| Q105 | Q99 | The value of the partial-credit threshold | waits on the paper review of ADR 0028 version 3 | Coding D1 |
+| Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
+| Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -349,7 +352,48 @@ Decisions: none is applied in code.
 | Q100 | **The alternative**, 2026-12-03: a labelled occurrence belongs to its footnote and is never given to the body (body 2/3, footnote 1.0 in the example). Follows Q89 (a loss shows where it happened) and Q96 (a label identifies the note). Accepted cost: deleting the label can raise `text_f1` recall. The author of ADR 0028 version 3 recommends the same; it removes exception X4 there. |
 | Q101 | **The alternative**, 2026-12-03: an occurrence inside a table cell never credits a header or footer. Footnotes are not affected (a note may be written inline in a cell). Checked: OmniDocBench takes tables out first and treats only "the remaining content" as text (https://arxiv.org/abs/2412.07626 §4.1), an analogy, since it does not score headers. Condition to record in ADR 0028: every header of this corpus is plain paragraphs; when a corpus has headers that contain tables, the rule is revisited. |
 | Q102 | The draft's reading, 2026-12-03: a marker-shaped occurrence of a one-token header or footer counts only if it fills its block; a reference attached to a word does not. |
-| Q103 | |
+| Q103 | The draft's reading, 2026-12-03: accepted as a known limit; `heading_f1` reports the loss when the dropped text is a heading. Using the output's markup would contradict policy §3 (a heading written as a paragraph still counts in `text_f1`). |
+
+## Follow-ups from decisions
+
+### Q105. The value of the partial-credit threshold
+
+- **From:** Q99, decided (c) on 2026-12-03.
+- **Question:** partial credit for a header, footer or footnote found nowhere whole comes from
+  the best single stretch of output and is zero below a fixed threshold. Which value?
+- **Candidates:** 0.5, 0.8 and 0.85, with their consequences worked out in ADR 0028 version 3,
+  §7. Sources named there: ANLS 0.5 and FinTOC 0.85 as ParseBench-2 reports them (verified by
+  the ADR's author), ParseBench's token F1 ≥ 0.80 (not verified).
+- **State:** waits on the paper review of version 3; one reviewer is asked for a view on the
+  value. To be put to the maintainer with a recommendation after that.
+- **Decision:**
+
+### Q106. The new wording of the property in SPEC §3.6
+
+- **From:** Q89, decided (c) on 2026-12-03. The SPEC is the maintainer's.
+- **Question:** "deleting content never increases recall" no longer holds as written. ADR 0028
+  version 3 proposes: "Deleting output never raises `text_f1` recall, `region_recall` or
+  `footnote_recall`, with the reading of every output word held fixed, unless the deletion
+  creates, breaks or exposes a complete copy of a header, footer, footnote or merged-cell text,
+  changes which complete copies the body takes, changes how many count as sanctioned
+  repetitions, or lifts a fragment of a text found nowhere whole past the partial-credit
+  threshold. For a document without headers, footers, footnotes or merged cells, deleting
+  output never raises `text_f1` recall."
+- **State:** waits on the paper review of version 3, which may change it. The author notes it
+  can only be tested as a property if the scorer reports its allocation.
+- **Decision:**
+
+### Q107. Two sentences owed to SPEC §3.3 and policy §2
+
+- **From:** Q63 and Q98.
+- **Question:** two decisions settle points the documents do not state. Both documents are the
+  maintainer's, so the wording needs approval.
+  - SPEC §3.3: an adapter's image is built from its directory without `adapter.yaml`,
+    `README.md` and `tests/` (Q63).
+  - Policy §2: a header and a footer with the same words are the same text, however the words
+    are split into paragraphs (Q98).
+- **State:** wording to be proposed when the walk through the questions is done.
+- **Decision:**
 
 ## Open, not applied
 
