@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -53,7 +53,7 @@ and `M2.md` end at Q62).
 | Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses; `verify` judged at WP10** | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
-| Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
+| Q106 | Q89 | The new wording of the property in SPEC §3.6 | **decided 2026-12-03: (b)** | — |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
@@ -63,6 +63,7 @@ and `M2.md` end at Q62).
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
+| Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -139,6 +140,9 @@ changes no schema, contract, metric definition or verify check. It stays open un
 - **Decision:** (a), 2026-12-03. The evidence line of WP1 reads "no faithful output scores lower
   than with 1.1.0". The code does not meet it yet in the `text_f1` corners of Q88 (three
   faithful outputs at `a5eeb24`, plus one accidental-occurrence case); Q88 decides when it must.
+  **Scope set by Q118 (b), 2026-12-03:** the line holds for the fixtures, both reviewers' sets
+  and every corpus tree in every accepted form. Outside them, the limits named in ADR 0028
+  apply (120 of 3,218 hostile property cases score lower than with 1.1.0).
 
 ### Q88. Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2
 
@@ -425,9 +429,170 @@ Decisions: none is applied in code.
   repetitions, or lifts a fragment of a text found nowhere whole past the partial-credit
   threshold. For a document without headers, footers, footnotes or merged cells, deleting
   output never raises `text_f1` recall."
-- **State:** waits on the paper review of version 3, which may change it. The author notes it
-  can only be tested as a property if the scorer reports its allocation.
-- **Decision:**
+- **State, 2026-12-03:** the wording is final in ADR 0028 §3.7 and covers both sentences of
+  SPEC §3.6 ("Deleting content never increases recall", "Adding content never increases
+  precision"). It has a conditional part (four clauses, each with a counterexample, testable
+  only through the allocation the scorer reports) and a part without exception: in a document
+  without headers, footers, footnotes or merged cells both sentences hold; in any document,
+  adding or deleting a whole block whose tokens no header, footer, footnote or merged-cell text
+  contains leaves both furniture recalls unchanged and changes `text_f1` only as counting those
+  tokens against the body does.
+- **Options:**
+  - (a) The SPEC states the full wording of ADR 0028 §3.7, clauses included. The ADR's author
+    recommends this.
+  - (b) The SPEC states only the part without exception and points to ADR 0028 for the
+    conditional form and its tests.
+  - (c) The SPEC states the part without exception as the property, and the four clauses as a
+    note under it.
+- **Added by Q118 (b):** the first property line of SPEC §3.6, "Projecting a tree's own
+  reference rendering scores 1.0", now holds outside the limits ADR 0028 names. Under every
+  option the line gets that qualifier and the pointer to the ADR's §8.
+- **Field practice (checked 2026-12-03):** ParseBench-2 keeps "targets fixed and the
+  implementation free to change" and states the self-score check as a check on its own data
+  (https://arxiv.org/abs/2611.17400). Two web searches found no document-parsing benchmark
+  that states monotonicity properties of its metrics at all. Where the wider literature states
+  such properties, it states them as axioms without exceptions and says which measures fail
+  them: Polyvyanyy et al., "Monotone Precision and Recall Measures for Comparing Executions
+  and Specifications of Dynamic Systems", whose abstract says earlier measures do not "fulfil
+  essential properties, such as monotonicity" (read from the search result only, not the
+  paper). That is the shape of (b): the SPEC states what holds without exception.
+- **Recommendation:** (b). The SPEC then states what any implementation can be checked against
+  without internals, and the ADR, which is versioned with the allocation, carries the clauses
+  that depend on it.
+- **Decision:** (b), 2026-12-03. SPEC §3.6 now states the part without exception, the
+  qualifier on the reference rendering, and a pointer to ADR 0028 (P3, P3b, §3.7, §8). "Tokens
+  the body does not lack" is defined in the ADR's §3.7.
+
+### Q118. Where the search for faithful outputs below 1.0 ends
+
+- **From:** the implementer of WP2 part two, 2026-12-03, and the orchestrator. It concerns the
+  exit the maintainer set for WP2 in Q108 (b): "a property test that every generated tree's own
+  rendering, in every accepted form, scores 1.0, over trees built to make the texts overlap".
+- **Where things stand.**
+  - The implementation of ADR 0028 meets every independent reviewer expectation: 504 of 504
+    for the two recall metrics and 720 of 720 for the re-derived `text_f1` cases.
+  - Every corpus tree scores 1.0 on its own rendering in the 1,200 tree-and-form pairs tried;
+    the run of all 84 accepted forms over the 200 trees is in progress.
+  - The ADR went from version 4.1 to 4.7 while being coded. Each version closed gaps found by
+    the property test or by a reviewer deriving cases by hand.
+  - The property test builds trees from a very small vocabulary so that body, header, footer,
+    footnote and merged-cell texts collide. Over its widest set of shapes it still fails: 40 of
+    3,600 tree-and-form pairs in one sweep, from about ten distinct trees. The families:
+    notes written inline whose text runs together with body text that has the same words
+    (finding 11); a typed number on a body paragraph and on a header line before the same
+    note text (finding 12); a linked number in a table cell beside a header "1", where the two
+    orders that each fix one case break the other (finding 13). Findings 9 and 10 were
+    recorded as limits L10 and L11.
+- **Options:**
+  - (a) Keep fixing the definition until the widest set runs clean. Open-ended: each of the
+    last three versions fixed two or three shapes and the next sweep found two or three more,
+    and some of what is left has no local rule that separates the two readings.
+  - (b) Fix what "a tree's own rendering scores 1.0" is guaranteed for, and stop there: every
+    corpus tree in all 84 accepted forms; both reviewers' sets; and the property test over the
+    set of shapes that runs clean (up to version 4.4), which stays in the regular suite. One
+    more revision of the ADR for findings 12 and 13, only if the author finds a local rule that
+    moves no reviewer expectation. Everything else the wider search finds is recorded as a
+    limit with its smallest tree, listed by an opt-in script, and put to the maintainer at the
+    slice's checkpoint with Q110.
+  - (c) Stop and reconsider the design: the field matches whole blocks and does not allocate
+    single tokens between body, headers, footers and notes (Q89). Not a slice-1 option.
+- **Field practice (checked 2026-12-03):** ParseBench-2 checks "that each page's annotations
+  receive a perfect score when used as both the expected content and the parser output"
+  (https://arxiv.org/abs/2611.17400): the self-score check runs on the benchmark's own
+  documents, not on documents built to break it. Option (b) keeps exactly that check for the
+  corpus and adds more.
+- **Recommendation:** (b), provided the run of all 84 forms over the corpus is clean. If a
+  corpus tree fails in an accepted form, that shape is fixed whatever is decided here.
+- **Applied now:** the implementation is committed with the property test over the clean set
+  of shapes, and the wider search in an opt-in script, so nothing is lost either way.
+- **The corpus run, reported by the implementer on 2026-12-03:** generator 0.3.0, seed 2026,
+  200 trees, 252 forms (the 84 accepted forms times the three placements of a text shared by
+  header and footer): 50,400 of 50,400 tree-and-form pairs score 1.0 on every applicable
+  metric, with no limit or open finding needed to explain any pair. The script is
+  `tests/scoring/p1_corpus_all_forms.py` on the implementer's branch (opt-in). The condition of
+  the recommendation is met. Re-run by the orchestrator at `1c227f3` on 2026-12-03 with the
+  same result. The 50,400 pairs are 2,300 distinct renderings: most forms change nothing on a
+  tree that lacks what the form varies, and equal renderings are scored once.
+- **The residue, measured by the implementer on 2026-12-03** (script
+  `tests/scoring/p1_widened_strategy.py`, opt-in, repeatable):
+  - The widest search: 3,600 tree-and-form pairs; 1,397 fall under a named limit or open
+    finding; 22 pairs from 6 trees fail outside them.
+  - A correction: the narrower set of shapes is not entirely clean at volume either. The
+    suite's own test (400 examples, fixed) passes; a sweep of 3,600 pairs finds 3 failing pairs
+    from one tree of the L6 family.
+  - Three families remain: a linked number in a table cell beside a header or footer equal to
+    its text (finding 13; fixable in principle, but the obvious rule breaks a reviewer case); a
+    content link glued to a body word beside header and footer texts split differently
+    (inherent: the output cannot tell such a link from a reference); a heading that starts
+    with a short number and a reference, with two notes of equal text (inherent: two notes
+    with equal text are the same text).
+  - Occurrence in the 200 corpus trees: none holds the shape of L1, L6, L7, L10, L11 or of
+    findings 12 to 14; none holds any marker-shaped link into the document, any superscript
+    digit in text, a heading or list item starting with a label-shaped word plus a reference,
+    or two notes with equal first lines. One tree falls under finding 11's broad description
+    and scores 1.0 in all 252 forms.
+  - Finding 14, from two older property tests: a body paragraph "0" plus a link, beside a
+    header "0": the reference rendering scores 2/5. The mirror of L11 on a body paragraph.
+    Those two tests now skip trees with a marker-shaped link into the document or a
+    superscript digit in text, pending this question.
+- **The implementer's final report, 2026-12-03** (branch `s1-wp2b` at `1c227f3`, not merged):
+  - Reviewer expectations: 504 of 504 and 720 of 720. The implementer's own allocation
+    fixtures: 451 of 451. Full suite before the last fix: 7,479 passed, 1 failed (a list of
+    metric names in an export test, fixed afterwards), 4 expected failures (findings 11 to 13
+    and the SPEC version mark). The orchestrator re-runs the full check and the corpus script.
+  - **Q64 does not hold outside the corpus.** Compared with scorers 1.1.0: of 338 faithful
+    fixture cases none scores lower. Of 3,218 faithful outputs drawn by the older property
+    tests' hostile strategy, 120 score lower on some metric: 25 in L11, 15 in finding 14, and
+    80 in a wider family around them (a marker-shaped link into the document, or a superscript
+    digit in text, beside a text equal to a header, footer or note line). No corpus tree holds
+    any of these shapes, and every corpus pair scores 1.0, so within the corpus Q64 holds.
+  - **Two existing property tests were narrowed.** `test_metric_properties` and
+    `test_repeated_texts` now skip every tree with a marker-shaped link into the document or a
+    superscript digit in text. That is wider than any named limit. It stands only until this
+    question is answered.
+  - Six files of earlier reviewers were re-derived for D1 by the implementer (26 cases, each
+    marked `re-derived-by: implementer, pending reviewer check`). They go to a reviewer.
+    **Checked on 2026-12-03:** the independent `text_f1` reviewer derived all 26 by hand from
+    ADR 0028 version 4.7 and policy 0.2, with the expectations hidden, and agrees with every
+    value; it found no case the ADR leaves open. The marks are changed to say so when the
+    branch is merged.
+  - **Full check by the orchestrator at `1c227f3`:** `ruff` and `pyright --strict` clean;
+    `pytest` without the Docker tests: 7,480 passed, 102 skipped, 4 expected failures
+    (findings 11 to 13 and the SPEC version mark), no failure. Of the skips, 101 are two
+    allocation property tests on fixtures that lack a header, footer or a note text of their
+    own. The reasons on the marks for findings 11 and 12 say "sent to the ADR's author"; they
+    are held pending this question, and the wording is corrected at the merge.
+  - **Re-run by the orchestrator at `1c227f3`:** both reviewer sets, 504 of 504 and 720 of 720,
+    with the reviewer files unchanged from `s1`. Of the earlier `wp1` review set, the cases
+    for the three other metrics stand as on `s1` (4 not met, the open disputes); its `text_f1`
+    cases were written for policy 0.1 and are superseded by the 720 re-derived expectations.
+- **What each option means for Q64 and for the narrowed tests** (added with the final report):
+  - (a): Q64 stays as decided, for every faithful output. WP2 is not done until the 120 cases
+    and the residue are gone, and the two tests run unnarrowed again.
+  - (b): Q64's line is read with the same scope as P1: no faithful output among the fixtures,
+    and no rendering of a corpus tree in an accepted form, scores lower than with 1.1.0. The
+    wider family gets a name and a number in ADR 0028's list of limits, with its smallest
+    trees pinned as limit tests, and the two tests skip exactly the named limits and nothing
+    wider. The 120 cases are listed by the opt-in script.
+  - The orchestrator's reading, not a measured fact: the shape matters for real documents
+    (numbered citations that link to a bibliography entry are marker-shaped links into the
+    document). The slice-1 corpus holds none (Q82), so slice 1 does not depend on it; a corpus
+    of real documents would. Under (b) it goes to the checkpoint with Q82 and Q110 as an
+    argument for the block-matching design question.
+- **Decision:** (b), 2026-12-03. The maintainer's reason: "the corpus is synthetical at this
+  point anyways and I don't want to keep solving hypothetical problems, and rather move faster
+  towards the point where we can run real benchmarks and compare our results to other results."
+  - The guarantee that a tree's own rendering scores 1.0, and Q64's line that no faithful
+    output scores lower than with 1.1.0, hold for: every corpus tree in every accepted form,
+    both reviewers' sets, the agreed fixtures and the suite's fixed property test.
+  - Findings 11 to 14, the wider family around L11 and the two inherent residue families are
+    written into ADR 0028's list of limits, each with its scope and smallest tree, and pinned
+    as limit tests. No rule of the ADR changes. The orchestrator's reading of the reason given:
+    the further revision for findings 12 and 13 that the option allowed is not attempted; if
+    the ADR's author knows a candidate rule, it is noted in the limit's entry.
+  - The two narrowed property tests skip exactly the named limits.
+  - The limits come back at the slice's checkpoint with Q82 and Q110. Which of them occur in
+    real documents is measured then, not argued now.
 
 ### Q111 to Q114. From WP3 (ADR 0029)
 
@@ -570,6 +735,21 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
   - L10, added in version 4.6 (2026-12-03): a footnote whose whole text is a marker-shaped
     element (a superscript digit), written inline at its reference, is not found (1, –, 0 where
     the policy gives 1, –, 1). Written with its label at the end it is found.
+    **Widened on 2026-12-03 by the orchestrator, under the deferral rule** (finding 9 of the
+    implementation): the limit covers every footnote whose first line is made only of
+    marker-shaped content. With notes "²" and "² ²" on one paragraph, the tree's own rendering
+    with Markdown references and notes at the end scores `text_f1` 2/3 and `footnote_recall`
+    1/3. The alternative was a change to the cover rule that limit L1 depends on. The generator
+    never writes such a note.
+  - L11, recorded on 2026-12-03 by the orchestrator, under the deferral rule (finding 10 of the
+    implementation; not yet in the ADR's text): a header or footer line with a linked number
+    before punctuation, beside another line that equals it with the link left out. Header
+    "Annual [1](#p1)." and footer "Annual.": the tree's own rendering scores `region_recall`
+    2/5, because the header block is read as the footer's text. It is the other side of L1: the
+    output cannot tell a reference glued before punctuation from a content link. The
+    alternative, a change to the order of the cover criteria, was not tested. No corpus tree is
+    known to hold a link into the document; the run of all accepted forms over the corpus
+    trees is the check.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
@@ -582,6 +762,19 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
 
 ## Open, not applied
 
+- **Limits added under Q118 (b), 2026-12-03** (ADR 0028 version 4.8, §8.1, merged at
+  `1ecd880`; no rule changed). All affect faithful outputs; none occurs in the corpus.
+  - L6 is widened (it takes in the heading residue family) and L10 and L11 are written into the
+    ADR as recorded above.
+  - L12 (finding 11), L13 (finding 12), L14 (finding 13), L15 (finding 14, the mirror of L11 on
+    a body unit), L16 (marker-shaped content anywhere beside a header, footer or note; the
+    family the older property tests skip), L17 (equal header and footer text split
+    differently; needs no link), L18 (a merged cell with a reference, and a cell of the same
+    words after its first copy, in forms with inline notes and duplicated merged cells).
+  - The author rates L12, L13, L14, L17 and L18 fixable, and L6 inherent; L10, L11, L15 and L16
+    "inherent so far". Candidate rules are noted, not applied, for L13 (step A2' spends a body
+    unit's releases first on blocks that equal no header or footer line) and L14 (in B2, an
+    occurrence whose kept element is the unit's own content link is not demoted).
 ### Q104. A check that a pinned image still matches its adapter's files
 
 - **From:** the discussion of Q63, 2026-12-03.

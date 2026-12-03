@@ -132,9 +132,10 @@
   - Each policy-sanctioned alternative representation scores 1.0 (equivalence fixtures).
   - Known-bad outputs (missing table, dropped section, shuffled heading levels, duplicated content, empty output) score inside declared bounds.
 - **Property-based tests** (hypothesis):
-  - Projecting a tree's own reference rendering scores 1.0.
-  - Deleting content never increases recall.
-  - Adding content never increases precision.
+  - Projecting a tree's own reference rendering scores 1.0, outside the limits that ADR 0028 names in its §8.
+  - In a document without headers, footers, footnotes or merged cells: deleting output never raises `text_f1` recall, and adding output whose tokens the body does not lack never raises `text_f1` precision.
+  - In any document: adding or deleting a whole block whose tokens no header, footer, footnote or merged-cell text contains leaves `region_recall` and `footnote_recall` unchanged, and changes `text_f1` only as counting those tokens against the body does.
+  - For any other change to an output, deleting never raises a recall and adding never raises precision under the conditions that ADR 0028 states and tests (its properties P3 and P3b, §3.7).
 - **Fixture authorship:** the agent that implements a scorer must not be the only author of its fixtures (see CLAUDE.md).
 
 ### 3.7 Baselines
