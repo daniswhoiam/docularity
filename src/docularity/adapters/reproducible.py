@@ -42,11 +42,14 @@ import os
 import re
 import shutil
 import stat
+import tempfile
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
-from typing import Final, cast
+from typing import Final, Protocol, cast
 from urllib.parse import urlsplit
+
+from docularity.adapters.runtime import ContainerRuntimeError, ImageInfo
 
 #: The build argument BuildKit reads as the timestamp of the build.
 SOURCE_DATE_EPOCH: Final = "SOURCE_DATE_EPOCH"
@@ -477,3 +480,96 @@ def label_problems(wanted: Mapping[str, str], found: Mapping[str, str]) -> list[
         if key.startswith(OCI_PREFIX) and key not in wanted and value
     ]
     return problems
+
+
+# --------------------------------------------------------------------------
+# The build itself
+# --------------------------------------------------------------------------
+
+#: The Dockerfile an image is built from, at the top of its directory.
+DOCKERFILE: Final = "Dockerfile"
+
+
+class ImageBuilder(Protocol):
+    """What a build needs from a container runtime (``DockerRuntime`` provides it)."""
+
+    def build_image(
+        self, context_dir: Path, tag: str, settings: BuildSettings | None = None
+    ) -> None: ...
+
+    def inspect_image(self, reference: str) -> ImageInfo | None: ...
+
+
+class ImageBuildError(Exception):
+    """The build failed, or did not give the image it was asked for."""
+
+
+@dataclass(frozen=True)
+class BuiltImage:
+    image: ImageInfo
+    """What the image store reports about the image just built."""
+    revision: str
+    """The git tree object name of the build inputs."""
+    inputs: tuple[str, ...]
+    """The build inputs, as paths relative to the built directory."""
+    labels: Mapping[str, str]
+    """The OCI labels the image was built with, and carries."""
+
+
+def build_reproducibly(
+    directory: Path,
+    builder: ImageBuilder,
+    *,
+    tag: str,
+    excluded: Sequence[str],
+    licenses: str,
+    source_url: str | None,
+) -> BuiltImage:
+    """Build the image in ``directory`` as ``tag`` so that its digest follows from its inputs.
+
+    The one build path of every image the harness builds. The build inputs (the
+    directory without the top-level names in ``excluded``, see
+    :func:`stage_build_inputs`) are staged and built with ``SOURCE_DATE_EPOCH`` at
+    :data:`BUILD_EPOCH`, without the build cache, after the Dockerfile's images
+    are checked to be pinned (:func:`dockerfile_base`), and labelled with
+    ``licenses`` (an SPDX expression), the inputs' revision, the base digest and
+    ``source_url`` if there is one (:func:`image_labels`). The built image must
+    carry exactly those labels (:func:`label_problems`).
+
+    Raises :class:`BuildInputError` for inputs that cannot be built reproducibly,
+    :class:`ValueError` for a licence or URL that is not what its label needs, and
+    :class:`ImageBuildError` when the build fails or gives another image.
+    """
+    with tempfile.TemporaryDirectory(prefix="docularity-build-") as scratch:
+        context = stage_build_inputs(directory, Path(scratch) / "context", excluded=excluded)
+        if DOCKERFILE not in {item.path for item in context.files}:
+            raise BuildInputError(f"there is no {DOCKERFILE} in {directory}")
+        try:
+            dockerfile = (context.directory / DOCKERFILE).read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise BuildInputError(f"the {DOCKERFILE} in {directory} is not UTF-8: {exc}") from exc
+        labels = image_labels(
+            licenses=licenses,
+            revision=context.revision,
+            base_digest=dockerfile_base(dockerfile),
+            source=source_url,
+        )
+        settings = BuildSettings(source_date_epoch=BUILD_EPOCH, labels=labels, no_cache=True)
+        try:
+            builder.build_image(context.directory, tag, settings)
+            image = builder.inspect_image(tag)
+        except ContainerRuntimeError as exc:
+            raise ImageBuildError(f"the build of {tag} failed: {exc}") from exc
+    if image is None:
+        raise ImageBuildError(f"the build of {tag} succeeded but the image store does not list it")
+    problems = label_problems(labels, image.labels)
+    if problems:
+        raise ImageBuildError(
+            f"the image built as {tag} is not described as it was built: {'; '.join(problems)}"
+        )
+    return BuiltImage(
+        image=image,
+        revision=context.revision,
+        inputs=tuple(item.path for item in context.files),
+        labels=labels,
+    )
