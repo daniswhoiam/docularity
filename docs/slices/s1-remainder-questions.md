@@ -30,7 +30,7 @@ and `M2.md` end at Q62).
 | Q73 | WP7 | Every Eval Ever: baselines in the export | **deferred to the S2 spec, confirmed 2026-12-03** | — |
 | Q74 | WP7 | Every Eval Ever: the corpus has no name | **deferred to the S2 spec, confirmed 2026-12-03** | — |
 | Q75 | WP7 | Every Eval Ever: the oracle row | **deferred to the S2 spec, confirmed 2026-12-03** | — |
-| Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | open, not applied | — |
+| Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | **decided 2026-12-03: (c)** | — |
 | Q77 | WP1 review | A table of references only, written with the notes inline | open, not applied | — |
 | Q78 | WP1 review | A row or column that holds only markers | open, not applied | — |
 | Q79 | WP1 review | A note written inline, but in parentheses or not exactly at its reference | open, not applied | Touches policy §2 |
@@ -705,7 +705,13 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (a). It makes the spellings agree and is the stricter reading.
 - **Applied now:** (c) in effect, undocumented. The generator puts no superscript digits into
   content.
-- **Decision:**
+- **Decision:** (c), 2026-12-03: keep the cutting and write it into the definition (WP2). The
+  recommendation changed from (a): under (a) two adjacent references to notes 10 and 11 in
+  Unicode superscripts (`¹⁰¹¹`, one run of four digits) would count as content and cost
+  precision, although the same references written with `<sup>` are two free elements. `<sup>`
+  marks where a reference ends; Unicode digits cannot. Each piece counts against the marker
+  allowance, and a run that matches content is still read as content. This rests on a reading
+  of the definition, not on a test run; WP2 adds the fixture.
 
 ### Q77. A table of references only, written with the notes inline
 
