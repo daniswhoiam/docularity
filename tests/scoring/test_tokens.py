@@ -49,7 +49,7 @@ def test_symbols_digits_and_marks_stay_inside_words(text: str, expected: list[st
 
 def test_tokenizer_version_is_pinned() -> None:
     # Changing tokenization changes every score. Bump the version when you do.
-    assert TOKENIZER_VERSION == "1"
+    assert TOKENIZER_VERSION == "2"
     assert tokenize("Don't panic – it's 42.") != []
     assert tokenize(normalize_text("Don’t panic – it’s 42.")) == [
         "Don", "'", "t", "panic", "-", "it", "'", "s", "42", ".",
@@ -72,3 +72,10 @@ def test_tokens_partition_the_normalized_text(text: str) -> None:
 def test_tokenizing_is_stable_under_rejoining(text: str) -> None:
     tokens = tokenize(normalize_text(text))
     assert tokenize(" ".join(tokens)) == tokens
+
+
+def test_the_minus_sign_is_a_token_of_its_own_since_policy_0_2() -> None:
+    """ADR 0022 A7 maps U+2212 to ``-``, which is punctuation; the sign was a math
+    symbol (category Sm) and stayed glued to its number."""
+    assert tokenize("−5") == ["−5"]
+    assert tokenize(normalize_text("−5")) == ["-", "5"]

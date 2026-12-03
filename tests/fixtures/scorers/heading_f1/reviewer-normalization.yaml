@@ -1,4 +1,9 @@
 schema_version: 1
+# The implementer of WP2 re-derived this file for policy 0.2 under ADR 0022 rows A7
+# and A8 (2026-12-03, approved by the coordinator). Each case whose bound or kind
+# changed is marked with the comment line 're-derived-by: implementer, pending
+# reviewer check' and keeps the reviewer's policy 0.1 derivation after 'Policy 0.1:'.
+# The independent reviewer of WP2 checks those cases by hand and removes the mark.
 author: reviewer
 description: >-
   Mixed German and English headings full of policy-5 material: German
@@ -130,15 +135,20 @@ cases:
     expect:
       heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}
 
+  # re-derived-by: implementer, pending reviewer check
   - id: transliterated-and-zwj-dropped
     kind: known-bad
     policy: "5"
     description: >-
-      Two corrupted headings: "Grüße aus Köln" transliterated to "Gruesse aus
-      Koeln" (no normalization step folds umlauts or sharp s), and the zero-width
-      joiners dropped from the emoji, which turns each ZWJ sequence into several
-      separate pictographs (a visible change; no policy step removes U+200D).
-      matched 5 of 7, |O| = 7: F1 = 10/14 = 0.7143, P = R = 5/7.
+      Policy 0.2 removes default-ignorable code points on both sides (ADR 0022
+      A8), U+200D among them, so the emoji without joiners are the same text:
+      only the transliterated heading is wrong, matched 6 of 7, |O| = 7:
+      F1 = 12/14 = 0.857143, P = R = 6/7. Policy 0.1: Two corrupted headings:
+      "Grüße aus Köln" transliterated to "Gruesse aus Koeln" (no normalization
+      step folds umlauts or sharp s), and the zero-width joiners dropped from the
+      emoji, which turns each ZWJ sequence into several separate pictographs (a
+      visible change; no policy step removes U+200D). matched 5 of 7, |O| = 7:
+      F1 = 10/14 = 0.7143, P = R = 5/7.
     output: "# Über „Qualität“ – ein Überblick\n\n## Kapitel\u00a03: Gruesse aus Koeln 👋\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\U0001F4BB und Familie \U0001F468\U0001F469\U0001F467\n\nEnde des Dokuments.\n"
     expect:
-      heading_f1: {value: [0.714, 0.715], precision: [0.714, 0.715], recall: [0.714, 0.715]}
+      heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}

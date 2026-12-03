@@ -9,7 +9,9 @@ from docularity.scoring.candidate import TextPiece, project_markdown
 from docularity.scoring.metrics import text_f1
 from docularity.scoring.reference import TextReference, build_text_reference
 
-BACK_ARROW = "\u21a9\ufe0e"
+#: The back-reference arrow as the footnote renderer writes it, "\u21a9\ufe0e", normalized:
+#: U+FE0E is a default-ignorable code point (ADR 0022 A8).
+BACK_ARROW = "\u21a9"
 
 type Words = tuple[str, ...]
 

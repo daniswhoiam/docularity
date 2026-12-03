@@ -145,7 +145,9 @@ def test_text_that_only_resembles_a_marker_is_kept(markdown: str, expected: list
 @pytest.mark.parametrize(
     ("markdown", "markers"),
     [
-        ("Body.[^1]\n\n[^1]: Note.", ["[", "1", "]", "\u21a9\ufe0e"]),
+        # The renderer writes the arrow with U+FE0E, a default-ignorable code point
+        # that normalization removes (ADR 0022 A8).
+        ("Body.[^1]\n\n[^1]: Note.", ["[", "1", "]", "\u21a9"]),
         ("Body.<sup>1</sup>", ["1"]),
         ("Body.<sup>[12]</sup>", ["[", "12", "]"]),
         ("Body.[[1]](#footnote-1)\n\nNote. [\u2191](#footnote-ref-1)", ["[", "1", "]", "\u2191"]),
@@ -323,8 +325,9 @@ def test_a_leading_byte_order_mark_is_not_content() -> None:
     bom = "\ufeff"
     assert tokens(bom + "# Title\n\ntext") == ["Title", "text"]
     assert parse_markdown(bom + "# Title").find("h1") is not None
-    # Only one, and only at the very start.
-    assert tokens("a" + bom + "b") == ["a" + bom + "b"]
+    # Elsewhere it is a default-ignorable code point, which normalization removes
+    # (ADR 0022 A8); before policy 0.2 it stayed in the token.
+    assert tokens("a" + bom + "b") == ["ab"]
 
 
 # ---------------------------------------------------------------------------
