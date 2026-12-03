@@ -326,5 +326,9 @@ the remaining limits stated above.
   an engine leaves out altogether (not even as empty cells), shifts what follows it.
 - The three forms of a merged cell score the same where the merged area stands at the ground
   truth's position; an output that is wrong elsewhere (an invented row above) can separate them.
+  *Correction of 2026-12-03 (questions log, Q81):* this holds only when the value is right. With
+  a wrong value in the anchor, the anchor-only form is not recognized as a merged area and costs
+  a span rename plus an insert in `teds_policy`, where the span form costs one rename (0.875
+  against 14/15 in the reviewer's case). Kept as it is for slice 1.
 - Token order inside a cell matters for `teds` (edit distance) and not for the pairing of tables.
 - Nested tables: the inner table's text is also text of the outer cell.

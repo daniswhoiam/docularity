@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Open: Q79, Q80, Q81, Q84, Q86 (one batch), Q105 to Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Open: Q105 to Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -33,14 +33,14 @@ and `M2.md` end at Q62).
 | Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | **decided 2026-12-03: (c)** | — |
 | Q77 | WP1 review | A table of references only, written with the notes inline | **decided 2026-12-03: (a)** | — |
 | Q78 | WP1 review | A row or column that holds only markers | **deferred 2026-12-03**: no slice-1 dependency | — |
-| Q79 | WP1 review | A note written inline, but in parentheses or not exactly at its reference | open, not applied | Touches policy §2 |
-| Q80 | WP1 review | Markers on headings and cells that have no reference | open, not applied | — |
-| Q81 | WP1 review | A wrong value in a merged area written anchor-only costs more than with spans | open, not applied | — |
+| Q79 | WP1 review | A note written inline, but in parentheses or not exactly at its reference | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
+| Q80 | WP1 review | Markers on headings and cells that have no reference | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
+| Q81 | WP1 review | A wrong value in a merged area written anchor-only costs more than with spans | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q82 | WP1 review | `teds`: text distance when markers are nested | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q83 | WP1 review | A fragment of a repeated text is absorbed, which hides dropped content | **settled by Q89 (c) and ADR 0028: (a)** | — |
-| Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | open, not applied | — |
+| Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q85 | WP1 review | A footnote's label can stand in for dropped content | **settled by Q96 and Q100: (b)** | — |
-| Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
+| Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | **settled by ADR 0028: (a)** | — |
 | Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **decided 2026-12-03: (c)** | — |
 | Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **decided 2026-12-03: (c)**; the restated SPEC property comes back for approval | Coding D1 waits on version 3 and its paper review |
@@ -788,7 +788,10 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (a) for slice 1, and count in the S1 run how often engines write notes
   this way before changing the policy.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a) for slice 1, 2026-12-03, confirmed in a batch with Q80, Q81, Q84 and Q86:
+  today's behaviour is kept, and the question is reviewed against the slice-1 run, which counts
+  how often engines write a note in parentheses or away from its reference. No sentence is
+  added to policy §2 before that review.
 
 ### Q80. Markers on headings and cells that have no reference
 
@@ -812,7 +815,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   definitions. The heading reviewer recommends (b), which costs a faithful output nothing; it
   would have to be built for cells and running text too.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a) for slice 1, 2026-12-03 (batch): kept and written into the definitions.
+  Reviewed against the slice-1 run, with the research finding in mind that no benchmark frees
+  markers in table cells.
 
 ### Q81. A wrong value in a merged area written anchor-only costs more than with spans
 
@@ -834,8 +839,8 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   anchor-only). (a) goes against nothing.
 - **Recommendation:** (a) for slice 1. The metric is secondary and the output is defective
   either way.
-- **Applied now:** (a); the ADR is not corrected yet.
-- **Decision:**
+- **Applied now:** (a); ADR 0015 carries the correction since 2026-12-03.
+- **Decision:** (a) for slice 1, 2026-12-03 (batch): kept. Reviewed against the slice-1 run.
 
 ### Q82. `teds`: text distance when markers are nested
 
@@ -897,7 +902,8 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (a) for slice 1. The table metrics see the stray paragraph as no part of
   the table, and `text_f1` has no positions.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a) for slice 1, 2026-12-03 (batch): accepted as a limit of counting tokens.
+  Reviewed against the slice-1 run.
 
 ### Q85. A footnote's label can stand in for dropped content
 
@@ -942,7 +948,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   is wrong either way, and (a) keeps one rule for all words. **To be reconsidered against the
   finding above when the question is decided.**
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a) for slice 1, 2026-12-03 (batch): kept. It only decides between two readings
+  of an output that is wrong under both. Reviewed against the slice-1 run, with the research
+  finding in mind that the field picks the best score.
 
 ### Q87. A repeated text that also arises by accident across two texts of the document
 
