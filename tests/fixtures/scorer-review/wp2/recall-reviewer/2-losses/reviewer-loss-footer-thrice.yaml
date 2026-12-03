@@ -1,0 +1,123 @@
+schema_version: 1
+author: reviewer
+description: 'E6, reviewer3-footer-repeat. |B| = 13 (Annual Report / Revenue grew in 2024 . / See page
+  2 for details .). Header ''Annual Report'' (b = 1, the title); footer ''Page 2 of 5'' with a link [2](#p2)
+  (4 tokens, b = 0). Region total 6. O_F: footer, header. A = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew in 2024.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See page 2 for details.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+    - type: paragraph
+      inlines:
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+    - type: paragraph
+      inlines:
+      - type: text
+        text: ' of 5'
+cases:
+- id: footer-thrice
+  kind: perfect
+  policy: '2'
+  description: 'Header, title and the footer three times with its link. B1 need {Annual, Report}; B2:
+    footer copies: (a) set apart gives ''Page of 5'', not needed; header block claimed (b). B3: footer
+    from the first copy, header from the title. Two footer copies held; C4 K = 0, neutral. 13/13, 6/6.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-thrice-body-lost-number
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost its ''2'' (''See page for details.''); the footer, which holds a linked
+    ''2'', is written three times. Shield: no copy is claimed ((a) gives ''Page of 5'', not needed). B3
+    credits the first copy; two held. C4: need[2] = 1, K = 0, s = 2, both neutral. text matched 12: R
+    12/13, F1 24/25; region 6/6 (ADR E6).'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.923
+      - 0.9231
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

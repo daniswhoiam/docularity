@@ -1,0 +1,98 @@
+schema_version: 1
+author: reviewer
+description: 'Q101 ''no'': an occurrence inside an output table cell never credits a header or footer
+  requirement. |B| = 7 (Figures follow . / Item / Amount / Rent / 400). Header ''Total Revenue'' (2),
+  b = 0. No footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures follow.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Item
+      - inlines:
+        - type: text
+          text: Amount
+    - cells:
+      - inlines:
+        - type: text
+          text: Rent
+      - inlines:
+        - type: text
+          text: '400'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total Revenue
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Header as a paragraph: credited. 7/7, 2/2.'
+  output: |
+    Total Revenue
+
+    Figures follow.
+
+    | Item | Amount |
+    |---|---|
+    | Rent | 400 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-as-table
+  kind: known-bad
+  policy: '2'
+  description: 'The header written as a one-cell table. A1 finds it in that cell (a furniture block).
+    B1 need 0; B2 nothing; B3: the only occurrence lies in a table cell and cannot credit a header (Q101).
+    It is held; C4 K = 0, neutral. C2: no stretch outside it. text 7/7; region 0 (Q101''s accepted cost).'
+  output: |
+    | Total Revenue |
+    |---|
+
+    Figures follow.
+
+    | Item | Amount |
+    |---|---|
+    | Rent | 400 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

@@ -1,0 +1,137 @@
+schema_version: 1
+author: reviewer
+description: 'Round 3, review 2, P1-C (E22 in words): paragraph ''Wages'' plus a reference to f2; table
+  cell ''Total pay '' plus a reference to the table note n plus '' net''; notes n ''Estimated.'' (2) and
+  f2 ''pay 1 net'' (3); header and footer ''Total pay''. |B| = 4. O_F: f2, n, ''Total pay''. R6: b(Total
+  pay) = 1, b(f2) = 0. R7: ''Total'' has no label shape. n = 2, A = 6.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: f2
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Total pay '
+        - type: footnote_ref
+          id: n
+        - type: text
+          text: ' net'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total pay
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total pay
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: pay 1 net
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'In the cell ''Total pay ¹ net'' the spurious f2 line (reference kept as ''1'') and ''Total
+    pay'' overlap; no cover; f2 comes first, ''Total pay'' is dropped. B1 need {pay, net}; B2: f2''s cell
+    occurrence, (b) b = 0, (a) set apart gives ''pay net'', all needed: claimed. B3: f2 and n from their
+    blocks, ''Total pay'' from the header block; the footer copy held. C4: o counted on the final body
+    stream, where the cell reads ''Total pay net'': o = 1, K = 0, the copy neutral. Counted: [1], the
+    cell''s ¹, one back-link (<= 6). 4/4, 2/2, 5/5 (version 3: 0.8, 1, 1).'
+  output: |
+    Total pay
+
+    Wages[^f2]
+
+    <table>
+    <tr><td>Total pay <sup>1</sup> net</td></tr>
+    </table>
+
+    <sup>1</sup> Estimated.
+
+    Total pay
+
+    [^f2]: pay 1 net
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-moved-to-end
+  kind: equivalence
+  policy: '2'
+  description: 'The cell''s reference moved to the end (''Total pay net<sup>1</sup>'', P5): no spurious
+    occurrence; ''Total pay'' in the cell is claimed under (b); the footer copy held and neutral. 4/4,
+    2/2, 5/5.'
+  output: |
+    Total pay
+
+    Wages[^f2]
+
+    <table>
+    <tr><td>Total pay net<sup>1</sup></td></tr>
+    </table>
+
+    <sup>1</sup> Estimated.
+
+    Total pay
+
+    [^f2]: pay 1 net
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

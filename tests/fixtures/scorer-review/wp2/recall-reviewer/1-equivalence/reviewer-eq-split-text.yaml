@@ -1,0 +1,160 @@
+schema_version: 1
+author: reviewer
+description: 'Q98: header [''Northwind Trading'', ''Hamburg Office''] and footer [''Northwind Trading
+  Hamburg Office''] have equal token sequences, so they are one distinct text (R2). Its lines are the
+  header''s: ''Northwind Trading'' and ''Hamburg Office'' (2 + 2 = 4 region tokens). The footer''s paragraph
+  is a copy line (d = 0). O_F within the region group: the copy line (4 tokens) first, then the two lines
+  (2 each, requirement order). |B| = 5, b = 0 for all, no footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Orders shipped on time.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Hamburg Office
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading Hamburg Office
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Rendering: ''Northwind Trading'' | ''Hamburg Office'' | body | ''Northwind Trading Hamburg
+    Office''. A1: each line in its own header block, and both lines plus the copy line in the footer block.
+    A3, footer block: covers {copy line} (one occurrence) and {line 1, line 2} (two) tie on fillers and
+    kept elements; criterion 3 takes {copy line}; the two lines'' occurrences there are dropped. B3 credits
+    each line from its header block; the copy line is held; C4: K = 0, s = 1, neutral. 5/5, 4/4.'
+  output: |
+    Northwind Trading
+
+    Hamburg Office
+
+    Orders shipped on time.
+
+    Northwind Trading Hamburg Office
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-form-once
+  kind: equivalence
+  policy: '2'
+  description: Written once, split as the header splits it. Each line credited from its block. 5/5, 4/4.
+  output: |
+    Northwind Trading
+
+    Hamburg Office
+
+    Orders shipped on time.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-form-once
+  kind: equivalence
+  policy: '2'
+  description: 'Written once, split as the footer splits it. Policy (Q98): one required text however its
+    paragraphs are split, and each distinct text counts once, so 1.0. DISAGREEMENT with the definition
+    as written: A3''s cover of the block is {copy line} (one occurrence beats the two lines'' two, criterion
+    3), so both requirements'' occurrences are dropped and the requirements stay uncredited; the copy
+    line is held and neutral (C4, K = 0); C2 finds no stretch, since every piece lies in the held occurrence.
+    ADR 0028 v4.1 gives text_f1 1.0, region_recall 0. Expected here at the policy''s value.'
+  output: |
+    Orders shipped on time.
+
+    Northwind Trading Hamburg Office
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: both-forms-twice
+  kind: equivalence
+  policy: '2'
+  description: Header form and footer form on two pages. Lines credited from the first header blocks;
+    further line copies and both copy-line blocks held and neutral (C4). 5/5, 4/4.
+  output: |
+    Northwind Trading
+
+    Hamburg Office
+
+    Orders shipped on time.
+
+    Northwind Trading Hamburg Office
+
+    Northwind Trading
+
+    Hamburg Office
+
+    Northwind Trading Hamburg Office
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

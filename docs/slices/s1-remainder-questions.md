@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 added from WP3 and deferred. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -60,6 +60,9 @@ and `M2.md` end at Q62).
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q114 | WP3 | V6 and an unscorable baseline attempt | **handed to the integrity audit (WP10)** | — |
+| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
+| Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
+| Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -439,6 +442,16 @@ slice's checkpoint, Q114 through the integrity audit.
 | Q113 | A mapping that repeats a key is refused in the run spec; in `adapter.yaml` and the producer description it is not | Left as it is | Refuse them there too (touches the adapter's descriptor). The agent recommends it | The YAML specification requires unique keys | No adapter or producer description repeats a key |
 | Q114 | V6 treats an unscorable baseline attempt as a clean success | Left as it is | V6 refuses it, as it refuses a failed baseline attempt (a change to a verify check, so the maintainer's). The agent recommends it | — | A baseline's output cannot exceed a limit on this corpus. The integrity auditor (WP10) tries to pass `verify` with such a run; if it can, the change comes back with that evidence |
 
+### Q115 to Q117. From the first part of WP2 (ADR 0030)
+
+Raised by the implementer on 2026-12-03 and handled under the maintainer's rule of that day.
+
+| # | Question | Outcome | Reason |
+|---|---|---|---|
+| Q115 | An engine writes a list as plain paragraphs with a typed bullet or number (`· item`). ADR 0022 A4 makes typed labels free "at the start of a list item". Does that extend to such paragraphs? | No for slice 1: A4 is kept as decided. The slice-1 run counts how often engines write lists this way; reviewed with Q79, Q80, Q81, Q84 and Q86 | It could affect slice-1 scores only through what engines write, and the recommendation is to keep the decided rule and measure |
+| Q116 | Policy §5 lists "apply NFC" before "remove default-ignorable code points". Removing them first lets a base letter and a combining mark that are separated by a zero-width character compose. | As built: removed first, then NFC. The result equals "NFC, remove, NFC again", which follows the listed order and its stated reason ("their presence or absence cannot be an error"). A clarifying sentence for §5 is added to Q107 | No corpus document is known to hold such a sequence |
+| Q117 | Word writes some bullets as private-use characters (U+F0B7, U+F0A7). Do they count as list labels? | Yes, as built | A4 already says "the label shape is versioned in code"; this is inside that |
+
 ### Q107. Two sentences owed to SPEC §3.3 and policy §2
 
 - **From:** Q63 and Q98.
@@ -452,6 +465,8 @@ slice's checkpoint, Q114 through the integrity audit.
   SPEC: where the output limits are defined and published (§3.3); that each attempt identity
   runs once (§3.3); that the run refuses a stale adapter pin (§3.3, Q104); that a mapping
   repeating a key is an error (§3.4); "failure rate and unscorable rate" (§3.9).
+- **Added 2026-12-03, from the first part of WP2 (Q116):** one sentence for policy §5, that
+  NFC is applied again after the ignorable characters are removed.
 - **State:** all wording is put to the maintainer together at the slice's checkpoint, when
   SPEC v0.2 is closed.
 - **Decision:**

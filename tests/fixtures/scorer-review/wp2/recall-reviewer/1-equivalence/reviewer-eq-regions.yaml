@@ -1,0 +1,372 @@
+schema_version: 1
+author: reviewer
+description: 'Tree H. Body |B| = 10 (Quarterly Results / Revenue grew strongly . / Costs fell slightly
+  .). Requirements (R2): footer line ''For internal use only'' (4 tokens) and header line ''Northwind
+  Trading'' (2): region total 6. O_F (R3): footer, then header (more tokens first). R6: b = 0 for both
+  (no unit holds either line). No footnotes: footnote_recall does not apply, A = 0 (R5). No block of any
+  output below starts with a label-shaped word. Common derivation of the faithful forms: A1 finds each
+  line only in blocks that hold exactly it (or, in one-line, both lines side by side); A3 makes such a
+  block a furniture block covered by its occurrences; body blocks hold none. B1: outside words = the body,
+  C_out = B, need = 0. B2 claims nothing (b = 0, need 0). B3 credits each line with its earliest copy
+  in a furniture block; B4 holds the rest. C1: matched 10, P = held copies. C4: K = 0 (b = 0), s = held,
+  every held copy is neutral. C5: no element. text_f1 10/10, region_recall 6/6.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Quarterly Results
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew strongly.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs fell slightly.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: For internal use only
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The reference rendering: header first, body, footer last.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: both-at-bottom
+  kind: equivalence
+  policy: '2'
+  description: 'Header and footer both after the body (policy 2: anywhere). Same derivation.'
+  output: |
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    Northwind Trading
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: both-at-top
+  kind: equivalence
+  policy: '2'
+  description: Footer and header both before the body, footer first. Same derivation.
+  output: |
+    For internal use only
+
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: every-page-two
+  kind: equivalence
+  policy: '2'
+  description: 'Written on two pages: each line twice. B3 credits the first copy of each; one copy of
+    each is held; C4 s = 1 for each, both neutral. 10/10, 6/6.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    For internal use only
+
+    Northwind Trading
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: every-page-three
+  kind: equivalence
+  policy: '2'
+  description: 'Three pages: each line three times; two held copies of each, C4 s = 2, all neutral (P4).'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    For internal use only
+
+    Northwind Trading
+
+    Revenue grew strongly.
+
+    For internal use only
+
+    Northwind Trading
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: marked-html-elements
+  kind: equivalence
+  policy: '2'
+  description: 'In marked blocks: HTML header and footer elements (both in html_dom._BLOCK, so each is
+    a block of its own, O1). Same derivation.'
+  output: |
+    <header>Northwind Trading</header>
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    <footer>For internal use only</footer>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: marked-blockquote
+  kind: equivalence
+  policy: '2'
+  description: 'In marked blocks: block quotes. Same derivation.'
+  output: |
+    > Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    > For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: one-line-both
+  kind: equivalence
+  policy: '2'
+  description: 'Header and footer written on one line without a separator. A1: both lines in the block;
+    A3: the set {header, footer} covers every piece (no filler, nothing kept), so it is the cover; B3
+    credits both from it. 10/10, 6/6.'
+  output: |
+    Northwind Trading For internal use only
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: emphasis
+  kind: equivalence
+  policy: '5'
+  description: 'Header in emphasis, footer in strong emphasis: formatting is not scored (policy 5). Same
+    derivation.'
+  output: |
+    *Northwind Trading*
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    **For internal use only**
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-at-page-break
+  kind: equivalence
+  policy: '2'
+  description: 'Header written between the two paragraphs (a page break) and at the top: two copies, one
+    held and neutral.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Northwind Trading
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

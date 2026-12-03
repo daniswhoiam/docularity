@@ -1,0 +1,92 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L3 (X9): paragraph
+  ''See the Annual Report'' plus a reference; note ''2024''; header ''Annual Report 2024''. |B| = 4. Header
+  3 tokens, note 1 token. b = 0 for both (R6).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See the Annual Report
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: '2024'
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Header, then the paragraph with the note inline at its reference. A3: the body block has
+    no cover; the note comes first (O_F); the header''s occurrence there is dropped. B1 need 0; B3 credits
+    the note there and the header from its block. 4/4, 3/3, 1/1.'
+  output: |
+    Annual Report 2024
+
+    See the Annual Report 2024
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-l3-body-lost-first-words
+  kind: known-bad
+  policy: '2'
+  description: 'The paragraph lost ''See the''; what is left plus the inline note spells the header exactly.
+    A3: that block is now a furniture block covered by the header line; the note''s occurrence is dropped.
+    B2: the note has no occurrence, the header''s b = 0: no claim. B3: header from the first block; the
+    second held, neutral (C4, K = 0 since need[Annual] = 1). Body stream empty: matched 0, n_output 0,
+    text 0; region 3/3; footnote 0 (ADR: 0, 1, 0; policy: 2/3, 1, 1).'
+  output: |
+    Annual Report 2024
+
+    Annual Report 2024
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

@@ -1,0 +1,76 @@
+schema_version: 1
+author: reviewer
+description: 'Round 3, review 2, P1-B, the unit ''1 a b'' in words: paragraph ''1 Gross Revenue''; notes
+  f1 ''1 Gross'' and f2 ''Gross Revenue'' (first lines that overlap in the unit), referenced from ''Wages''
+  and ''Costs''. |B| = 5. O_F: f1, f2 (equal length, requirement order). R6 (no labels): no cover, f1
+  first: b(f1) = 1, b(f2) = 0. R7 (i): ''1'' before f2''s line at the unit''s second word: l^other(Gross
+  Revenue, ''1'') = 1. n = 2, A = 6.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 1 Gross Revenue
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: f1
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs
+    - type: footnote_ref
+      id: f2
+  footnotes:
+  - type: footnote
+    id: f1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 1 Gross
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Gross Revenue
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'A2 makes ''1'' the label of f2''s occurrence in the body block; A2'' releases it, so A3
+    there sees what R6 saw: no cover, f1''s ''1 Gross'' stands. B1: outside ''Revenue'' and the reference
+    words: need {1, Gross}. B2 (b) claims f1''s body occurrence. B3 credits both notes from their blocks.
+    Two references and two back-links counted (<= 6). 5/5, 4/4 (without the release: footnote 1/2).'
+  output: |
+    1 Gross Revenue
+
+    Wages[^f1]
+
+    Costs[^f2]
+
+    [^f1]: 1 Gross
+
+    [^f2]: Gross Revenue
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

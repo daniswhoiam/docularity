@@ -1,0 +1,91 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L1: a reference standing
+  apart reads as a cover filler. Table cell ''Gross pay '' plus a reference (whitespace before it); note
+  ''Estimated.''; regions in tree order: header R1 ''Gross pay'', footer R2 ''pay 1'', header R3 ''Gross''
+  (O_F: ''Gross pay'', ''pay 1'', ''Gross''). |B| = 2. Region total 5. R6: the unit ''Gross pay'' is covered
+  by ''Gross pay'', so b(Gross pay) = 1, b(Gross) = b(pay 1) = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Gross pay '
+        - type: footnote_ref
+          id: '1'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Gross pay
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: pay 1
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Gross
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: limit-l1-rendering
+  kind: known-bad
+  policy: '2'
+  description: 'The tree''s own rendering (policy: 1, 1, 1). Cell block ''Gross pay ¹'': covers {Gross
+    pay} (one filler, the ''¹'') and {Gross, pay 1} (no filler, one kept element); criterion 1 takes the
+    second, ''Gross pay'' is dropped. B1 need {Gross, pay}; B2 (b) claims the header block ''Gross pay''
+    (b = 1); ''pay 1'' in the cell: (b) b = 0, (a) ''pay'' no longer needed. B3: R1 has no occurrence
+    left, uncredited; R2 from the footer block (Q101 bars the cell); R3 from its header block. Cell occurrences
+    held; C4 neutralizes both (K = 0). C2: no stretch for R1. text 2/2; region (0 + 2 + 1)/5 = 3/5; footnote
+    2/2 (ADR: 1, 3/5, 1).'
+  output: |
+    Gross pay
+
+    Gross
+
+    <table>
+    <tr><td>Gross pay <sup>1</sup></td></tr>
+    </table>
+
+    <sup>1</sup> Estimated.
+
+    pay 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.6
+      - 0.6
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

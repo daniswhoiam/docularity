@@ -1,0 +1,117 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 2, finding 1 (E11): header ''Draft'' inside the merged value ''Draft Report''
+  (rowspan 2). |B| = 4 (Draft, Report, 2023, 2024). v = ''Draft Report'', extra 1, own 1. Header 1 token;
+  R6: b(Draft) = 1. Common derivation: A1 finds ''Draft'' in the header block (a furniture block) and
+  at the start of each cell holding the value (no furniture block: ''Report'' is uncovered). B1: ''Draft''
+  is a hole, need {Draft}. B2 (b) claims the first cell''s ''Draft'' (outside a furniture block, inside
+  a table cell). B3 credits the header block (Q101 bars the cells). A second cell''s ''Draft'' is held,
+  a region line, visible to step T and C3 (T-ii). C3: occ_v 2, copies 1, absorbed. C4: K = 0, nothing
+  left. 4/4, 1/1.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Draft Report
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '2023'
+    - cells:
+      - inlines:
+        - type: text
+          text: '2024'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+cases:
+- id: duplicated-header-first
+  kind: equivalence
+  policy: '4.1'
+  description: Header first, duplicated form.
+  output: |
+    Draft
+
+    | Draft Report | 2023 |
+    |---|---|
+    | Draft Report | 2024 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: duplicated-header-after
+  kind: equivalence
+  policy: '4.1'
+  description: Header after the table.
+  output: |
+    | Draft Report | 2023 |
+    |---|---|
+    | Draft Report | 2024 |
+
+    Draft
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: anchor-only
+  kind: equivalence
+  policy: '4.1'
+  description: 'Anchor-only: one cell ''Draft'', claimed; header credited.'
+  output: |
+    Draft
+
+    | Draft Report | 2023 |
+    |---|---|
+    |  | 2024 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

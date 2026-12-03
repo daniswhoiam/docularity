@@ -1,0 +1,102 @@
+schema_version: 1
+author: reviewer
+description: 'Q93: a footnote text written again outside a sanctioned copy costs precision. |B| = 4 (Revenue
+  grew strongly .). Note 5 tokens. n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew strongly.
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Audited by external staff.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: One note. 4/4, 5/5.
+  output: |
+    Revenue grew strongly.¹
+
+    ¹ Audited by external staff.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-twice-at-end
+  kind: known-bad
+  policy: '2'
+  description: 'The note written twice at the end, both with labels. B3 credits the first; the second
+    is held, footnote-only, and stays in P (C4 skips it, Q93): 5 extra. Labels free; one reference counted.
+    text P 4/9, F1 8/13; footnote 5/5.'
+  output: |
+    Revenue grew strongly.¹
+
+    ¹ Audited by external staff.
+
+    ¹ Audited by external staff.
+  expect:
+    text_f1:
+      value:
+      - 0.6153
+      - 0.6154
+      precision:
+      - 0.4444
+      - 0.4445
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline-and-at-end
+  kind: known-bad
+  policy: '2'
+  description: The note inline at its reference and again at the end with a label. B3 prefers the labelled
+    one; the inline copy is held and extra (5). text P 4/9, F1 8/13; footnote 5/5.
+  output: |
+    Revenue grew strongly. Audited by external staff.
+
+    ¹ Audited by external staff.
+  expect:
+    text_f1:
+      value:
+      - 0.6153
+      - 0.6154
+      precision:
+      - 0.4444
+      - 0.4445
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

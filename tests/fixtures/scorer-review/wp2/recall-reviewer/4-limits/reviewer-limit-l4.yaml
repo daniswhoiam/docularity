@@ -1,0 +1,75 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L4 (X10): paragraph
+  ''Annual Report for 2024'' (|B| = 4); header ''Annual Report 2024'' (3 tokens, b = 0). No footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Annual Report for 2024
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Header and paragraph. 4/4, 3/3.
+  output: |
+    Annual Report 2024
+
+    Annual Report for 2024
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: limit-l4-header-scrambled
+  kind: known-bad
+  policy: '2'
+  description: 'The header dropped, its words written scrambled: ''2024 Report Annual''. C1: P = {Annual,
+    Report, 2024} (the scrambled copy''s). C2: best stretch the body''s own ''Annual Report for 2024''
+    (lev 1, NL 1/4; the scrambled block''s best is NL 2/3). Available by type: Annual, Report, 2024 (not
+    ''for''). c = 3, weight min(3, 3/4·3) = 9/4; the three leave P. text 4/4; region 3/4 (ADR: 1, 3/4;
+    policy: 8/11, 0).'
+  output: |
+    Annual Report for 2024
+
+    2024 Report Annual
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.75
+      - 0.75
+    footnote_recall:
+      applicable: false

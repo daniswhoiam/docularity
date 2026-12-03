@@ -1,0 +1,95 @@
+schema_version: 1
+author: reviewer
+description: 'Round 3, review 2, P1-A (E19 in words): paragraph ''the final Draft.'' plus a reference
+  glued after the full stop; note ''final Draft'' (2); header ''Draft.'' (2: Draft .). |B| = 4. O_F: note,
+  header. R6 on ''the final Draft .'': the two lines overlap, no cover, the note comes first: b(note)
+  = 1, b(header) = 0. n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: the final Draft.
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft.
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: final Draft
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'O3: ''Draft.[1]'' may be cut after ''Draft'' on its set-apart reading, so A1 finds the
+    note ''final Draft'' in the paragraph, as R6 does; the header ''Draft .'' too. A3: no cover; the note
+    comes first. B1: outside ''the'' and the piece ''.[1]'': need {final, Draft}. B2 (b) claims the paragraph''s
+    note. B3: note and header from their own blocks. One reference, one back-link. 4/4, 2/2, 2/2 (version
+    3: 0.67, 1, 1).'
+  output: |
+    Draft.
+
+    the final Draft.[^1]
+
+    [^1]: final Draft
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-separated
+  kind: equivalence
+  policy: '2'
+  description: 'The reference after a space (''the final Draft. ¹''): the occurrences on the set-apart
+    reading are the same; B2 (b) claims the note''s occurrence. 4/4, 2/2, 2/2.'
+  output: |
+    Draft.
+
+    the final Draft. ¹
+
+    ¹ final Draft
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

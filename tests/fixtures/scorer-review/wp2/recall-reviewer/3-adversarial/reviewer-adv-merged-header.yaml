@@ -1,0 +1,164 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 1, D2: a merged cell ''Total'' (rowspan 2) equal to the header ''Total''.
+  |B| = 8 (Figures follow . / Category / Amount / Total / 400 / 500). v = ''Total'', extra 1, own 1. Header
+  1 token; R6: the cell is exactly the line, b = 1. No footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures follow.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Category
+      - inlines:
+        - type: text
+          text: Amount
+    - cells:
+      - inlines:
+        - type: text
+          text: Total
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '400'
+    - cells:
+      - inlines:
+        - type: text
+          text: '500'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'Header plus anchor-only table. A1: ''Total'' in the header block and the cell (both furniture
+    blocks). B1 need {Total}; B2 (b) claims the cell (inside a table cell first). B3 credits the header
+    block. 8/8, 1/1.'
+  output: |
+    Total
+
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    |  | 500 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: duplicated-and-header
+  kind: equivalence
+  policy: '4.1'
+  description: 'Header plus duplicated form. B2 (b) claims cell 1; B3 credits the header block (cell 2
+    cannot, Q101); cell 2 held, visible to C3 (a region line). C3: occ_v 2, copies 1, P[Total] 1 absorbed.
+    C4: K = 0, s = 1, P empty. 8/8, 1/1.'
+  output: |
+    Total
+
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    | Total | 500 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: duplicated-no-header
+  kind: known-bad
+  policy: '4.1'
+  description: 'The header missing; the duplicated copy cannot stand in for it (Q101 ''no'', D2). B2 (b)
+    claims cell 1; B3: cell 2 lies in a table cell, so the header is uncredited; cell 2 held and absorbed
+    by C3. C2: no stretch outside intact occurrences. text 8/8; region 0.'
+  output: |
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    | Total | 500 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: anchor-only-no-header
+  kind: known-bad
+  policy: '4.1'
+  description: 'The header missing, anchor-only: B2 (b) claims the cell; region 0; text 8/8.'
+  output: |
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    |  | 500 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

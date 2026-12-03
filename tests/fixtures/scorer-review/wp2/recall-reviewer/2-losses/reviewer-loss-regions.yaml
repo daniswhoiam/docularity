@@ -1,0 +1,416 @@
+schema_version: 1
+author: reviewer
+description: 'Tree H (as in 1-equivalence/reviewer-eq-regions). |B| = 10. Requirements: footer ''For internal
+  use only'' (4), header ''Northwind Trading'' (2); region total 6; O_F footer, header; b = 0; A = 0;
+  no footnotes. A copy found whole is credited (B3); a damaged copy is no occurrence, its words are outside
+  words the body does not need, so they sit in P and C2 looks for the best stretch: token Levenshtein,
+  NL = lev / max(|s|, |line|), credited when NL < 0.5 with weight min(c, (1 - NL)·|line|); the c tokens
+  leave P (neutral), the rest stay extra. Below the threshold the stretch''s tokens in P are extra (X7).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Quarterly Results
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew strongly.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs fell slightly.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: For internal use only
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Rendering. 10/10, 6/6.
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'Header missing. Footer credited. C2 for the header: no stretch shares a token with ''Northwind
+    Trading'', NL >= 1/2 everywhere, nothing. text 10/10; region (0 + 4)/6 = 2/3.'
+  output: |
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.6666
+      - 0.6667
+    footnote_recall:
+      applicable: false
+- id: footer-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'Footer missing: region (2 + 0)/6 = 1/3; text 10/10.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.3333
+      - 0.3334
+    footnote_recall:
+      applicable: false
+- id: both-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'Both missing: region 0; text 10/10 (P2: only the furniture metric falls).'
+  output: |
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: footer-one-word-lost
+  kind: known-bad
+  policy: '2'
+  description: 'Footer written ''For internal use''. Best stretch ''For internal use'': lev 1, NL 1/4
+    < 0.5. c = 3 (all three in P), weight min(3, 3/4·4) = 3; they leave P. region (2 + 3)/6 = 5/6; text
+    10/10.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.8333
+      - 0.8334
+    footnote_recall:
+      applicable: false
+- id: footer-half
+  kind: known-bad
+  policy: '2'
+  description: 'Footer written ''For internal'': lev 2, NL 2/4 = 1/2, not below 0.5: no credit, and its
+    2 tokens stay in P as extra (X7). region 2/6 = 1/3; text matched 10, n_output 12: P 10/12, F1 20/22.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 0.8333
+      - 0.8334
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.3333
+      - 0.3334
+    footnote_recall:
+      applicable: false
+- id: footer-typo
+  kind: known-bad
+  policy: '2'
+  description: Footer written 'For internal use onyl'. Stretches 'For internal use onyl' (lev 1, NL 1/4)
+    and 'For internal use' (lev 1, max(3, 4) = 4, NL 1/4) tie; the shorter wins. c = 3, weight min(3,
+    3) = 3. 'onyl' stays extra. region 5/6; text P 10/11, F1 20/21.
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use onyl
+  expect:
+    text_f1:
+      value:
+      - 0.9523
+      - 0.9524
+      precision:
+      - 0.909
+      - 0.9091
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.8333
+      - 0.8334
+    footnote_recall:
+      applicable: false
+- id: footer-padded
+  kind: known-bad
+  policy: '2'
+  description: Footer written 'For internal company use only'. Best stretch the whole (lev 1, NL 1/5);
+    its 4-token parts have NL 2/4. c = 4, weight min(4, 4/5·4) = 16/5. The 4 tokens leave P; 'company'
+    stays extra. region (2 + 16/5)/6 = 13/15; text P 10/11, F1 20/21.
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal company use only
+  expect:
+    text_f1:
+      value:
+      - 0.9523
+      - 0.9524
+      precision:
+      - 0.909
+      - 0.9091
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.8666
+      - 0.8667
+    footnote_recall:
+      applicable: false
+- id: footer-nl-two-fifths
+  kind: known-bad
+  policy: '2'
+  description: 'Footer written ''For internal company use ownly'' (5 tokens): lev 2 (delete company, ownly
+    to only), NL 2/5 < 0.5; every shorter stretch has NL >= 1/2. c = 3 (For, internal, use), weight min(3,
+    3/5·4 = 12/5) = 12/5. region (2 + 12/5)/6 = 11/15. ''company'', ''ownly'' extra: text P 10/12, F1
+    20/22.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal company use ownly
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 0.8333
+      - 0.8334
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.7333
+      - 0.7334
+    footnote_recall:
+      applicable: false
+- id: header-typo
+  kind: known-bad
+  policy: '2'
+  description: 'Header written ''Northwnd Trading'': lev 1, NL 1/2; ''Trading'' alone also NL 1/2. A two-token
+    line is credited only whole (ADR 11.5): 0, and both tokens are extra (X7). region 4/6 = 2/3; text
+    P 10/12, F1 20/22.'
+  output: |
+    Northwnd Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 0.8333
+      - 0.8334
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.6666
+      - 0.6667
+    footnote_recall:
+      applicable: false
+- id: body-word-lost
+  kind: known-bad
+  policy: '2'
+  description: 'Body lost ''strongly''; furniture intact. Only text_f1 falls: matched 9, R 9/10, F1 18/19;
+    region 6/6.'
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew.
+
+    Costs fell slightly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 0.9473
+      - 0.9474
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9
+      - 0.9
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: body-sentence-lost
+  kind: known-bad
+  policy: '2'
+  description: Body lost 'Costs fell slightly.'. matched 6, R 6/10, F1 12/16; region 6/6.
+  output: |
+    Northwind Trading
+
+    # Quarterly Results
+
+    Revenue grew strongly.
+
+    For internal use only
+  expect:
+    text_f1:
+      value:
+      - 0.75
+      - 0.75
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.6
+      - 0.6
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

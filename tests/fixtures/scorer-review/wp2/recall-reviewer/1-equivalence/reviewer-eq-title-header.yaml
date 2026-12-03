@@ -1,0 +1,115 @@
+schema_version: 1
+author: reviewer
+description: 'A6, Q90: the header ''Annual Review'' equals the title heading. |B| = 6 (Annual Review /
+  Sales rose again .). Header line 2 tokens. R6: the heading unit is exactly the line, a furniture block
+  on the reference side, so b = 1. No footnotes. Common derivation: A1 finds the line in the header block(s)
+  and the heading; all are furniture blocks. B1: need = {Annual, Review}. B2 (b) claims the earliest unlabelled
+  occurrence (all are in furniture blocks, none in a cell). B3 credits the next; B4 holds the rest. C4:
+  need 0 after B2, K = max(0, b 1 - claimed 1 - o) = 0, s = held, neutral. 6/6, 2/2.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Review
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales rose again.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Review
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Rendering: header, title, paragraph. B2 claims the header block (earlier), B3 credits
+    the title''s occurrence: same tokens.'
+  output: |
+    Annual Review
+
+    # Annual Review
+
+    Sales rose again.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-at-bottom
+  kind: equivalence
+  policy: '2'
+  description: 'Header after the body: B2 claims the title, B3 credits the header block.'
+  output: |
+    # Annual Review
+
+    Sales rose again.
+
+    Annual Review
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-thrice
+  kind: equivalence
+  policy: '2'
+  description: 'Header three times: one claimed, one credited, two held; C4 K = 0, s = 2, neutral (P4).'
+  output: |
+    Annual Review
+
+    # Annual Review
+
+    Sales rose again.
+
+    Annual Review
+
+    Annual Review
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
