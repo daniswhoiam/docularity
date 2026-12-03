@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Open: Q106, Q107, Q118. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 decided (b). Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -63,7 +63,7 @@ and `M2.md` end at Q62).
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
-| Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **open** | The end of WP2 |
+| Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -140,6 +140,9 @@ changes no schema, contract, metric definition or verify check. It stays open un
 - **Decision:** (a), 2026-12-03. The evidence line of WP1 reads "no faithful output scores lower
   than with 1.1.0". The code does not meet it yet in the `text_f1` corners of Q88 (three
   faithful outputs at `a5eeb24`, plus one accidental-occurrence case); Q88 decides when it must.
+  **Scope set by Q118 (b), 2026-12-03:** the line holds for the fixtures, both reviewers' sets
+  and every corpus tree in every accepted form. Outside them, the limits named in ADR 0028
+  apply (120 of 3,218 hostile property cases score lower than with 1.1.0).
 
 ### Q88. Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2
 
@@ -546,7 +549,20 @@ Decisions: none is applied in code.
     document). The slice-1 corpus holds none (Q82), so slice 1 does not depend on it; a corpus
     of real documents would. Under (b) it goes to the checkpoint with Q82 and Q110 as an
     argument for the block-matching design question.
-- **Decision:**
+- **Decision:** (b), 2026-12-03. The maintainer's reason: "the corpus is synthetical at this
+  point anyways and I don't want to keep solving hypothetical problems, and rather move faster
+  towards the point where we can run real benchmarks and compare our results to other results."
+  - The guarantee that a tree's own rendering scores 1.0, and Q64's line that no faithful
+    output scores lower than with 1.1.0, hold for: every corpus tree in every accepted form,
+    both reviewers' sets, the agreed fixtures and the suite's fixed property test.
+  - Findings 11 to 14, the wider family around L11 and the two inherent residue families are
+    written into ADR 0028's list of limits, each with its scope and smallest tree, and pinned
+    as limit tests. No rule of the ADR changes. The orchestrator's reading of the reason given:
+    the further revision for findings 12 and 13 that the option allowed is not attempted; if
+    the ADR's author knows a candidate rule, it is noted in the limit's entry.
+  - The two narrowed property tests skip exactly the named limits.
+  - The limits come back at the slice's checkpoint with Q82 and Q110. Which of them occur in
+    real documents is measured then, not argued now.
 
 ### Q111 to Q114. From WP3 (ADR 0029)
 
