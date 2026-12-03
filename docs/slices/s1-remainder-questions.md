@@ -21,7 +21,7 @@ and `M2.md` end at Q62).
 | Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **decided 2026-12-03: (a)** | — |
 | Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | **decided 2026-12-03: (b)**, built in WP2 | — |
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | **decided 2026-12-03: (b), applied** | — |
-| Q67 | WP6 | The `source` label while there is no remote | applied as recommended | — |
+| Q67 | WP6 | The `source` label while there is no remote | **decided 2026-12-03: (a)** | — |
 | Q68 | WP6 | Always building without the layer cache | applied as recommended | — |
 | Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | applied as recommended | — |
 | Q70 | WP4b | LibreOffice headings carry outline numbering | applied as recommended | — |
@@ -497,9 +497,13 @@ Decisions: none is applied in code.
   (b) write an empty value.
 - **Field practice:** the OCI annotation spec allows both; registries read the key once images
   are pushed.
+- **Checked 2026-12-03:** every annotation is optional, and "While the value MUST be present, it
+  MAY be an empty string" (https://github.com/opencontainers/image-spec/blob/main/annotations.md).
+  Neither option goes against the specification.
 - **Recommendation:** (a).
-- **Applied now:** (a), on the unmerged branch.
-- **Decision:**
+- **Applied now:** (a), merged.
+- **Decision:** (a), 2026-12-03. The label is left out until `[project.urls] Source` exists in
+  `pyproject.toml`.
 
 ### Q68. Always building without the layer cache
 
