@@ -23,11 +23,29 @@ def declared(pattern: re.Pattern[str], text: str) -> str:
     return found[0]
 
 
+# Q66 (docs/slices/s1-remainder-questions.md): the two documents were bumped to 0.2
+# before the code implements it, and the constants stay at 0.1 until it does, so that
+# no receipt claims a version the code does not implement. The marks are strict: the
+# moment a constant is bumped to match, the test passes, the suite fails, and the mark
+# has to be removed in the same commit.
+_NOT_IMPLEMENTED_YET = "Q66: the code implements {what} 0.1; the document is at 0.2"
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=_NOT_IMPLEMENTED_YET.format(what="policy"),
+)
 def test_policy_version_is_the_policy_documents_version() -> None:
     text = (repo_root() / "docs" / "representation-policy.md").read_text(encoding="utf-8")
     assert declared(POLICY_LINE, text) == POLICY_VERSION
 
 
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason=_NOT_IMPLEMENTED_YET.format(what="SPEC"),
+)
 def test_spec_version_is_the_specs_status_version() -> None:
     text = (repo_root() / "SPEC.md").read_text(encoding="utf-8")
     assert declared(SPEC_LINE, text) == SPEC_VERSION

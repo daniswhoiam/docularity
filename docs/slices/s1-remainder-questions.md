@@ -20,7 +20,7 @@ and `M2.md` end at Q62).
 | Q63 | WP6 | What an adapter's build may see | **decided 2026-12-03: (a)** | — |
 | Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **decided 2026-12-03: (a)** | — |
 | Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | **decided 2026-12-03: (b)**, built in WP2 | — |
-| Q66 | baseline | Two version tests are red until the code implements 0.2 | applied as recommended | — |
+| Q66 | baseline | Two version tests are red until the code implements 0.2 | **decided 2026-12-03: (b), applied** | — |
 | Q67 | WP6 | The `source` label while there is no remote | applied as recommended | — |
 | Q68 | WP6 | Always building without the layer cache | applied as recommended | — |
 | Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | applied as recommended | — |
@@ -477,9 +477,16 @@ Decisions: none is applied in code.
     moment a constant is bumped.
   - (c) Bump the constants now. Rejected: receipts would claim a version the code does not
     implement.
-- **Recommendation:** (a).
-- **Applied now:** (a).
-- **Decision:**
+- **Field practice (checked 2026-12-03):** pytest documents this mechanism: "An xfail means
+  that you expect a test to fail for some reason", and with `strict` an unexpected pass "will
+  … fail the test suite" (https://docs.pytest.org/en/stable/how-to/skipping.html).
+- **Recommendation:** first (a); changed to (b) on 2026-12-03, because "all green except two"
+  had to be repeated in every brief and read by eye in every result.
+- **Applied now:** (b).
+- **Decision:** (b), 2026-12-03. Both tests carry a strict expected-failure mark that names this
+  question. "Green" is literal again: no failures, 2 expected failures. Each mark is removed in
+  the commit that bumps its constant (the policy version with WP2, the SPEC version when the
+  slice lands).
 
 ### Q67. The `source` label while there is no remote
 
