@@ -449,9 +449,13 @@ Decisions: none is applied in code.
   option the line gets that qualifier and the pointer to the ADR's §8.
 - **Field practice (checked 2026-12-03):** ParseBench-2 keeps "targets fixed and the
   implementation free to change" and states the self-score check as a check on its own data
-  (https://arxiv.org/abs/2611.17400). No benchmark specification was found that states
-  metamorphic properties of its metric with exceptions; where properties are stated at all
-  they are the ones the test suite checks from outside.
+  (https://arxiv.org/abs/2611.17400). Two web searches found no document-parsing benchmark
+  that states monotonicity properties of its metrics at all. Where the wider literature states
+  such properties, it states them as axioms without exceptions and says which measures fail
+  them: Polyvyanyy et al., "Monotone Precision and Recall Measures for Comparing Executions
+  and Specifications of Dynamic Systems", whose abstract says earlier measures do not "fulfil
+  essential properties, such as monotonicity" (read from the search result only, not the
+  paper). That is the shape of (b): the SPEC states what holds without exception.
 - **Recommendation:** (b). The SPEC then states what any implementation can be checked against
   without internals, and the ADR, which is versioned with the allocation, carries the clauses
   that depend on it.
