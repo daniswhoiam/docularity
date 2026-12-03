@@ -405,6 +405,11 @@ Decisions: none is applied in code.
   otherwise (Biten et al. 2019, https://arxiv.org/abs/1905.13648; applying it to tokens instead
   of characters is our adaptation). Accepted cost: a note cut exactly in half earns nothing and
   its tokens count as extra in `text_f1`.
+- **As written into the final ADR 0028 (`afd0ba7`):** the distance is the token-level edit
+  distance divided by the longer of the two lengths. Neither the paper nor the implementation
+  README checked on 2026-12-03 (https://github.com/shunk031/ANLS) says what it is divided by, so
+  that divisor is our choice. Ties go to the shortest stretch, then to the earliest. The credit
+  is the similarity itself, capped by the stretch's tokens that are still unused.
 
 ### Q106. The new wording of the property in SPEC §3.6
 
@@ -531,6 +536,13 @@ slice's checkpoint, Q114 through the integrity audit.
     generator never produces the shape).
   - X3: the body may claim a short footer or note that holds a linked number when it needs all
     of its plain tokens.
+  - L6, added in the final revision: a heading or list item that is a short number plus a
+    footnote reference, where the output types the note's label with the same number: the
+    number is read as the label (2/3, –, 1), and a lost number goes unnoticed in that shape.
+    Table cells are not affected; that case (a cell "12" plus reference, written with the note
+    inline) failed in version 4 and is fixed.
+  - L7, added in the final revision: a label-shaped first word directly before an accidental
+    occurrence of a note's first line.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
