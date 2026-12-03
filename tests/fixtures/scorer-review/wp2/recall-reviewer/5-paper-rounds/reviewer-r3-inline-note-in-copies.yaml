@@ -1,90 +1,96 @@
-schema_version: 1
 author: reviewer
-description: 'Round 3, review 2: a note written inline in both duplicated copies (E23 in words). Merged
-  cell ''Net'' plus a reference plus '' cost'' (rowspan 2); note ''Estimated.'' (2). |B| = 4 (Net, cost,
-  100, 200). v = ''Net cost'', extra 1, own 1. n = 1, A = 3. R7: ''Net'' has no label shape.'
-tree:
-  schema_version: '1'
-  blocks:
-  - type: table
-    rows:
-    - cells:
-      - inlines:
-        - type: text
-          text: Net
-        - type: footnote_ref
-          id: '1'
-        - type: text
-          text: ' cost'
-        rowspan: 2
-      - inlines:
-        - type: text
-          text: '100'
-    - cells:
-      - inlines:
-        - type: text
-          text: '200'
-  footnotes:
-  - type: footnote
-    id: '1'
-    blocks:
-    - type: paragraph
-      inlines:
-      - type: text
-        text: Estimated.
 cases:
-- id: inline-in-both-copies
-  kind: equivalence
-  policy: '4.1'
-  description: 'Cells ''Net Estimated. cost'' twice (Q109 (a)). A1: the note in each cell, not at a block
+- description: 'Cells ''Net Estimated. cost'' twice (Q109 (a)). A1: the note in each cell, not at a block
     start. B1: holes joined, ''Net cost'' twice, need 0. B3 credits cell 1''s; cell 2''s is held, footnote-only,
     a hole (T-ii). C1: P = {Net, cost} + the held note. C3: occ_v 2, one copy absorbed; the held note
     lies inside it and leaves P with it. 4/4, 2/2 (version 3: 4/7, -, 1).'
-  output: |
-    | Net Estimated. cost | 100 |
-    |---|---|
-    | Net Estimated. cost | 200 |
   expect:
-    text_f1:
+    footnote_recall:
       value:
       - 1.0
       - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
       precision:
       - 1.0
       - 1.0
       recall:
       - 1.0
       - 1.0
-    region_recall:
-      applicable: false
+      value:
+      - 1.0
+      - 1.0
+  id: inline-in-both-copies
+  kind: equivalence
+  output: |
+    | Net Estimated. cost | 100 |
+    |---|---|
+    | Net Estimated. cost | 200 |
+  policy: '4.1'
+- description: 'Markers in both copies: the copy''s is free (Q65 (b)); one counted. 4/4, 2/2.'
+  expect:
     footnote_recall:
       value:
       - 1.0
       - 1.0
-- id: markers-in-both-copies
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: markers-in-both-copies
   kind: equivalence
-  policy: '4.1'
-  description: 'Markers in both copies: the copy''s is free (Q65 (b)); one counted. 4/4, 2/2.'
   output: |
     | Net¹ cost | 100 |
     |---|---|
     | Net¹ cost | 200 |
 
     ¹ Estimated.
-  expect:
-    text_f1:
-      value:
-      - 1.0
-      - 1.0
-      precision:
-      - 1.0
-      - 1.0
-      recall:
-      - 1.0
-      - 1.0
-    region_recall:
-      applicable: false
-    footnote_recall:
-      value:
-      - 1.0
-      - 1.0
+  policy: '4.1'
+description: 'Round 3, review 2: a note written inline in both duplicated copies (E23 in words). Merged
+  cell ''Net'' plus a reference plus '' cost'' (rowspan 2); note ''Estimated.'' (2). |B| = 4 (Net, cost,
+  100, 200). v = ''Net cost'', extra 1, own 1. n = 1, A = 3. R7: ''Net'' has no label shape. Last checked
+  against ADR 0028 v4.5 (b2d946c): the duplicated copies are settled by A4, not C3 as the case descriptions
+  (written under v4.1) say. A copy fills its cell (inline notes read as holes, markers set apart); the
+  first own^fill_v such cells are the value''s own, the next up to extra_v are surplus copies: not outside
+  words, never claimed, out of the body stream (B5), neutral, their markers and back-links free, an intact
+  occurrence in a copy''s cell part of the copy (Q109 (a)), T-i''s allowance own_v + extra_v - cop_v.
+  Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - rows:
+    - cells:
+      - inlines:
+        - text: Net
+          type: text
+        - id: '1'
+          type: footnote_ref
+        - text: ' cost'
+          type: text
+        rowspan: 2
+      - inlines:
+        - text: '100'
+          type: text
+    - cells:
+      - inlines:
+        - text: '200'
+          type: text
+    type: table
+  footnotes:
+  - blocks:
+    - inlines:
+      - text: Estimated.
+        type: text
+      type: paragraph
+    id: '1'
+    type: footnote
+  schema_version: '1'
