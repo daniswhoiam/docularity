@@ -1,7 +1,7 @@
 schema_version: 1
 author: implementer
 description: 'Second review, finding 8: the middle row holds only a footnote reference. Units (4): A B
-  C D; the reference-only row is soft: shown or left out, it scores the same. teds: the tree has 10 nodes
+  C D; the reference-only row is soft: shown or left out, it scores the same. teds_policy: the tree has 10 nodes
   (table, 3 rows, 6 cells).'
 tree:
   schema_version: '1'
@@ -77,7 +77,7 @@ cases:
       value:
       - 1.0
       - 1.0
-    teds: &id002
+    teds_policy: &id002
       value:
       - 1.0
       - 1.0
@@ -99,7 +99,7 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: superscript-digit
   kind: equivalence
   policy: '2'
@@ -118,7 +118,7 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: note-inline
   kind: equivalence
   policy: '2'
@@ -134,7 +134,7 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: row-left-out
   kind: equivalence
   policy: '2'
@@ -151,11 +151,11 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: wrong-value
   kind: known-bad
   policy: '4'
-  description: 'D written as X: 3 of 4 units matched, 1 cell wrong, P = R = F1 = 0.75. teds: one rename
+  description: 'D written as X: 3 of 4 units matched, 1 cell wrong, P = R = F1 = 0.75. teds_policy: one rename
     of cost 1 in 10 nodes, 0.9.'
   output: '| A | B |
 
@@ -174,7 +174,7 @@ cases:
       value:
       - 0.75
       - 0.75
-    teds:
+    teds_policy:
       value:
       - 0.9
       - 0.9

@@ -120,7 +120,7 @@ policy. Four metrics:
 | `text_f1` | precision, recall and F1 over the multiset of text tokens |
 | `heading_f1` | F1 over headings matched by text, at the right level relative to each other |
 | `table_cell_f1` | tables paired by content, then F1 over cells at their grid positions, spans included |
-| `teds` | tree-edit-distance similarity of table structure; secondary, reported alongside |
+| `teds_policy` | tree-edit-distance similarity of table structure; secondary, reported alongside |
 
 Scorers are versioned, and declared fixtures (`tests/fixtures/scorers/`) state
 what each must return for perfect, equivalent and known-bad outputs. The

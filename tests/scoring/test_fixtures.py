@@ -86,7 +86,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0]}
       heading_f1: {value: [1.0, 1.0]}
-      teds: {applicable: false}
+      teds_policy: {applicable: false}
 """
 
 
@@ -102,15 +102,15 @@ def test_a_known_bad_case_may_leave_other_metrics_untouched(tmp_path: Path) -> N
         ("bold-instead-of-heading", "table_cell_f1"): None,
         ("perfect", "text_f1"): "perfect",
         ("perfect", "heading_f1"): "perfect",
-        ("perfect", "teds"): None,
+        ("perfect", "teds_policy"): None,
     }
     # The known-bad case says nothing bad about text_f1, and nobody covers the
     # table metrics, which do not apply to this document.
-    gaps = fx.coverage_gaps(results, ["text_f1", "heading_f1", "teds"])
+    gaps = fx.coverage_gaps(results, ["text_f1", "heading_f1", "teds_policy"])
     assert "text_f1: no known-bad fixture" in gaps
     assert "heading_f1: no known-bad fixture" not in gaps
-    assert "teds: no perfect fixture" in gaps
-    assert "teds: no fixture written by the implementer" in gaps
+    assert "teds_policy: no perfect fixture" in gaps
+    assert "teds_policy: no fixture written by the implementer" in gaps
 
 
 def test_a_missing_fixture_directory_is_an_error(tmp_path: Path) -> None:

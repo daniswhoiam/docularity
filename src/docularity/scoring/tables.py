@@ -57,7 +57,7 @@ starting points (rows first, columns first); that finds a form that no change of
 rows alone or columns alone improves, not necessarily the best of all.
 
 Among forms with the same rank, the one that leaves out the most optional lines
-is used for ``table_cell_f1``; ``teds`` is given every form of that rank that the
+is used for ``table_cell_f1``; ``teds_policy`` is given every form of that rank that the
 fitting found (leaving out the most, and keeping the most optional lines) and
 uses the one it scores highest. An empty output line that is kept is compared as
 empty cells, however its cells were divided, so where it stands cannot matter.

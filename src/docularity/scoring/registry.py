@@ -14,7 +14,7 @@ from docularity.scoring.bootstrap import BOOTSTRAP_VERSION
 from docularity.scoring.candidate import Candidate
 from docularity.scoring.grid import TABLE_PROJECTION_VERSION
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
-from docularity.scoring.metrics import heading_f1, table_cell_f1, teds, text_f1
+from docularity.scoring.metrics import heading_f1, table_cell_f1, teds_policy, text_f1
 from docularity.scoring.normalize import NORMALIZER_VERSION
 from docularity.scoring.records import MetricScore, failed_metric_score
 from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
@@ -49,11 +49,11 @@ SCORERS: Final[Mapping[str, Scorer]] = {
         applies=lambda reference: table_cell_f1.applies(reference.tables),
         score=lambda reference, candidate: table_cell_f1.score(reference.tables, candidate.tables),
     ),
-    teds.NAME: Scorer(
-        name=teds.NAME,
-        version=teds.VERSION,
-        applies=lambda reference: teds.applies(reference.tables),
-        score=lambda reference, candidate: teds.score(reference.tables, candidate.tables),
+    teds_policy.NAME: Scorer(
+        name=teds_policy.NAME,
+        version=teds_policy.VERSION,
+        applies=lambda reference: teds_policy.applies(reference.tables),
+        score=lambda reference, candidate: teds_policy.score(reference.tables, candidate.tables),
     ),
 }
 

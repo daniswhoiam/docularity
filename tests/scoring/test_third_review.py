@@ -63,7 +63,7 @@ def seconds(work: Callable[[], object]) -> float:
 #: as <sup>1</sup><sup>2</sup>, which kept in place read "12": dropping the soft
 #: row then pairs the markers with the merged cell's anchor and the real "12"
 #: with a covered position, as many matched cells and one repeated more. Found
-#: by the property of SPEC 3.6 under fresh randomness (teds 2/3).
+#: by the property of SPEC 3.6 under fresh randomness (teds_policy 2/3).
 _MARKERS_ABOVE_A_MERGED_VALUE = tree(
     {
         "type": "table",

@@ -62,7 +62,7 @@ def tokens(value: str) -> tuple[str, ...]:
 #: The independent reviewer's case: a cell holding "Tabelle " and a link into the
 #: document whose text is "2" followed by a footnote reference. 1.2.0 read the
 #: link as one element, "21" or nothing, and scored the tree's own reference
-#: rendering text_f1 0.889, table_cell_f1 0.5 and teds 0.875.
+#: rendering text_f1 0.889, table_cell_f1 0.5 and teds_policy 0.875.
 LINKED_NUMBER = tree(
     {
         "type": "table",
@@ -167,7 +167,7 @@ def test_the_reviewers_linked_number_scores_one_on_its_own_rendering() -> None:
         "text_f1": 1.0,
         "heading_f1": None,
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
 
 
@@ -188,7 +188,7 @@ def test_a_linked_number_holding_a_marker_in_an_html_heading() -> None:
         "text_f1": 1.0,
         "heading_f1": 1.0,
         "table_cell_f1": None,
-        "teds": None,
+        "teds_policy": None,
     }
 
 

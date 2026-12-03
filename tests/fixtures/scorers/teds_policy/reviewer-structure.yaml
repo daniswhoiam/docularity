@@ -36,7 +36,7 @@ cases:
   - id: perfect
     kind: perfect
     policy: "4"
-    description: Reference rendering as a pipe table. d = 0, teds = 1; all 20 tokens once, text_f1 = 1.
+    description: Reference rendering as a pipe table. d = 0, teds_policy = 1; all 20 tokens once, text_f1 = 1.
     output: |
       Hauptstädte und Flüsse.
 
@@ -47,7 +47,7 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
 
@@ -58,7 +58,7 @@ cases:
       Code row missing (the BE row becomes the pipe header). Output tree 1 + 2
       + 8 = 11 nodes. The remaining rows map at cost 0; the ground-truth row and
       its 4 cells are deleted: d = 5, which is also the lower bound |A| - |B| =
-      5. teds = 1 - 5/16 = 11/16 = 0.6875.
+      5. teds_policy = 1 - 5/16 = 11/16 = 0.6875.
     output: |
       Hauptstädte und Flüsse.
 
@@ -68,13 +68,13 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.6875, 0.6875]}
+      teds_policy: {value: [0.6875, 0.6875]}
 
   - id: row-removed-middle
     kind: known-bad
     policy: "4"
     description: >-
-      BE row missing. d = 5 (delete tr + 4 td) = |A| - |B| lower bound; teds =
+      BE row missing. d = 5 (delete tr + 4 td) = |A| - |B| lower bound; teds_policy =
       11/16 = 0.6875. Position-wise comparison would also mis-score the WI row;
       the tree alignment does not.
     output: |
@@ -86,12 +86,12 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.6875, 0.6875]}
+      teds_policy: {value: [0.6875, 0.6875]}
 
   - id: row-removed-bottom
     kind: known-bad
     policy: "4"
-    description: WI row missing. d = 5 = |A| - |B|; teds = 11/16 = 0.6875.
+    description: WI row missing. d = 5 = |A| - |B|; teds_policy = 11/16 = 0.6875.
     output: |
       Hauptstädte und Flüsse.
 
@@ -101,7 +101,7 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.6875, 0.6875]}
+      teds_policy: {value: [0.6875, 0.6875]}
 
   - id: row-added-top
     kind: known-bad
@@ -109,7 +109,7 @@ cases:
     description: >-
       An invented row LI | Vaduz | Liechtenstein | Rhein at the top. Output
       tree 1 + 4 + 16 = 21 nodes. Insert tr + 4 td: d = 5 = |B| - |A| lower
-      bound. teds = 1 - 5/max(16, 21) = 16/21 = 0.761905.
+      bound. teds_policy = 1 - 5/max(16, 21) = 16/21 = 0.761905.
     output: |
       Hauptstädte und Flüsse.
 
@@ -121,14 +121,14 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.76190, 0.76191]}
+      teds_policy: {value: [0.76190, 0.76191]}
 
   - id: row-duplicated-middle
     kind: known-bad
     policy: "1"
     description: >-
       The BE row appears twice (an added row in the middle that duplicates
-      content). 21 output nodes, d = 5 = |B| - |A|, teds = 16/21 = 0.761905.
+      content). 21 output nodes, d = 5 = |B| - |A|, teds_policy = 16/21 = 0.761905.
     output: |
       Hauptstädte und Flüsse.
 
@@ -140,12 +140,12 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.76190, 0.76191]}
+      teds_policy: {value: [0.76190, 0.76191]}
 
   - id: row-added-bottom
     kind: known-bad
     policy: "1"
-    description: Invented LI row at the bottom. d = 5 = |B| - |A|, teds = 16/21 = 0.761905.
+    description: Invented LI row at the bottom. d = 5 = |B| - |A|, teds_policy = 16/21 = 0.761905.
     output: |
       Hauptstädte und Flüsse.
 
@@ -157,14 +157,14 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.76190, 0.76191]}
+      teds_policy: {value: [0.76190, 0.76191]}
 
   - id: column-removed
     kind: known-bad
     policy: "4"
     description: >-
       Column Land missing. Output 1 + 3 + 9 = 13 nodes; each row deletes one
-      td: d = 3 = |A| - |B|. teds = 1 - 3/16 = 13/16 = 0.8125.
+      td: d = 3 = |A| - |B|. teds_policy = 1 - 3/16 = 13/16 = 0.8125.
     output: |
       Hauptstädte und Flüsse.
 
@@ -175,14 +175,14 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.8125, 0.8125]}
+      teds_policy: {value: [0.8125, 0.8125]}
 
   - id: column-added
     kind: known-bad
     policy: "1"
     description: >-
       Invented column Sprache / Deutsch / Deutsch after Land. Output 1 + 3 + 15
-      = 19 nodes; one td inserted per row: d = 3 = |B| - |A|. teds = 1 - 3/19 =
+      = 19 nodes; one td inserted per row: d = 3 = |B| - |A|. teds_policy = 1 - 3/19 =
       16/19 = 0.842105.
     output: |
       Hauptstädte und Flüsse.
@@ -194,7 +194,7 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.84210, 0.84211]}
+      teds_policy: {value: [0.84210, 0.84211]}
 
   - id: rows-swapped
     kind: known-bad
@@ -205,7 +205,7 @@ cases:
       (savings of a pair = 2 - its cost; d = |A| + |B| - savings): root 2 + 3
       row pairs 6 + Code cells 8 + 8 mismatched cells 8 = 24, d = 32 - 24 = 8.
       Keeping one swapped row exact needs the other unmapped (rows cross): 2 +
-      2 row pairs 4 + 16 exact = 22 (d = 10); unmapping rows only loses. teds =
+      2 row pairs 4 + 16 exact = 22 (d = 10); unmapping rows only loses. teds_policy =
       1 - 8/16 = 0.5.
     output: |
       Hauptstädte und Flüsse.
@@ -217,7 +217,7 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
 
   - id: columns-swapped
     kind: known-bad
@@ -226,7 +226,7 @@ cases:
       Columns Stadt and Land swapped. Per row (c0 c1 c2 c3) vs (c0 c2 c1 c3):
       two renames at 1, or delete + insert, either way 2 (LCS 3, so 3 exact
       matches leave the 4th crossing). 3 rows: d = 6. Flattening rows cannot
-      help (it costs the 0-cost row pairs). teds = 1 - 6/16 = 0.625.
+      help (it costs the 0-cost row pairs). teds_policy = 1 - 6/16 = 0.625.
     output: |
       Hauptstädte und Flüsse.
 
@@ -237,7 +237,7 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.625, 0.625]}
+      teds_policy: {value: [0.625, 0.625]}
 
   - id: transposed
     kind: known-bad
@@ -252,7 +252,7 @@ cases:
       fewer row pairs the unmapped cells gain at most 1 extra per exact match
       and exact matches between row-major and column-major order form a
       staircase (<= 4 for 2 rows, <= 6 overall), never reaching above 20. d >=
-      16 + 17 - 20 = 13. teds = 1 - 13/17 = 4/17 = 0.235294.
+      16 + 17 - 20 = 13. teds_policy = 1 - 13/17 = 4/17 = 0.235294.
     output: |
       Hauptstädte und Flüsse.
 
@@ -264,14 +264,14 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.23529, 0.23530]}
+      teds_policy: {value: [0.23529, 0.23530]}
 
   - id: table-duplicated
     kind: known-bad
     policy: "1"
     description: >-
       The whole table appears twice. p = 1, q = 2; one copy is paired (TEDS 1),
-      the other is unpaired and contributes 0: teds = 1 / max(1, 2) = 0.5.
+      the other is unpaired and contributes 0: teds_policy = 1 / max(1, 2) = 0.5.
       text_f1: 32 output tokens, 20 matched: P = 20/32 = 0.625, R = 1, F1 =
       40/52 = 0.769231 (table repetition is not a sanctioned repetition).
     output: |
@@ -289,21 +289,21 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
       text_f1: {value: [0.76923, 0.76924], precision: [0.625, 0.625], recall: [1.0, 1.0]}
 
   - id: table-missing
     kind: known-bad
     policy: "2"
     description: >-
-      Both paragraphs, no table. p = 1, q = 0: teds = 0 / 1 = 0. text_f1: 8
+      Both paragraphs, no table. p = 1, q = 0: teds_policy = 0 / 1 = 0. text_f1: 8
       tokens, all matched: P = 1, R = 8/20 = 0.4, F1 = 16/28 = 0.571429.
     output: |
       Hauptstädte und Flüsse.
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [0.57142, 0.57143], precision: [1.0, 1.0], recall: [0.4, 0.4]}
 
   - id: table-flattened-to-text
@@ -311,7 +311,7 @@ cases:
     policy: "4"
     description: >-
       Every cell's text is there, as paragraphs, but there is no table: q = 0,
-      teds = 0. All 20 tokens once: text_f1 = 1 (the defect is invisible to
+      teds_policy = 0. All 20 tokens once: text_f1 = 1 (the defect is invisible to
       the text metric).
     output: |
       Hauptstädte und Flüsse.
@@ -324,14 +324,14 @@ cases:
 
       Quelle: Atlas.
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: empty-output
     kind: known-bad
     policy: "1"
-    description: Empty output. q = 0, teds = 0; no output tokens, text_f1 = 0 (P = 0 by definition, R = 0).
+    description: Empty output. q = 0, teds_policy = 0; no output tokens, text_f1 = 0 (P = 0 by definition, R = 0).
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}

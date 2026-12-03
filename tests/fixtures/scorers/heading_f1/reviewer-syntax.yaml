@@ -57,7 +57,7 @@ cases:
       heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {applicable: false}
-      teds: {applicable: false}
+      teds_policy: {applicable: false}
 
   - id: setext-and-closing-hashes
     kind: equivalence
@@ -307,4 +307,4 @@ cases:
       heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
       text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
       table_cell_f1: {applicable: false}
-      teds: {applicable: false}
+      teds_policy: {applicable: false}

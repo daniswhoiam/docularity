@@ -1,4 +1,4 @@
-"""``teds``: the published measure on canonical grids, with policy 4.1 made equivalent."""
+"""``teds_policy``: the published measure on canonical grids, with policy 4.1 made equivalent."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.html_dom import ProjectionError
-from docularity.scoring.metrics import teds
+from docularity.scoring.metrics import teds_policy
 from docularity.scoring.pieces import UnitText
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_table_reference
@@ -21,7 +21,7 @@ from support.tables import cell, document, html_table, paragraph, pipe_table, ta
 
 
 def score(tree: DocTree, markdown: str) -> MetricScore:
-    return teds.score(build_table_reference(tree), project_markdown(markdown).tables)
+    return teds_policy.score(build_table_reference(tree), project_markdown(markdown).tables)
 
 
 def value(tree: DocTree, markdown: str) -> float:
@@ -43,13 +43,13 @@ SIMPLE_NODES = 10
 
 def test_the_tree_of_a_table() -> None:
     (grid,) = build_table_reference(SIMPLE).tables
-    tree = teds.table_tree(grid)
+    tree = teds_policy.table_tree(grid)
     assert size(tree) == SIMPLE_NODES
     assert tree.label == "table"
     assert [row.label for row in tree.children] == ["tr", "tr", "tr"]
     assert [cell.label for cell in tree.children[1].children] == [
-        teds.CellLabel(rowspan=1, colspan=1, index=2),
-        teds.CellLabel(rowspan=1, colspan=1, index=3),
+        teds_policy.CellLabel(rowspan=1, colspan=1, index=2),
+        teds_policy.CellLabel(rowspan=1, colspan=1, index=3),
     ]
 
 
@@ -121,7 +121,7 @@ def test_the_value_never_falls_below_zero() -> None:
     tall = pipe_table(["b0"], ["b1"], ["b2"], ["b3"])
     (reference,) = build_table_reference(wide).tables
     (layout,) = project_markdown(tall).tables
-    assert size(teds.table_tree(reference)) == size(teds.table_tree(layout.grid)) == 9
+    assert size(teds_policy.table_tree(reference)) == size(teds_policy.table_tree(layout.grid)) == 9
     assert value(wide, tall) == 0.0
 
 
@@ -233,8 +233,8 @@ def test_rewriting_keeps_every_position_covered_once() -> None:
     (layout,) = project_markdown(
         pipe_table(["Region", "Umsatz", "Umsatz"], ["Region", "2024", "2025"], ["Nord", "10", "12"])
     ).tables
-    rewritten = teds.with_reference_spans(reference, layout.grid, markers_possible=False)
-    assert teds.same_table(reference, rewritten, markers_possible=False)
+    rewritten = teds_policy.with_reference_spans(reference, layout.grid, markers_possible=False)
+    assert teds_policy.same_table(reference, rewritten, markers_possible=False)
     assert [(item.anchor, item.rowspan, item.colspan) for item in rewritten.cells] == [
         (item.anchor, item.rowspan, item.colspan) for item in reference.cells
     ]
@@ -318,7 +318,7 @@ def test_a_pair_of_tables_too_large_to_compare_is_refused() -> None:
         )
         return Grid(n_rows=rows, n_cols=9, cells=cells)
 
-    side = int(teds.MAX_NODE_PAIRS**0.5) // 10 + 2
+    side = int(teds_policy.MAX_NODE_PAIRS**0.5) // 10 + 2
     large = big(side)
     changed = Grid(
         n_rows=large.n_rows,
@@ -326,7 +326,7 @@ def test_a_pair_of_tables_too_large_to_compare_is_refused() -> None:
         cells=(GridCell(0, 0, 1, 1, UnitText.plain(("anders",))), *large.cells[1:]),
     )
     with pytest.raises(ProjectionError, match="too large to compare"):
-        teds.table_similarity(large, changed, markers_possible=False)
+        teds_policy.table_similarity(large, changed, markers_possible=False)
 
 
 def test_the_same_table_scores_one_at_any_size() -> None:
@@ -376,8 +376,8 @@ def plain_grids(draw: st.DrawFn) -> Grid:
 def test_similarity_is_symmetric_and_in_the_unit_interval(a: Grid, b: Grid) -> None:
     if a.blank or b.blank:
         return
-    forth = teds.table_similarity(a, b, markers_possible=False)
-    back = teds.table_similarity(b, a, markers_possible=False)
+    forth = teds_policy.table_similarity(a, b, markers_possible=False)
+    back = teds_policy.table_similarity(b, a, markers_possible=False)
     assert forth == pytest.approx(back)
     assert 0.0 <= forth <= 1.0
     assert (forth == 1.0) == (a == b)
@@ -387,4 +387,4 @@ def test_similarity_is_symmetric_and_in_the_unit_interval(a: Grid, b: Grid) -> N
 @given(plain_grids())
 def test_a_table_is_as_similar_to_itself_as_can_be(grid: Grid) -> None:
     if not grid.blank:
-        assert teds.table_similarity(grid, grid, markers_possible=False) == 1.0
+        assert teds_policy.table_similarity(grid, grid, markers_possible=False) == 1.0

@@ -10,7 +10,7 @@ from docularity.baselines import (
     is_baseline,
 )
 
-METRICS = ("text_f1", "heading_f1", "table_cell_f1", "teds")
+METRICS = ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
 
 
 def test_the_two_baselines_of_the_spec() -> None:
@@ -39,8 +39,8 @@ def test_raw_text_bounds() -> None:
         Bound(metric="table_cell_f1", kind="at most", limit=FLATTENED_TABLE_CELL_F1),
     )
     assert FLATTENED_TABLE_CELL_F1 == 0.0
-    # Bounds follow the run's metrics and their order; teds has no bound.
-    assert baseline_bounds("raw-text", ("teds", "heading_f1")) == (
+    # Bounds follow the run's metrics and their order; teds_policy has no bound.
+    assert baseline_bounds("raw-text", ("teds_policy", "heading_f1")) == (
         Bound(metric="heading_f1", kind="at most", limit=0.1),
     )
 

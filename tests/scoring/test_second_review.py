@@ -24,7 +24,7 @@ from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import score_output
 
-ALL = ["text_f1", "heading_f1", "table_cell_f1", "teds"]
+ALL = ["text_f1", "heading_f1", "table_cell_f1", "teds_policy"]
 
 
 def text(value: str) -> dict[str, object]:
@@ -359,9 +359,9 @@ REF_COLUMN = tree(
     ids=["rendering", "sup", "superscript", "inline", "empty", "left-out"],
 )
 def test_a_row_holding_only_a_reference_may_be_shown_or_left_out(markdown: str) -> None:
-    assert values(REF_ROW, markdown, ["table_cell_f1", "teds"]) == {
+    assert values(REF_ROW, markdown, ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
 
 
@@ -377,9 +377,9 @@ def test_a_row_holding_only_a_reference_may_be_shown_or_left_out(markdown: str) 
     ids=["rendering", "sup", "inline", "empty", "left-out"],
 )
 def test_a_column_holding_only_a_reference_may_be_shown_or_left_out(markdown: str) -> None:
-    assert values(REF_COLUMN, markdown, ["table_cell_f1", "teds"]) == {
+    assert values(REF_COLUMN, markdown, ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
 
 
@@ -416,10 +416,10 @@ def _marked_table(n_rows: int, markers: int) -> tuple[DocTree, str]:
 def test_markers_in_every_cell_cost_a_small_constant() -> None:
     plain_tree, plain = _marked_table(40, 0)
     marked_tree, marked = _marked_table(40, 6)
-    without = seconds(lambda: values(plain_tree, plain, ["teds"]))
-    with_markers = seconds(lambda: values(marked_tree, marked, ["teds"]))
+    without = seconds(lambda: values(plain_tree, plain, ["teds_policy"]))
+    with_markers = seconds(lambda: values(marked_tree, marked, ["teds_policy"]))
     assert with_markers < 5.0 * max(without, 0.05) + 1.0, (without, with_markers)
-    assert values(marked_tree, marked, ["teds"])["teds"] == pytest.approx(1 - 1 / 281)
+    assert values(marked_tree, marked, ["teds_policy"])["teds_policy"] == pytest.approx(1 - 1 / 281)
     small_tree, small = _marked_table(20, 6)
     assert_linear(
         lambda: values(small_tree, small, ["table_cell_f1"]),
@@ -467,9 +467,9 @@ def test_mixed_forms_with_many_empty_rows_and_columns_score_one() -> None:
     mixed = [["A", "", "B"], ["", "", ""], ["A", "A", "B"], ["C", "C", "D"]]
     strays = [mixed[0], ["", "", ""], *mixed[1:]]
     strays = [[row[0], "", "", "", "", *row[1:]] for row in strays]
-    assert values(first, _pipe(strays), ["table_cell_f1", "teds"]) == {
+    assert values(first, _pipe(strays), ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
     second = tree(
         {
@@ -478,9 +478,9 @@ def test_mixed_forms_with_many_empty_rows_and_columns_score_one() -> None:
         }
     )
     rows = [["a", "", ""], ["", "", ""], ["", "", ""], ["", "", ""], ["a", "", ""]]
-    assert values(second, _html(rows), ["table_cell_f1", "teds"]) == {
+    assert values(second, _html(rows), ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
     third = tree(
         {
@@ -489,9 +489,9 @@ def test_mixed_forms_with_many_empty_rows_and_columns_score_one() -> None:
         }
     )
     rows = [["a", "", "", "", "a", "", "a b"], [""] * 7, ["a", "", "", "", "a", "", "a b"]]
-    assert values(third, _html(rows), ["table_cell_f1", "teds"]) == {
+    assert values(third, _html(rows), ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
 
 
@@ -538,7 +538,10 @@ TIE = tree(
 )
 def test_where_an_empty_row_stands_changes_nothing(rows: list[str]) -> None:
     markdown = "<table>\n" + "\n".join(f"<tr>{row}</tr>" for row in rows) + "\n</table>\n"
-    assert values(TIE, markdown, ["table_cell_f1", "teds"]) == {"table_cell_f1": 1.0, "teds": 1.0}
+    assert values(TIE, markdown, ["table_cell_f1", "teds_policy"]) == {
+        "table_cell_f1": 1.0,
+        "teds_policy": 1.0,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -599,7 +602,7 @@ def test_empty_rows_in_a_large_table_cost_linear_time() -> None:
         # alignment through a cache keyed by identity, and a second run that hit
         # it would measure everything but the fitting.
         return lambda: score_output(
-            ["table_cell_f1", "teds"],
+            ["table_cell_f1", "teds_policy"],
             reference,
             replace(candidate, tables=(*candidate.tables,)),
         )
@@ -620,7 +623,7 @@ def test_the_two_table_metrics_share_one_alignment(monkeypatch: pytest.MonkeyPat
     candidate = project_markdown(
         "| a0 | b0 | c0 | d0 |\n|---|---|---|---|\n| e0 | f0 | g0 | h0 |\n"
     )
-    score_output(["table_cell_f1", "teds"], reference, candidate)
+    score_output(["table_cell_f1", "teds_policy"], reference, candidate)
     assert len(calls) == 1
 
 
@@ -665,9 +668,9 @@ TRAILING = tree(
     ids=["with-empty-last-row", "without"],
 )
 def test_a_span_past_the_last_row_is_read_both_ways(markdown: str) -> None:
-    assert values(TRAILING, markdown, ["table_cell_f1", "teds"]) == {
+    assert values(TRAILING, markdown, ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
 
 
@@ -676,9 +679,9 @@ def test_a_span_past_the_last_row_never_grows_the_table_beyond_the_reference() -
         '<table>\n<tr><td>Jahr</td><td>Wert</td></tr>\n<tr><td rowspan="9">2024</td>'
         '<td rowspan="9">k. A.</td></tr>\n</table>\n'
     )
-    assert values(TRAILING, markdown, ["table_cell_f1", "teds"]) == {
+    assert values(TRAILING, markdown, ["table_cell_f1", "teds_policy"]) == {
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
     (layout,) = project_markdown(markdown).tables
     extended = layout.extended_to(3)

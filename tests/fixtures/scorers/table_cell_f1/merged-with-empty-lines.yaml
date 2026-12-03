@@ -58,7 +58,7 @@ cases:
       value:
       - 1.0
       - 1.0
-    teds: &id002
+    teds_policy: &id002
       value:
       - 1.0
       - 1.0
@@ -82,7 +82,7 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: different-value-in-covered-cell
   kind: known-bad
   policy: '4.1'

@@ -41,7 +41,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: duplicated-marker-in-both-copies
     kind: equivalence
@@ -59,7 +59,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: duplicated-marker-in-the-anchor
     kind: equivalence
@@ -74,7 +74,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: duplicated-marker-in-the-copy
     kind: equivalence
@@ -89,7 +89,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: one-copy-too-many
     kind: known-bad

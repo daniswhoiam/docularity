@@ -1,4 +1,4 @@
-"""``teds``: Tree Edit Distance-based Similarity on the table structure (SPEC 3.5, secondary).
+"""``teds_policy``: Tree Edit Distance-based Similarity on table structure (SPEC 3.5, secondary).
 
 Definition (scorer version 1.2.0)
 ---------------------------------
@@ -57,7 +57,7 @@ among those the fitting found is used. With ``p``
 ground-truth tables and ``q`` output tables (tables without any text are not
 tables on either side)::
 
-    teds = sum of TEDS over the pairs / max(p, q)
+    teds_policy = sum of TEDS over the pairs / max(p, q)
 
 so a table without a partner, on either side, contributes 0. One exception: in
 a document with footnotes, an output table whose cells hold nothing but
@@ -96,7 +96,7 @@ from docularity.scoring.reference import TableReference
 from docularity.scoring.tables import accepts, compare_tables
 from docularity.scoring.tree_edit import Node, levenshtein, size, tree_edit_distance
 
-NAME: Final = "teds"
+NAME: Final = "teds_policy"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
 VERSION: Final = "1.2.0"
 

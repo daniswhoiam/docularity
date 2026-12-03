@@ -24,7 +24,7 @@ from docularity.adapters.runtime import ContainerRequest
 from docularity.report.build import report_run
 from docularity.runner.execute import RunError
 from docularity.runner.layout import RunLayout
-from docularity.scoring.metrics import heading_f1, table_cell_f1, teds, text_f1
+from docularity.scoring.metrics import heading_f1, table_cell_f1, teds_policy, text_f1
 from docularity.scoring.records import MetricScore
 from docularity.scoring.registry import SCORERS
 from docularity.scoring.run import score_run
@@ -109,7 +109,7 @@ METRIC_MODULES: dict[str, ModuleType] = {
     "text_f1": text_f1,
     "heading_f1": heading_f1,
     "table_cell_f1": table_cell_f1,
-    "teds": teds,
+    "teds_policy": teds_policy,
 }
 
 
@@ -392,10 +392,13 @@ def test_a_metric_without_a_recorded_scorer_version_is_caught(run: ScoredRun) ->
 def test_a_scorer_version_recorded_for_a_metric_outside_the_run_is_caught(run: ScoredRun) -> None:
     edit_json(
         run.layout.receipt,
-        lambda receipt: scoring(receipt)["scorer_versions"].update(teds=SCORERS["teds"].version),
+        lambda receipt: scoring(receipt)["scorer_versions"].update(
+            teds_policy=SCORERS["teds_policy"].version
+        ),
     )
     assert (
-        "1 scorer version(s) recorded in the receipt for metrics the run spec does not name: 'teds'"
+        "1 scorer version(s) recorded in the receipt for metrics the run spec does not name: "
+        "'teds_policy'"
     ) in findings(run)
 
 
@@ -512,7 +515,7 @@ def test_a_run_with_every_metric_and_the_baselines_passes(tmp_path: Path) -> Non
     report = full.verify()
     assert_passes(report, "V5")
     checked = v5(report).checked
-    assert "metrics of the run: text_f1, heading_f1, table_cell_f1, teds" in checked
+    assert "metrics of the run: text_f1, heading_f1, table_cell_f1, teds_policy" in checked
 
 
 def test_a_run_with_failed_attempts_passes(run: ScoredRun) -> None:

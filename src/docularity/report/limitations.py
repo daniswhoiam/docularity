@@ -13,7 +13,7 @@ from docularity.adapters.contract import DEFAULT_CONFIG
 from docularity.baselines import BASELINE_ADAPTERS
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
-from docularity.scoring.metrics import table_cell_f1, teds
+from docularity.scoring.metrics import table_cell_f1, teds_policy
 from docularity.scoring.registry import SCORERS
 
 #: Limitations of the harness at this stage of slice 1, independent of the run.
@@ -101,9 +101,9 @@ def _metric_notes(metrics: Sequence[str]) -> list[str]:
             f"`{table_cell_f1.NAME}` compares cells at fixed positions: a row or column an "
             "engine drops or adds shifts every cell after it."
         )
-    if teds.NAME in metrics:
+    if teds_policy.NAME in metrics:
         notes.append(
-            f"`{teds.NAME}` measures tables by edit distance. It is a secondary metric and "
+            f"`{teds_policy.NAME}` measures tables by edit distance. It is a secondary metric and "
             "nothing should be ranked by it."
         )
     return notes

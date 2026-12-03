@@ -18,7 +18,7 @@ from docularity.scoring.bootstrap import Interval
 NOT_APPLICABLE = "n/a"
 
 #: The secondary metric of SPEC 3.5: "report alongside, do not rank by it".
-SECONDARY_METRIC = "teds"
+SECONDARY_METRIC = "teds_policy"
 
 
 def format_score(value: float | None) -> str:

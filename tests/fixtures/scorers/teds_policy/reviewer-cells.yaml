@@ -39,7 +39,7 @@ cases:
     policy: "4"
     description: >-
       The table as a GFM pipe table, the empty cell written as an empty cell.
-      Same tree on both sides, d = 0, teds = 1. Every token appears once:
+      Same tree on both sides, d = 0, teds_policy = 1. Every token appears once:
       text_f1 = 1. No headings in the tree: heading_f1 does not apply.
     output: |
       Obst im Lager.
@@ -52,7 +52,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
@@ -64,7 +64,7 @@ cases:
       HTML table with thead/tbody and th cells (policy 4: HTML tables are
       accepted; header rows are not scored, so th versus td and the row groups
       make no difference). The thead comes first in source order as well, so
-      the grid is the same 4 x 3 grid: d = 0, teds = 1.
+      the grid is the same 4 x 3 grid: d = 0, teds_policy = 1.
     output: |
       Obst im Lager.
 
@@ -79,7 +79,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: html-plain-short-row
@@ -89,7 +89,7 @@ cases:
       HTML table with no header markup at all (every cell a td), and the
       Birne row written with only two td: a position no cell covers is an empty
       cell (grid.py), so the row equals one with an explicit empty third cell.
-      Same 17-node tree: d = 0, teds = 1.
+      Same 17-node tree: d = 0, teds_policy = 1.
     output: |
       Obst im Lager.
 
@@ -102,7 +102,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: pipe-blank-header-short-row
@@ -113,7 +113,7 @@ cases:
       row is the header must still write one) and the Name row as the first
       body row; the Birne row has missing trailing cells. The blank row is not
       part of the grid (maintainer decision 2026-11-30), the short row is padded
-      with an empty cell. Same 17-node tree: d = 0, teds = 1.
+      with an empty cell. Same 17-node tree: d = 0, teds_policy = 1.
     output: |
       Obst im Lager.
 
@@ -126,7 +126,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: blank-row-and-column-inserted
@@ -136,7 +136,7 @@ cases:
       Pipe table with an entirely empty column inserted after Name and an
       entirely empty row inserted after Apfel. The ground truth has neither, so
       both are removed (blank rows and columns are ignored on both sides,
-      decision 2026-11-30). Remaining tree = ground truth: d = 0, teds = 1.
+      decision 2026-11-30). Remaining tree = ground truth: d = 0, teds_policy = 1.
     output: |
       Obst im Lager.
 
@@ -149,7 +149,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: line-break-in-cell-and-nfd
@@ -159,10 +159,10 @@ cases:
       Line breaks inside two cells (<br> and <br/>) are whitespace (policy 4),
       and süß is written decomposed (u + U+0308), which NFC composes (policy 5
       step 3). Token sequences equal the ground truth's: every rename costs 0,
-      teds = 1.
+      teds_policy = 1.
     output: "Obst im Lager.\n\n| Name | Menge | Notiz |\n|---|---|---|\n| Apfel | 3 | rot und<br>su\u0308ß |\n| Birne | 12 |  |\n| Kiwi | 7 | aus Neuseeland<br/>importiert |\n\nStand: Montag.\n"
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: one-cell-changed-completely
@@ -172,7 +172,7 @@ cases:
       Kiwi -> Mango. Same shape, 17 nodes each side. Rename Kiwi->Mango costs
       lev([Kiwi],[Mango])/1 = 1, everything else 0: d = 1. No cheaper script:
       no output cell holds Kiwi, so the ground-truth Kiwi cell costs at least 1
-      whether renamed or deleted. teds = 1 - 1/17 = 16/17 = 0.941176.
+      whether renamed or deleted. teds_policy = 1 - 1/17 = 16/17 = 0.941176.
     output: |
       Obst im Lager.
 
@@ -184,7 +184,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.94117, 0.94118]}
+      teds_policy: {value: [0.94117, 0.94118]}
 
   - id: one-token-of-three-changed
     kind: known-bad
@@ -192,7 +192,7 @@ cases:
     description: >-
       "rot und süß" -> "rot und sauer": token Levenshtein 1, longer sequence 3,
       rename cost 1/3; all else 0. d = 1/3 (the cell has no exact partner, and
-      1/3 is the least cost of any partner; deleting costs 1). teds = 1 -
+      1/3 is the least cost of any partner; deleting costs 1). teds_policy = 1 -
       (1/3)/17 = 50/51 = 0.980392.
     output: |
       Obst im Lager.
@@ -205,14 +205,14 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.98039, 0.98040]}
+      teds_policy: {value: [0.98039, 0.98040]}
 
   - id: token-added-in-cell
     kind: known-bad
     policy: "4"
     description: >-
       "rot und süß" -> "rot und sehr süß": one insertion, Levenshtein 1,
-      normalized by the LONGER sequence (4 tokens): rename 1/4. d = 1/4, teds =
+      normalized by the LONGER sequence (4 tokens): rename 1/4. d = 1/4, teds_policy =
       1 - (1/4)/17 = 67/68 = 0.985294. (Dividing by the ground truth's 3 tokens
       would give 50/51 = 0.980392 instead.)
     output: |
@@ -226,7 +226,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.98529, 0.98530]}
+      teds_policy: {value: [0.98529, 0.98530]}
 
   - id: tokens-reordered-in-cell
     kind: known-bad
@@ -235,7 +235,7 @@ cases:
       "rot und süß" -> "süß und rot": same token multiset, different order.
       lev([rot,und,süß],[süß,und,rot]) = 2 (two substitutions; one edit cannot
       fix two differing positions of equal-length sequences). Rename 2/3, d =
-      2/3, teds = 1 - (2/3)/17 = 49/51 = 0.960784. A bag-of-tokens cell
+      2/3, teds_policy = 1 - (2/3)/17 = 49/51 = 0.960784. A bag-of-tokens cell
       comparison would wrongly give 1.0.
     output: |
       Obst im Lager.
@@ -248,7 +248,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.96078, 0.96079]}
+      teds_policy: {value: [0.96078, 0.96079]}
 
   - id: cell-emptied
     kind: known-bad
@@ -256,7 +256,7 @@ cases:
     description: >-
       "aus Neuseeland importiert" -> empty. Rename cost lev = 3 over the longer
       3 = 1 (cheaper than delete + insert = 2). Column Notiz still holds text, so
-      no column is dropped as blank. d = 1, teds = 16/17 = 0.941176.
+      no column is dropped as blank. d = 1, teds_policy = 16/17 = 0.941176.
     output: |
       Obst im Lager.
 
@@ -268,7 +268,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.94117, 0.94118]}
+      teds_policy: {value: [0.94117, 0.94118]}
 
   - id: span-the-document-does-not-have
     kind: known-bad
@@ -280,7 +280,7 @@ cases:
       12(cs2)]: rename 12 -> 12(cs2) costs 1 (spans differ) + delete "" = 2.
       Lower bound: one more ground-truth node than output nodes (>= 1), and no
       output cell other than 12(cs2) has colspan 2, so 12(cs2) costs >= 1 more.
-      d = 2, teds = 1 - 2/17 = 15/17 = 0.882353.
+      d = 2, teds_policy = 1 - 2/17 = 15/17 = 0.882353.
     output: |
       Obst im Lager.
 
@@ -293,7 +293,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.88235, 0.88236]}
+      teds_policy: {value: [0.88235, 0.88236]}
 
   - id: sup-is-content-without-footnotes
     kind: known-bad
@@ -301,7 +301,7 @@ cases:
     description: >-
       "Apfel <sup>1</sup>": the document has no footnotes, so a marker-shaped
       element is always content (implementer reading b). Cell tokens [Apfel, 1]
-      vs [Apfel]: Levenshtein 1 over the longer 2 = 1/2. d = 1/2, teds = 1 -
+      vs [Apfel]: Levenshtein 1 over the longer 2 = 1/2. d = 1/2, teds_policy = 1 -
       (1/2)/17 = 33/34 = 0.970588.
     output: |
       Obst im Lager.
@@ -314,7 +314,7 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.97058, 0.97059]}
+      teds_policy: {value: [0.97058, 0.97059]}
 
   - id: unrelated-table-same-shape
     kind: known-bad
@@ -325,7 +325,7 @@ cases:
       assigns min(p, q) = 1 pair regardless of similarity (tables.py), so the
       pair is scored. The 11 non-empty ground-truth cells have no zero-cost
       partner (each costs >= 1); renaming each in place costs exactly 1, the
-      empty cell maps to the empty cell at 0, rows and root at 0. d = 11, teds =
+      empty cell maps to the empty cell at 0, rows and root at 0. d = 11, teds_policy =
       1 - 11/17 = 6/17 = 0.352941.
     output: |
       Obst im Lager.
@@ -338,4 +338,4 @@ cases:
 
       Stand: Montag.
     expect:
-      teds: {value: [0.35294, 0.35295]}
+      teds_policy: {value: [0.35294, 0.35295]}

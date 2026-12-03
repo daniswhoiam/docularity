@@ -37,7 +37,7 @@ output table without a partner adds its cells with content to ``wrong``::
 Precision is 0 when no output cell is counted.
 
 Positions are compared as they are: a row dropped from the middle of a table
-moves every row below it, and those cells no longer match. ``teds`` measures
+moves every row below it, and those cells no longer match. ``teds_policy`` measures
 the same tables by edit distance and is forgiving where this metric is not.
 
 The metric applies to every document whose ground truth has at least one table
