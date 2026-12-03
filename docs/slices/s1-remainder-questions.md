@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Open: Q106, Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Open: Q106, Q107, Q118. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -63,6 +63,7 @@ and `M2.md` end at Q62).
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
+| Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **open** | The end of WP2 |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -427,6 +428,50 @@ Decisions: none is applied in code.
   output never raises `text_f1` recall."
 - **State:** waits on the paper review of version 3, which may change it. The author notes it
   can only be tested as a property if the scorer reports its allocation.
+- **Decision:**
+
+### Q118. Where the search for faithful outputs below 1.0 ends
+
+- **From:** the implementer of WP2 part two, 2026-12-03, and the orchestrator. It concerns the
+  exit the maintainer set for WP2 in Q108 (b): "a property test that every generated tree's own
+  rendering, in every accepted form, scores 1.0, over trees built to make the texts overlap".
+- **Where things stand.**
+  - The implementation of ADR 0028 meets every independent reviewer expectation: 504 of 504
+    for the two recall metrics and 720 of 720 for the re-derived `text_f1` cases.
+  - Every corpus tree scores 1.0 on its own rendering in the 1,200 tree-and-form pairs tried;
+    the run of all 84 accepted forms over the 200 trees is in progress.
+  - The ADR went from version 4.1 to 4.7 while being coded. Each version closed gaps found by
+    the property test or by a reviewer deriving cases by hand.
+  - The property test builds trees from a very small vocabulary so that body, header, footer,
+    footnote and merged-cell texts collide. Over its widest set of shapes it still fails: 40 of
+    3,600 tree-and-form pairs in one sweep, from about ten distinct trees. The families:
+    notes written inline whose text runs together with body text that has the same words
+    (finding 11); a typed number on a body paragraph and on a header line before the same
+    note text (finding 12); a linked number in a table cell beside a header "1", where the two
+    orders that each fix one case break the other (finding 13). Findings 9 and 10 were
+    recorded as limits L10 and L11.
+- **Options:**
+  - (a) Keep fixing the definition until the widest set runs clean. Open-ended: each of the
+    last three versions fixed two or three shapes and the next sweep found two or three more,
+    and some of what is left has no local rule that separates the two readings.
+  - (b) Fix what "a tree's own rendering scores 1.0" is guaranteed for, and stop there: every
+    corpus tree in all 84 accepted forms; both reviewers' sets; and the property test over the
+    set of shapes that runs clean (up to version 4.4), which stays in the regular suite. One
+    more revision of the ADR for findings 12 and 13, only if the author finds a local rule that
+    moves no reviewer expectation. Everything else the wider search finds is recorded as a
+    limit with its smallest tree, listed by an opt-in script, and put to the maintainer at the
+    slice's checkpoint with Q110.
+  - (c) Stop and reconsider the design: the field matches whole blocks and does not allocate
+    single tokens between body, headers, footers and notes (Q89). Not a slice-1 option.
+- **Field practice (checked 2026-12-03):** ParseBench-2 checks "that each page's annotations
+  receive a perfect score when used as both the expected content and the parser output"
+  (https://arxiv.org/abs/2611.17400): the self-score check runs on the benchmark's own
+  documents, not on documents built to break it. Option (b) keeps exactly that check for the
+  corpus and adds more.
+- **Recommendation:** (b), provided the run of all 84 forms over the corpus is clean. If a
+  corpus tree fails in an accepted form, that shape is fixed whatever is decided here.
+- **Applied now:** the implementation is committed with the property test over the clean set
+  of shapes, and the wider search in an opt-in script, so nothing is lost either way.
 - **Decision:**
 
 ### Q111 to Q114. From WP3 (ADR 0029)
