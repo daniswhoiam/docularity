@@ -429,8 +429,32 @@ Decisions: none is applied in code.
   repetitions, or lifts a fragment of a text found nowhere whole past the partial-credit
   threshold. For a document without headers, footers, footnotes or merged cells, deleting
   output never raises `text_f1` recall."
-- **State:** waits on the paper review of version 3, which may change it. The author notes it
-  can only be tested as a property if the scorer reports its allocation.
+- **State, 2026-12-03:** the wording is final in ADR 0028 §3.7 and covers both sentences of
+  SPEC §3.6 ("Deleting content never increases recall", "Adding content never increases
+  precision"). It has a conditional part (four clauses, each with a counterexample, testable
+  only through the allocation the scorer reports) and a part without exception: in a document
+  without headers, footers, footnotes or merged cells both sentences hold; in any document,
+  adding or deleting a whole block whose tokens no header, footer, footnote or merged-cell text
+  contains leaves both furniture recalls unchanged and changes `text_f1` only as counting those
+  tokens against the body does.
+- **Options:**
+  - (a) The SPEC states the full wording of ADR 0028 §3.7, clauses included. The ADR's author
+    recommends this.
+  - (b) The SPEC states only the part without exception and points to ADR 0028 for the
+    conditional form and its tests.
+  - (c) The SPEC states the part without exception as the property, and the four clauses as a
+    note under it.
+- **Added by Q118 (b):** the first property line of SPEC §3.6, "Projecting a tree's own
+  reference rendering scores 1.0", now holds outside the limits ADR 0028 names. Under every
+  option the line gets that qualifier and the pointer to the ADR's §8.
+- **Field practice (checked 2026-12-03):** ParseBench-2 keeps "targets fixed and the
+  implementation free to change" and states the self-score check as a check on its own data
+  (https://arxiv.org/abs/2611.17400). No benchmark specification was found that states
+  metamorphic properties of its metric with exceptions; where properties are stated at all
+  they are the ones the test suite checks from outside.
+- **Recommendation:** (b). The SPEC then states what any implementation can be checked against
+  without internals, and the ADR, which is versioned with the allocation, carries the clauses
+  that depend on it.
 - **Decision:**
 
 ### Q118. Where the search for faithful outputs below 1.0 ends
