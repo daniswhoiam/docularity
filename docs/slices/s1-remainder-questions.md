@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63 and Q64 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63, Q64 and Q88 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -42,7 +42,7 @@ and `M2.md` end at Q62).
 | Q85 | WP1 review | A footnote's label can stand in for dropped content | open, not applied | — |
 | Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
 | Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
-| Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **open, blocking** | Merging WP1; then WP2 and WP3 |
+| Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **decided 2026-12-03: (c)** | — |
 | Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **open, blocks WP2** | Coding D1 |
 | Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | open, in the draft | Coding D1 |
 | Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | open, in the draft | — |
@@ -169,7 +169,10 @@ changes no schema, contract, metric definition or verify check. It stays open un
 - **Recommendation:** (c).
 - **Applied now:** nothing merged; no fourth repair ordered. The definition draft of (c) has
   been started, because WP2 needs it under every option.
-- **Decision:**
+- **Decision:** (c), 2026-12-03. `a5eeb24` is merged as WP2's base and no run is made with
+  1.2.0. WP2 is not done until all 185 `text_f1` reviewer cases pass or are decided, and until
+  every faithful output scores at least what 1.1.0 gives it (Q64). D1's allocation is defined
+  and reviewed on paper before it is coded.
 
 ## From the draft definition of D1 (ADR 0028)
 
