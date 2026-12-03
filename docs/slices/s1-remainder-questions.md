@@ -477,7 +477,9 @@ Decisions: none is applied in code.
   header and footer): 50,400 of 50,400 tree-and-form pairs score 1.0 on every applicable
   metric, with no limit or open finding needed to explain any pair. The script is
   `tests/scoring/p1_corpus_all_forms.py` on the implementer's branch (opt-in). The condition of
-  the recommendation is met. Not yet re-run by the orchestrator.
+  the recommendation is met. Re-run by the orchestrator at `1c227f3` on 2026-12-03 with the
+  same result. The 50,400 pairs are 2,300 distinct renderings: most forms change nothing on a
+  tree that lacks what the form varies, and equal renderings are scored once.
 - **The residue, measured by the implementer on 2026-12-03** (script
   `tests/scoring/p1_widened_strategy.py`, opt-in, repeatable):
   - The widest search: 3,600 tree-and-form pairs; 1,397 fall under a named limit or open
