@@ -21,12 +21,11 @@ whether or not the inputs are committed yet.
 from __future__ import annotations
 
 import re
-import tempfile
 import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final, Protocol, cast
+from typing import Final, cast
 
 from docularity.adapters.contract import (
     ADAPTER_FILENAME,
@@ -37,37 +36,21 @@ from docularity.adapters.contract import (
 )
 from docularity.adapters.registry import pin_image
 from docularity.adapters.reproducible import (
-    BUILD_EPOCH,
     BuildInputError,
-    BuildSettings,
+    ImageBuilder,
+    ImageBuildError,
+    build_reproducibly,
     check_source_url,
-    dockerfile_base,
-    image_labels,
-    label_problems,
-    stage_build_inputs,
 )
-from docularity.adapters.runtime import ContainerRuntimeError, ImageInfo
+from docularity.adapters.runtime import ImageInfo
 
 _TAG = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$")
-
-#: The Dockerfile an adapter is built from, at the top of its directory (SPEC 3.3).
-DOCKERFILE: Final = "Dockerfile"
 
 #: Top-level paths of an adapter directory that are not build inputs:
 #: ``adapter.yaml`` records the result of the build (its digest), so it cannot
 #: also be an input of it; ``README.md`` and ``tests/`` are documentation and
 #: host-side tests. Changing them does not change the image.
 NOT_BUILD_INPUTS: Final = (ADAPTER_FILENAME, "README.md", "tests")
-
-
-class ImageBuilder(Protocol):
-    """What building needs from a runtime (``DockerRuntime`` provides it)."""
-
-    def build_image(
-        self, context_dir: Path, tag: str, settings: BuildSettings | None = None
-    ) -> None: ...
-
-    def inspect_image(self, reference: str) -> ImageInfo | None: ...
 
 
 @dataclass(frozen=True)
@@ -115,51 +98,32 @@ def build_adapter(
     """
     spec = load_adapter(adapter_dir)
     tag = build_tag(spec)
-    with tempfile.TemporaryDirectory(prefix="docularity-build-") as scratch:
-        try:
-            context = stage_build_inputs(
-                adapter_dir, Path(scratch) / "context", excluded=NOT_BUILD_INPUTS
-            )
-            if DOCKERFILE not in {item.path for item in context.files}:
-                raise BuildInputError(f"there is no {DOCKERFILE} in {adapter_dir}")
-            dockerfile = (context.directory / DOCKERFILE).read_text(encoding="utf-8")
-            labels = image_labels(
-                licenses=spec.license,
-                revision=context.revision,
-                base_digest=dockerfile_base(dockerfile),
-                source=source_url,
-            )
-        except (BuildInputError, UnicodeDecodeError) as exc:
-            raise AdapterError(
-                f"adapter {spec.name!r} cannot be built reproducibly: {exc}"
-            ) from exc
-        except ValueError as exc:
-            raise AdapterError(f"adapter {spec.name!r}: {exc}") from exc
-        settings = BuildSettings(source_date_epoch=BUILD_EPOCH, labels=labels, no_cache=True)
-        try:
-            runtime.build_image(context.directory, tag, settings)
-            image = runtime.inspect_image(tag)
-        except ContainerRuntimeError as exc:
-            raise AdapterError(f"building adapter {spec.name!r} failed: {exc}") from exc
-    if image is None:
-        raise AdapterError(f"the build of {tag} succeeded but the image store does not list it")
-    problems = label_problems(labels, image.labels)
-    if problems:
-        raise AdapterError(
-            f"the image built for adapter {spec.name!r} is not described as it was built, so it "
-            f"is not pinned: {'; '.join(problems)}"
+    try:
+        built = build_reproducibly(
+            adapter_dir,
+            runtime,
+            tag=tag,
+            excluded=NOT_BUILD_INPUTS,
+            licenses=spec.license,
+            source_url=source_url,
         )
+    except BuildInputError as exc:
+        raise AdapterError(f"adapter {spec.name!r} cannot be built reproducibly: {exc}") from exc
+    except ImageBuildError as exc:
+        raise AdapterError(f"adapter {spec.name!r} is not pinned: {exc}") from exc
+    except ValueError as exc:
+        raise AdapterError(f"adapter {spec.name!r}: {exc}") from exc
 
-    reference = choose_digest_reference(spec, image)
+    reference = choose_digest_reference(spec, built.image)
     pinned = spec if reference == spec.image else pin_image(adapter_dir, reference)
     return BuildResult(
         spec=pinned,
-        image=image,
+        image=built.image,
         reference=reference,
         changed=reference != spec.image,
-        revision=context.revision,
-        inputs=tuple(item.path for item in context.files),
-        labels=labels,
+        revision=built.revision,
+        inputs=built.inputs,
+        labels=built.labels,
     )
 
 

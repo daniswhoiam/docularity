@@ -26,7 +26,9 @@ LibreOffice version, the revision of our writer, and the image digest, as
 
 The pin lives in ``producers/libreoffice/producer.yaml`` in the checkout. It is
 written by :func:`build_image` (``docularity corpus build-producer``) with the
-digest of the image just built, as ``adapter build`` pins an adapter.
+digest of the image just built, as ``adapter build`` pins an adapter. The build
+is the adapters' reproducible one (ADR 0026), so building the unchanged
+directory again gives the same digest and the pin stays.
 """
 
 from __future__ import annotations
@@ -37,14 +39,21 @@ import tempfile
 import threading
 import uuid
 import zipfile
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Final, Literal, Protocol
+from typing import Annotated, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from docularity.adapters.contract import image_digest
 from docularity.adapters.docker import DockerRuntime
+from docularity.adapters.reproducible import (
+    BuildInputError,
+    ImageBuilder,
+    ImageBuildError,
+    build_reproducibly,
+)
 from docularity.adapters.runtime import (
     NETWORK_NONE,
     ContainerRequest,
@@ -98,6 +107,8 @@ class ProducerDescription(BaseModel):
     """The version ``soffice --version`` reports in the image."""
     debian_package_version: Annotated[str, Field(min_length=1, strict=True)]
     """The exact Debian package the Dockerfile installs."""
+    license: Annotated[str, Field(min_length=1, strict=True)]
+    """LibreOffice's licence as an SPDX expression; the image's ``licenses`` label."""
     image: Annotated[str, Field(min_length=1, strict=True)]
     """``repository@sha256:<digest>`` of the built image."""
 
@@ -335,26 +346,65 @@ def image_tag(description: ProducerDescription) -> str:
     return f"{description.repository}:{description.libreoffice_version}"
 
 
-def build_image(
-    builder: ImageBuilder, runtime: ContainerRuntime, directory: Path | None = None
-) -> ProducerDescription:
-    """Build the producer image, check its LibreOffice, and pin ``producer.yaml`` to it.
+#: Top-level paths of the producer directory that are not build inputs:
+#: ``producer.yaml`` records the result of the build (its digest), so it cannot
+#: also be an input of it, as ``adapter.yaml`` for an adapter; a README or tests,
+#: should the directory get them, never go into the image either.
+NOT_BUILD_INPUTS: Final = (DESCRIPTION_FILENAME, "README.md", "tests")
 
-    The build goes through the harness's runtime (``builder``), exactly as an
-    adapter build does. The pin is the content digest the image store gave the
-    image just built, never a tag. Before it is written, a container of the new
-    image must report the LibreOffice version the description records.
+
+@dataclass(frozen=True)
+class ProducerBuild:
+    description: ProducerDescription
+    """The description after the build, pinned to the image just built."""
+    revision: str
+    """The git tree object name of the build inputs."""
+    inputs: tuple[str, ...]
+    """The build inputs, as paths relative to the producer directory."""
+    labels: Mapping[str, str]
+    """The OCI labels the image was built with, and carries."""
+
+
+def build_image(
+    builder: ImageBuilder,
+    runtime: ContainerRuntime,
+    directory: Path | None = None,
+    *,
+    source_url: str | None = None,
+) -> ProducerBuild:
+    """Build the producer image reproducibly, check its LibreOffice, and pin ``producer.yaml``.
+
+    The build takes the harness's one reproducible build path, the one every
+    adapter takes (ADR 0026, :func:`build_reproducibly`): the build inputs
+    without :data:`NOT_BUILD_INPUTS`, ``SOURCE_DATE_EPOCH=0``, no attestations,
+    no build cache, every image pinned, and the labels ``licenses`` (from
+    ``producer.yaml``), ``revision``, ``base.digest`` and, once the project has
+    one, ``source`` (``source_url``). Building the unchanged directory again
+    gives the same digest. The pin is the content digest the image store gave
+    the image just built, never a tag. Before it is written, a container of the
+    new image must report the LibreOffice version the description records.
     """
     directory = directory or default_directory()
     description = load_description(directory)
     tag = image_tag(description)
     try:
-        builder.build_image(directory, tag)
-        image = builder.inspect_image(tag)
-    except ContainerRuntimeError as exc:
-        raise ProducerUnavailableError(f"building the {NAME} producer image failed: {exc}") from exc
-    if image is None:
-        raise ProducerUnavailableError(f"the build of {tag} succeeded but the image is not listed")
+        built = build_reproducibly(
+            directory,
+            builder,
+            tag=tag,
+            excluded=NOT_BUILD_INPUTS,
+            licenses=description.license,
+            source_url=source_url,
+        )
+    except BuildInputError as exc:
+        raise ProducerUnavailableError(
+            f"the {NAME} producer image cannot be built reproducibly: {exc}"
+        ) from exc
+    except ImageBuildError as exc:
+        raise ProducerUnavailableError(f"the {NAME} producer image is not pinned: {exc}") from exc
+    except ValueError as exc:
+        raise ProducerUnavailableError(f"the {NAME} producer image: {exc}") from exc
+    image = built.image
     own = [
         reference
         for reference in image.repo_digests
@@ -375,15 +425,12 @@ def build_image(
             f"{description.libreoffice_version}"
         )
     _write_pin(directory, own[0])
-    return load_description(directory)
-
-
-class ImageBuilder(Protocol):
-    """What building needs from a runtime (``DockerRuntime`` provides it)."""
-
-    def build_image(self, context_dir: Path, tag: str) -> None: ...
-
-    def inspect_image(self, reference: str) -> ImageInfo | None: ...
+    return ProducerBuild(
+        description=load_description(directory),
+        revision=built.revision,
+        inputs=built.inputs,
+        labels=built.labels,
+    )
 
 
 def _write_pin(directory: Path, reference: str) -> None:

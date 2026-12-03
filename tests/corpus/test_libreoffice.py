@@ -9,10 +9,19 @@ from __future__ import annotations
 
 import re
 import shutil
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
 
+from docularity.adapters.reproducible import (
+    BASE_DIGEST_LABEL,
+    BUILD_EPOCH,
+    LICENSES_LABEL,
+    REVISION_LABEL,
+    BuildSettings,
+    git_tree_id,
+)
 from docularity.adapters.runtime import ImageInfo
 from docularity.canonical import sha256_bytes
 from docularity.corpus.generator import CorpusRefusedError, build_tree, generate_corpus, tree_id
@@ -100,7 +109,8 @@ def test_the_version_names_libreoffice_the_writer_and_the_image(checkout_pin: Pa
         ("name: libreoffice\n", "not a valid description"),
         (
             "name: libreoffice\nlibreoffice_version: '25.2.3.2'\n"
-            "debian_package_version: 'x'\nimage: docularity/producer-libreoffice:25.2.3.2\n",
+            "debian_package_version: 'x'\nlicense: MPL-2.0\n"
+            "image: docularity/producer-libreoffice:25.2.3.2\n",
             "not pinned by digest",
         ),
     ],
@@ -216,15 +226,31 @@ def test_using_another_runtime_keeps_the_pin(fake: FakeLibreOffice) -> None:
 
 
 class _Builder:
-    def __init__(self, image: ImageInfo | None) -> None:
-        self.image = image
-        self.built: list[tuple[Path, str]] = []
+    """Records each build with the files of its context; the image echoes the labels asked for."""
 
-    def build_image(self, context_dir: Path, tag: str) -> None:
-        self.built.append((context_dir, tag))
+    def __init__(self, image: ImageInfo | None, labels: dict[str, str] | None = None) -> None:
+        self.image = image
+        self.labels = labels
+        self.built: list[tuple[dict[str, bytes], str, BuildSettings | None]] = []
+
+    def build_image(
+        self, context_dir: Path, tag: str, settings: BuildSettings | None = None
+    ) -> None:
+        files = {
+            str(path.relative_to(context_dir)): path.read_bytes()
+            for path in sorted(context_dir.rglob("*"))
+            if path.is_file()
+        }
+        self.built.append((files, tag, settings))
 
     def inspect_image(self, reference: str) -> ImageInfo | None:
-        return self.image
+        if self.image is None or not self.built:
+            return self.image
+        settings = self.built[-1][2]
+        labels = (
+            self.labels if self.labels is not None else dict(settings.labels if settings else {})
+        )
+        return replace(self.image, labels=labels)
 
 
 def _copy_producer(tmp_path: Path, checkout_pin: Path) -> Path:
@@ -233,27 +259,98 @@ def _copy_producer(tmp_path: Path, checkout_pin: Path) -> Path:
     return target
 
 
-def test_a_build_pins_the_digest_of_the_image_it_built(
-    tmp_path: Path, checkout_pin: Path, trees: list[DocTree]
-) -> None:
-    directory = _copy_producer(tmp_path, checkout_pin)
-    digest = "sha256:" + "a" * 64
-    image = ImageInfo(
+def _image(digest: str) -> ImageInfo:
+    return ImageInfo(
         reference="docularity/producer-libreoffice:25.2.3.2",
         image_id=digest,
         repo_digests=(f"docularity/producer-libreoffice@{digest}",),
     )
-    builder = _Builder(image)
-    runtime = FakeLibreOffice(
+
+
+def _runtime(trees: list[DocTree], digest: str) -> FakeLibreOffice:
+    return FakeLibreOffice(
         by_python_docx(trees, "LibreOffice 25.2.3.2 520(Build:2)"), image_id=digest
     )
+
+
+def test_a_build_is_reproducible_and_pins_the_digest_of_the_image_it_built(
+    tmp_path: Path, checkout_pin: Path, trees: list[DocTree]
+) -> None:
+    directory = _copy_producer(tmp_path, checkout_pin)
+    digest = "sha256:" + "a" * 64
+    builder = _Builder(_image(digest))
+    runtime = _runtime(trees, digest)
     before = (directory / DESCRIPTION_FILENAME).read_text(encoding="utf-8")
-    pinned = build_image(builder, runtime, directory)
-    assert builder.built == [(directory, "docularity/producer-libreoffice:25.2.3.2")]
-    assert pinned.image == f"docularity/producer-libreoffice@{digest}"
+
+    built = build_image(builder, runtime, directory)
+
+    [(files, tag, settings)] = builder.built
+    inputs = {
+        name: (directory / name).read_bytes()
+        for name in ("Dockerfile", "convert.sh", "snapshot.sources")
+    }
+    assert files == inputs, "producer.yaml records the build; it is not an input of it"
+    assert tag == "docularity/producer-libreoffice:25.2.3.2"
+    assert settings is not None
+    assert (settings.source_date_epoch, settings.no_cache) == (BUILD_EPOCH, True)
+    dockerfile = inputs["Dockerfile"].decode()
+    (base,) = re.findall(r"^FROM \S+@(sha256:[0-9a-f]{64})$", dockerfile, re.MULTILINE)
+    # The Dockerfile sets the entrypoint's mode in the image (COPY --chmod); none is executable.
+    revision = git_tree_id({name: (False, data) for name, data in inputs.items()})
+    assert dict(settings.labels) == {
+        BASE_DIGEST_LABEL: base,
+        LICENSES_LABEL: "MPL-2.0",
+        REVISION_LABEL: revision,
+    }
+    assert (built.revision, built.labels) == (revision, settings.labels)
+    assert built.description.image == f"docularity/producer-libreoffice@{digest}"
     after = (directory / DESCRIPTION_FILENAME).read_text(encoding="utf-8")
     assert after.splitlines()[:-1] == before.splitlines()[:-1], "only the image line changes"
     assert runtime.requests[0].args == ("--version",)
+
+
+def test_the_description_is_not_a_build_input(
+    tmp_path: Path, checkout_pin: Path, trees: list[DocTree]
+) -> None:
+    directory = _copy_producer(tmp_path, checkout_pin)
+    digest = "sha256:" + "a" * 64
+    first, second = _Builder(_image(digest)), _Builder(_image(digest))
+    build_image(first, _runtime(trees, digest), directory)
+    path = directory / DESCRIPTION_FILENAME
+    path.write_text("# a new comment\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    build_image(second, _runtime(trees, digest), directory)
+    assert first.built == second.built
+
+
+def test_a_licence_that_is_not_spdx_is_not_built(
+    tmp_path: Path, checkout_pin: Path, fake: FakeLibreOffice
+) -> None:
+    directory = _copy_producer(tmp_path, checkout_pin)
+    path = directory / DESCRIPTION_FILENAME
+    path.write_text(
+        path.read_text(encoding="utf-8").replace(
+            "license: MPL-2.0", "license: Mozilla Public License"
+        ),
+        encoding="utf-8",
+    )
+    before = path.read_bytes()
+    builder = _Builder(_image("sha256:" + "a" * 64))
+    with pytest.raises(ProducerUnavailableError, match="SPDX"):
+        build_image(builder, fake, directory)
+    assert builder.built == []
+    assert path.read_bytes() == before
+
+
+def test_an_image_not_labelled_as_built_is_not_pinned(
+    tmp_path: Path, checkout_pin: Path, trees: list[DocTree]
+) -> None:
+    directory = _copy_producer(tmp_path, checkout_pin)
+    digest = "sha256:" + "a" * 64
+    before = (directory / DESCRIPTION_FILENAME).read_bytes()
+    builder = _Builder(_image(digest), labels={"org.opencontainers.image.version": "13"})
+    with pytest.raises(ProducerUnavailableError, match="not described as it was built"):
+        build_image(builder, _runtime(trees, digest), directory)
+    assert (directory / DESCRIPTION_FILENAME).read_bytes() == before
 
 
 def test_a_build_that_reports_another_libreoffice_is_not_pinned(
@@ -276,20 +373,28 @@ def test_a_build_without_a_digest_of_its_own_is_not_pinned(
     image = ImageInfo("t", "sha256:" + "c" * 64, ("elsewhere/other@sha256:" + "c" * 64,))
     with pytest.raises(ProducerUnavailableError, match="cannot be pinned"):
         build_image(_Builder(image), fake, directory)
-    with pytest.raises(ProducerUnavailableError, match="not listed"):
+    with pytest.raises(ProducerUnavailableError, match="does not list it"):
         build_image(_Builder(None), fake, directory)
 
 
+def test_the_checkout_records_the_libreoffice_licence(checkout_pin: Path) -> None:
+    assert load_description(checkout_pin).license == "MPL-2.0"
+
+
 def test_a_description_is_strict() -> None:
+    valid = {
+        "name": "libreoffice",
+        "libreoffice_version": "25.2.3.2",
+        "debian_package_version": "x",
+        "license": "MPL-2.0",
+        "image": "a@sha256:" + "0" * 64,
+    }
+    ProducerDescription.model_validate(valid)
     with pytest.raises(ValueError, match="libreoffice_version"):
-        ProducerDescription.model_validate(
-            {
-                "name": "libreoffice",
-                "libreoffice_version": 25,
-                "debian_package_version": "x",
-                "image": "a@sha256:" + "0" * 64,
-            }
-        )
+        ProducerDescription.model_validate(valid | {"libreoffice_version": 25})
+    without_licence = {key: value for key, value in valid.items() if key != "license"}
+    with pytest.raises(ValueError, match="license"):
+        ProducerDescription.model_validate(without_licence)
 
 
 # ---------------------------------------------------------------------------

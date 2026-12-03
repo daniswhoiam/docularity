@@ -186,13 +186,24 @@ def corpus_validate(
 
 @corpus_app.command("build-producer")
 def corpus_build_producer() -> None:
-    """Build the LibreOffice producer image and pin producers/libreoffice to its digest."""
+    """Build the LibreOffice producer image reproducibly and pin producers/libreoffice to it.
+
+    The build is the one adapters get (ADR 0026): only the build inputs (the
+    directory without producer.yaml), a fixed SOURCE_DATE_EPOCH, no attestations
+    and no build cache, so building the unchanged directory again gives the same
+    digest.
+    """
     runtime = DockerRuntime()
     try:
-        description = libreoffice_producer.build_image(runtime, runtime)
-    except (ProducerUnavailableError, ContainerRuntimeError) as exc:
+        source_url = project_source_url(_repo())
+        built = libreoffice_producer.build_image(runtime, runtime, source_url=source_url)
+    except (AdapterError, ProducerUnavailableError, ContainerRuntimeError) as exc:
         _fail(str(exc))
+    description = built.description
     typer.echo(f"built {description.image}")
+    typer.echo(f"from the build inputs {', '.join(built.inputs)} (git tree {built.revision})")
+    for key, value in built.labels.items():
+        typer.echo(f"label {key}={value}")
     typer.echo(f"LibreOffice {description.libreoffice_version}, pinned in producer.yaml")
 
 

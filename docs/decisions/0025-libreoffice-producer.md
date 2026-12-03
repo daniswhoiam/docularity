@@ -109,8 +109,8 @@ Docker test repeats this over 24 trees on every run.
 ### 5. `producer_version` and the document ids
 
 `producer_version` is `<LibreOffice>+odt-r<writer revision>@sha256:<image digest>`, today
-`25.2.3.2+odt-r1@sha256:e6f3207b…`. `WRITER_REVISION` covers the writer and how a conversion
-becomes bytes. A document made by another LibreOffice, writer or image is not re-rendered
+`25.2.3.2+odt-r1@sha256:915c4618…` (until 2026-12-03 `…@sha256:e6f3207b…`; see decision 9).
+`WRITER_REVISION` covers the writer and how a conversion becomes bytes. A document made by another LibreOffice, writer or image is not re-rendered
 (`rerender-skipped`), which V10 fails.
 
 A tree is `<category>-<index:03d>`; the document a producer renders from it is
@@ -176,6 +176,16 @@ the image the pin named stopped resolving and the pin had to be renewed. Measure
 with `--provenance=false` a cached rebuild keeps its digest, and with `--provenance=false`,
 `SOURCE_DATE_EPOCH` and `rewrite-timestamp=true` two builds **without cache** gave the same digest.
 That is what WP6 adds to `build_image`; the producer image inherits it with no change here.
+
+*Update, 2026-12-03 (ADR 0026, "The producer image"):* the image is now built by the harness's
+reproducible build path, the one adapters take. `producer.yaml` is not a build input (it records
+the result) and gained `license: MPL-2.0`, the image's licence label. Two builds without the
+cache give one digest, so **the pin changed** from `sha256:e6f3207b…`, a plain build that no
+build could give again, to `sha256:915c4618cfc7e3c56f1990b7b8eaba239df0ec4a9ce8dbba7ac22b417ba7de79`.
+The Dockerfile did not change, and the LibreOffice inside is the same: all 200 LibreOffice
+documents of the seed-2026 corpus are byte-identical from either image. `producer_version` (and
+so the manifest hash) changes with the digest, as decision 5 says it must; it is now
+`25.2.3.2+odt-r1@sha256:915c4618…`.
 
 ## Alternatives considered
 
