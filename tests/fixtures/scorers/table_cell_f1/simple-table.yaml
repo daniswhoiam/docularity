@@ -40,7 +40,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
 
@@ -66,7 +66,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: html-table-without-header-markup
@@ -87,7 +87,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: pipe-table-compact-with-alignment
     kind: equivalence
@@ -104,7 +104,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: blank-header-row-above
@@ -126,7 +126,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: line-break-and-formatting-in-cells
@@ -146,7 +146,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: flattened-text
@@ -155,7 +155,7 @@ cases:
     description: >
       The table as plain text, one row per line. This is the value SPEC 3.7
       asks to be defined for flattened text: without a table there is no cell
-      to match, so table_cell_f1 and teds are 0. Every token is still there.
+      to match, so table_cell_f1 and teds_policy are 0. Every token is still there.
     output: |
       Bestellung vom Montag:
 
@@ -168,7 +168,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: missing-table
@@ -183,7 +183,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.0, 0.0]}
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [0.444, 0.445], precision: [1.0, 1.0], recall: [0.285, 0.286]}
 
   - id: row-dropped
@@ -205,7 +205,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.4, 0.4], precision: [0.5, 0.5], recall: [0.333, 0.334]}
-      teds: {value: [0.692, 0.693]}
+      teds_policy: {value: [0.692, 0.693]}
       text_f1: {value: [0.833, 0.834]}
 
   - id: column-dropped
@@ -226,7 +226,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.8, 0.8], precision: [1.0, 1.0], recall: [0.666, 0.667]}
-      teds: {value: [0.769, 0.770]}
+      teds_policy: {value: [0.769, 0.770]}
       text_f1: {value: [0.727, 0.728]}
 
   - id: one-wrong-value
@@ -247,7 +247,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.888, 0.889], precision: [0.888, 0.889], recall: [0.888, 0.889]}
-      teds: {value: [0.923, 0.924]}
+      teds_policy: {value: [0.923, 0.924]}
       text_f1: {value: [0.952, 0.953]}
 
   - id: one-value-partly-wrong
@@ -255,7 +255,7 @@ cases:
     policy: "4"
     description: >
       1,25 € instead of 1,20 €. For table_cell_f1 a cell's text matches as a
-      whole or not at all: 8/9 both ways. For teds the cell is renamed at the
+      whole or not at all: 8/9 both ways. For teds_policy the cell is renamed at the
       cost of its text distance, one of four tokens: 1 - (1/4)/13.
     output: |
       Bestellung vom Montag:
@@ -268,7 +268,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.888, 0.889]}
-      teds: {value: [0.980, 0.981]}
+      teds_policy: {value: [0.980, 0.981]}
 
   - id: empty-cell-where-a-value-belongs
     kind: known-bad
@@ -288,7 +288,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.941, 0.942], precision: [1.0, 1.0], recall: [0.888, 0.889]}
-      teds: {value: [0.923, 0.924]}
+      teds_policy: {value: [0.923, 0.924]}
 
   - id: column-added-in-front
     kind: known-bad
@@ -309,7 +309,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.0, 0.0]}
-      teds: {value: [0.812, 0.813]}
+      teds_policy: {value: [0.812, 0.813]}
       text_f1: {value: [0.933, 0.934]}
 
   - id: rows-and-columns-swapped
@@ -318,7 +318,7 @@ cases:
     description: >
       The table transposed. Only the three cells on the diagonal stand where
       they belong: 3/9 both ways. The other six cells are renamed at full cost
-      (no token in common with the cell in their place): teds = 1 - 6/13.
+      (no token in common with the cell in their place): teds_policy = 1 - 6/13.
     output: |
       Bestellung vom Montag:
 
@@ -330,7 +330,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.333, 0.334], precision: [0.333, 0.334], recall: [0.333, 0.334]}
-      teds: {value: [0.538, 0.539]}
+      teds_policy: {value: [0.538, 0.539]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: table-duplicated
@@ -339,7 +339,7 @@ cases:
     description: >
       The table twice. One copy is paired with the document's table and
       matches; the other has no partner and counts fully as added: precision
-      9/18, F1 = 18/27. teds is the mean over the larger number of tables:
+      9/18, F1 = 18/27. teds_policy is the mean over the larger number of tables:
       (1 + 0) / 2. Text: 15 tokens added to 21, F1 = 42/57.
     output: |
       Bestellung vom Montag:
@@ -357,7 +357,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.666, 0.667], precision: [0.5, 0.5], recall: [1.0, 1.0]}
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
       text_f1: {value: [0.736, 0.737]}
 
   - id: table-split-in-two
@@ -370,7 +370,7 @@ cases:
       stand one row too high and match nothing). The body table has no partner,
       so its 6 cells are added and the 6 body cells of the document are missed:
       3/9 both ways. Tree edit distance of the pair: 2 rows and 6 cells are
-      missing, 8 of 13 nodes; teds is the mean over the larger number of
+      missing, 8 of 13 nodes; teds_policy is the mean over the larger number of
       tables: (1 - 8/13) / 2.
     output: |
       Bestellung vom Montag:
@@ -385,7 +385,7 @@ cases:
       Danke.
     expect:
       table_cell_f1: {value: [0.333, 0.334], precision: [0.333, 0.334], recall: [0.333, 0.334]}
-      teds: {value: [0.192, 0.193]}
+      teds_policy: {value: [0.192, 0.193]}
       text_f1: {value: [1.0, 1.0]}
 
   - id: empty-output
@@ -395,6 +395,6 @@ cases:
     output: ""
     expect:
       table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       text_f1: {value: [0.0, 0.0]}
       heading_f1: {applicable: false}

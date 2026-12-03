@@ -7,7 +7,7 @@ description: >
   marker stands inside the linked number, a marker-shaped element inside another
   (Q58, ADR 0022 B6): the link is set apart as a whole or kept, and if kept the
   superscript is decided on its own. Before 1.2.0 was finished, the reference
-  rendering scored text_f1 0.889, table_cell_f1 0.5 and teds 0.875.
+  rendering scored text_f1 0.889, table_cell_f1 0.5 and teds_policy 0.875.
 tree:
   schema_version: "1"
   blocks:
@@ -44,7 +44,7 @@ cases:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       heading_f1: {applicable: false}
       table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: pipe-table-markdown-link
     kind: equivalence
@@ -58,7 +58,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: marker-left-out
     kind: equivalence
@@ -73,7 +73,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: note-inline-in-the-link
     kind: equivalence
@@ -86,7 +86,7 @@ cases:
     expect:
       text_f1: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: wrong-number
     kind: known-bad

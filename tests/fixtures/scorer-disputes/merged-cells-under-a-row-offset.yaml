@@ -42,7 +42,7 @@ cases:
       on the sanctioned anchor-only spelling. Policy preamble and 4.1: the
       representations are "equally correct", so the same defect should cost
       the same as with spans: expected 0.8, as in extra-row-above-spans-html.
-      The written teds definition instead compares each merged area with the
+      The written teds_policy definition instead compares each merged area with the
       output at the SAME coordinates; the extra row shifts every area by one
       row, no area is rewritten, and all four merged cells count as wrong:
       output 6 x 4 = 24 cells, 31 nodes; insert the extra row (5), row 0 three
@@ -62,4 +62,4 @@ cases:
       | Süd | keine Daten |  | geschätzt |
       | West |  |  | offen |
     expect:
-      teds: {value: [0.79999, 0.80001]}
+      teds_policy: {value: [0.79999, 0.80001]}

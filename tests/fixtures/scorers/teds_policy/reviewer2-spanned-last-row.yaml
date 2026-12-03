@@ -1,5 +1,5 @@
-# Scorer fixtures for teds written by the second independent reviewer (review of 1.2.0).
-# Every expectation was derived by hand from policy 0.1, the teds docstring and the TEDS
+# Scorer fixtures for teds_policy written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1, the teds_policy docstring and the TEDS
 # definition (Zhong et al., 2020) before the scorer was run.
 schema_version: 1
 author: reviewer
@@ -27,7 +27,7 @@ cases:
       <tr><td rowspan="2">c</td><td rowspan="2">d</td></tr>
       <tr></tr>
       </table>
-    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+    expect: {teds_policy: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
   - id: spans-without-the-trailing-row
     kind: equivalence
     policy: "4.1"
@@ -37,7 +37,7 @@ cases:
       <tr><td>a</td><td>b</td></tr>
       <tr><td rowspan="2">c</td><td rowspan="2">d</td></tr>
       </table>
-    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+    expect: {teds_policy: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
   - id: spans-and-two-trailing-rows
     kind: equivalence
     policy: "4"
@@ -49,7 +49,7 @@ cases:
       <tr></tr>
       <tr></tr>
       </table>
-    expect: {teds: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
+    expect: {teds_policy: {value: [1.0, 1.0]}, table_cell_f1: {value: [1.0, 1.0]}}
   - id: spans-missing
     kind: known-bad
     policy: "4.1"
@@ -58,4 +58,4 @@ cases:
       | a | b |
       |---|---|
       | c | d |
-    expect: {teds: {value: [0.625, 0.625]}, table_cell_f1: {value: [1.0, 1.0]}}
+    expect: {teds_policy: {value: [0.625, 0.625]}, table_cell_f1: {value: [1.0, 1.0]}}

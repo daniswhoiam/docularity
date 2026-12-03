@@ -61,7 +61,7 @@ cases:
       table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       heading_f1: {applicable: false}
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: fragment-link-marker-and-no-marker
     kind: equivalence

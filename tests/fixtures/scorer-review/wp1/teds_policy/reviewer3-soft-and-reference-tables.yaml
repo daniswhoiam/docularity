@@ -6,7 +6,7 @@ description: >-
   "Provisional."), [Beta, 2.5]. Table 2 (1x2) holds only references to notes b
   ("First note.") and c ("Second note."): it has no text, so it is not a table
   (docstring; Q60/B7), p = 1. Table 1 tree: 13 nodes with the soft row, 10 without
-  (the soft row may be left out). Expectations derived by hand from the teds
+  (the soft row may be left out). Expectations derived by hand from the teds_policy
   docstring (1.2.0), the grid and tables docstrings it names, and policy 2 and 4.
 tree:
   schema_version: "1"
@@ -57,7 +57,7 @@ cases:
       Both tables as pipe tables with Markdown references. Table 1 equals the
       ground truth with its soft row kept (marker cell accepted with the marker set
       apart). Table 2 holds only markers: not counted unless paired, and p = 1 is
-      taken by table 1. teds = 1/1.
+      taken by table 1. teds_policy = 1/1.
     output: |
       | Name | Value |
       |---|---|
@@ -74,11 +74,11 @@ cases:
       [^b]: First note.
       [^c]: Second note.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-soft-row-and-reference-table-omitted
     kind: equivalence
     policy: "2"
-    description: The soft row and table 2 left out (markers optional). The form with the soft row left out equals the output. teds = 1/1.
+    description: The soft row and table 2 left out (markers optional). The form with the soft row left out equals the output. teds_policy = 1/1.
     output: |
       | Name | Value |
       |---|---|
@@ -87,7 +87,7 @@ cases:
 
       Between.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-soft-row-sup
     kind: equivalence
     policy: "2"
@@ -99,7 +99,7 @@ cases:
       | <sup>1</sup> |  |
       | Beta | 2.5 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-soft-row-note-inline
     kind: equivalence
     policy: "2"
@@ -117,7 +117,7 @@ cases:
       [^b]: First note.
       [^c]: Second note.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-soft-row-marker-other-column
     kind: equivalence
     policy: "2"
@@ -133,7 +133,7 @@ cases:
       |  | <sup>1</sup> |
       | Beta | 2.5 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-moved-to-row-above
     kind: equivalence
     policy: "2"
@@ -146,7 +146,7 @@ cases:
 
       [^a]: Provisional.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-reference-table-notes-inline
     kind: equivalence
     policy: "2"
@@ -167,7 +167,7 @@ cases:
       | First note. | Second note. |
       |---|---|
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: bad-soft-row-content
     kind: known-bad
     policy: "1"
@@ -183,7 +183,7 @@ cases:
       | Gamma |  |
       | Beta | 2.5 |
     expect:
-      teds: {value: [0.9230, 0.9231]}
+      teds_policy: {value: [0.9230, 0.9231]}
   - id: bad-missing-row
     kind: known-bad
     policy: "1"
@@ -196,11 +196,11 @@ cases:
       |---|---|
       | Alpha | 1.5 |
     expect:
-      teds: {value: [0.6999, 0.7001]}
+      teds_policy: {value: [0.6999, 0.7001]}
   - id: bad-extra-table
     kind: known-bad
     policy: "1"
-    description: An invented table with content in place of table 2. p = 1, q = 2; table 1 paired at TEDS 1, the other is extra; teds = 1/2 = 0.5.
+    description: An invented table with content in place of table 2. p = 1, q = 2; table 1 paired at TEDS 1, the other is extra; teds_policy = 1/2 = 0.5.
     output: |
       | Name | Value |
       |---|---|
@@ -212,11 +212,11 @@ cases:
       | X1 | Y1 |
       |---|---|
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
   - id: bad-empty-output
     kind: known-bad
     policy: "4"
-    description: Empty output; teds = 0/1 = 0.
+    description: Empty output; teds_policy = 0/1 = 0.
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}

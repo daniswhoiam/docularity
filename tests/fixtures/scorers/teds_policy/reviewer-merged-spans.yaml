@@ -39,7 +39,7 @@ cases:
     policy: "4.1"
     description: >-
       HTML table with rowspan/colspan exactly as the ground truth (header cells
-      as th). Same tree, d = 0, teds = 1.
+      as th). Same tree, d = 0, teds_policy = 1.
     output: |
       Quartalszahlen.
 
@@ -51,7 +51,7 @@ cases:
       <tr><td>West</td><td>offen</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
 
@@ -62,7 +62,7 @@ cases:
       Pipe table, every merged cell written anchor-only (value in the top-left
       position, covered positions empty). Each ground-truth area holds the value
       at its anchor and empty cells elsewhere, so the output is rewritten to one
-      cell with the ground truth's spans per area: tree = ground truth, teds = 1.
+      cell with the ground truth's spans per area: tree = ground truth, teds_policy = 1.
     output: |
       Quartalszahlen.
 
@@ -73,7 +73,7 @@ cases:
       | Süd | keine Daten |  | geschätzt |
       | West |  |  | offen |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: duplicated-pipe
@@ -82,7 +82,7 @@ cases:
     description: >-
       Pipe table, every merged value repeated in every covered position
       (including all four positions of the 2 x 2 span). Rewritten per area to
-      the ground truth's spans: teds = 1.
+      the ground truth's spans: teds_policy = 1.
     output: |
       Quartalszahlen.
 
@@ -93,7 +93,7 @@ cases:
       | Süd | keine Daten | keine Daten | geschätzt |
       | West | keine Daten | keine Daten | offen |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: mixed-conventions-html
@@ -105,7 +105,7 @@ cases:
       empty td below it), and the 2 x 2 span as colspan=2 in row 3 plus a
       duplicate colspan=2 cell in row 4. Every area holds the value at the
       anchor and only empty or equal cells inside, none reaching across its
-      edge: rewritten to the ground truth, teds = 1.
+      edge: rewritten to the ground truth, teds_policy = 1.
     output: |
       Quartalszahlen.
 
@@ -117,7 +117,7 @@ cases:
       <tr><td>West</td><td colspan="2">keine Daten</td><td>offen</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: colspan-lost-html
@@ -132,7 +132,7 @@ cases:
       (0,3) is empty. Output rows: [Region rs2, Umsatz, Notiz rs2, ""], [Q1,
       Q2], 4, 3, 2 = 15 cells, 21 nodes. Row 0: rename Umsatz(cs2)->Umsatz = 1
       (spans differ) + insert "" = 1; all else 0. d = 2; lower bound |B| - |A| =
-      1 plus 1 for Umsatz(cs2), which has no colspan-2/rowspan-1 partner. teds =
+      1 plus 1 for Umsatz(cs2), which has no colspan-2/rowspan-1 partner. teds_policy =
       1 - 2/21 = 19/21 = 0.904762.
     output: |
       Quartalszahlen.
@@ -145,7 +145,7 @@ cases:
       <tr><td>West</td><td>offen</td></tr>
       </table>
     expect:
-      teds: {value: [0.90476, 0.90477]}
+      teds_policy: {value: [0.90476, 0.90477]}
 
   - id: span-2x2-lost-cells-shifted
     kind: known-bad
@@ -158,7 +158,7 @@ cases:
       written; the three header areas are rewritten. Output rows: 3, 2, 4, 4, 4
       = 17 cells, 23 nodes. Row 3: rename keine Daten(2x2) -> keine Daten(1x1) =
       1 + insert "" = 1; row 4: insert 2 empty cells = 2. d = 4; lower bound
-      |B| - |A| = 3 plus 1 because no output cell is 2 x 2. teds = 1 - 4/23 =
+      |B| - |A| = 3 plus 1 because no output cell is 2 x 2. teds_policy = 1 - 4/23 =
       19/23 = 0.826087.
     output: |
       Quartalszahlen.
@@ -170,7 +170,7 @@ cases:
       | Süd | keine Daten | geschätzt |
       | West | offen |
     expect:
-      teds: {value: [0.82608, 0.82609]}
+      teds_policy: {value: [0.82608, 0.82609]}
 
   - id: covered-cell-different-value
     kind: known-bad
@@ -182,7 +182,7 @@ cases:
       rewritten. Output rows: 3, 2, 4, 4, 4 = 17 cells, 23 nodes. Row 3: rename
       keine Daten(2x2) -> keine Daten = 1 + insert keine Daten = 1; row 4:
       insert unbekannt and keine Daten = 2. d = 4 (same lower bound as above).
-      teds = 19/23 = 0.826087.
+      teds_policy = 19/23 = 0.826087.
     output: |
       Quartalszahlen.
 
@@ -193,7 +193,7 @@ cases:
       | Süd | keine Daten | keine Daten | geschätzt |
       | West | unbekannt | keine Daten | offen |
     expect:
-      teds: {value: [0.82608, 0.82609]}
+      teds_policy: {value: [0.82608, 0.82609]}
 
   - id: value-in-covered-cell-not-anchor
     kind: known-bad
@@ -206,7 +206,7 @@ cases:
       Umsatz cs2, Notiz rs2], [Region, Q1, Q2], 4, 3, 2 = 15 cells, 21 nodes.
       Row 0: rename Region(rs2) -> "" = 1; row 1: insert Region = 1. d = 2;
       lower bound |B| - |A| = 1 plus 1 for Region(rs2), whose only rowspan-2
-      candidate (Notiz) shares no token. teds = 19/21 = 0.904762.
+      candidate (Notiz) shares no token. teds_policy = 19/21 = 0.904762.
     output: |
       Quartalszahlen.
 
@@ -217,7 +217,7 @@ cases:
       | Süd | keine Daten |  | geschätzt |
       | West |  |  | offen |
     expect:
-      teds: {value: [0.90476, 0.90477]}
+      teds_policy: {value: [0.90476, 0.90477]}
 
   - id: extra-row-above-spans-html
     kind: known-bad
@@ -226,7 +226,7 @@ cases:
       (Added after the first run, derived by hand from the definition.) The
       perfect HTML-with-spans table with one invented row Jahr | 2024 | 2025 |
       Plan on top. Output tree = ground-truth tree plus one tr with 4 td in
-      front: 25 nodes, d = 5 = |B| - |A|, teds = 1 - 5/25 = 0.8.
+      front: 25 nodes, d = 5 = |B| - |A|, teds_policy = 1 - 5/25 = 0.8.
     output: |
       Quartalszahlen.
 
@@ -239,4 +239,4 @@ cases:
       <tr><td>West</td><td>offen</td></tr>
       </table>
     expect:
-      teds: {value: [0.79999, 0.80001]}
+      teds_policy: {value: [0.79999, 0.80001]}

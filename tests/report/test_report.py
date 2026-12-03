@@ -187,7 +187,7 @@ def test_a_run_that_leaves_metrics_out_says_which(run: ScoredRun) -> None:
     limitations = " ".join(report_of(run).known_limitations)
     assert (
         "does not compute every metric of this version of the harness "
-        "(missing: heading_f1, table_cell_f1, teds). What they would show"
+        "(missing: heading_f1, table_cell_f1, teds_policy). What they would show"
     ) in limitations
     # Nothing is said about metrics the report does not show.
     assert "compares cells at fixed positions" not in limitations
@@ -200,7 +200,7 @@ def test_a_run_with_every_metric_explains_the_table_metrics(with_baselines: Scor
     limitations = " ".join(report_of(with_baselines).known_limitations)
     assert "does not compute every metric" not in limitations
     assert "`table_cell_f1` compares cells at fixed positions" in limitations
-    assert "`teds` measures tables by edit distance. It is a secondary metric" in limitations
+    assert "`teds_policy` measures tables by edit distance. It is a secondary metric" in limitations
 
 
 def failing_empty_baseline(request: ContainerRequest) -> FakeBehavior:
@@ -459,7 +459,7 @@ def test_baselines_are_shown_next_to_their_bounds(with_baselines: ScoredRun) -> 
         ("text_f1", "at most", 0.01, 0.0, True),
         ("heading_f1", "at most", 0.01, 0.0, True),
         ("table_cell_f1", "at most", 0.01, None, None),
-        ("teds", "at most", 0.01, None, None),
+        ("teds_policy", "at most", 0.01, None, None),
     ]
     assert [(c.metric, c.kind, c.limit, c.observed, c.within) for c in raw_text.checks] == [
         ("text_f1", "at least", 0.9, 1.0, True),
@@ -512,4 +512,4 @@ def test_baselines_are_engines_of_the_run_like_any_other(with_baselines: ScoredR
         markdown
     )
     assert "| n/a | n/a |" in markdown
-    assert "`teds` is a secondary metric" in markdown
+    assert "`teds_policy` is a secondary metric" in markdown

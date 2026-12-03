@@ -7,7 +7,7 @@ description: >-
   the linked number that holds a footnote marker of Q58. Cell (2,2) is "Section "
   and a linked "3" with no reference: a linked number that is content. Ground-truth
   tree: table + 3 tr + 9 td = 13 nodes. Every expectation below is derived by hand
-  from the teds docstring (scorer 1.2.0) and policy sections 2, 4 and 5; costs:
+  from the teds_policy docstring (scorer 1.2.0) and policy sections 2, 4 and 5; costs:
   insert/delete 1, rename of two 1x1 cells = text distance.
 tree:
   schema_version: "1"
@@ -55,7 +55,7 @@ cases:
       Pipe table; note a as a Markdown footnote reference, note b as the Q58 shape
       <a href="#s2">2<sup>2</sup></a> (outer link text "22" is marker-shaped, read
       "22", "2" or nothing; "2" is the ground truth). Same tree, every cell
-      accepted: TEDS 1, teds 1/1.
+      accepted: TEDS 1, teds_policy 1/1.
     output: |
       Figures for the year.
 
@@ -67,7 +67,7 @@ cases:
       [^a]: Audited.
       [^b]: Restated.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   # ------------------------------------------------------------ equivalence
   - id: eq-html-table
@@ -86,7 +86,7 @@ cases:
       1. Audited.
       2. Restated.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-html-thead-th
     kind: equivalence
     policy: "4"
@@ -100,7 +100,7 @@ cases:
       </tbody>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-sup-digit
     kind: equivalence
     policy: "2"
@@ -111,7 +111,7 @@ cases:
       | Revenue<sup>1</sup> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-unicode-superscript
     kind: equivalence
     policy: "2"
@@ -122,7 +122,7 @@ cases:
       | Revenue¹ | 100 | Section 2² |
       | Costs | 80 | Section 3 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-superscript-parens
     kind: equivalence
     policy: "2"
@@ -133,7 +133,7 @@ cases:
       | Revenue⁽¹⁾ | 100 | Section 2⁽²⁾ |
       | Costs | 80 | Section 3 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-fragment-link
     kind: equivalence
     policy: "2"
@@ -144,7 +144,7 @@ cases:
       | Revenue<a href="#fn1">1</a> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-sup-brackets
     kind: equivalence
     policy: "2"
@@ -155,7 +155,7 @@ cases:
       | Revenue<sup>[1]</sup> | 100 | Section <a href="#s2">2<sup>[2]</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-sup-symbols
     kind: equivalence
     policy: "2"
@@ -169,7 +169,7 @@ cases:
       | Revenue<sup>*</sup> | 100 | Section <a href="#s2">2<sup>†</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-sup-letters
     kind: equivalence
     policy: "2"
@@ -180,7 +180,7 @@ cases:
       | Revenue<sup>a</sup> | 100 | Section <a href="#s2">2<sup>b</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-space-before-marker
     kind: equivalence
     policy: "2"
@@ -191,7 +191,7 @@ cases:
       | Revenue <sup>1</sup> | 100 | Section <a href="#s2">2</a> <sup>2</sup> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-no-markers
     kind: equivalence
     policy: "2"
@@ -202,7 +202,7 @@ cases:
       | Revenue | 100 | Section <a href="#s2">2</a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-no-markers-no-links
     kind: equivalence
     policy: "5"
@@ -213,7 +213,7 @@ cases:
       | Revenue | 100 | Section 2 |
       | Costs | 80 | Section 3 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-notes-inline
     kind: equivalence
     policy: "2"
@@ -224,7 +224,7 @@ cases:
       | Revenue Audited. | 100 | Section <a href="#s2">2</a> Restated. |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-notes-inline-with-markers
     kind: equivalence
     policy: "2"
@@ -235,7 +235,7 @@ cases:
       | Revenue<sup>1</sup> Audited. | 100 | Section <a href="#s2">2<sup>2</sup></a> Restated. |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-nested-flat
     kind: equivalence
     policy: "2"
@@ -248,7 +248,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-in-strong
     kind: equivalence
     policy: "5"
@@ -259,7 +259,7 @@ cases:
       | **Revenue<sup>1</sup>** | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-in-external-link
     kind: equivalence
     policy: "5"
@@ -270,7 +270,7 @@ cases:
       | <a href="https://example.com/r">Revenue<sup>1</sup></a> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-superscript-content
     kind: equivalence
     policy: "5"
@@ -283,7 +283,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-empty-column
     kind: equivalence
     policy: "4"
@@ -296,7 +296,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-only-extra-table
     kind: equivalence
     policy: "2"
@@ -304,7 +304,7 @@ cases:
       The table, plus a second table that holds nothing but markers. In a document
       with footnotes such a table is not counted in q unless paired (docstring;
       Q60/B7: "a table holding only markers is no table"). p = 1, the real table
-      is paired (9 matched cells), q counted = 1: teds = 1/1.
+      is paired (9 matched cells), q counted = 1: teds_policy = 1/1.
     output: |
       | Item | Amount | See |
       |---|---|---|
@@ -316,7 +316,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-own-column
     kind: equivalence
     policy: "2"
@@ -333,20 +333,20 @@ cases:
       | Revenue | ¹ | 100 | Section <a href="#s2">2</a> |
       | Costs |  | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   # -------------------------------------------------------------- known-bad
   - id: bad-empty-output
     kind: known-bad
     policy: "4"
-    description: Empty output. p = 1, q = 0, no pair; teds = 0 / max(1, 0) = 0.
+    description: Empty output. p = 1, q = 0, no pair; teds_policy = 0 / max(1, 0) = 0.
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
   - id: bad-flattened
     kind: known-bad
     policy: "4"
-    description: The table flattened to paragraphs (raw-text style). No output table, q = 0; teds = 0/1 = 0.
+    description: The table flattened to paragraphs (raw-text style). No output table, q = 0; teds_policy = 0/1 = 0.
     output: |
       Figures for the year.
 
@@ -356,7 +356,7 @@ cases:
 
       Costs 80 Section 3
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
   - id: bad-marker-only-left
     kind: known-bad
     policy: "2"
@@ -371,7 +371,7 @@ cases:
       | <sup>1</sup> | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.9230, 0.9231]}
+      teds_policy: {value: [0.9230, 0.9231]}
   - id: bad-footnote-ref-only-left
     kind: known-bad
     policy: "2"
@@ -384,7 +384,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.9230, 0.9231]}
+      teds_policy: {value: [0.9230, 0.9231]}
   - id: bad-cell-empty
     kind: known-bad
     policy: "1"
@@ -395,7 +395,7 @@ cases:
       |  | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.9230, 0.9231]}
+      teds_policy: {value: [0.9230, 0.9231]}
   - id: bad-plain-digit
     kind: known-bad
     policy: "2"
@@ -410,7 +410,7 @@ cases:
       | Revenue 1 | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.9615, 0.9616]}
+      teds_policy: {value: [0.9615, 0.9616]}
   - id: bad-linked-number-dropped
     kind: known-bad
     policy: "1"
@@ -426,7 +426,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.9615, 0.9616]}
+      teds_policy: {value: [0.9615, 0.9616]}
   - id: bad-nested-wrong-number
     kind: known-bad
     policy: "2"
@@ -444,7 +444,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.9615, 0.9616]}
+      teds_policy: {value: [0.9615, 0.9616]}
   - id: bad-nested-extra-word
     kind: known-bad
     policy: "2"
@@ -463,7 +463,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.9615, 0.9616]}
+      teds_policy: {value: [0.9615, 0.9616]}
   - id: bad-flat-extra-word
     kind: known-bad
     policy: "2"
@@ -479,7 +479,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.9743, 0.9744]}
+      teds_policy: {value: [0.9743, 0.9744]}
   - id: bad-partial-inline-note
     kind: known-bad
     policy: "2"
@@ -493,7 +493,7 @@ cases:
       | Revenue Audited | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.9743, 0.9744]}
+      teds_policy: {value: [0.9743, 0.9744]}
   - id: bad-parenthesized-inline-note
     kind: known-bad
     policy: "2"
@@ -509,7 +509,7 @@ cases:
       | Revenue (Audited.) | 100 | Section <a href="#s2">2<sup>2</sup></a> |
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.9692, 0.9693]}
+      teds_policy: {value: [0.9692, 0.9693]}
   - id: bad-missing-row
     kind: known-bad
     policy: "4"
@@ -521,7 +521,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.6923, 0.6924]}
+      teds_policy: {value: [0.6923, 0.6924]}
   - id: bad-missing-marker-row
     kind: known-bad
     policy: "4"
@@ -531,7 +531,7 @@ cases:
       |---|---|---|
       | Costs | 80 | Section <a href="#s3">3</a> |
     expect:
-      teds: {value: [0.6923, 0.6924]}
+      teds_policy: {value: [0.6923, 0.6924]}
   - id: bad-extra-column
     kind: known-bad
     policy: "1"
@@ -544,7 +544,7 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.8125, 0.8125]}
+      teds_policy: {value: [0.8125, 0.8125]}
   - id: bad-duplicated-row
     kind: known-bad
     policy: "1"
@@ -558,11 +558,11 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.7647, 0.7648]}
+      teds_policy: {value: [0.7647, 0.7648]}
   - id: bad-duplicated-table
     kind: known-bad
     policy: "1"
-    description: The whole table written twice. p = 1, q = 2; one pair at TEDS 1, the copy is extra and has content. teds = 1 / max(1, 2) = 0.5.
+    description: The whole table written twice. p = 1, q = 2; one pair at TEDS 1, the copy is extra and has content. teds_policy = 1 / max(1, 2) = 0.5.
     output: |
       | Item | Amount | See |
       |---|---|---|
@@ -576,11 +576,11 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
   - id: bad-extra-table
     kind: known-bad
     policy: "1"
-    description: The table plus an invented table with content. p = 1, q = 2; teds = 1/2 = 0.5.
+    description: The table plus an invented table with content. p = 1, q = 2; teds_policy = 1/2 = 0.5.
     output: |
       | Item | Amount | See |
       |---|---|---|
@@ -593,4 +593,4 @@ cases:
 
       [^a]: Audited.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}

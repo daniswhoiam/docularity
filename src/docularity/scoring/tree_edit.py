@@ -1,8 +1,8 @@
 """Ordered tree edit distance (Zhang-Shasha) and string edit distance.
 
-TEDS, the secondary table metric of SPEC 3.5, is "Tree Edit Distance-based
-Similarity". This module supplies the distance and nothing more: it knows
-labelled ordered trees, not tables or HTML.
+TEDS, "Tree Edit Distance-based Similarity", is what the secondary table metric
+``teds_policy`` of SPEC 3.5 builds on. This module supplies the distance and
+nothing more: it knows labelled ordered trees, not tables or HTML.
 
 Definitions
 -----------

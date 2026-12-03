@@ -1,7 +1,7 @@
 schema_version: 1
 author: implementer
 description: 'Second review, finding 14 (provisional): the last row holds text only through row spans.
-  Units (4): Jahr, Wert, 2024 and ''k. A.'' (two rows high). teds tree: 8 nodes.'
+  Units (4): Jahr, Wert, 2024 and ''k. A.'' (two rows high). teds_policy tree: 8 nodes.'
 tree:
   schema_version: '1'
   blocks:
@@ -55,7 +55,7 @@ cases:
       value:
       - 1.0
       - 1.0
-    teds: &id002
+    teds_policy: &id002
       value:
       - 1.0
       - 1.0
@@ -74,11 +74,11 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: wrong-year
   kind: known-bad
   policy: '4'
-  description: '2025 for 2024: 3 of 4 units matched, 1 wrong, F1 = 0.75. teds: one rename in 8 nodes,
+  description: '2025 for 2024: 3 of 4 units matched, 1 wrong, F1 = 0.75. teds_policy: one rename in 8 nodes,
     0.875.'
   output: '<table>
 
@@ -94,7 +94,7 @@ cases:
       value:
       - 0.75
       - 0.75
-    teds:
+    teds_policy:
       value:
       - 0.875
       - 0.875

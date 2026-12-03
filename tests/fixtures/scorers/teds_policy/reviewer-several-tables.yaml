@@ -4,7 +4,7 @@ description: >-
   Three sections, each a level-2 heading, a paragraph and a table, no
   footnotes. T1 is 2 x 2 (4 tokens, tree 1 + 2 + 4 = 7 nodes), T2 is 2 x 3 (6
   tokens, 9 nodes), T3 is 3 x 2 (6 tokens, 10 nodes); no token is shared
-  between tables. teds = sum of paired TEDS / max(p, q), p = 3. Text tokens:
+  between tables. teds_policy = sum of paired TEDS / max(p, q), p = 3. Text tokens:
   headings 6, paragraphs 12, tables 16, |R| = 34.
 tree:
   schema_version: "1"
@@ -57,7 +57,7 @@ cases:
   - id: perfect
     kind: perfect
     policy: "4"
-    description: Reference rendering. Three exact pairs, teds = 3/3 = 1; text_f1 and heading_f1 = 1.
+    description: Reference rendering. Three exact pairs, teds_policy = 3/3 = 1; text_f1 and heading_f1 = 1.
     output: |
       ## Teil A
 
@@ -84,7 +84,7 @@ cases:
       | Rot | R1 |
       | Blau | B2 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
       heading_f1: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
@@ -94,7 +94,7 @@ cases:
     policy: "2"
     description: >-
       T2 is missing; its heading and paragraph are there. p = 3, q = 2, T1 and
-      T3 pair exactly: teds = (1 + 1) / 3 = 0.666667.
+      T3 pair exactly: teds_policy = (1 + 1) / 3 = 0.666667.
     output: |
       ## Teil A
 
@@ -117,14 +117,14 @@ cases:
       | Rot | R1 |
       | Blau | B2 |
     expect:
-      teds: {value: [0.66666, 0.66667]}
+      teds_policy: {value: [0.66666, 0.66667]}
       heading_f1: {value: [1.0, 1.0]}
 
   - id: dropped-section
     kind: known-bad
     policy: "1"
     description: >-
-      Section Teil B (heading, paragraph, T2) is dropped. teds = (1 + 1) / 3 =
+      Section Teil B (heading, paragraph, T2) is dropped. teds_policy = (1 + 1) / 3 =
       0.666667. heading_f1: 2 of 3 headings, 2 output headings, P = 1, R = 2/3,
       F1 = 4/5. text_f1: 12 tokens gone (Teil, B, 4 paragraph tokens, 6 table
       tokens), 22 output tokens all matched: P = 1, R = 22/34 = 0.647059, F1 =
@@ -147,7 +147,7 @@ cases:
       | Rot | R1 |
       | Blau | B2 |
     expect:
-      teds: {value: [0.66666, 0.66667]}
+      teds_policy: {value: [0.66666, 0.66667]}
       heading_f1: {value: [0.8, 0.8], precision: [1.0, 1.0], recall: [0.66666, 0.66667]}
       text_f1: {value: [0.78571, 0.78572], precision: [1.0, 1.0], recall: [0.64705, 0.64706]}
 
@@ -156,7 +156,7 @@ cases:
     policy: "1"
     description: >-
       A fourth, invented table (tokens shared with nothing). p = 3, q = 4: the
-      three real tables pair exactly, the extra one is unpaired: teds = 3 /
+      three real tables pair exactly, the extra one is unpaired: teds_policy = 3 /
       max(3, 4) = 0.75.
     output: |
       ## Teil A
@@ -188,7 +188,7 @@ cases:
       |---|---|
       | Hund | Wuff |
     expect:
-      teds: {value: [0.75, 0.75]}
+      teds_policy: {value: [0.75, 0.75]}
 
   - id: tables-in-other-order
     kind: equivalence
@@ -196,8 +196,8 @@ cases:
     description: >-
       The three tables, each correct, but placed under the wrong sections (T3,
       T1, T2). Policy 2 says tables appear "in order", but no slice-1 metric
-      measures order: teds pairs tables by content (tables.py), so every pair
-      is exact and teds = 1 by its definition. Labelled equivalence only
+      measures order: teds_policy pairs tables by content (tables.py), so every pair
+      is exact and teds_policy = 1 by its definition. Labelled equivalence only
       because a fixture cannot be known-bad without a metric below 1.0; see the
       report (question on unscored table order).
     output: |
@@ -226,7 +226,7 @@ cases:
       |---|---|---|
       | Bern | Schweiz | Aare |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: other-order-and-one-defect
@@ -236,7 +236,7 @@ cases:
       Order T2', T1, T3, where T2' lost its Bern row (only the header row
       left). Content pairing: Dice(T2, T2') = 2*3/(6+3) = 2/3, all other cross
       pairs 0, so T2-T2', T1-T1, T3-T3. TEDS(T2, T2'): 9 vs 1 + 1 + 3 = 5
-      nodes, delete tr + 3 td, d = 4 = |A| - |B|, TEDS = 1 - 4/9 = 5/9. teds =
+      nodes, delete tr + 3 td, d = 4 = |A| - |B|, TEDS = 1 - 4/9 = 5/9. teds_policy =
       (1 + 5/9 + 1) / 3 = 23/27 = 0.851852. (Pairing by position would compare
       T1 with T2' instead.)
     output: |
@@ -264,7 +264,7 @@ cases:
       | Rot | R1 |
       | Blau | B2 |
     expect:
-      teds: {value: [0.85185, 0.85186]}
+      teds_policy: {value: [0.85185, 0.85186]}
 
   - id: two-tables-run-together
     kind: known-bad
@@ -279,7 +279,7 @@ cases:
       TEDS(T1, M): T1's two rows map onto M's first two rows, each of which
       has one more (empty) cell (2 inserted), and M's last two rows with their
       6 cells are inserted (8): d = 10, TEDS = 1 - 10/17 = 7/17.
-      teds = (7/17 + 1 + 0) / 3 = 8/17 = 0.470588.
+      teds_policy = (7/17 + 1 + 0) / 3 = 8/17 = 0.470588.
     output: |
       ## Teil A
 
@@ -304,7 +304,7 @@ cases:
       | Rot | R1 |
       | Blau | B2 |
     expect:
-      teds: {value: [0.47058, 0.47059]}
+      teds_policy: {value: [0.47058, 0.47059]}
 
   - id: one-table-split
     kind: known-bad
@@ -313,7 +313,7 @@ cases:
       T3 split into T3a (Farbe/Code, Rot/R1: 1 + 2 + 4 = 7 nodes) and T3b
       (Blau/B2 alone: 1 + 1 + 2 = 4 nodes). q = 4. Dice(T3, T3a) = 8/10,
       Dice(T3, T3b) = 4/8, so T3 pairs with T3a. TEDS(T3, T3a): delete the Blau
-      tr and its 2 td, d = 3 = |A| - |B|, TEDS = 1 - 3/10 = 0.7. teds = (1 + 1 +
+      tr and its 2 td, d = 3 = |A| - |B|, TEDS = 1 - 3/10 = 0.7. teds_policy = (1 + 1 +
       0.7 + 0) / max(3, 4) = 2.7/4 = 0.675.
     output: |
       ## Teil A
@@ -343,4 +343,4 @@ cases:
       | Blau | B2 |
       |---|---|
     expect:
-      teds: {value: [0.67499, 0.67501]}
+      teds_policy: {value: [0.67499, 0.67501]}

@@ -90,7 +90,7 @@ def mixed_behavior(request: ContainerRequest) -> FakeBehavior:
 
 
 #: The four metrics of slice 1, in the order the run specs of these tests list them.
-ALL_METRICS: tuple[str, ...] = ("text_f1", "heading_f1", "table_cell_f1", "teds")
+ALL_METRICS: tuple[str, ...] = ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
 
 #: A run with one faithful engine and the two baseline adapters of SPEC 3.7.
 WITH_BASELINES: tuple[str, ...] = ("steady", "empty", "raw-text")

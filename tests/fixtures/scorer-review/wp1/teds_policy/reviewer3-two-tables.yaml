@@ -3,8 +3,8 @@ author: reviewer
 description: >-
   Two 2x2 tables in a document with two footnotes. Table 1: [Apple + ref a, Berry],
   [Cherry, Date]. Table 2: [Elder, Fig], [Grape, Hazel + ref b]. Each tree: table +
-  2 tr + 4 td = 7 nodes. p = 2. teds = sum of TEDS over pairs / max(p, q), with the
-  marker-only exception (teds docstring, 1.2.0).
+  2 tr + 4 td = 7 nodes. p = 2. teds_policy = sum of TEDS over pairs / max(p, q), with the
+  marker-only exception (teds_policy docstring, 1.2.0).
 tree:
   schema_version: "1"
   blocks:
@@ -42,7 +42,7 @@ cases:
   - id: perfect
     kind: perfect
     policy: "4"
-    description: Both tables, markers as Markdown references. teds = (1 + 1)/2.
+    description: Both tables, markers as Markdown references. teds_policy = (1 + 1)/2.
     output: |
       | Apple[^a] | Berry |
       |---|---|
@@ -57,14 +57,14 @@ cases:
       [^a]: Note one.
       [^b]: Note two.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-extra-marker-only-table
     kind: equivalence
     policy: "2"
     description: >-
       Both tables plus a third that holds only markers. Two pairs take both real
       tables (4 matched cells each); the marker-only table is unpaired and not
-      counted (Q60/B7). teds = 2 / max(2, 2) = 1.
+      counted (Q60/B7). teds_policy = 2 / max(2, 2) = 1.
     output: |
       | Apple<sup>1</sup> | Berry |
       |---|---|
@@ -79,11 +79,11 @@ cases:
       | <sup>1</sup> | <sup>2</sup> |
       |---|---|
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: bad-missing-second-table
     kind: known-bad
     policy: "4"
-    description: Table 2 missing. One pair at 1; teds = 1 / max(2, 1) = 0.5.
+    description: Table 2 missing. One pair at 1; teds_policy = 1 / max(2, 1) = 0.5.
     output: |
       | Apple[^a] | Berry |
       |---|---|
@@ -93,7 +93,7 @@ cases:
 
       [^a]: Note one.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
   - id: bad-second-table-replaced-by-markers
     kind: known-bad
     policy: "2"
@@ -103,7 +103,7 @@ cases:
       markers is no table") make this output worth exactly what bad-missing-second-
       table is worth: 0.5. The 1.2.0 docstring instead pairs it (min(p, q) = 2 pairs)
       and gives structure credit: TEDS(table 2, markers) = 1 - 5/7 = 2/7 (two cell
-      renames at 1, delete tr and 2 td), teds = (1 + 2/7)/2 = 9/14 = 0.642857. B3
+      renames at 1, delete tr and 2 td), teds_policy = (1 + 2/7)/2 = 9/14 = 0.642857. B3
       (pairs with no content in common stay unpaired) would also give 0.5. See report.
     output: |
       | Apple[^a] | Berry |
@@ -117,11 +117,11 @@ cases:
 
       [^a]: Note one.
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
   - id: bad-extra-table
     kind: known-bad
     policy: "1"
-    description: Both tables plus an invented one with content. teds = 2 / max(2, 3) = 2/3 = 0.666667.
+    description: Both tables plus an invented one with content. teds_policy = 2 / max(2, 3) = 2/3 = 0.666667.
     output: |
       | Apple[^a] | Berry |
       |---|---|
@@ -139,11 +139,11 @@ cases:
       [^a]: Note one.
       [^b]: Note two.
     expect:
-      teds: {value: [0.6666, 0.6667]}
+      teds_policy: {value: [0.6666, 0.6667]}
   - id: bad-duplicated-first-table
     kind: known-bad
     policy: "1"
-    description: Table 1 written twice. Two pairs at 1, the copy extra with content; teds = 2/3 = 0.666667.
+    description: Table 1 written twice. Two pairs at 1, the copy extra with content; teds_policy = 2/3 = 0.666667.
     output: |
       | Apple[^a] | Berry |
       |---|---|
@@ -162,14 +162,14 @@ cases:
       [^a]: Note one.
       [^b]: Note two.
     expect:
-      teds: {value: [0.6666, 0.6667]}
+      teds_policy: {value: [0.6666, 0.6667]}
   - id: bad-tables-merged
     kind: known-bad
     policy: "4"
     description: >-
       Both tables run together into one 4x2 table. q = 1, one pair; table 1 matches
       its first two rows (4 matched cells; table 2 matches none at fixed positions).
-      Output 1+4+8 = 13 nodes; d = 2 tr + 4 td inserted = 6; TEDS = 7/13; teds =
+      Output 1+4+8 = 13 nodes; d = 2 tr + 4 td inserted = 6; TEDS = 7/13; teds_policy =
       (7/13) / max(2, 1) = 7/26 = 0.269231.
     output: |
       | Apple[^a] | Berry |
@@ -181,18 +181,18 @@ cases:
       [^a]: Note one.
       [^b]: Note two.
     expect:
-      teds: {value: [0.2692, 0.2693]}
+      teds_policy: {value: [0.2692, 0.2693]}
   - id: bad-empty-output
     kind: known-bad
     policy: "4"
-    description: Empty output; teds = 0/2 = 0.
+    description: Empty output; teds_policy = 0/2 = 0.
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
   - id: bad-flattened
     kind: known-bad
     policy: "4"
-    description: Both tables flattened to text; q = 0; teds = 0.
+    description: Both tables flattened to text; q = 0; teds_policy = 0.
     output: |
       Apple Berry Cherry Date
 
@@ -200,4 +200,4 @@ cases:
 
       Elder Fig Grape Hazel
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}

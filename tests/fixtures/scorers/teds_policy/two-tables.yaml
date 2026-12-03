@@ -44,7 +44,7 @@ cases:
       <tr><td>Köln</td><td>NRW</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
@@ -53,7 +53,7 @@ cases:
     policy: "1"
     description: >
       "Unmatched tables count fully as misses": the second table is gone. 4 of
-      8 cells: precision 1, recall 1/2, F1 = 8/12. teds: (1 + 0) / 2. Text: 8
+      8 cells: precision 1, recall 1/2, F1 = 8/12. teds_policy: (1 + 0) / 2. Text: 8
       of 12 tokens, F1 = 16/20.
     output: |
       Zahlen:
@@ -64,7 +64,7 @@ cases:
 
       Orte:
     expect:
-      teds: {value: [0.5, 0.5]}
+      teds_policy: {value: [0.5, 0.5]}
       table_cell_f1: {value: [0.666, 0.667], precision: [1.0, 1.0], recall: [0.5, 0.5]}
       text_f1: {value: [0.8, 0.8]}
 
@@ -75,7 +75,7 @@ cases:
       Both tables as one of 4 rows. It is equally similar to both tables of
       the document, so it is paired with the first. Its first two rows match
       (4 cells), its other 4 cells are added, and the second table is missed:
-      4/8 both ways. teds of the pair: 2 rows and 4 cells added, 6 of 13
+      4/8 both ways. teds_policy of the pair: 2 rows and 4 cells added, 6 of 13
       nodes; the mean over two tables is (1 - 6/13) / 2. Every token is there.
     output: |
       Zahlen:
@@ -88,7 +88,7 @@ cases:
       | Stadt | Land |
       | Köln  | NRW  |
     expect:
-      teds: {value: [0.269, 0.270]}
+      teds_policy: {value: [0.269, 0.270]}
       table_cell_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
       text_f1: {value: [1.0, 1.0]}
 
@@ -99,7 +99,7 @@ cases:
       "Unmatched tables count fully as ... false positives": the first
       paragraph written as a table of one cell. Both tables of the document
       are matched, and the third table adds one cell: precision 8/9,
-      F1 = 16/17. teds: (1 + 1 + 0) / 3. Every token is there.
+      F1 = 16/17. teds_policy: (1 + 1 + 0) / 3. Every token is there.
     output: |
       | Zahlen: |
       |---------|
@@ -114,7 +114,7 @@ cases:
       |-------|------|
       | Köln  | NRW  |
     expect:
-      teds: {value: [0.666, 0.667]}
+      teds_policy: {value: [0.666, 0.667]}
       table_cell_f1: {value: [0.941, 0.942], precision: [0.888, 0.889], recall: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
@@ -125,7 +125,7 @@ cases:
       The body rows of the two tables exchanged. Each table of the document is
       paired with the output table that shares its header row (2 of 4 tokens
       either way). Per pair 2 cells match and 2 are wrong: 4/8 both ways.
-      teds per pair: 2 cells renamed at full cost, 2 of 7 nodes. Every token
+      teds_policy per pair: 2 cells renamed at full cost, 2 of 7 nodes. Every token
       is there.
     output: |
       Zahlen:
@@ -140,7 +140,7 @@ cases:
       |-------|------|
       | 2024  | 10   |
     expect:
-      teds: {value: [0.714, 0.715]}
+      teds_policy: {value: [0.714, 0.715]}
       table_cell_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
       text_f1: {value: [1.0, 1.0]}
 
@@ -161,7 +161,7 @@ cases:
 
       Köln NRW
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       table_cell_f1: {value: [0.0, 0.0]}
       text_f1: {value: [1.0, 1.0]}
 
@@ -171,6 +171,6 @@ cases:
     description: Nothing at all.
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
       table_cell_f1: {value: [0.0, 0.0]}
       text_f1: {value: [0.0, 0.0]}

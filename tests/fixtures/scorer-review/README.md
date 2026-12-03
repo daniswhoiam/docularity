@@ -22,7 +22,7 @@ third rounds of `text_f1`.
 | `text_f1` | 185 | 164 | — |
 | `heading_f1` | 100 | 99 | — |
 | `table_cell_f1` | 93 | 92 | — |
-| `teds` | 110 | 105 | — |
+| `teds_policy` | 110 | 105 | — |
 | all | 488 | 460 | 367 |
 
 The 28 cases `a5eeb24` does not meet are sorted in `docs/slices/s1-remainder-questions.md`

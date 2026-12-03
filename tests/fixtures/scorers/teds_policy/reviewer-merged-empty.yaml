@@ -42,7 +42,7 @@ cases:
     description: >-
       HTML with every span, the empty merged cells as empty td with spans, and
       row 4 as an empty <tr></tr>. Same tree (row 4 a tr without children): d =
-      0, teds = 1.
+      0, teds_policy = 1.
     output: |
       Messreihe.
 
@@ -55,7 +55,7 @@ cases:
       <tr><td>Summe</td><td colspan="2"></td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
 
   - id: anchor-only-pipe-blank-row-kept
@@ -67,7 +67,7 @@ cases:
       row is kept; the empty merged cells are written as empty cells. Every area
       (Alpha, the empty rowspan, Beta, 3, ok, the empty colspan) holds the value
       at its anchor (for the empty cells: nothing) and empty cells elsewhere:
-      all rewritten, row 4 ends with no anchored cell, tree = ground truth, teds
+      all rewritten, row 4 ends with no anchored cell, tree = ground truth, teds_policy
       = 1.
     output: |
       Messreihe.
@@ -80,7 +80,7 @@ cases:
       |  |  |  |
       | Summe |  |  |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: duplicated-pipe
     kind: equivalence
@@ -88,7 +88,7 @@ cases:
     description: >-
       Duplicated convention: Alpha repeated in row 2, Beta / 3 / ok repeated in
       row 4; the empty merged cells are empty everywhere (repeating an empty
-      value is writing empty cells). Rewritten to the ground truth: teds = 1.
+      value is writing empty cells). Rewritten to the ground truth: teds_policy = 1.
     output: |
       Messreihe.
 
@@ -100,7 +100,7 @@ cases:
       | Beta | 3 | ok |
       | Summe |  |  |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: anchor-only-short-rows
     kind: equivalence
@@ -109,7 +109,7 @@ cases:
       Anchor-only with missing trailing cells everywhere: rows 1 and 2 stop
       after the Wert column, row 4 is a single empty cell, row 5 is Summe alone.
       Short rows are padded with empty cells, so this is the anchor-only case
-      above: teds = 1.
+      above: teds_policy = 1.
     output: |
       Messreihe.
 
@@ -121,7 +121,7 @@ cases:
       |  |
       | Summe |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   - id: span-only-row-dropped
     kind: known-bad
@@ -138,7 +138,7 @@ cases:
       cs2 = 1); delete the childless ground-truth row 4 = 1. d = 3. Lower bound:
       with M the mapping, d = (19 - |M|) + (17 - |M|) + renames; |M| <= 17, and
       at |M| = 17 every output node is mapped, including the 1 x 1 Beta, which
-      has no zero-cost partner (renames >= 1); so d >= 3. teds = 1 - 3/19 =
+      has no zero-cost partner (renames >= 1); so d >= 3. teds_policy = 1 - 3/19 =
       16/19 = 0.842105.
     output: |
       Messreihe.
@@ -150,7 +150,7 @@ cases:
       | Beta | 3 | ok |
       | Summe |  |  |
     expect:
-      teds: {value: [0.84210, 0.84211]}
+      teds_policy: {value: [0.84210, 0.84211]}
 
   - id: covered-cell-different-value
     kind: known-bad
@@ -161,7 +161,7 @@ cases:
       else, including the kept blank row 4, is rewritten. Output rows: 3, 3,
       [Gamma, 2], 3, 0, 2 = 13 cells, 20 nodes. Rename Alpha(rs2) -> Alpha = 1,
       insert Gamma = 1: d = 2; lower bound |B| - |A| = 1 plus 1 for Alpha(rs2),
-      whose rowspan-2 candidates share no token. teds = 1 - 2/20 = 0.9.
+      whose rowspan-2 candidates share no token. teds_policy = 1 - 2/20 = 0.9.
     output: |
       Messreihe.
 
@@ -173,4 +173,4 @@ cases:
       |  |  |  |
       | Summe |  |  |
     expect:
-      teds: {value: [0.89999, 0.90001]}
+      teds_policy: {value: [0.89999, 0.90001]}

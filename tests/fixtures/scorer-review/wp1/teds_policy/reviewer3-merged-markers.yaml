@@ -5,7 +5,7 @@ description: >-
   a ("Estimated.") with rowspan 2 at (1,0), and "Total" + ref b ("Rounded.") with
   colspan 2 at (3,0). Rows: [Region, Q1, Q2], [East(2x1), 10, 11], [20, 21],
   [Total(1x2), 62]. Ground-truth tree: table + 4 tr + 10 td = 15 nodes. Expectations
-  derived by hand from the teds docstring (scorer 1.2.0, "Merged cells") and
+  derived by hand from the teds_policy docstring (scorer 1.2.0, "Merged cells") and
   policy 2 and 4.1.
 tree:
   schema_version: "1"
@@ -56,7 +56,7 @@ cases:
       1. Estimated.
       2. Rounded.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   # ------------------------------------------------------------ equivalence
   - id: eq-spans-no-markers
@@ -71,7 +71,7 @@ cases:
       <tr><td colspan="2">Total</td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-spans-thead-th
     kind: equivalence
     policy: "4"
@@ -86,7 +86,7 @@ cases:
       </tbody>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-anchor-only-refs
     kind: equivalence
     policy: "4.1"
@@ -101,7 +101,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-anchor-only-no-markers
     kind: equivalence
     policy: "4.1"
@@ -113,7 +113,7 @@ cases:
       |  | 20 | 21 |
       | Total |  | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-anchor-only-notes-inline
     kind: equivalence
     policy: "4.1"
@@ -125,7 +125,7 @@ cases:
       |  | 20 | 21 |
       | Total Rounded. |  | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-duplicated-refs-everywhere
     kind: equivalence
     policy: "4.1"
@@ -143,7 +143,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-duplicated-marker-at-anchor
     kind: equivalence
     policy: "4.1"
@@ -155,7 +155,7 @@ cases:
       | East | 20 | 21 |
       | Total<sup>2</sup> | Total | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-duplicated-marker-in-covered
     kind: equivalence
     policy: "4.1"
@@ -167,7 +167,7 @@ cases:
       | East<sup>1</sup> | 20 | 21 |
       | Total | Total<sup>2</sup> | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-duplicated-notes-inline-anchor
     kind: equivalence
     policy: "4.1"
@@ -179,7 +179,7 @@ cases:
       | East | 20 | 21 |
       | Total Rounded. | Total | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-duplicated-notes-inline-both
     kind: equivalence
     policy: "4.1"
@@ -191,7 +191,7 @@ cases:
       | East Estimated. | 20 | 21 |
       | Total Rounded. | Total Rounded. | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-mixed-anchor-then-duplicated
     kind: equivalence
     policy: "4.1"
@@ -206,7 +206,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-mixed-duplicated-then-anchor
     kind: equivalence
     policy: "4.1"
@@ -218,7 +218,7 @@ cases:
       | East¹ | 20 | 21 |
       | Total² |  | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-html-span-and-duplicated
     kind: equivalence
     policy: "4.1"
@@ -231,7 +231,7 @@ cases:
       <tr><td>Total<sup>2</sup></td><td>Total</td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-html-duplicated-and-span
     kind: equivalence
     policy: "4.1"
@@ -244,7 +244,7 @@ cases:
       <tr><td colspan="2">Total</td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-marker-alone-in-covered-cell
     kind: equivalence
     policy: "4.1"
@@ -259,7 +259,7 @@ cases:
       | <sup>1</sup> | 20 | 21 |
       | Total | <sup>2</sup> | 62 |
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
   - id: eq-empty-header-row
     kind: equivalence
     policy: "4.1"
@@ -275,16 +275,16 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
 
   # -------------------------------------------------------------- known-bad
   - id: bad-empty-output
     kind: known-bad
     policy: "4"
-    description: Empty output. teds = 0 / max(1, 0) = 0.
+    description: Empty output. teds_policy = 0 / max(1, 0) = 0.
     output: ""
     expect:
-      teds: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
   - id: bad-covered-different-value
     kind: known-bad
     policy: "4.1"
@@ -304,7 +304,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [0.875, 0.875]}
+      teds_policy: {value: [0.875, 0.875]}
   - id: bad-anchor-marker-only
     kind: known-bad
     policy: "4.1"
@@ -322,7 +322,7 @@ cases:
 
       [^b]: Rounded.
     expect:
-      teds: {value: [0.875, 0.875]}
+      teds_policy: {value: [0.875, 0.875]}
   - id: bad-anchor-empty
     kind: known-bad
     policy: "4.1"
@@ -336,7 +336,7 @@ cases:
 
       [^b]: Rounded.
     expect:
-      teds: {value: [0.875, 0.875]}
+      teds_policy: {value: [0.875, 0.875]}
   - id: bad-swapped-spans
     kind: known-bad
     policy: "4.1"
@@ -353,7 +353,7 @@ cases:
       <tr><td>Total<sup>2</sup></td><td colspan="2">62</td></tr>
       </table>
     expect:
-      teds: {value: [0.8666, 0.8667]}
+      teds_policy: {value: [0.8666, 0.8667]}
   - id: bad-span-too-wide
     kind: known-bad
     policy: "4.1"
@@ -368,7 +368,7 @@ cases:
       <tr><td colspan="3">Total<sup>2</sup></td></tr>
       </table>
     expect:
-      teds: {value: [0.8666, 0.8667]}
+      teds_policy: {value: [0.8666, 0.8667]}
   - id: bad-wrong-value-spans
     kind: known-bad
     policy: "4.1"
@@ -385,7 +385,7 @@ cases:
       <tr><td colspan="2">Total<sup>2</sup></td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [0.9333, 0.9334]}
+      teds_policy: {value: [0.9333, 0.9334]}
   - id: bad-wrong-value-anchor-only
     kind: known-bad
     policy: "4.1"
@@ -396,7 +396,7 @@ cases:
       nodes; d = rename East(2x1)->West(1x1) 1 (spans differ) + insert empty 1 = 2;
       TEDS = 1 - 2/16 = 0.875, against 14/15 for the control. (Reviewer first
       expected 14/15 from policy 4.1's full-grid model, where both outputs have one
-      error; the policy does not say how a wrong value costs in teds, so corrected
+      error; the policy does not say how a wrong value costs in teds_policy, so corrected
       to the written definition and raised as a question.)
     output: |
       | Region | Q1 | Q2 |
@@ -408,7 +408,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [0.875, 0.875]}
+      teds_policy: {value: [0.875, 0.875]}
   - id: bad-missing-first-row-spans
     kind: known-bad
     policy: "4.1"
@@ -424,7 +424,7 @@ cases:
       <tr><td colspan="2">Total<sup>2</sup></td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [0.7333, 0.7334]}
+      teds_policy: {value: [0.7333, 0.7334]}
   - id: bad-missing-first-row-anchor-only
     kind: known-bad
     policy: "4.1"
@@ -446,7 +446,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [0.4666, 0.4667]}
+      teds_policy: {value: [0.4666, 0.4667]}
   - id: bad-missing-first-row-duplicated
     kind: known-bad
     policy: "4.1"
@@ -465,7 +465,7 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [0.4666, 0.4667]}
+      teds_policy: {value: [0.4666, 0.4667]}
   - id: bad-extra-first-column-spans
     kind: known-bad
     policy: "4.1"
@@ -481,7 +481,7 @@ cases:
       <tr><td>3</td><td colspan="2">Total<sup>2</sup></td><td>62</td></tr>
       </table>
     expect:
-      teds: {value: [0.7894, 0.7895]}
+      teds_policy: {value: [0.7894, 0.7895]}
   - id: bad-extra-first-column-anchor-only
     kind: known-bad
     policy: "4.1"
@@ -501,4 +501,4 @@ cases:
       [^a]: Estimated.
       [^b]: Rounded.
     expect:
-      teds: {value: [0.6190, 0.6191]}
+      teds_policy: {value: [0.6190, 0.6191]}

@@ -285,7 +285,7 @@ def test_a_bound_on_a_metric_that_applies_to_no_document_is_not_judged(run: Scor
     assert v6(report).checked == (
         "baselines in the run: empty/default, raw-text/default; 4 bound(s) judged on 6 "
         "document(s) x 1 repetition(s); nothing to judge (the metric applies to no document) "
-        "for empty/default table_cell_f1, empty/default teds, raw-text/default table_cell_f1"
+        "for empty/default table_cell_f1, empty/default teds_policy, raw-text/default table_cell_f1"
     )
 
 
@@ -341,7 +341,7 @@ def test_a_report_that_agrees_with_the_scores_is_no_contradiction(
 NO_EMPTY = (
     "the run has no empty baseline (adapter empty, config default): it outputs nothing, and "
     "would have shown whether the scorers keep such output within text_f1 at most 0.01, "
-    "heading_f1 at most 0.01, table_cell_f1 at most 0.01, teds at most 0.01 (SPEC 3.7)"
+    "heading_f1 at most 0.01, table_cell_f1 at most 0.01, teds_policy at most 0.01 (SPEC 3.7)"
 )
 NO_RAW_TEXT = (
     "the run has no raw-text baseline (adapter raw-text, config default): it dumps the plain "
@@ -383,11 +383,12 @@ def test_a_baseline_in_another_config_does_not_stand_in_for_the_default(tmp_path
 
 
 def test_a_run_spec_without_the_secondary_metric_is_caught(tmp_path: Path) -> None:
-    """SPEC 3.7 bounds empty on every metric, teds included; raw-text has no teds bound."""
+    """SPEC 3.7 bounds empty on every metric, teds_policy included; raw-text has no
+    teds_policy bound."""
     text = findings(scored(tmp_path, metrics=("text_f1", "heading_f1", "table_cell_f1")))
     assert (
-        "the run spec leaves out teds, on which SPEC 3.7 bounds the empty baseline: those bounds "
-        "cannot be judged"
+        "the run spec leaves out teds_policy, on which SPEC 3.7 bounds the empty baseline: "
+        "those bounds cannot be judged"
     ) in text
     assert "bounds the raw-text baseline" not in text
 
@@ -395,8 +396,8 @@ def test_a_run_spec_without_the_secondary_metric_is_caught(tmp_path: Path) -> No
 def test_a_run_spec_with_text_f1_only_is_caught(tmp_path: Path) -> None:
     text = findings(scored(tmp_path, metrics=("text_f1",)))
     assert (
-        "the run spec leaves out heading_f1, table_cell_f1, teds, on which SPEC 3.7 bounds the "
-        "empty baseline: those bounds cannot be judged"
+        "the run spec leaves out heading_f1, table_cell_f1, teds_policy, on which SPEC 3.7 "
+        "bounds the empty baseline: those bounds cannot be judged"
     ) in text
     assert (
         "the run spec leaves out heading_f1, table_cell_f1, on which SPEC 3.7 bounds the "
@@ -500,16 +501,16 @@ def test_a_baseline_attempt_scored_twice_is_caught(run: ScoredRun) -> None:
 
 
 def test_a_score_record_without_a_bounded_metric_is_caught(run: ScoredRun) -> None:
-    def drop_teds(records: list[Json]) -> list[Json]:
+    def drop_teds_policy(records: list[Json]) -> list[Json]:
         for record in records:
             if is_attempt(record, "empty", "alpha-doc-2"):
-                del record["metrics"]["teds"]
+                del record["metrics"]["teds_policy"]
         return records
 
-    edit_jsonl(run.layout.scores, drop_teds)
+    edit_jsonl(run.layout.scores, drop_teds_policy)
     assert (
         "1 score record(s) of the baseline empty/default without a score for a bounded metric: "
-        "empty/default/alpha-doc-2#0 (teds)"
+        "empty/default/alpha-doc-2#0 (teds_policy)"
     ) in findings(run)
 
 
@@ -674,7 +675,9 @@ def test_a_raw_text_baseline_that_writes_tables_leaves_its_bound(tmp_path: Path)
 
 def test_a_metric_without_a_scorer_is_left_to_v5_and_not_quoted(run: ScoredRun) -> None:
     """No scorer can have scored it, so no bound on it can be judged (V5 fails such a run)."""
-    rewrite_run_spec(run, lambda spec: spec.replace("  - teds\n", f"  - teds\n  - {SENTINEL}\n"))
+    rewrite_run_spec(
+        run, lambda spec: spec.replace("  - teds_policy\n", f"  - teds_policy\n  - {SENTINEL}\n")
+    )
     report = run.verify()
     assert_passes(report, "V6")
     assert SENTINEL not in v6(report).checked

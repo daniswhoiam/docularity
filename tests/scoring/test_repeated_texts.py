@@ -95,7 +95,7 @@ def test_the_merged_value_duplicated_with_its_marker_in_both_cells() -> None:
         "text_f1": 1.0,
         "heading_f1": None,
         "table_cell_f1": 1.0,
-        "teds": 1.0,
+        "teds_policy": 1.0,
     }
     counts = text_score(MERGED, pipe("Wert<sup>1</sup>", "Wert<sup>1</sup>")).counts
     assert (counts["absorbed"], counts["markers_counted"]) == (1, 0)

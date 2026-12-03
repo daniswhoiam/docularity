@@ -1,7 +1,7 @@
 schema_version: 1
 author: implementer
 description: 'Second review, finding 11: where an entirely empty row stands must not change a score. Units
-  (4): A, B (both two rows high), C, D. teds tree: table, 3 rows, 4 cells = 8 nodes.'
+  (4): A, B (both two rows high), C, D. teds_policy tree: table, 3 rows, 4 cells = 8 nodes.'
 tree:
   schema_version: '1'
   blocks:
@@ -55,7 +55,7 @@ cases:
       value:
       - 1.0
       - 1.0
-    teds: &id002
+    teds_policy: &id002
       value:
       - 1.0
       - 1.0
@@ -78,7 +78,7 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: empty-row-before
   kind: equivalence
   policy: '4.1'
@@ -98,11 +98,11 @@ cases:
     '
   expect:
     table_cell_f1: *id001
-    teds: *id002
+    teds_policy: *id002
 - id: swapped-values
   kind: known-bad
   policy: '4'
-  description: 'C and D swapped: 2 of 4 units matched, 2 wrong, F1 = 0.5. teds: two renames of cost 1
+  description: 'C and D swapped: 2 of 4 units matched, 2 wrong, F1 = 0.5. teds_policy: two renames of cost 1
     in 8 nodes, 0.75.'
   output: '<table>
 
@@ -120,7 +120,7 @@ cases:
       value:
       - 0.5
       - 0.5
-    teds:
+    teds_policy:
       value:
       - 0.75
       - 0.75

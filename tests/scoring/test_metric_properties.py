@@ -30,7 +30,7 @@ def scores(tree: DocTree, markdown: str) -> dict[str, MetricScore]:
 
 
 def test_all_four_metrics_of_slice_1_are_registered() -> None:
-    assert METRICS == ("text_f1", "heading_f1", "table_cell_f1", "teds")
+    assert METRICS == ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
 
 
 def _tree(payload: dict[str, object]) -> DocTree:
@@ -79,7 +79,7 @@ _COUNTEREXAMPLES = [
         }
     ),
     # A table that holds only a footnote reference is not a table; the output
-    # table that shows its marker must not count against teds.
+    # table that shows its marker must not count against teds_policy.
     _tree(
         {
             "blocks": [
@@ -104,7 +104,7 @@ _COUNTEREXAMPLES = [
     # Found by the independent review of 1.2.0: a soft row whose markers
     # <sup>1</sup><sup>2</sup>, kept, read "12" above a merged "12". The fitting
     # ranked the form that drops the soft row (one repeated cell more, one row
-    # off) first, and teds scored that form 2/3.
+    # off) first, and teds_policy scored that form 2/3.
     _tree(
         {
             "blocks": [
@@ -270,7 +270,7 @@ def test_a_document_without_its_tables_scores_zero_on_the_table_metrics(tree: Do
     stripped = tree.model_copy(update={"blocks": others or filler})
     result = scores(tree, render_reference_markdown(stripped))
     assert result["table_cell_f1"].value in (None, 0.0)
-    assert result["teds"].value in (None, 0.0)
+    assert result["teds_policy"].value in (None, 0.0)
 
 
 # ---------------------------------------------------------------------------
@@ -334,5 +334,5 @@ def test_why_the_properties_need_positions_to_stay_put() -> None:
     assert removed.recall == 1.0
     # The edit distance sees the same output as mostly right.
     assert scores(tree, pipe_table(["x", "y"], ["a", "b"], ["c", "d"]))[
-        "teds"
+        "teds_policy"
     ].value == pytest.approx(1 - 3 / 10)
