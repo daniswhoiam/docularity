@@ -343,7 +343,7 @@ Decisions: none is applied in code.
 | Q94 | The draft's reading, 2026-12-03: each requirement needs its own occurrence (A6 carried over). |
 | Q95 | **The alternative**, 2026-12-03: markers inside a found header, footer or footnote, and labels, are free and do not count toward the marker allowance. Closer to the field, where markers are free and furniture is outside the metrics. The draft read it the other way; version 3 of ADR 0028 is written under this decision. |
 | Q96 | **The alternative**, 2026-12-03: a first word of a block that has the shape of a marker, directly before a footnote's first line, is that note's label; it is free and never read as content. Reason: the same argument as ADR 0022 A4 for typed list labels (the ground truth holds no labels, and the position tells a label from content), and no penalty for one spelling of the same note. Engine outputs were not consulted. ADR 0006's rule for typed markers in running text is unchanged. |
-| Q97 | |
+| Q97 | The draft's reading, 2026-12-03: a word made only of a marker and punctuation, directly before a footnote's first line, is a label as a whole; the punctuation costs nothing. Follows from Q96. |
 | Q98 | |
 | Q99 | |
 | Q100 | |
