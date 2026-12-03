@@ -478,6 +478,28 @@ Decisions: none is applied in code.
   metric, with no limit or open finding needed to explain any pair. The script is
   `tests/scoring/p1_corpus_all_forms.py` on the implementer's branch (opt-in). The condition of
   the recommendation is met. Not yet re-run by the orchestrator.
+- **The residue, measured by the implementer on 2026-12-03** (script
+  `tests/scoring/p1_widened_strategy.py`, opt-in, repeatable):
+  - The widest search: 3,600 tree-and-form pairs; 1,397 fall under a named limit or open
+    finding; 22 pairs from 6 trees fail outside them.
+  - A correction: the narrower set of shapes is not entirely clean at volume either. The
+    suite's own test (400 examples, fixed) passes; a sweep of 3,600 pairs finds 3 failing pairs
+    from one tree of the L6 family.
+  - Three families remain: a linked number in a table cell beside a header or footer equal to
+    its text (finding 13; fixable in principle, but the obvious rule breaks a reviewer case); a
+    content link glued to a body word beside header and footer texts split differently
+    (inherent: the output cannot tell such a link from a reference); a heading that starts
+    with a short number and a reference, with two notes of equal text (inherent: two notes
+    with equal text are the same text).
+  - Occurrence in the 200 corpus trees: none holds the shape of L1, L6, L7, L10, L11 or of
+    findings 12 to 14; none holds any marker-shaped link into the document, any superscript
+    digit in text, a heading or list item starting with a label-shaped word plus a reference,
+    or two notes with equal first lines. One tree falls under finding 11's broad description
+    and scores 1.0 in all 252 forms.
+  - Finding 14, from two older property tests: a body paragraph "0" plus a link, beside a
+    header "0": the reference rendering scores 2/5. The mirror of L11 on a body paragraph.
+    Those two tests now skip trees with a marker-shaped link into the document or a
+    superscript digit in text, pending this question.
 - **Decision:**
 
 ### Q111 to Q114. From WP3 (ADR 0029)
