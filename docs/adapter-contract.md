@@ -4,7 +4,8 @@ SPEC §3.3 defines the adapter contract: how the harness invokes an adapter's im
 `result.json` holds (`schemas/result.v1.json`). The README's "Adding an engine" shows how to
 write an adapter. This page states the parts of the contract an adapter author cannot read
 off the schema: the limits within which an output is read and scored, every status an
-attempt can end with, and that nothing is ever retried.
+attempt can end with, that nothing is ever retried, and that a run starts only when each
+pinned image was built from its adapter's current files.
 
 ## Output limits
 
