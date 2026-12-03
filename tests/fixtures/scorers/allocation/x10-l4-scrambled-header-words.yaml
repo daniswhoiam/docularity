@@ -1,0 +1,43 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, X10, limit L4 (Q110). Paragraph 'Annual Report for 2024'; header 'Annual
+  Report 2024'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Annual Report for 2024
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+cases:
+- id: header-scrambled
+  kind: known-bad
+  policy: '2.1'
+  description: 'The header written ''2024 Report Annual''. The best stretch is the body''s own (NL 1/4)
+    and its three common tokens are available by type: weight min(3, 9/4): region_recall 3/4; they leave
+    P: text_f1 1. The policy gives 8/11, 0.'
+  output: 'Annual Report for 2024
+
+
+    2024 Report Annual
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.75
+      - 0.75
+    footnote_recall:
+      applicable: false

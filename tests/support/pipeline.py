@@ -110,8 +110,16 @@ def unscorable_behavior(request: ContainerRequest) -> FakeBehavior:
     return ok_markdown(markdown_for(doc_id))
 
 
-#: The four metrics of slice 1, in the order the run specs of these tests list them.
-ALL_METRICS: tuple[str, ...] = ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
+#: The metrics of slice 1 (SPEC 3.5, and the two recall metrics of policy 0.2 section 2.1,
+#: ADR 0028), in the order the run specs of these tests list them.
+ALL_METRICS: tuple[str, ...] = (
+    "text_f1",
+    "region_recall",
+    "footnote_recall",
+    "heading_f1",
+    "table_cell_f1",
+    "teds_policy",
+)
 
 #: A run with one faithful engine and the two baseline adapters of SPEC 3.7.
 WITH_BASELINES: tuple[str, ...] = ("steady", "empty", "raw-text")

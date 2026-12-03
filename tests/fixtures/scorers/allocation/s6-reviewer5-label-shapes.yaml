@@ -1,0 +1,82 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer5-label-shapes (tree
+  and outputs copied unchanged; values from the ADR''s table). Two paragraphs, one footnote, a footer
+  ''Page 1'' with the number as a link. Reference: 13 tokens = ''Results are final .'' (4) + ''Second
+  page text .'' (4) + ''Checked twice .'' (3) + ''Page 1'' (2). Repeatable ''Page 1'', in the reference
+  once. One footnote: 3 marker elements ignored. Each case writes the footer twice and the note''s label
+  in a different shape, before or between the copies.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' are final.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: label-with-backlink-between
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-label-shapes/label-with-backlink-between
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: Label glued to a back-link
+    ''<sup>1</sup><a href="#r1">↩</a>'': spells ''1'' keeping 1 element (the arrow set apart), as the
+    footer copy does; the copy must win the tie. Faithful: footer counts once, label and back-link are
+    markers. 1.0.'
+  output: 'Results<sup>1</sup> are final.
+
+
+    Page [1](#p1)
+
+
+    Second page text.
+
+
+    <sup>1</sup><a href="#r1">↩</a> Checked twice.
+
+
+    Page [1](#p1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -187,7 +187,8 @@ def test_a_run_that_leaves_metrics_out_says_which(run: ScoredRun) -> None:
     limitations = " ".join(report_of(run).known_limitations)
     assert (
         "does not compute every metric of this version of the harness "
-        "(missing: heading_f1, table_cell_f1, teds_policy). What they would show"
+        "(missing: region_recall, footnote_recall, heading_f1, table_cell_f1, teds_policy). "
+        "What they would show"
     ) in limitations
     # Nothing is said about metrics the report does not show.
     assert "compares cells at fixed positions" not in limitations
@@ -457,6 +458,9 @@ def test_baselines_are_shown_next_to_their_bounds(with_baselines: ScoredRun) -> 
     empty, raw_text = report.baselines
     assert [(c.metric, c.kind, c.limit, c.observed, c.within) for c in empty.checks] == [
         ("text_f1", "at most", 0.01, 0.0, True),
+        # the documents of this run have no header, footer or footnote
+        ("region_recall", "at most", 0.01, None, None),
+        ("footnote_recall", "at most", 0.01, None, None),
         ("heading_f1", "at most", 0.01, 0.0, True),
         ("table_cell_f1", "at most", 0.01, None, None),
         ("teds_policy", "at most", 0.01, None, None),

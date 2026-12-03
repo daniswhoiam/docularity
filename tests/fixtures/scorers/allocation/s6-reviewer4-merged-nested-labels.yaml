@@ -1,0 +1,140 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer4-merged-nested-labels
+  (tree and outputs copied unchanged; values from the ADR''s table). A merged cell (rowspan 2) ''Step
+  1'' whose number is a link holding footnote a''s reference; footnote a''s label also reads ''1''. Reference:
+  17 tokens = ''Totals by step .'' (4) + ''Step 1 done late'' (4) + ''Costs fell .'' (3) + ''First note
+  .'' (3) + ''Second note .'' (3). Multiset: ''.'' 4, note 2, every other token 1 (''step'' and ''Step''
+  differ). Repeatable: ''Step 1'', 1 extra occurrence. Two footnotes: 6 marker elements ignored. The cell
+  word <a>1<sup>1</sup></a> reads ''11'', ''1'' or nothing (Q58).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Totals by step.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Step '
+        - type: link
+          href: '#s1'
+          inlines:
+          - type: text
+            text: '1'
+          - type: footnote_ref
+            id: a
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: done
+    - cells:
+      - inlines:
+        - type: text
+          text: late
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: ' fell.'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: dup-markdown
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-merged-nested-labels/dup-markdown under
+    version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1,
+    region_recall, footnote_recall separately. Original description: Pipe table duplicated with a linked
+    ''1'' and a Markdown reference in both rows; ''Costs[^b]''. Marker elements: [1], [1:1], [2] and three
+    back-links = 6, the allowance of two footnotes. 1.0.'
+  output: 'Totals by step.
+
+
+    | Step [1](#s1)[^a] | done |
+
+    |---|---|
+
+    | Step [1](#s1)[^a] | late |
+
+
+    Costs[^b] fell.
+
+
+    [^a]: First note.
+
+
+    [^b]: Second note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: copy-wrong-number
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-merged-nested-labels/copy-wrong-number
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.971428, 0.971429]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: Covered cell
+    ''Step <a>7<sup>1</sup></a>'': reads ''71'', ''7'' or nothing, none a reference token, so no copy;
+    step (d) takes the reading with fewest tokens (nothing): set apart (5 of 6 markers). Its ''Step''
+    counts. n = 18, matched 17. P = 17/18, F1 = 34/35.'
+  output: 'Totals by step.
+
+
+    <table>
+
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+
+    <tr><td>Step <a href="#s1">7<sup>1</sup></a></td><td>late</td></tr>
+
+    </table>
+
+
+    Costs<sup>2</sup> fell.
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.9565
+      - 0.9566
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -165,14 +165,15 @@ def test_a_lenient_scorer_lets_the_empty_baseline_leave_its_bound(
     V4's recomputation agrees with such scores, because it uses the same
     scorer: the baseline is what shows that the scorer is lenient.
     """
-    original = text_f1.score
+    original = text_f1.score_body
 
-    def generous(reference: Any, pieces: Sequence[Any]) -> MetricScore:
-        if not pieces and text_f1.applies(reference):
+    def generous(reference: Any, allocation: Any) -> MetricScore:
+        # the entry point since ADR 0028: text_f1 scores the body from the allocation
+        if not sum(allocation.running.values()) and text_f1.applies_to_body(reference):
             return MetricScore(value=1.0, precision=1.0, recall=1.0)
-        return original(reference, pieces)
+        return original(reference, allocation)
 
-    monkeypatch.setattr(text_f1, "score", generous)
+    monkeypatch.setattr(text_f1, "score_body", generous)
     lenient = scored(tmp_path)
     assert (
         "the baseline empty/default leaves its bound on text_f1: its mean over 6 document(s) "
@@ -285,7 +286,8 @@ def test_a_bound_on_a_metric_that_applies_to_no_document_is_not_judged(run: Scor
     assert v6(report).checked == (
         "baselines in the run: empty/default, raw-text/default; 4 bound(s) judged on 6 "
         "document(s) x 1 repetition(s); nothing to judge (the metric applies to no document) "
-        "for empty/default table_cell_f1, empty/default teds_policy, raw-text/default table_cell_f1"
+        "for empty/default region_recall, empty/default footnote_recall, "
+        "empty/default table_cell_f1, empty/default teds_policy, raw-text/default table_cell_f1"
     )
 
 
@@ -341,7 +343,8 @@ def test_a_report_that_agrees_with_the_scores_is_no_contradiction(
 NO_EMPTY = (
     "the run has no empty baseline (adapter empty, config default): it outputs nothing, and "
     "would have shown whether the scorers keep such output within text_f1 at most 0.01, "
-    "heading_f1 at most 0.01, table_cell_f1 at most 0.01, teds_policy at most 0.01 (SPEC 3.7)"
+    "region_recall at most 0.01, footnote_recall at most 0.01, heading_f1 at most 0.01, "
+    "table_cell_f1 at most 0.01, teds_policy at most 0.01 (SPEC 3.7)"
 )
 NO_RAW_TEXT = (
     "the run has no raw-text baseline (adapter raw-text, config default): it dumps the plain "
@@ -385,7 +388,8 @@ def test_a_baseline_in_another_config_does_not_stand_in_for_the_default(tmp_path
 def test_a_run_spec_without_the_secondary_metric_is_caught(tmp_path: Path) -> None:
     """SPEC 3.7 bounds empty on every metric, teds_policy included; raw-text has no
     teds_policy bound."""
-    text = findings(scored(tmp_path, metrics=("text_f1", "heading_f1", "table_cell_f1")))
+    every_but_teds = ("text_f1", "region_recall", "footnote_recall", "heading_f1", "table_cell_f1")
+    text = findings(scored(tmp_path, metrics=every_but_teds))
     assert (
         "the run spec leaves out teds_policy, on which SPEC 3.7 bounds the empty baseline: "
         "those bounds cannot be judged"
@@ -396,8 +400,8 @@ def test_a_run_spec_without_the_secondary_metric_is_caught(tmp_path: Path) -> No
 def test_a_run_spec_with_text_f1_only_is_caught(tmp_path: Path) -> None:
     text = findings(scored(tmp_path, metrics=("text_f1",)))
     assert (
-        "the run spec leaves out heading_f1, table_cell_f1, teds_policy, on which SPEC 3.7 "
-        "bounds the empty baseline: those bounds cannot be judged"
+        "the run spec leaves out region_recall, footnote_recall, heading_f1, table_cell_f1, "
+        "teds_policy, on which SPEC 3.7 bounds the empty baseline: those bounds cannot be judged"
     ) in text
     assert (
         "the run spec leaves out heading_f1, table_cell_f1, on which SPEC 3.7 bounds the "
@@ -660,7 +664,8 @@ def test_a_corpus_with_tables_passes_with_every_bound_judged(tmp_path: Path) -> 
     assert_passes(report, "V6")
     assert v6(report).checked == (
         "baselines in the run: empty/default, raw-text/default; 7 bound(s) judged on 6 "
-        "document(s) x 2 repetition(s)"
+        "document(s) x 2 repetition(s); nothing to judge (the metric applies to no document) for "
+        "empty/default region_recall, empty/default footnote_recall"
     )
 
 

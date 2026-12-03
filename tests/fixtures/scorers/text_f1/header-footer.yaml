@@ -97,7 +97,7 @@ cases:
   - id: header-dropped
     kind: known-bad
     policy: "2"
-    description: Headers must appear. 15 of 19 tokens remain, F1 = 30/34.
+    description: 'Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body''s 11 tokens are all written, text_f1 1; the header (4 of 8 region tokens) is missing, region_recall 1/2. Policy 0.1 (combined text view): Headers must appear. 15 of 19 tokens remain, F1 = 30/34.'
     output: |
       Dieser Bericht fasst die Ergebnisse zusammen.
 
@@ -105,23 +105,26 @@ cases:
 
       Stand: März 2025
     expect:
-      text_f1: {value: [0.882, 0.883], precision: [1.0, 1.0], recall: [0.789, 0.79]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [0.5, 0.5]}
 
   - id: both-dropped
     kind: known-bad
     policy: "2"
-    description: Neither header nor footer. 11 of 19 tokens remain, F1 = 22/30.
+    description: 'Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body''s 11 tokens are all written, text_f1 1; header and footer are missing, region_recall 0. Policy 0.1 (combined text view): Neither header nor footer. 11 of 19 tokens remain, F1 = 22/30.'
     output: |
       Dieser Bericht fasst die Ergebnisse zusammen.
 
       Die Details folgen.
     expect:
-      text_f1: {value: [0.733, 0.734], precision: [1.0, 1.0], recall: [0.578, 0.579]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [0.0, 0.0]}
 
   - id: body-paragraph-repeated
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 11; the repeated paragraph's 4 tokens are extra: P = 11/15, R = 1, F1 = 22/26 = 0.846154. Policy 0.1 (combined text view):
       Only header and footer text may be repeated for free. A repeated body
       paragraph is added content: 4 extra tokens, precision 19/23.
     output: |
@@ -135,12 +138,13 @@ cases:
 
       Stand: März 2025
     expect:
-      text_f1: {value: [0.904, 0.905], precision: [0.826, 0.827], recall: [1.0, 1.0]}
+      text_f1: {value: [0.8461, 0.8462], precision: [0.7333, 0.7334], recall: [1.0, 1.0]}
 
   - id: fragment-of-header-repeated
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 11; the stray 'ACME GmbH' is no whole header copy, its 2 tokens extra: P = 11/13, R = 1, F1 = 22/24 = 0.916667. Policy 0.1 (combined text view):
       Only a whole repetition of the header text is forgiven. Two stray words
       of it are added content: precision 19/21.
     output: |
@@ -154,4 +158,4 @@ cases:
 
       Stand: März 2025
     expect:
-      text_f1: {value: [0.95, 0.95], precision: [0.904, 0.905], recall: [1.0, 1.0]}
+      text_f1: {value: [0.9166, 0.9167], precision: [0.8461, 0.8462], recall: [1.0, 1.0]}

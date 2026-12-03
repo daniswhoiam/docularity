@@ -1,0 +1,169 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer3-merged-rowspan
+  (tree and outputs copied unchanged; values from the ADR''s table). A sales table whose merged cell (rowspan
+  2) holds ''North region'' with a footnote reference; the body also has the word ''region''. Reference:
+  24 tokens = ''Sales by region and quarter .'' (6) + table ''Region Quarter Sales North region Q1 10
+  Q2 12 South Q1 7'' (12) + ''Figures are rounded .'' (4) + footnote ''Estimated .'' (2). Multiset: Sales
+  2, region 2, ''.'' 3, Q1 2, every other token 1. Repeatable: ''North region'', 1 extra occurrence allowed
+  (in the reference once). One footnote: 3 marker elements are ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales by region and quarter.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Region
+        is_header: true
+      - inlines:
+        - type: text
+          text: Quarter
+        is_header: true
+      - inlines:
+        - type: text
+          text: Sales
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: North region
+        - type: footnote_ref
+          id: n
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: Q2
+      - inlines:
+        - type: text
+          text: '12'
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '7'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures are rounded.
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: dup-md-footnote-both
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-merged-rowspan/dup-md-footnote-both under
+    version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1,
+    region_recall, footnote_recall separately. Original description: Policy 4.1 form 3 (value duplicated
+    in the covered cell) with the cell''s footnote marker kept in both cells, Markdown syntax. The copy
+    counts neither as correct nor as wrong (4.1) and markers are neither rewarded nor penalized (2): 24/24.
+    Note: the rendering has 4 marker-shaped elements ([1], [1:1] and one back-link per reference); the
+    definition''s cap of 3 per footnote would count the 4th, giving 24/25 and F1 48/49. The policy does
+    not allow that penalty.'
+  output: 'Sales by region and quarter.
+
+
+    | Region | Quarter | Sales |
+
+    |---|---|---|
+
+    | North region[^n] | Q1 | 10 |
+
+    | North region[^n] | Q2 | 12 |
+
+    | South | Q1 | 7 |
+
+
+    Figures are rounded.
+
+
+    [^n]: Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-drops-body-word
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 versions 4.3 to 4.5 (A4, E28): the covered cells fill their cells with the merged
+    value and are surplus copies, neutral, so a copy no longer stands in for the body word that is lost.
+    Body 22 tokens, 21 written and matched, nothing added: P = 1, R = 21/22, F1 = 42/43. Version 4.1 (section
+    6) gave the copy''s word to the body. ADR 0028 section 6, the reviewer case reviewer3-merged-rowspan/dup-drops-body-word
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.979591, 0.979592]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: Body lost ''region'',
+    table duplicated. As a multiset this is the reference plus one ''North'': the copy''s ''region'' matches
+    the body''s, so recall is 1 (SPEC 3.6: deleting the stray ''North'' would give 1.0, so recall cannot
+    be lower). The excess {North} holds no whole copy of ''North region'', so nothing is absorbed: output
+    25, matched 24, P = 24/25, F1 = 48/49. Absorbing the lone ''North'' absorbs a fragment and gives 1.0.
+    Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable
+    text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as
+    many as the output''s surplus occurrences.'
+  output: 'Sales by and quarter.
+
+
+    | Region | Quarter | Sales |
+
+    |---|---|---|
+
+    | North region | Q1 | 10 |
+
+    | North region | Q2 | 12 |
+
+    | South | Q1 | 7 |
+
+
+    Figures are rounded.
+
+
+    Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.9767
+      - 0.9768
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9545
+      - 0.9546
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

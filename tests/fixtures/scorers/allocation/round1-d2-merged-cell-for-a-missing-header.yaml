@@ -1,0 +1,53 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, round 1 review 1 D2 (Q101). Cell 'Total' rowspan 2 beside 'walnut'
+  / 'yellow'; header 'Total'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Total
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total
+cases:
+- id: duplicated-header-missing
+  kind: known-bad
+  policy: '2.1'
+  description: 'An occurrence inside a table cell never credits a header (Q101): the copy is absorbed
+    (C3), the header uncredited: 1, 0.'
+  output: '| Total | walnut |
+
+    |---|---|
+
+    | Total | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

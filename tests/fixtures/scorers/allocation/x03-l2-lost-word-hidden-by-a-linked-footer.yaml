@@ -1,0 +1,62 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, X3 and limit L2 (X8), Q110. Paragraph 'See Page' + reference; note
+  'Noted.'; footer 'Page [1](#p1)'. B = See, Page.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See Page
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+cases:
+- id: x3-footer-once
+  kind: known-bad
+  policy: '2.1'
+  description: 'X3: the footer once. B2 (a) claims it, the footer is uncredited: 1, 0, 1 where the policy
+    gives 2/3, 1, 1.'
+  output: 'See<sup>1</sup>
+
+
+    Page [1](#p1)
+
+
+    <sup>1</sup> Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

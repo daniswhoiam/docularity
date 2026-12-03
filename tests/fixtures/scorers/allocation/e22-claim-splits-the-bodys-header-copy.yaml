@@ -1,0 +1,94 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E22 (round 3, R2 P1-C, in words). Cell 'Total pay ' + reference n +
+  ' net'; table note n 'Estimated.'; paragraph 'Wages' + reference f2; f2 'pay 1 net'; header and footer
+  'Total pay'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Total pay '
+        - type: footnote_ref
+          id: n
+        - type: text
+          text: ' net'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: f2
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: pay 1 net
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total pay
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total pay
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'In the cell `Total pay ¹ net` the spurious ''pay 1 net'' stands (footnote first) and B2
+    (a) claims it with ''¹'' set apart; the final body stream reads ''Total pay net'', so o = 1, K = 0,
+    and the held footer copy is neutral: 1, 1, 1.'
+  output: 'Total pay
+
+
+    | Total pay <sup>1</sup> net |
+
+    |---|
+
+
+    <sup>1</sup> Estimated.
+
+
+    Wages[^f2]
+
+
+    Total pay
+
+
+    [^f2]: pay 1 net
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

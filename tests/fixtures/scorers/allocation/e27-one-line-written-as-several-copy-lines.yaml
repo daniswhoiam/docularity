@@ -1,0 +1,55 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.2, E27 (Q98, B3b). Header ['Northwind Trading Hamburg Office'] (L); footer
+  ['Northwind Trading', 'Hamburg Office'] (C1 [0, 2), C2 [2, 4)).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Orders shipped on time.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading Hamburg Office
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Hamburg Office
+cases:
+- id: footer-split-once
+  kind: equivalence
+  policy: '2.1'
+  description: 'L is nowhere whole; B3b: C1 and C2 together cover [0, 4): 1, 1 (version 4.1: 1, 0).'
+  output: 'Orders shipped on time.
+
+
+    Northwind Trading
+
+
+    Hamburg Office
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

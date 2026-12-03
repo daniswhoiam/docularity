@@ -1,5 +1,12 @@
 # Scorer fixtures for text_f1 written by the independent scorer reviewer.
 # Generated with explicit escapes for invisible and look-alike characters; edit with care.
+# The implementer of WP2 re-derived this file for policy 0.2 under ADR 0028 (2026-12-03):
+# decision D1 makes text_f1 read the body alone, while region_recall and footnote_recall
+# read the headers, footers and notes (policy 0.2, section 2.1). Each case whose bound or
+# kind changed is marked with the comment line 're-derived-by: implementer, pending
+# reviewer check' and keeps the reviewer's policy 0.1 derivation after 'Policy 0.1:'.
+# Where text_f1 no longer shows a loss, the case also expects the recall that does (ADR
+# 0028 P2). The independent reviewer of WP2 checks those cases by hand and removes the mark.
 schema_version: 1
 author: reviewer
 description: "Independent reviewer fixture for text_f1 (author: reviewer). A document combining a page header, two headings, a footnote, an emoji, a table and a list (policy 2, 4, 5), and the known-bad outputs of SPEC 3.6 plus truncation, text from another document, uppercasing, glued, split and hyphenated words. Reference 30 tokens: header 'Musterbericht' 1, headings 2, P1 8, P2 8, table 6, list 2, footnote 3. Multiset facts: '.' x3 (P1, P2, footnote); one each of 'A', 'B', '10', '20', 'und', '👍'; no '-'."
@@ -87,10 +94,11 @@ cases:
     description: "Only syntax: an empty heading, a rule, an empty table, a comment and an image whose alt text is a heading of the document. All of it is stripped (step 1; alt text is not content in slice 1): no tokens, scored like empty output. Derivation: reference 30 tokens, output 0 counted, 0 matched; P = 0 (no output), R = 0/30 = 0.000000, F1 = 2*0/(0+30) = 0.000000."
     output: "# \n\n---\n\n| | |\n|---|---|\n\n<!-- Musterbericht -->\n\n![Einleitung](bild.png)\n"
     expect: {text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: duplicated-content
     kind: known-bad
     policy: "2"
-    description: "Everything output twice (the copy without the footnote): 27 tokens duplicated. The repeated page header is absorbed (policy 2); the other 26 are surplus. 57 output tokens, 1 absorbed, 56 counted, 30 matched. Derivation: reference 30 tokens, output 56 counted, 30 matched; P = 30/56 = 0.535714, R = 30/30 = 1.000000, F1 = 2*30/(56+30) = 0.697674."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26 tokens (the header and the note's 4 are furniture). The body written twice: 26 matched, 26 extra; the second 'Musterbericht' is a held header copy, absorbed (C4). n = 52: P = 1/2, R = 1, F1 = 2/3 = 0.666667. Policy 0.1: Everything output twice (the copy without the footnote): 27 tokens duplicated. The repeated page header is absorbed (policy 2); the other 26 are surplus. 57 output tokens, 1 absorbed, 56 counted, 30 matched. Derivation: reference 30 tokens, output 56 counted, 30 matched; P = 30/56 = 0.535714, R = 30/30 = 1.000000, F1 = 2*30/(56+30) = 0.697674."
     output: |
       Musterbericht
 
@@ -129,11 +137,12 @@ cases:
 
       - Dokumentation
       - Wartung
-    expect: {text_f1: {value: [0.6971, 0.6982], precision: [0.5352, 0.5363], recall: [1.0, 1.0]}}
+    expect: {text_f1: {value: [0.6666, 0.6667], precision: [0.5, 0.5], recall: [1.0, 1.0]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: dropped-section
     kind: known-bad
     policy: "1"
-    description: "The section 'Ergebnisse' (heading and paragraph, 9 tokens) dropped. 21 output tokens, all matched. Derivation: reference 30 tokens, output 21 counted, 21 matched; P = 21/21 = 1.000000, R = 21/30 = 0.700000, F1 = 2*21/(21+30) = 0.823529."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; the section's 9 tokens lost, 17 matched, nothing added: P = 1, R = 17/26, F1 = 34/43 = 0.790698. Policy 0.1: The section 'Ergebnisse' (heading and paragraph, 9 tokens) dropped. 21 output tokens, all matched. Derivation: reference 30 tokens, output 21 counted, 21 matched; P = 21/21 = 1.000000, R = 21/30 = 0.700000, F1 = 2*21/(21+30) = 0.823529."
     output: |
       Musterbericht
 
@@ -150,11 +159,12 @@ cases:
       - Wartung
 
       [^1]: Stand Mai.
-    expect: {text_f1: {value: [0.823, 0.8241], precision: [1.0, 1.0], recall: [0.6995, 0.7005]}}
+    expect: {text_f1: {value: [0.7906, 0.7907], precision: [1.0, 1.0], recall: [0.6538, 0.6539]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: truncated
     kind: known-bad
     policy: "1"
-    description: "Output stops mid-sentence after 'Das Ergebnis ist gut 👍 und' (the marker is left out so that no dangling '[^1]' blurs the count): header 1, headings 2, P1 8, 6 of P2. 17 output tokens, all matched. Derivation: reference 30 tokens, output 17 counted, 17 matched; P = 17/17 = 1.000000, R = 17/30 = 0.566667, F1 = 2*17/(17+30) = 0.723404."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; written: Einleitung, P1's 8, Ergebnisse, 6 of P2 = 16, all matched (the header is credited). P = 1, R = 16/26, F1 = 32/42 = 0.761905. The note is lost: footnote_recall 0. Policy 0.1: Output stops mid-sentence after 'Das Ergebnis ist gut 👍 und' (the marker is left out so that no dangling '[^1]' blurs the count): header 1, headings 2, P1 8, 6 of P2. 17 output tokens, all matched. Derivation: reference 30 tokens, output 17 counted, 17 matched; P = 17/17 = 1.000000, R = 17/30 = 0.566667, F1 = 2*17/(17+30) = 0.723404."
     output: |
       Musterbericht
 
@@ -165,11 +175,12 @@ cases:
       ## Ergebnisse
 
       Das Ergebnis ist gut 👍 und
-    expect: {text_f1: {value: [0.7229, 0.724], precision: [1.0, 1.0], recall: [0.5661, 0.5672]}}
+    expect: {text_f1: {value: [0.7619, 0.762], precision: [1.0, 1.0], recall: [0.6153, 0.6154]}, footnote_recall: {value: [0.0, 0.0]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: uppercased
     kind: known-bad
     policy: "5"
-    description: "The whole document in capitals (comparison is case-sensitive, policy 5 step 6). Only tokens without lower-case letters still match: '.' x3, '👍', 'A', 'B', '10', '20'. 30 output tokens, 8 matched. Derivation: reference 30 tokens, output 30 counted, 8 matched; P = 8/30 = 0.266667, R = 8/30 = 0.266667, F1 = 2*8/(30+30) = 0.266667."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26. Only tokens without lower-case letters match: the body's two '.', '👍', 'A', 'B', '10', '20' = 7. Running tokens: the body's 26, 'MUSTERBERICHT' and 'STAND MAI .' (neither is an occurrence of its line, so both are body stream) = 30. P = 7/30, R = 7/26, F1 = 14/56 = 0.25. Policy 0.1: The whole document in capitals (comparison is case-sensitive, policy 5 step 6). Only tokens without lower-case letters still match: '.' x3, '👍', 'A', 'B', '10', '20'. 30 output tokens, 8 matched. Derivation: reference 30 tokens, output 30 counted, 8 matched; P = 8/30 = 0.266667, R = 8/30 = 0.266667, F1 = 2*8/(30+30) = 0.266667."
     output: |
       MUSTERBERICHT
 
@@ -190,20 +201,22 @@ cases:
       - WARTUNG
 
       [^1]: STAND MAI.
-    expect: {text_f1: {value: [0.2661, 0.2672], precision: [0.2661, 0.2672], recall: [0.2661, 0.2672]}}
+    expect: {text_f1: {value: [0.25, 0.25], precision: [0.2333, 0.2334], recall: [0.2692, 0.2693]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: other-document
     kind: known-bad
     policy: "1"
-    description: "Text of a different document. Tokens: Protokoll Die Sitzung begann um 10 Uhr . Anwesend waren A und B . (14). Matches: '10', 'A', 'und', 'B' and two of the reference's three '.'; 'Die' is not 'Das' or 'das'. 14 output tokens, 6 matched. Derivation: reference 30 tokens, output 14 counted, 6 matched; P = 6/14 = 0.428571, R = 6/30 = 0.200000, F1 = 2*6/(14+30) = 0.272727."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; the 14 tokens match '10', 'A', 'und', 'B' and the body's two '.': 6. P = 6/14, R = 6/26, F1 = 12/40 = 0.3. Policy 0.1: Text of a different document. Tokens: Protokoll Die Sitzung begann um 10 Uhr . Anwesend waren A und B . (14). Matches: '10', 'A', 'und', 'B' and two of the reference's three '.'; 'Die' is not 'Das' or 'das'. 14 output tokens, 6 matched. Derivation: reference 30 tokens, output 14 counted, 6 matched; P = 6/14 = 0.428571, R = 6/30 = 0.200000, F1 = 2*6/(14+30) = 0.272727."
     output: |
       # Protokoll
 
       Die Sitzung begann um 10 Uhr. Anwesend waren A und B.
-    expect: {text_f1: {value: [0.2722, 0.2733], precision: [0.428, 0.4291], recall: [0.1995, 0.2006]}}
+    expect: {text_f1: {value: [0.3, 0.3], precision: [0.4285, 0.4286], recall: [0.2307, 0.2308]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: glued-words
     kind: known-bad
     policy: "5"
-    description: "Lost whitespace: 'prüfendrei', 'Ergebnisist' and 'gut👍' (an emoji is a symbol, not punctuation, so it stays inside the word) are single unmatched tokens; 'prüfen', 'drei', 'Ergebnis', 'ist', 'gut', '👍' are missed. 30 - 16 + 13 = 27 output tokens, 24 matched. Derivation: reference 30 tokens, output 27 counted, 24 matched; P = 24/27 = 0.888889, R = 24/30 = 0.800000, F1 = 2*24/(27+30) = 0.842105."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; three glued tokens unmatched, six body tokens missed: 20 matched of 23 written. P = 20/23, R = 20/26, F1 = 40/49 = 0.816327. Policy 0.1: Lost whitespace: 'prüfendrei', 'Ergebnisist' and 'gut👍' (an emoji is a symbol, not punctuation, so it stays inside the word) are single unmatched tokens; 'prüfen', 'drei', 'Ergebnis', 'ist', 'gut', '👍' are missed. 30 - 16 + 13 = 27 output tokens, 24 matched. Derivation: reference 30 tokens, output 27 counted, 24 matched; P = 24/27 = 0.888889, R = 24/30 = 0.800000, F1 = 2*24/(27+30) = 0.842105."
     output: |
       Musterbericht
 
@@ -224,11 +237,12 @@ cases:
       - Wartung
 
       [^1]: Stand Mai.
-    expect: {text_f1: {value: [0.8416, 0.8427], precision: [0.8883, 0.8894], recall: [0.7995, 0.8005]}}
+    expect: {text_f1: {value: [0.8163, 0.8164], precision: [0.8695, 0.8696], recall: [0.7692, 0.7693]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: split-words
     kind: known-bad
     policy: "5"
-    description: "Inserted whitespace splits 'Systeme' into 'Sys' 'teme' and 'Dokumentation' into 'Doku' 'mentation'. 32 output tokens, 28 matched. Derivation: reference 30 tokens, output 32 counted, 28 matched; P = 28/32 = 0.875000, R = 28/30 = 0.933333, F1 = 2*28/(32+30) = 0.903226."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; 24 matched of 28 written. P = 24/28, R = 24/26, F1 = 48/54 = 0.888889. Policy 0.1: Inserted whitespace splits 'Systeme' into 'Sys' 'teme' and 'Dokumentation' into 'Doku' 'mentation'. 32 output tokens, 28 matched. Derivation: reference 30 tokens, output 32 counted, 28 matched; P = 28/32 = 0.875000, R = 28/30 = 0.933333, F1 = 2*28/(32+30) = 0.903226."
     output: |
       Musterbericht
 
@@ -249,11 +263,12 @@ cases:
       - Wartung
 
       [^1]: Stand Mai.
-    expect: {text_f1: {value: [0.9027, 0.9038], precision: [0.8745, 0.8755], recall: [0.9328, 0.9339]}}
+    expect: {text_f1: {value: [0.8888, 0.8889], precision: [0.8571, 0.8572], recall: [0.923, 0.9231]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: hyphenation-at-line-ends
     kind: known-bad
     policy: "5"
-    description: "Hyphens inserted at line ends: 'Ergeb' '-' 'nis' and 'Doku' '-' 'mentation' replace 'Ergebnis' and 'Dokumentation'; the reference has no '-'. 34 output tokens, 28 matched. Derivation: reference 30 tokens, output 34 counted, 28 matched; P = 28/34 = 0.823529, R = 28/30 = 0.933333, F1 = 2*28/(34+30) = 0.875000."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; 24 matched of 30 written. P = 24/30, R = 24/26, F1 = 48/56 = 0.857143. Policy 0.1: Hyphens inserted at line ends: 'Ergeb' '-' 'nis' and 'Doku' '-' 'mentation' replace 'Ergebnis' and 'Dokumentation'; the reference has no '-'. 34 output tokens, 28 matched. Derivation: reference 30 tokens, output 34 counted, 28 matched; P = 28/34 = 0.823529, R = 28/30 = 0.933333, F1 = 2*28/(34+30) = 0.875000."
     output: |
       Musterbericht
 
@@ -276,11 +291,12 @@ cases:
       - Wartung
 
       [^1]: Stand Mai.
-    expect: {text_f1: {value: [0.8745, 0.8755], precision: [0.823, 0.8241], recall: [0.9328, 0.9339]}}
+    expect: {text_f1: {value: [0.8571, 0.8572], precision: [0.8, 0.8], recall: [0.923, 0.9231]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: combined-defects
     kind: known-bad
     policy: "2"
-    description: "Defects mixed with sanctioned variation: the page header three times (2 absorbed), the footnote text and its marker missing (3 tokens), 'Wartung' in capitals. 29 output tokens, 2 absorbed, 27 counted, 26 matched. Derivation: reference 30 tokens, output 27 counted, 26 matched; P = 26/27 = 0.962963, R = 26/30 = 0.866667, F1 = 2*26/(27+30) = 0.912281."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 26; 'WARTUNG' for 'Wartung': 25 matched of 26 written. The two repeated headers are held and absorbed (C4). P = R = F1 = 25/26 = 0.961538. The note and its marker are missing: footnote_recall 0. Policy 0.1: Defects mixed with sanctioned variation: the page header three times (2 absorbed), the footnote text and its marker missing (3 tokens), 'Wartung' in capitals. 29 output tokens, 2 absorbed, 27 counted, 26 matched. Derivation: reference 30 tokens, output 27 counted, 26 matched; P = 26/27 = 0.962963, R = 26/30 = 0.866667, F1 = 2*26/(27+30) = 0.912281."
     output: |
       Musterbericht
 
@@ -303,4 +319,4 @@ cases:
 
       - Dokumentation
       - WARTUNG
-    expect: {text_f1: {value: [0.9117, 0.9128], precision: [0.9624, 0.9635], recall: [0.8661, 0.8672]}}
+    expect: {text_f1: {value: [0.9615, 0.9616], precision: [0.9615, 0.9616], recall: [0.9615, 0.9616]}, footnote_recall: {value: [0.0, 0.0]}}

@@ -1,0 +1,135 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E7 and P2's check 'Results hold.'. Paragraph 'Results' + reference
+  + ' hold.', note 'Checked twice.'. B = Results, hold, . (3).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: n
+    - type: text
+      text: ' hold.'
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: note-at-the-end
+  kind: perfect
+  policy: '2.1'
+  description: 'The reference rendering: 1, -, 1.'
+  output: 'Results[^n] hold.
+
+
+    [^n]: Checked twice.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline
+  kind: equivalence
+  policy: '2.1'
+  description: 'The note''s text at its reference: its occurrence starts at the second word, but ''Results''
+    has no label shape, so it is unlabelled; the body needs none of it, so B3 credits it: 1, -, 1.'
+  output: 'Results Checked twice. hold.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-in-parentheses
+  kind: known-bad
+  policy: '2.1'
+  description: 'Q79 (a): the parentheses are body text. The occurrence is intact and credited; ''('' and
+    '')'' are extra: P 3/5, R 1, F1 3/4 (the ADR''s 0.8 is for another tree).'
+  output: 'Results (Checked twice.) hold.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.75
+      - 0.75
+      precision:
+      - 0.6
+      - 0.6
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-missing
+  kind: known-bad
+  policy: '2.1'
+  description: 1, -, 0.
+  output: 'Results<sup>1</sup> hold.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+- id: full-stop-lost-beside-an-intact-note
+  kind: known-bad
+  policy: '2.1'
+  description: 'P2''s check: ''Results hold'' without its full stop, the note intact: matched 2 of 3:
+    P 1, R 2/3, F1 0.8; footnote_recall 1.'
+  output: 'Results<sup>1</sup> hold
+
+
+    <sup>1</sup> Checked twice.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.6666
+      - 0.6667
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

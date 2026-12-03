@@ -1,0 +1,57 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E19 (round 3, R1-1, R2 P1-A). Paragraph 'amber bronze copper.' + reference
+  to f; f 'bronze copper'; header 'amber bronze'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: amber bronze copper.
+    - type: footnote_ref
+      id: f
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: bronze copper
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'In block 2 both lines are found; ''bronze copper'' cuts `copper.[1]` after ''copper''.
+    No cover; the note first, as R6. B2 (b) claims it; B3 credits both from their own blocks: 1, 1, 1.'
+  output: 'amber bronze
+
+
+    amber bronze copper.[^f]
+
+
+    [^f]: bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

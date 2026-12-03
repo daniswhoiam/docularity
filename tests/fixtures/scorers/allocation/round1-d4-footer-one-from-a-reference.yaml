@@ -1,0 +1,54 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, round 1 review 1 D4 (Q102). Paragraph 'Results' + reference n; note
+  'Checked.'; footer '1'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: '1'
+cases:
+- id: footer-missing-reference-standing-apart
+  kind: known-bad
+  policy: '2.1'
+  description: '`Results <sup>1</sup>`: an occurrence of ''1'' all of whose tokens come from a kept element
+    of a marker-only word counts only if it fills its block (Q102); it does not: 1, 0, 1.'
+  output: 'Results <sup>1</sup>
+
+
+    <sup>1</sup> Checked.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -1,7 +1,33 @@
-"""``text_f1``: token-level precision, recall and F1 over the multiset of tokens (SPEC 3.5).
+"""``text_f1``: token-level precision, recall and F1 over the multiset of body tokens (SPEC 3.5).
 
-Definition (scorer version 1.3.0)
+Definition (scorer version 2.0.0)
 ---------------------------------
+**The body alone** (policy 0.2 section 2.1, ADR 0022 A5 and A6). Headers, footers and
+footnotes are scored by ``region_recall`` and ``footnote_recall``; output text that accounts
+for them is neither rewarded nor penalized here. Which output text accounts for what is decided
+by the allocation of ADR 0028 version 4.7 (decision D1, :mod:`docularity.scoring.allocation`):
+whole occurrences of header, footer and footnote lines are identified (A1 to A3), the body takes
+the ones it needs in full (B2, Q89 (c)), the others credit their requirements or are held, and
+the body stream is read with steps (a) to (e) below (step T). With ``B`` the multiset of body
+tokens and ``C`` the body stream's running tokens::
+
+    matched = sum over t of min(C[t], B[t])
+    n_output = matched + extra + counted
+    precision = matched / n_output      recall = matched / |B|
+    F1 = 2 * matched / (n_output + |B|)
+
+``extra`` is what is left after the tokens of held copies, sanctioned merged-cell copies (C3),
+repeated header and footer lines (C4) and partially credited stretches (C2) are taken out;
+``counted`` is the set-apart tokens of marker elements beyond the allowance ``3n`` (C5: markers
+inside found furniture, in absorbed copies with their back-links, and labels are free, Q95,
+Q65 (b)). The metric applies to every document whose body has a token.
+
+**Step T: reading the body stream.** What follows is the reading of 1.2.0 that ADR 0028 uses
+as its step T, with T-i to T-v: the repeatable texts are the merged values only, the reference
+of step (b) is the body's words, held header and footer copies are seen by the repetition
+searches as decided tokens, and step (b) orders its criteria as T-iii lists them.
+:func:`score` applies it to a text reference on its own, for the tests of step T.
+
 Let R be the multiset of reference tokens. The output's visible text arrives as
 whitespace-delimited words in output order (pieces,
 :class:`docularity.scoring.candidate.TextPiece`). A word that contains
@@ -203,7 +229,7 @@ from collections import Counter
 from collections.abc import Iterable, Sequence
 from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from docularity.scoring.candidate import TextPiece
 from docularity.scoring.lattice import Trie, cheapest_reading, spelled
@@ -213,9 +239,13 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import Repeatable, TextReference
 from docularity.scoring.tokens import is_punctuation
 
+if TYPE_CHECKING:
+    from docularity.scoring.allocation import Allocation
+    from docularity.scoring.allocation_reference import AllocationReference
+
 NAME: Final = "text_f1"
 #: Bump on any change to the definition above.
-VERSION: Final = "1.3.0"
+VERSION: Final = "2.0.0"
 
 #: Marker elements a footnote can come with: the reference in the body, the
 #: label in front of the note, and a link back from the note.
@@ -574,6 +604,7 @@ def _repetitions(
     decided: dict[int, tuple[bool, ...]],
     *,
     commit: bool,
+    visible: AbstractSet[int] = frozenset(),
 ) -> _Occurrences:
     """Occurrences of repeatable texts on all readings of the undecided words
     ("Repetitions on all readings" in the module docstring).
@@ -604,7 +635,16 @@ def _repetitions(
             entry if isinstance(entry, str) and keys[position] not in masked else None
             for position, entry in enumerate(entries)
         ]
-        fixed = find_occurrences(view, pattern)
+        fixed = [
+            start
+            for start in find_occurrences(view, pattern)
+            # ADR 0028 version 4.5: an occurrence lying wholly inside a held header or
+            # footer occurrence (a visible piece) is that line's text, not a copy
+            if not (
+                keys[start][0] in visible
+                and all(keys[start + k][0] == keys[start][0] for k in range(size))
+            )
+        ]
         flexible: list[tuple[int, int, _Uses]] = []
         if number in spans and (allowance is None or len(fixed) < allowance):
             blocked = {start + offset for start in fixed for offset in range(size)}
@@ -647,6 +687,10 @@ def _repetitions(
     return found
 
 
+#: How one piece is read: its running tokens, and each element set apart with its tokens.
+type PieceReading = tuple[tuple[str, ...], tuple[tuple[object, tuple[str, ...]], ...]]
+
+
 def resolve_markers(
     reference: TextReference, pieces: Sequence[TextPiece]
 ) -> tuple[list[str], list[tuple[str, ...]]]:
@@ -656,17 +700,40 @@ def resolve_markers(
     as the tokens of it that were set apart, in output order. See "Choosing the
     reading" in the module docstring.
     """
+    readings = read_pieces(reference, pieces)
+    text = [token for running, _ in readings for token in running]
+    apart_by_element: dict[object, list[str]] = {}
+    for index, (_, apart) in enumerate(readings):
+        for key, group in apart:
+            apart_by_element.setdefault(_global(index, key), []).extend(group)
+    return text, [tuple(group) for group in apart_by_element.values() if group]
+
+
+def read_pieces(
+    reference: TextReference,
+    pieces: Sequence[TextPiece],
+    visible: AbstractSet[int] = frozenset(),
+) -> list[PieceReading]:
+    """Steps (a) to (e) of "Choosing the reading", piece by piece (ADR 0028, step T).
+
+    ``visible`` names plain pieces that the searches for repetitions see as decided tokens
+    but that are not read as running text (ADR 0028 T-ii: held occurrences of header and
+    footer lines); their reading is empty.
+    """
     if not any(piece.n_markers for piece in pieces):
-        return [token for piece in pieces for token in piece.tokens], []
+        return [
+            ((), ()) if index in visible else (piece.tokens, ())
+            for index, piece in enumerate(pieces)
+        ]
 
     marked = [index for index, piece in enumerate(pieces) if piece.n_markers]
     # (b) how often each reference word may still be spelled: occurrences of
     # repeatable texts on all readings, beyond what the document carries itself,
     # are copies the output adds
-    found = _repetitions(reference, pieces, {}, commit=False)
+    found = _repetitions(reference, pieces, {}, commit=False, visible=visible)
     room: Counter[str] = Counter(reference.all_words)
     for index, piece in enumerate(pieces):
-        if not piece.parts:
+        if not piece.parts and index not in visible:
             room.subtract(
                 word
                 for start, size, word in _plain_words(piece)
@@ -683,9 +750,14 @@ def resolve_markers(
     # Weights in order of importance: words with text of their own placed, other
     # words placed, copy slots not used, elements kept, words placed on a stretch
     # they stand for in an occurrence of a repeatable text.
+    # ADR 0028 T-iii, in this order: words with text of their own placed, other words
+    # placed, copy slots not used, marker-only words placed on a stretch they stand for in
+    # an occurrence taken, elements kept, words with text of their own placed on such a
+    # stretch; the last tie is best_placement's order.
     total_markers = sum(pieces[index].n_markers for index in marked)
     per_kept = len(marked) + 1
-    per_copy = (total_markers + 1) * per_kept
+    per_marker_only = (total_markers + 1) * per_kept
+    per_copy = (len(marked) + 1) * per_marker_only
     other = (len(marked) + 1) * per_copy
     own_text = other * (len(marked) + 1)
     options: list[list[tuple[int, int]]] = []
@@ -697,7 +769,13 @@ def resolve_markers(
         choices: list[tuple[int, int]] = []
         for number, apart in sorted(spelled(piece.word_lattice, trie).items()):
             name = names[number]
-            profit = weight + per_kept * (piece.n_markers - apart) + (name in stands_for)
+            on_stretch = name in stands_for
+            profit = (
+                weight
+                + per_kept * (piece.n_markers - apart)
+                + (per_marker_only if on_stretch and not rigid else 0)
+                + (1 if on_stretch and rigid else 0)
+            )
             if name in kinds:
                 choices.append((kinds[name], profit))
             if index in copy_kinds and found.copies[index] == name:
@@ -715,11 +793,11 @@ def resolve_markers(
             readings[index] = kept
 
     # (c) surplus occurrences of repeatable texts, on the readings of the words left
-    readings.update(_repetitions(reference, pieces, readings, commit=True).chosen)
+    readings.update(_repetitions(reference, pieces, readings, commit=True, visible=visible).chosen)
 
     available = Counter(reference.tokens)
-    for piece in pieces:
-        if not piece.parts:
+    for index, piece in enumerate(pieces):
+        if not piece.parts and index not in visible:
             _take(available, piece.tokens)
     for index, kept in readings.items():
         _take(available, pieces[index].running(kept))
@@ -763,23 +841,24 @@ def resolve_markers(
             elements.append((key, kept_tokens, apart_tokens))
         running_loose[index] = elements
 
-    text: list[str] = []
-    apart_by_element: dict[object, list[str]] = {}
+    result: list[PieceReading] = []
     for index, piece in enumerate(pieces):
-        if not piece.n_markers:
-            text.extend(piece.tokens)
-            continue
-        if index in running_loose:
+        if index in visible:
+            result.append(((), ()))
+        elif not piece.n_markers:
+            result.append((piece.tokens, ()))
+        elif index in running_loose:
+            running: list[str] = []
+            apart_groups: list[tuple[object, tuple[str, ...]]] = []
             for key, kept_tokens, apart_tokens in running_loose[index]:
-                text.extend(kept_tokens)
+                running.extend(kept_tokens)
                 if apart_tokens:
-                    apart_by_element.setdefault(_global(index, key), []).extend(apart_tokens)
-            continue
-        tokens, apart = piece.read_elements(readings[index])
-        text.extend(tokens)
-        for key, group in apart:
-            apart_by_element.setdefault(_global(index, key), []).extend(group)
-    return text, [tuple(group) for group in apart_by_element.values() if group]
+                    apart_groups.append((key, tuple(apart_tokens)))
+            result.append((tuple(running), tuple(apart_groups)))
+        else:
+            tokens, apart = piece.read_elements(readings[index])
+            result.append((tokens, tuple(apart)))
+    return result
 
 
 def score_tokens(
@@ -840,8 +919,39 @@ def read_labels(reference: TextReference, pieces: Sequence[TextPiece]) -> list[T
     return decided
 
 
+def applies_to_body(reference: AllocationReference) -> bool:
+    """The metric applies to every document whose body has a token (ADR 0028 C, Result)."""
+    return len(reference.body.tokens) > 0
+
+
+def score_body(reference: AllocationReference, allocation: Allocation) -> MetricScore:
+    """``text_f1`` on the body alone, from the allocation of body and furniture (ADR 0028,
+    step C): ``n_output = matched + extra + counted``."""
+    if not applies_to_body(reference):
+        return MetricScore(value=None)
+    matched = sum(allocation.matched.values())
+    n_output = allocation.n_output
+    n_reference = allocation.n_reference
+    precision = matched / n_output if n_output else 0.0
+    return MetricScore(
+        value=2 * matched / (n_output + n_reference),
+        precision=precision,
+        recall=matched / n_reference,
+        counts={
+            "matched": matched,
+            "reference": n_reference,
+            "output": n_output,
+            "extra": sum(allocation.extra.values()),
+            "neutral": sum(allocation.neutral.values()),
+            "credited": sum(allocation.credited.values()),
+            "markers_counted": allocation.counted,
+        },
+    )
+
+
 def score(reference: TextReference, pieces: Sequence[TextPiece]) -> MetricScore:
-    """Score the text view of an engine output against a reference."""
+    """Score a text view against a text reference with steps 1 to 4 and (a) to (e) alone,
+    without the allocation of body and furniture (the reading of step T, for its tests)."""
     if not applies(reference):
         return MetricScore(value=None)
     text_tokens, marker_elements = resolve_markers(reference, read_labels(reference, pieces))

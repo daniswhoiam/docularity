@@ -180,6 +180,7 @@ cases:
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 13 tokens; 'Aufbau1' replaces 'Aufbau': 12 of 13 both ways, F1 = 12/13. Policy 0.1 (combined text view):
       The marker as plain text glued to the heading ("Aufbau1"). Plain text is
       never guessed to be a marker, so the heading's text differs: 2 of 3
       headings, F1 = 2/3. In the text view "Aufbau1" replaces "Aufbau": 19 of
@@ -204,7 +205,7 @@ cases:
       Seite 1
     expect:
       heading_f1: {value: [0.666, 0.667], precision: [0.666, 0.667], recall: [0.666, 0.667]}
-      text_f1: {value: [0.95, 0.95], precision: [0.95, 0.95], recall: [0.95, 0.95]}
+      text_f1: {value: [0.923, 0.9231], precision: [0.923, 0.9231], recall: [0.923, 0.9231]}
 
   - id: title-and-sections-at-the-same-level
     kind: known-bad

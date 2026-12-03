@@ -1,5 +1,12 @@
 # Scorer fixtures for text_f1 written by the independent scorer reviewer.
 # Generated with explicit escapes for invisible and look-alike characters; edit with care.
+# The implementer of WP2 re-derived this file for policy 0.2 under ADR 0028 (2026-12-03):
+# decision D1 makes text_f1 read the body alone, while region_recall and footnote_recall
+# read the headers, footers and notes (policy 0.2, section 2.1). Each case whose bound or
+# kind changed is marked with the comment line 're-derived-by: implementer, pending
+# reviewer check' and keeps the reviewer's policy 0.1 derivation after 'Policy 0.1:'.
+# Where text_f1 no longer shows a loss, the case also expects the recall that does (ADR
+# 0028 P2). The independent reviewer of WP2 checks those cases by hand and removes the mark.
 schema_version: 1
 author: reviewer
 description: "Independent reviewer fixture for text_f1 (author: reviewer). Policy 2, footnotes and reference markers. Body 16 tokens (P1 10, P2 6), footnote texts 7 ('Müller 2020, S. 4.') and 2 ('Vorläufig.'). Reference 25 tokens; footnote references contribute none. P2 contains a '2', the same text as the second marker."
@@ -95,19 +102,21 @@ cases:
       [^1]: Müller 2020, S. 4.
       [^2]: Vorläufig.
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: markers-without-footnote-text
     kind: known-bad
     policy: "2"
-    description: "Markers present, footnote texts missing. Markers earn nothing: '1' matches no reference token and the second marker's '2' is not needed because P2's '2' already matches the reference's only '2'. 16 counted output tokens, all matched; 9 missed. Derivation: reference 25 tokens, output 16 counted, 16 matched; P = 16/16 = 1.000000, R = 16/25 = 0.640000, F1 = 2*16/(16+25) = 0.780488."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 16, all written; the two markers are within A = 6 and free (C5): text_f1 1. The loss shows in footnote_recall: neither note is written, 0. Policy 0.1: Markers present, footnote texts missing. Markers earn nothing: '1' matches no reference token and the second marker's '2' is not needed because P2's '2' already matches the reference's only '2'. 16 counted output tokens, all matched; 9 missed. Derivation: reference 25 tokens, output 16 counted, 16 matched; P = 16/16 = 1.000000, R = 16/25 = 0.640000, F1 = 2*16/(16+25) = 0.780488."
     output: |
       Die Studie war eindeutig<sup>1</sup>. Weitere Daten folgen 2025<sup>2</sup>.
 
       Siehe Abschnitt 2 für Details.
-    expect: {text_f1: {value: [0.7799, 0.781], precision: [1.0, 1.0], recall: [0.6395, 0.6405]}}
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}, footnote_recall: {value: [0.0, 0.0]}}
+  # re-derived-by: implementer, pending reviewer check
   - id: footnote-text-twice
     kind: known-bad
     policy: "2"
-    description: "The footnote texts both inline and in the footnote block. Either placement is accepted; both at once duplicate 9 tokens. 34 output tokens, 25 matched. Derivation: reference 25 tokens, output 34 counted, 25 matched; P = 25/34 = 0.735294, R = 25/25 = 1.000000, F1 = 2*25/(34+25) = 0.847458."
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 16, all matched. The notes are credited from the block at the end; their inline copies are held occurrences of footnote-only texts and stay in P (Q93): 7 + 2 = 9 extra. P = 16/25, R = 1, F1 = 32/41 = 0.780488. Policy 0.1: The footnote texts both inline and in the footnote block. Either placement is accepted; both at once duplicate 9 tokens. 34 output tokens, 25 matched. Derivation: reference 25 tokens, output 34 counted, 25 matched; P = 25/34 = 0.735294, R = 25/25 = 1.000000, F1 = 2*25/(34+25) = 0.847458."
     output: |
       Die Studie war eindeutig[^1] <small>Müller 2020, S. 4.</small>. Weitere Daten folgen 2025[^2] <small>Vorläufig.</small>.
 
@@ -115,4 +124,4 @@ cases:
 
       [^1]: Müller 2020, S. 4.
       [^2]: Vorläufig.
-    expect: {text_f1: {value: [0.8469, 0.848], precision: [0.7347, 0.7358], recall: [1.0, 1.0]}}
+    expect: {text_f1: {value: [0.7804, 0.7805], precision: [0.64, 0.64], recall: [1.0, 1.0]}}

@@ -31,11 +31,6 @@ def declared(pattern: re.Pattern[str], text: str) -> str:
 _NOT_IMPLEMENTED_YET = "Q66: the code implements {what} 0.1; the document is at 0.2"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=_NOT_IMPLEMENTED_YET.format(what="policy"),
-)
 def test_policy_version_is_the_policy_documents_version() -> None:
     text = (repo_root() / "docs" / "representation-policy.md").read_text(encoding="utf-8")
     assert declared(POLICY_LINE, text) == POLICY_VERSION

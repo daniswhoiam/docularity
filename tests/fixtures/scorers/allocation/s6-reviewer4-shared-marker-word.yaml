@@ -1,0 +1,121 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer4-shared-marker-word
+  (tree and outputs copied unchanged; values from the ADR''s table). Header ''Report 1'' and footer ''Page
+  1'' each hold a linked ''1''; the one footnote''s label also reads ''1''. Reference: 10 tokens = ''Results
+  hold .'' (3) + ''Checked twice .'' (3) + ''Report 1'' (2) + ''Page 1'' (2). Multiset: ''1'' 2, ''.''
+  2, every other token 1. Repeatables: ''Report 1'' and ''Page 1'', each in the reference once. One footnote:
+  3 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' hold.'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Report '
+      - type: link
+        href: '#r1'
+        inlines:
+        - type: text
+          text: '1'
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: both-twice-label-between
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-shared-marker-word/both-twice-label-between
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: Header and footer twice
+    each, label between the copies. Faithful: header and footer count once each, the label is a marker.
+    1.0.'
+  output: 'Report [1](#r1)
+
+
+    Results<sup>1</sup> hold.
+
+
+    Page [1](#p1)
+
+
+    <sup>1</sup> Checked twice.
+
+
+    Report [1](#r1)
+
+
+    Page [1](#p1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-dropped
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-shared-marker-word/header-dropped under
+    version 4.1. The reviewer expected one combined value for text_f1 ([0.888888, 0.888889]); the ADR
+    derives text_f1, region_recall, footnote_recall separately. Original description: No header, note
+    without label: ''Report 1'' missing. 8/8, R = 8/10, F1 = 16/18.'
+  output: 'Results<sup>1</sup> hold.
+
+
+    Checked twice.
+
+
+    Page [1](#p1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.5
+      - 0.5
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

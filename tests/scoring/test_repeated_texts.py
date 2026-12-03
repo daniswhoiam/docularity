@@ -19,6 +19,7 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
+from support.overlap_trees import in_a_rendering_limit
 from support.trees import doc_trees
 
 
@@ -90,9 +91,12 @@ FOOTER = tree(
 
 
 def test_the_merged_value_duplicated_with_its_marker_in_both_cells() -> None:
-    """The reviewer's case: 0.909 on 1.2.0 before this change, 1.0 on 1.1.0."""
+    """The reviewer's case: 0.909 on 1.2.0 before this change, 1.0 on 1.1.0. Since ADR
+    0028 the covered cell is a surplus copy (A4): its 'Wert' is neutral and its marker free."""
     assert values(MERGED, pipe("Wert<sup>1</sup>", "Wert<sup>1</sup>")) == {
         "text_f1": 1.0,
+        "region_recall": None,
+        "footnote_recall": 1.0,
         "heading_f1": None,
         "table_cell_f1": 1.0,
         "teds_policy": 1.0,
@@ -206,8 +210,17 @@ def test_a_word_of_the_document_is_not_taken_for_a_copy() -> None:
         footnotes=[{"type": "footnote", "id": "fn1", "blocks": [paragraph(link("#anchor", "2²"))]}],
         regions=[{"type": "region", "kind": "footer", "blocks": [paragraph(link("#anchor", "2"))]}],
     )
-    for document in (twice, linked):
-        assert values(document, render_reference_markdown(document))["text_f1"] == 1.0
+    assert set(values(twice, render_reference_markdown(twice)).values()) <= {None, 1.0}
+    # Under ADR 0028 D1 the second tree has no body (text_f1 does not apply); its note, a
+    # linked "2²", is made only of marker-shaped content: limit L10, held at today's value.
+    assert values(linked, render_reference_markdown(linked)) == {
+        "text_f1": None,
+        "region_recall": 1.0,
+        "footnote_recall": 0.0,
+        "heading_f1": None,
+        "table_cell_f1": None,
+        "teds_policy": None,
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -351,4 +364,6 @@ def test_a_trees_rendering_scores_one_when_its_header_and_footer_share_a_text(
     )
     repeatable = build_reference(shared).text.repeatable
     assume(all(item.in_reference <= 1 for item in repeatable if item.extra is None))
+    if in_a_rendering_limit(shared) is not None:  # ADR 0028 section 8, and open findings
+        return
     assert values(shared, render_reference_markdown(shared))["text_f1"] in (None, 1.0)

@@ -1,0 +1,61 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, round 1 review 1 F2 (i) and (ii). Cell 'Page ' + reference n; note
+  'Note.'; footer 'Page 1'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Page '
+        - type: footnote_ref
+          id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Page 1
+cases:
+- id: plain-footer-first
+  kind: perfect
+  policy: '2.1'
+  description: 'F2 (i): the cell `Page <sup>1</sup>` spells ''Page 1'' kept; B2 (a) claims it with the
+    reference set apart: 1, 1, 1.'
+  output: 'Page 1
+
+
+    | Page <sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

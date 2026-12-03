@@ -1,0 +1,85 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, limit L7 (E22 read literally). Cell 'T pay ' + reference n + ' net';
+  table note n 'Estimated.'; paragraph 'Wages' + reference f2; f2 'pay 1 net'; header and footer 'T pay'.
+  'T' is label-shaped.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'T pay '
+        - type: footnote_ref
+          id: n
+        - type: text
+          text: ' net'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: f2
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: pay 1 net
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: T pay
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: T pay
+cases:
+- id: rendering
+  kind: known-bad
+  policy: '2.1'
+  description: '''T'' labels the spurious ''pay 1 net'', which can then never be claimed (Q100), and R7
+    does not count it: below 1.0. The ADR gives no value; the bound says only ''below 1''.'
+  output: 'T pay
+
+
+    | T pay <sup>1</sup> net |
+
+    |---|
+
+
+    <sup>1</sup> Estimated.
+
+
+    Wages[^f2]
+
+
+    T pay
+
+
+    [^f2]: pay 1 net
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.9999

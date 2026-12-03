@@ -1,0 +1,133 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer5-pair-against-copy
+  (tree and outputs copied unchanged; values from the ADR''s table). A sentence carrying two footnote
+  references at its end, and a footer ''Page 12'' whose number is a link into the document. An output
+  that writes the two references as one word ''<sup>1</sup><sup>2</sup>'' has a marker-only word with
+  2 elements that spells ''12'' when both are kept; a footer copy ''[12](#p12)'' spells ''12'' keeping
+  1. Reference: 15 tokens = ''Results hold .'' (3) + ''Next page text .'' (4) + ''First note .'' (3) +
+  ''Second note .'' (3) + ''Page 12'' (2). Multiset: ''.'' 4, note 2, every other token 1. Repeatable:
+  ''Page 12'', in the reference once. Two footnotes: 6 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results hold.
+    - type: footnote_ref
+      id: a
+    - type: footnote_ref
+      id: b
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Next page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p12'
+        inlines:
+        - type: text
+          text: '12'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: pair-word-footer-twice
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-pair-against-copy/pair-word-footer-twice
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: The two references as a
+    word of their own, footer twice. The pair keeps 2 elements reading ''12'', the footer''s own copy
+    keeps 1: ranking ''elements kept'' above ''stands in an occurrence'' gives the word ''12'' to the
+    pair, leaves the first footer copy unplaced, and step (c) then reads it as ''12'' too (definition:
+    one ''12'' counted, 15/16, F1 30/31). Faithful: the two references are optional markers (policy 2)
+    and the footer counts once, so the running text after absorbing footer copies is the 15 reference
+    tokens; marker elements at most 4. 1.0.'
+  output: 'Results hold. <sup>1</sup><sup>2</sup>
+
+
+    Page [12](#p12)
+
+
+    Next page text.
+
+
+    Page [12](#p12)
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-footer-twice-drops-sentence
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-pair-against-copy/pair-word-footer-twice-drops-sentence
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.846153, 0.846154]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: As pair-word-footer-twice
+    without ''Next page text.'': matched 11 (Next, page, text and one ''.'' missing), the footer copy
+    absorbed, pair and labels markers. n = 11, R = 11/15, F1 = 22/26.'
+  output: 'Results hold. <sup>1</sup><sup>2</sup>
+
+
+    Page [12](#p12)
+
+
+    Page [12](#p12)
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6
+      - 0.6
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

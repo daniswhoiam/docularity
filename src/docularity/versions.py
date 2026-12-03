@@ -10,8 +10,9 @@ from typing import Final
 SPEC_VERSION: Final = "0.1"
 
 #: Version of docs/representation-policy.md the scorers implement. A test
-#: asserts this equals the version line in the policy document.
-POLICY_VERSION: Final = "0.1"
+#: asserts this equals the version line in the policy document. 0.2: implemented in
+#: full with WP2 (normalization, typed labels, body and furniture apart).
+POLICY_VERSION: Final = "0.2"
 
 DOCTREE_SCHEMA_VERSION: Final = "1"
 RESULT_SCHEMA_VERSION: Final = "1"

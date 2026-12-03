@@ -1,0 +1,74 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E12 (round 1 review 2 item 2 (a)). Paragraph 'xenon' + reference, note
+  'amber bronze copper', header 'bronze copper'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: xenon
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze copper
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: bronze copper
+cases:
+- id: inline-note-and-header
+  kind: equivalence
+  policy: '2.1'
+  description: 'The note inline overlaps the header line; no cover, the note comes first (O_F). The header
+    is credited from its own block: 1, 1, 1.'
+  output: 'bronze copper
+
+
+    xenon amber bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-dropped
+  kind: known-bad
+  policy: '2.1'
+  description: 'The header''s only stretch is ''xenon'': region_recall 0; 1, 0, 1.'
+  output: 'xenon amber bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

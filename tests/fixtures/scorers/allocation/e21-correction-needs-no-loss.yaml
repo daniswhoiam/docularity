@@ -1,0 +1,78 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E21 (a). Heading 'amber bronze', header 'amber bronze'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: amber bronze
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze
+cases:
+- id: body-damaged-header-twice
+  kind: known-bad
+  policy: '2.1'
+  description: '`amber` | `amber bronze` | `amber bronze`: need = {bronze}, so K = 0; one copy credited,
+    one held and neutral: P 1, R 1/2, F1 2/3; region_recall 1.'
+  output: 'amber
+
+
+    amber bronze
+
+
+    amber bronze
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.5
+      - 0.5
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: body-damaged-header-once
+  kind: known-bad
+  policy: '2.1'
+  description: The same, header written once (P4).
+  output: 'amber
+
+
+    amber bronze
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.5
+      - 0.5
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

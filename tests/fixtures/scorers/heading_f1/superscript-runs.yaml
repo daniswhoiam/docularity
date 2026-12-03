@@ -49,6 +49,7 @@ cases:
     kind: known-bad
     policy: "2"
     description: >-
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 3 (Ergebnisse Text .); 'Ergebnisse1011' replaces 'Ergebnisse': 2 of 3 both ways, F1 = 2/3. The notes are credited with their typed labels. Policy 0.1 (combined text view):
       The same digits in one <sup> element: its whole text "1011" is not a
       marker (a number has at most three digits), so it is content and the
       heading reads "Ergebnisse1011". This is the asymmetry Q76 (c) accepts:
@@ -58,4 +59,4 @@ cases:
     output: "# Ergebnisse<sup>1011</sup>\n\nText.\n\n10. Erste.\n11. Zweite.\n"
     expect:
       heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
-      text_f1: {value: [0.8571, 0.8572], precision: [0.8571, 0.8572], recall: [0.8571, 0.8572]}
+      text_f1: {value: [0.6666, 0.6667], precision: [0.6666, 0.6667], recall: [0.6666, 0.6667]}

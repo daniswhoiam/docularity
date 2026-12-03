@@ -1,0 +1,67 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E13. Paragraph 'Draft.' + reference, note 'Note.', header and footer
+  'Draft' (one distinct text; the footer's line is a copy line, Q98).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Draft.
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'A1 cuts ''Draft'' out of `Draft.[1]`; B2 (b) claims it; the header line is credited and
+    the footer copy held and neutral (C4, K = 0): 1, 1, 1.'
+  output: 'Draft
+
+
+    Draft.[^n]
+
+
+    Draft
+
+
+    [^n]: Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

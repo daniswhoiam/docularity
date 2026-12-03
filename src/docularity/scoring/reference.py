@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 from docularity.corpus.tree import (
     DocTree,
@@ -29,8 +29,12 @@ from docularity.scoring.noted import NotedRun, NotedText
 from docularity.scoring.pieces import UnitText
 from docularity.scoring.tokens import tokenize
 
-#: Bump when a reference view would differ for any tree.
-REFERENCE_PROJECTION_VERSION: Final = "5"
+if TYPE_CHECKING:
+    from docularity.scoring.allocation_reference import AllocationReference
+
+#: Bump when a reference view would differ for any tree. Version 6: the body units,
+#: requirements and line texts of the allocation (ADR 0028 section 2.1).
+REFERENCE_PROJECTION_VERSION: Final = "6"
 
 
 @dataclass(frozen=True)
@@ -145,6 +149,8 @@ class Reference:
     text: TextReference
     headings: HeadingReference
     tables: TableReference
+    furniture: AllocationReference | None = None
+    """What the allocation of body and furniture reads (ADR 0028 section 2.1)."""
 
 
 def run_tokens(inlines: Sequence[Inline]) -> list[str]:
@@ -323,8 +329,11 @@ def build_table_reference(tree: DocTree) -> TableReference:
 
 
 def build_reference(tree: DocTree) -> Reference:
+    from docularity.scoring.allocation_reference import build_allocation_reference
+
     return Reference(
         text=build_text_reference(tree),
         headings=build_heading_reference(tree),
         tables=build_table_reference(tree),
+        furniture=build_allocation_reference(tree),
     )

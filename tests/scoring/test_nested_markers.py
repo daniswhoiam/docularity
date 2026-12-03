@@ -165,6 +165,8 @@ def test_the_reviewers_linked_number_scores_one_on_its_own_rendering() -> None:
     assert '<a href="#a1">2<sup>1</sup></a>' in markdown
     assert values(LINKED_NUMBER, markdown) == {
         "text_f1": 1.0,
+        "region_recall": None,
+        "footnote_recall": 1.0,
         "heading_f1": None,
         "table_cell_f1": 1.0,
         "teds_policy": 1.0,
@@ -186,6 +188,8 @@ def test_a_linked_number_holding_a_marker_in_an_html_heading() -> None:
     markdown = '<h2>Kapitel <a href="#k2">2<sup>1</sup></a></h2>\n\n<sup>1</sup> Ein Hinweis\n'
     assert values(document, markdown) == {
         "text_f1": 1.0,
+        "region_recall": None,
+        "footnote_recall": 1.0,
         "heading_f1": 1.0,
         "table_cell_f1": None,
         "teds_policy": None,
@@ -194,15 +198,17 @@ def test_a_linked_number_holding_a_marker_in_an_html_heading() -> None:
 
 def test_the_wrong_number_with_a_marker_inside_is_still_wrong() -> None:
     """Writing "3" where the document has "2": no reading of the cell is
-    "Tabelle 2". text_f1: the cell's "31" is set apart (2 of 3 marker elements),
-    so 4 of 5 reference tokens are matched by 4 output tokens, F1 = 8/9;
-    table_cell_f1: one cell matched, one wrong, of two, F1 = 1/2."""
+    "Tabelle 2". text_f1 reads the body alone (ADR 0028 D1, policy 0.2): the cell's "31" is
+    set apart (2 of 3 marker elements), so 2 of the body's 3 tokens are matched by the 2
+    written, F1 = 4/5 (8/9 with the note counted in, policy 0.1); the note is credited,
+    footnote_recall 1; table_cell_f1: one cell matched, one wrong, of two, F1 = 1/2."""
     markdown = (
         '<table><tr><td>Tabelle <a href="#a1">3<sup>1</sup></a></td><td>Wert</td></tr></table>'
         "\n\n<sup>1</sup> Ein Hinweis\n"
     )
     result = values(LINKED_NUMBER, markdown)
-    assert result["text_f1"] == 8 / 9
+    assert result["text_f1"] == 4 / 5
+    assert result["footnote_recall"] == 1.0
     assert result["table_cell_f1"] == 0.5
 
 

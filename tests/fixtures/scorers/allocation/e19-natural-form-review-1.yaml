@@ -1,0 +1,66 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E19, review 1's natural form. 'We publish the Annual Report 2024.'
+  + reference; note 'Checked.'; footer 'Report 2024'; header 'Annual Report'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: We publish the Annual Report 2024.
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Report 2024
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 1, 1, 1.
+  output: 'Annual Report
+
+
+    We publish the Annual Report 2024.[^n]
+
+
+    Report 2024
+
+
+    [^n]: Checked.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -1,0 +1,75 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer5-accidental-rendering
+  (tree and outputs copied unchanged; values from the ADR''s table). As the accidental-footnote tree,
+  with ''Draft Report'' on header and footer (the document carries it twice; it is in the reference tokens
+  once). Reference: 7 tokens = ''First Draft'' (2) + ''Report due .'' (3) + ''Draft Report'' (2); the
+  reference tokens hold ''Draft Report'' twice (one accidental, heading to footnote). SPEC 3.6: the tree''s
+  own reference rendering must score 1.0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: First Draft
+    - type: footnote_ref
+      id: f
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Report due.
+cases:
+- id: reference-rendering
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-accidental-rendering/reference-rendering
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: Exactly render_reference_markdown(tree):
+    header, heading, footer, footnote definition. Faithful (the text counts once; the reference marker
+    and back-link are markers). 7/7, 1.0.'
+  output: 'Draft Report
+
+
+    # First Draft[^f]
+
+
+    Draft Report
+
+
+    [^f]: Report due\.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

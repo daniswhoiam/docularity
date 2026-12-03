@@ -11,12 +11,21 @@ from dataclasses import dataclass
 from typing import Final
 
 from docularity.adapters.limits import OUTPUT_LIMITS_VERSION
+from docularity.scoring.allocation import allocation_of
+from docularity.scoring.allocation_reference import AllocationReference
 from docularity.scoring.bootstrap import BOOTSTRAP_VERSION
 from docularity.scoring.candidate import Candidate
 from docularity.scoring.grid import TABLE_PROJECTION_VERSION
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
 from docularity.scoring.labels import LIST_LABEL_VERSION
-from docularity.scoring.metrics import heading_f1, table_cell_f1, teds_policy, text_f1
+from docularity.scoring.metrics import (
+    footnote_recall,
+    heading_f1,
+    region_recall,
+    table_cell_f1,
+    teds_policy,
+    text_f1,
+)
 from docularity.scoring.normalize import NORMALIZER_VERSION
 from docularity.scoring.records import MetricScore, failed_metric_score
 from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
@@ -32,12 +41,40 @@ class Scorer:
     score: Callable[[Reference, Candidate], MetricScore]
 
 
+def _furniture(reference: Reference) -> AllocationReference:
+    if reference.furniture is None:  # pragma: no cover - build_reference always sets it
+        raise ValueError("the reference has no allocation view")
+    return reference.furniture
+
+
+def _allocated(reference: Reference, candidate: Candidate):
+    return allocation_of(_furniture(reference), candidate.blocks)
+
+
 SCORERS: Final[Mapping[str, Scorer]] = {
     text_f1.NAME: Scorer(
         name=text_f1.NAME,
         version=text_f1.VERSION,
-        applies=lambda reference: text_f1.applies(reference.text),
-        score=lambda reference, candidate: text_f1.score(reference.text, candidate.text),
+        applies=lambda reference: text_f1.applies_to_body(_furniture(reference)),
+        score=lambda reference, candidate: text_f1.score_body(
+            _furniture(reference), _allocated(reference, candidate)
+        ),
+    ),
+    region_recall.NAME: Scorer(
+        name=region_recall.NAME,
+        version=region_recall.VERSION,
+        applies=lambda reference: region_recall.applies(_furniture(reference)),
+        score=lambda reference, candidate: region_recall.score(
+            _furniture(reference), _allocated(reference, candidate)
+        ),
+    ),
+    footnote_recall.NAME: Scorer(
+        name=footnote_recall.NAME,
+        version=footnote_recall.VERSION,
+        applies=lambda reference: footnote_recall.applies(_furniture(reference)),
+        score=lambda reference, candidate: footnote_recall.score(
+            _furniture(reference), _allocated(reference, candidate)
+        ),
     ),
     heading_f1.NAME: Scorer(
         name=heading_f1.NAME,

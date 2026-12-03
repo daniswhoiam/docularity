@@ -520,6 +520,11 @@ class Segment:
     label: bool = False
     """True for a typed list label (:mod:`docularity.scoring.labels`); set by
     :func:`docularity.scoring.pieces.text_pieces`, never here."""
+    br: bool = False
+    """For a boundary: True if it is a ``<br>``, which ends a line but not a block
+    (ADR 0028 O1: a block is not interrupted by ``br``)."""
+    in_cell: bool = False
+    """For a boundary: True if the text after it stands in a table cell."""
 
 
 @dataclass
@@ -636,7 +641,9 @@ def extract_segments(root: Element) -> list[Segment]:
                 cells -= 1
             if is_block:
                 after = OPENS_ITEM if cells else BOUNDARY
-                segments.append(Segment("\n", marker=False, boundary=after))
+                segments.append(
+                    Segment("\n", marker=False, boundary=after, br=tag == "br", in_cell=cells > 0)
+                )
             if tail_shown and element.tail:
                 add_text(element.tail)
             continue
@@ -655,7 +662,9 @@ def extract_segments(root: Element) -> list[Segment]:
                 kind = OPENS_ITEM
             else:
                 kind = BOUNDARY
-            segments.append(Segment("\n", marker=False, boundary=kind))
+            segments.append(
+                Segment("\n", marker=False, boundary=kind, br=tag == "br", in_cell=cells > 0)
+            )
         collapsed = is_collapsed(element)
         if element.text and not collapsed:
             add_text(element.text)
