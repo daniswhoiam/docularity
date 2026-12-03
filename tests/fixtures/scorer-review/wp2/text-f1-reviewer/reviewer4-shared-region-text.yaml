@@ -1,0 +1,431 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 7 (''Results hold .'' 3, ''Second page text .'' 4). R2: header and footer carry the same text ''Draft 1'': one requirement (Q98, the footer''s paragraph a copy line), 2 region tokens. Note ''Checked twice .'' (3). A = 3. b = 0, ℓ = 0. Before policy 0.2: Header and footer carry the same text ''Draft 1'' (the number a link into the document), so the document carries it twice and it counts once (policy 2: each distinct header/footer text counts once). One footnote; its label reads ''1''. Reference: 12 tokens = ''Results hold .'' (3) + ''Second page text .'' (4) + ''Checked twice .'' (3) + ''Draft 1'' (2). Multiset: ''.'' 3, every other token 1. Repeatable: ''Draft 1'', in the reference once, carried twice. One footnote: 3 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' hold.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Draft '
+      - type: link
+        href: '#v1'
+        inlines:
+        - type: text
+          text: '1'
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Draft '
+      - type: link
+        href: '#v1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect-header-and-footer
+  kind: perfect
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. C4 absorbs the held copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header and footer both written, label at the end. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Draft [1](#v1)
+
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: written-once-label-last
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The shared text written once (it counts once), label at the end. The label must not be read as a second ''1'' because the document carries the text twice. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: written-once-label-first
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. As written-once-label-last with the note first. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    <sup>1</sup> Checked twice.
+
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: written-once-no-label
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. The note unlabelled, credited (b = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Written once, note without label. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: written-thrice-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. C4 absorbs the held copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Written three times (one surplus copy beyond the document''s two), label between the 2nd and 3rd. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Draft [1](#v1)
+
+    Results<sup>1</sup> hold.
+
+    Draft [1](#v1)
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: plain-once-label
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Written once as plain text ''Draft 1'', label at the end. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: plain-twice-label
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. C4 absorbs the held copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Written twice as plain text, label at the end. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Draft 1
+
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: separate-body-marker-twice
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. The separate body marker is set apart (step (e)), counted 1 <= 3. C4 absorbs the held copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Body marker as a word of its own, the shared text written twice, label at the end. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Draft [1](#v1)
+
+    Results <sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: markdown-footnote-once
+  kind: equivalence
+  policy: '2'
+  description: 'Furniture blocks only; B2 claims nothing; B3 credits the note and the first ''Draft 1''. Reference and back-link counted 2 <= 3. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Markdown footnote (reference and back-link, no label), the shared text written once. Faithful: ''Draft 1'' counts once however often it is written, the label is a marker. Running text after absorbing copies is the 12 reference tokens; at most 2 marker elements. 1.0.'
+  output: |
+    Results[^f] hold.
+
+    Second page text.
+
+    Draft [1](#v1)
+
+    [^f]: Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: drops-second-paragraph
+  kind: known-bad
+  policy: '1'
+  description: '''Second page text .'' missing. C4 absorbs the held copies (K = 0). matched 3, n = 3, F1 = 6/10 = 3/5, R = 3/7; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.8, 0.8], P [1.0, 1.0], R [0.666666, 0.666667]. ''Second page text.'' missing; header and footer written, label at the end. Matched 8 (Second, page, text and one ''.'' missing); one copy absorbed: n = 8. R = 8/12, F1 = 16/20.'
+  output: |
+    Draft [1](#v1)
+
+    Results<sup>1</sup> hold.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+  expect:
+    text_f1:
+      value:
+      - 0.6
+      - 0.6
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.428571
+      - 0.428572
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: wrong-copy-extra
+  kind: known-bad
+  policy: '2'
+  description: '''Draft [2](#v2)'' holds no occurrence: ''Draft'' extra, ''[2]'' set apart (step (e); 2nd counted element, free). C4 absorbs the held copies (K = 0). n = 8, F1 = 14/15, P = 7/8; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.96, 0.96], P [0.923076, 0.923077], R [1.0, 1.0]. Header and footer written plus ''Draft [2](#v2)''. The ''2'' is a marker element (3 of 3 allowed); its ''Draft'' counts. n = 13, matched 12. P = 12/13, F1 = 24/25.'
+  output: |
+    Draft [1](#v1)
+
+    Results<sup>1</sup> hold.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Draft [1](#v1)
+
+    Draft [2](#v2)
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0, 0, 0. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

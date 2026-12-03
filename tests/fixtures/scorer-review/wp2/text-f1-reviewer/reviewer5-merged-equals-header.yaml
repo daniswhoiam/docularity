@@ -1,0 +1,144 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 6 (''Totals below .'' 3, ''Total 10 12'' 3). R2: note ''Rounded .'' (2), header ''Total'' (1). R4: v = ''Total'', k = 2, extra_v = 1, own_v = 1. R6: b(''Total'') = 1 (the cell). ℓ = 0 (''Total'' is not label-shaped). A = 3. Before policy 0.2: A merged cell (rowspan 2) ''Total'' with a footnote reference, and a header whose text is also ''Total''. Reference: 9 tokens = ''Totals below .'' (3) + ''Total 10 12'' (3) + ''Rounded .'' (2) + header ''Total'' (1). ''Total'' 2. The header rule lets ''Total'' repeat any number of times. One footnote.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Totals below.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Total
+        - type: footnote_ref
+          id: f
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: '12'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Rounded.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'The header block and the cell ''Total¹'' are furniture blocks (one occurrence of ''Total'' each). B1: need = {Total 1}. B2: the cell comes first (both in furniture blocks, inside a table cell first) and is claimed under (b). B3: the header block and ''Rounded .'' credited. C3: occ_v = 1 (credited occurrences are holes): nothing absorbed. 6/6: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header once, anchor-only with marker, note plain. 9/9.'
+  output: |
+    Total
+
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    |  | 12 |
+
+    Rounded.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-header-thrice-label
+  kind: equivalence
+  policy: '4.1'
+  description: 'B2: the anchor cell claimed under (b). B3: the first ''Total'' block credits the header (Q101: never a cell); the label is free. Held: the covered cell and two ''Total'' blocks. C1: P = {Total 3}. C3: occ_v = 4 (held region occurrences stay visible), surplus_v = min(1, 3) = 1, copies_v = 1: the covered cell absorbed, its ''¹'' free. C4: K = max(0, 1 - 1 - 0) = 0, s = 3, c = min(3, 2) = 2. P empty. 6/6: 1, 1, 1. (Whether s counts the held cell C3 already absorbed does not change c.) Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header three times, merged value duplicated with its marker in both cells, labelled note: 3 marker elements; every further ''Total'' is a sanctioned copy. 9/9.'
+  output: |
+    Total
+
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    | Total¹ | 12 |
+
+    Total
+
+    ¹ Rounded.
+
+    Total
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-missing
+  kind: known-bad
+  policy: '2'
+  description: 'The cell''s ''Total'' is the only occurrence: claimed under (b) (b = 1). The header is uncredited; C2: only ''Total'' itself is within NL < 0.5 of a one-token line, and none is left. text_f1 6/6 = 1, region 0, footnote 1. (X1 read the other way round: here the header is the part lost, and the policy agrees.) Before policy 0.2: expected text_f1 [0.941176, 0.941177], P [1.0, 1.0], R [0.888888, 0.888889]. No header: one ''Total'' short. 8/8, R = 8/9, F1 = 16/17.'
+  output: |
+    Totals below.
+
+    | Total¹ | 10 |
+    |---|---|
+    |  | 12 |
+
+    Rounded.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

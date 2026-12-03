@@ -1,0 +1,752 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 13 (title ''Annual Report'' 2, ''Revenue grew in 2024 .'' 5, ''See page 2 for details .'' 6). R2: header ''Annual Report'' (2), footer ''Page 2 of 5'' (4): 6 region tokens. R3: O_F = ''Page 2 of 5'' (more tokens), ''Annual Report''. R6: b(''Annual Report'') = 1 (the title), b(''Page 2 of 5'') = 0 (''page'' is lower case). No footnote: A = 0, footnote_recall does not apply. Before policy 0.2: A report whose running header equals its title and whose footer ''Page 2 of 5'' holds the number as a link into the document. No footnotes, so a marker-shaped element set apart always counts. Reference: 19 tokens = title ''Annual Report'' (2) + ''Revenue grew in 2024 .'' (5) + ''See page 2 for details .'' (6) + header ''Annual Report'' (2) + footer ''Page 2 of 5'' (4). Multiset: Annual 2, Report 2, ''2'' 2, ''.'' 2, every other token 1. Repeatables: ''Page 2 of 5'' (in the reference once) and ''Annual Report'' (in the reference twice), any number of extra times.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew in 2024.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See page 2 for details.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+      - type: text
+        text: ' of 5'
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. 13/13, region 6/6: 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header once, title, body, footer once with its link kept: 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-thrice-link
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. Held: two footers and one ''Annual Report''. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer written three times with its link, header twice (Q59). Each distinct header/footer text counts once: 2 footer copies and 1 header copy absorbed. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    Annual Report
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-ten-link
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. Held: nine footers. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer written ten times with its link. 9 copies absorbed. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-html-block
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. ''<header>''/''<footer>'' are blocks. Held: one footer, one header. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header and footer as HTML header/footer elements, each twice. 19/19.'
+  output: |
+    <header>Annual Report</header>
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    <footer>Page <a href="#p2">2</a> of 5</footer>
+
+    <header>Annual Report</header>
+
+    See page 2 for details.
+
+    <footer>Page <a href="#p2">2</a> of 5</footer>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-mixed-spellings
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. B3 for the footer prefers fewest kept elements: the plain ''Page 2 of 5'' is credited; the two others held. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer three times: with the link, with the number in <sup>, plain. Tags are syntax (policy 5), all three are ''Page 2 of 5''. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page <sup>2</sup> of 5
+
+    Page 2 of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-glued-to-paragraph
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. The footer copy after ''details.'' is an intact occurrence outside a furniture block; B3 prefers the furniture block, so it is held. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer text run into the end of a paragraph and repeated on its own (placement anywhere). 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details. Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: body-number-linked
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. ''[2](#p2)'' in the body spells ''2'' kept (step (b)), no element counted. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The body''s page number is a link too, and the footer is repeated three times: four marker-shaped ''2''s, two needed by the reference, two in copies. A copy must not crowd out the body''s. 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page [2](#p2) for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-sup-wrapping-link
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: every ''Annual Report'' and footer block is a furniture block. B1: need = {Annual 1, Report 1}. B2: no footer copy is claimed (b = 0; (a): ''Page of 5'' with the number set apart is not needed); the first ''Annual Report'' occurrence (both in furniture blocks, the earlier first) is claimed under (b). B3: the first unclaimed footer and ''Annual Report'' occurrences are credited. The nested ''<sup><a>2</a></sup>'' kept reads ''2''. C4: need is 0 for both texts after B2, K = max(0, 0 - 0 - 0) = 0 and max(0, 1 - 1 - 0) = 0: every held copy absorbed. 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer twice with the number as a link inside a superscript (one marker-shaped element). 19/19.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page <sup><a href="#p2">2</a></sup> of 5
+
+    Page <sup><a href="#p2">2</a></sup> of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-thrice-drops-body-number
+  kind: known-bad
+  policy: '2'
+  description: '''See page for details.'' lost ''2''. B1: need = {Annual 1, Report 1, 2 1}. B2: footer copies not claimed: (b) b = 0; (a) the only other reading sets ''[2]'' apart, ''Page of 5'' is not needed. ''Annual Report'': (b). B3: first footer credited, two held. C4: need[2] = 1, so K = 0, s = 2, c = 2: absorbed. matched 12, n = 12, F1 = 24/25, R = 12/13; region 1. Before policy 0.2: expected text_f1 [0.926829, 0.92683], P [0.863636, 0.863637], R [1.0, 1.0]. The body lost its ''2''; the footer is written three times. As a multiset: the reference with the footer twice, plus a stray ''Page of 5'' (recall 1: deleting the stray tokens would give 1.0, SPEC 3.6). Output 26, matched 19; excess {Page 2, 2 1, of 2, 5 2} holds one whole copy (4 absorbed): 22. P = 19/22, F1 = 38/41. The scorer also absorbs the fragment ''Page of 5'' of the copy whose ''2'' it matched to the body. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page [2](#p2) of 5
+
+    See page for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.923076
+      - 0.923077
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-thrice-plain-drops-body-number
+  kind: known-bad
+  policy: '2'
+  description: 'As the linked form; plain copies have no other reading and b = 0: not claimed. 24/25; region 1. Before policy 0.2: expected text_f1 [0.926829, 0.92683], P [0.863636, 0.863637], R [1.0, 1.0]. As footer-thrice-drops-body-number with the footer written as plain text: 19/22, F1 = 38/41. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    Page 2 of 5
+
+    See page for details.
+
+    Page 2 of 5
+
+    Page 2 of 5
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.923076
+      - 0.923077
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-once-drops-body-number
+  kind: known-bad
+  policy: '1'
+  description: 'matched 12, n = 12, F1 = 24/25; region 1. Before policy 0.2: expected text_f1 [0.972972, 0.972973], P [1.0, 1.0], R [0.947368, 0.947369]. Body lost its ''2'', footer once: 18 tokens, all matched. R = 18/19, F1 = 36/37.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.923076
+      - 0.923077
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: running-title-missing
+  kind: known-bad
+  policy: '2'
+  description: 'Only the heading carries ''Annual Report'': B2 claims it under (b) for the body (X1 read the other way round: here the header is the part lost, and the policy agrees). B3: header uncredited; C2: no stretch within NL < 0.5 (the body blocks hold neither word; the claimed block is no stretch). text_f1 13/13 = 1; region_recall 4/6 = 2/3 (footer credited). Before policy 0.2: expected text_f1 [0.944444, 0.944445], P [1.0, 1.0], R [0.894736, 0.894737]. No running header: the title alone cannot stand for it (a running title counts separately). 17 tokens, all matched. R = 17/19, F1 = 34/36.'
+  output: |
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.666666
+      - 0.666667
+    footnote_recall:
+      applicable: false
+- id: footer-five-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: '''Revenue grew in 2024 .'' missing (5). B2: no footer claim; ''Annual Report'' (b). C4 absorbs four held footers. matched 8, n = 8, F1 = 16/21, R = 8/13; region 1. Before policy 0.2: expected text_f1 [0.848484, 0.848485], P [1.0, 1.0], R [0.736842, 0.736843]. Footer written five times, ''Revenue grew in 2024.'' missing. 30 tokens, 4 copies absorbed (16): 14; matched 14. R = 14/19, F1 = 28/33. Repetition hides nothing.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Page [2](#p2) of 5
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.761904
+      - 0.761905
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.615384
+      - 0.615385
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-once-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'matched 8, n = 8, F1 = 16/21; region 1. Before policy 0.2: expected text_f1 [0.848484, 0.848485], P [1.0, 1.0], R [0.736842, 0.736843]. Same defect with the footer once: 14/14, F1 = 28/33, exactly as footer-five-drops-sentence.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.761904
+      - 0.761905
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.615384
+      - 0.615385
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-wrong-number-copy
+  kind: known-bad
+  policy: '2'
+  description: '''Page [3](#p3) of 5'' holds no occurrence: outside words; ''[3]'' set apart (step (d)) and counted (A = 0): +1; ''Page'', ''of'', ''5'' extra. n = 17, F1 = 26/30 = 13/15, P = 13/17; region 1. Before policy 0.2: expected text_f1 [0.904761, 0.904762], P [0.826086, 0.826087], R [1.0, 1.0]. An extra footer ''Page 3 of 5'' (link to #p3): not a copy. Page, of, 5 count (3) and the ''3'' counts whether kept or set apart (no footnotes: 1). Output 23, matched 19. F1 = 38/42.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [3](#p3) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.866666
+      - 0.866667
+      precision:
+      - 0.764705
+      - 0.764706
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-partial-copy
+  kind: known-bad
+  policy: '2'
+  description: '''Page [2](#p2)'' holds no occurrence; ''Page'' extra; ''[2]'' is a marker-only word, step (e): R''s ''2'' is used by the plain ''2'', so it is set apart and counted (A = 0): +1. n = 15, F1 = 26/28 = 13/14, P = 13/15; region 1. Before policy 0.2: expected text_f1 [0.95, 0.95], P [0.904761, 0.904762], R [1.0, 1.0]. An extra ''Page 2'' without ''of 5'': a fragment, not a repetition. 2 extra tokens. Output 21, matched 19. F1 = 38/40.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.928571
+      - 0.928572
+      precision:
+      - 0.866666
+      - 0.866667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-copy-trailing-period
+  kind: known-bad
+  policy: '2'
+  description: 'A1 cuts the plain word ''5.'' (O3): the copy is an intact occurrence, its block no furniture block (''.'' left). B3 credits the footer block; this copy is held and absorbed (C4). ''.'' extra: n = 14, F1 = 26/27, P = 13/14; region 1. Before policy 0.2: expected text_f1 [0.974358, 0.974359], P [0.95, 0.95], R [1.0, 1.0]. An extra ''Page 2 of 5.'': a whole copy (absorbed) plus a ''.'' beyond the reference''s two. Output 20, matched 19. F1 = 38/39.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 5.
+  expect:
+    text_f1:
+      value:
+      - 0.962962
+      - 0.962963
+      precision:
+      - 0.928571
+      - 0.928572
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-copy-split-by-comma
+  kind: known-bad
+  policy: '2'
+  description: '''Page [2](#p2), of 5'' holds no occurrence. ''[2](#p2),'' (step (d)): ''2'' matches nothing (R''s ''2'' used by the plain word), fewest tokens: '','' with the link set apart and counted (A = 0): +1. ''Page'', '','', ''of'', ''5'' extra. n = 18, F1 = 26/31, P = 13/18; region 1. Before policy 0.2: expected text_f1 [0.88372, 0.883721], P [0.791666, 0.791667], R [1.0, 1.0]. An extra ''Page 2, of 5'': the comma splits it, no copy. Page, '','', of, 5 and the ''2'' (kept or set apart) count: 5. Output 24, matched 19. F1 = 38/43.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2), of 5
+  expect:
+    text_f1:
+      value:
+      - 0.838709
+      - 0.83871
+      precision:
+      - 0.722222
+      - 0.722223
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-copy-differs-word
+  kind: known-bad
+  policy: '2'
+  description: '''Page [2](#p2) of 6'': no occurrence; ''Page'', ''of'', ''6'' extra, ''[2]'' (step (e)) set apart and counted: n = 17, F1 = 13/15, P = 13/17; region 1. Before policy 0.2: expected text_f1 [0.904761, 0.904762], P [0.826086, 0.826087], R [1.0, 1.0]. An extra ''Page 2 of 6'': a different text. 4 extra tokens. Output 23, matched 19. F1 = 38/42.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Page [2](#p2) of 6
+  expect:
+    text_f1:
+      value:
+      - 0.866666
+      - 0.866667
+      precision:
+      - 0.764705
+      - 0.764706
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies (text_f1, region_recall). Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: doubled-output
+  kind: known-bad
+  policy: '1'
+  description: 'Every block twice. B2: (b) claims the first ''Annual Report''. B3: the first footer and the first heading credited. Held: second footer, second ''Annual Report'', second heading. C1: matched 13; P = the second ''Revenue ...'' and ''See ...'' (11) + held 8. C4: footer K = 0, c = 1; ''Annual Report'' K = max(0, 1 - 1 - 0) = 0, c = 2. P = 11. n = 24, F1 = 26/37, P = 13/24; region 1. Before policy 0.2: expected text_f1 [0.77551, 0.775511], P [0.633333, 0.633334], R [1.0, 1.0]. The perfect output written twice: 38 tokens. One footer copy (4) and two header-text copies (4; the title and header occur 4 times, the reference has 2) are absorbed: 30; matched 19. P = 19/30, F1 = 38/49.'
+  output: |
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+
+    Annual Report
+
+    # Annual Report
+
+    Revenue grew in 2024.
+
+    See page 2 for details.
+
+    Page [2](#p2) of 5
+  expect:
+    text_f1:
+      value:
+      - 0.702702
+      - 0.702703
+      precision:
+      - 0.541666
+      - 0.541667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

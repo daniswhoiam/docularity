@@ -1,0 +1,277 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 7 (''Results hold .'' 3, ''Next page text .'' 4). R2: notes ''First note .'', ''Second note .'' (6); footer ''Page 12'' (2). A = 6. b = 0, ℓ = 0. Before policy 0.2: A sentence carrying two footnote references at its end, and a footer ''Page 12'' whose number is a link into the document. An output that writes the two references as one word ''<sup>1</sup><sup>2</sup>'' has a marker-only word with 2 elements that spells ''12'' when both are kept; a footer copy ''[12](#p12)'' spells ''12'' keeping 1. Reference: 15 tokens = ''Results hold .'' (3) + ''Next page text .'' (4) + ''First note .'' (3) + ''Second note .'' (3) + ''Page 12'' (2). Multiset: ''.'' 4, note 2, every other token 1. Repeatable: ''Page 12'', in the reference once. Two footnotes: 6 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results hold.
+    - type: footnote_ref
+      id: a
+    - type: footnote_ref
+      id: b
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Next page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p12'
+        inlines:
+        - type: text
+          text: '12'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The pair ''<sup>1</sup><sup>2</sup>'' is a body marker word with no occurrence (''Page 12'' needs ''Page'' before it); no ''1'', ''2'' or ''12'' in B, both elements set apart, counted 2 <= 6. Labels free; notes and the first footer credited; further footer copies absorbed (C4, K = 0). 7/7: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. References glued to ''hold.'', footer once, labelled notes. Faithful: the two references are optional markers (policy 2) and the footer counts once, so the running text after absorbing footer copies is the 15 reference tokens; marker elements at most 4. 1.0.'
+  output: |
+    Results hold.<sup>1</sup><sup>2</sup>
+
+    Next page text.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [12](#p12)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-footer-twice
+  kind: equivalence
+  policy: '2'
+  description: 'The pair ''<sup>1</sup><sup>2</sup>'' is a body marker word with no occurrence (''Page 12'' needs ''Page'' before it); no ''1'', ''2'' or ''12'' in B, both elements set apart, counted 2 <= 6. Labels free; notes and the first footer credited; further footer copies absorbed (C4, K = 0). 7/7: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The two references as a word of their own, footer twice. The pair keeps 2 elements reading ''12'', the footer''s own copy keeps 1: ranking ''elements kept'' above ''stands in an occurrence'' gives the word ''12'' to the pair, leaves the first footer copy unplaced, and step (c) then reads it as ''12'' too (definition: one ''12'' counted, 15/16, F1 30/31). Faithful: the two references are optional markers (policy 2) and the footer counts once, so the running text after absorbing footer copies is the 15 reference tokens; marker elements at most 4. 1.0.'
+  output: |
+    Results hold. <sup>1</sup><sup>2</sup>
+
+    Page [12](#p12)
+
+    Next page text.
+
+    Page [12](#p12)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-footer-thrice
+  kind: equivalence
+  policy: '2'
+  description: 'The pair ''<sup>1</sup><sup>2</sup>'' is a body marker word with no occurrence (''Page 12'' needs ''Page'' before it); no ''1'', ''2'' or ''12'' in B, both elements set apart, counted 2 <= 6. Labels free; notes and the first footer credited; further footer copies absorbed (C4, K = 0). 7/7: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. As pair-word-footer-twice with the footer three times. Faithful: the two references are optional markers (policy 2) and the footer counts once, so the running text after absorbing footer copies is the 15 reference tokens; marker elements at most 4. 1.0.'
+  output: |
+    Results hold. <sup>1</sup><sup>2</sup>
+
+    Page [12](#p12)
+
+    Next page text.
+
+    Page [12](#p12)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [12](#p12)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-after-footers
+  kind: equivalence
+  policy: '2'
+  description: 'The pair ''<sup>1</sup><sup>2</sup>'' is a body marker word with no occurrence (''Page 12'' needs ''Page'' before it); no ''1'', ''2'' or ''12'' in B, both elements set apart, counted 2 <= 6. Labels free; notes and the first footer credited; further footer copies absorbed (C4, K = 0). 7/7: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer twice first, the pair word after them (order does not matter). Faithful: the two references are optional markers (policy 2) and the footer counts once, so the running text after absorbing footer copies is the 15 reference tokens; marker elements at most 4. 1.0.'
+  output: |
+    Page [12](#p12)
+
+    Page [12](#p12)
+
+    Results hold. <sup>1</sup><sup>2</sup>
+
+    Next page text.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-footer-once
+  kind: equivalence
+  policy: '2'
+  description: 'The pair ''<sup>1</sup><sup>2</sup>'' is a body marker word with no occurrence (''Page 12'' needs ''Page'' before it); no ''1'', ''2'' or ''12'' in B, both elements set apart, counted 2 <= 6. Labels free; notes and the first footer credited; further footer copies absorbed (C4, K = 0). 7/7: 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Pair word, footer once: no copy to commit, so the pair''s ''12'' and the footer''s set-apart ''12'' leave the same running text. Faithful: the two references are optional markers (policy 2) and the footer counts once, so the running text after absorbing footer copies is the 15 reference tokens; marker elements at most 4. 1.0.'
+  output: |
+    Results hold. <sup>1</sup><sup>2</sup>
+
+    Next page text.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [12](#p12)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pair-word-footer-twice-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: '''Next page text .'' missing: matched 3, n = 3, F1 = 6/10 = 3/5, R = 3/7; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.846153, 0.846154], P [1.0, 1.0], R [0.733333, 0.733334]. As pair-word-footer-twice without ''Next page text.'': matched 11 (Next, page, text and one ''.'' missing), the footer copy absorbed, pair and labels markers. n = 11, R = 11/15, F1 = 22/26.'
+  output: |
+    Results hold. <sup>1</sup><sup>2</sup>
+
+    Page [12](#p12)
+
+    Page [12](#p12)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 0.6
+      - 0.6
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.428571
+      - 0.428572
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0, 0, 0. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

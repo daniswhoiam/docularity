@@ -1,0 +1,97 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 2 (''First Draft''). R2: note ''Report due .'' (3); header and footer carry ''Draft Report'': one requirement (Q98), 2 region tokens. A = 3. b = 0, ℓ = 0. Before policy 0.2: As the accidental-footnote tree, with ''Draft Report'' on header and footer (the document carries it twice; it is in the reference tokens once). Reference: 7 tokens = ''First Draft'' (2) + ''Report due .'' (3) + ''Draft Report'' (2); the reference tokens hold ''Draft Report'' twice (one accidental, heading to footnote). SPEC 3.6: the tree''s own reference rendering must score 1.0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: First Draft
+    - type: footnote_ref
+      id: f
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Report due.
+cases:
+- id: reference-rendering
+  kind: perfect
+  policy: '2'
+  description: '''Report due\.'' unescapes to ''Report due.'' (policy 5); the definition is credited. The second ''Draft Report'' is held and absorbed (C4, K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Exactly render_reference_markdown(tree): header, heading, footer, footnote definition. Faithful (the text counts once; the reference marker and back-link are markers). 7/7, 1.0.'
+  output: |
+    Draft Report
+
+    # First Draft[^f]
+
+    Draft Report
+
+    [^f]: Report due\.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: written-once
+  kind: equivalence
+  policy: '2'
+  description: 'Both requirements credited. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The shared text written once. 7/7.'
+  output: |
+    Draft Report
+
+    # First Draft[^f]
+
+    [^f]: Report due.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

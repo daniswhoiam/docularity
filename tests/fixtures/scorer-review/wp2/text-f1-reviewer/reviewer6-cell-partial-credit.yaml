@@ -1,0 +1,120 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. Q101 against C2: header text inside an output table cell. Tree: ''Sales by region.''; table North | 10 / South | 12; header ''Annual Report 2024''. R1: B = 8. R2: header (3). No footnote: A = 0, footnote_recall does not apply. b = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales by region.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: North
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+      - inlines:
+        - type: text
+          text: '12'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The header block credited. 8/8: 1, 1.'
+  output: |
+    Annual Report 2024
+
+    Sales by region.
+
+    | North | 10 |
+    |---|---|
+    | South | 12 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-whole-in-cell
+  kind: known-bad
+  policy: '2'
+  description: 'The header written as a table row. The cell is a furniture block with one intact occurrence; B2: no claim (b = 0); B3: a table cell never credits a header (Q101): uncredited, held. C4: K = 0, s = 1, c = 1: absorbed. C2: a held occurrence is no stretch, nothing else is close. text_f1 8/8 = 1, region 0.'
+  output: |
+    Sales by region.
+
+    | Annual Report 2024 |  |
+    |---|---|
+    | North | 10 |
+    | South | 12 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: header-damaged-in-cell
+  kind: known-bad
+  policy: '2'
+  description: 'The same row with ''Annual Report'' only: no occurrence, so B3 and Q101 do not apply; its words are outside words, extra in P. C2: the stretch ''Annual Report'' in the cell, NL 1/3: credited, c = 2, weight 2; the 2 tokens neutral. text_f1 8/8 = 1, region 2/3. The damaged copy scores higher than the whole one (header-whole-in-cell): Q101 speaks of occurrences, C2 reads stretches anywhere. The value follows the ADR''s text; reported as a doubt.'
+  output: |
+    Sales by region.
+
+    | Annual Report |  |
+    |---|---|
+    | North | 10 |
+    | South | 12 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.666666
+      - 0.666667
+    footnote_recall:
+      applicable: false
