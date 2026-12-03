@@ -1,0 +1,90 @@
+schema_version: 1
+author: implementer
+description: >
+  A document whose only text is a footer "1, 2" (3 reference tokens: 1 , 2) and
+  no footnotes. An engine may repeat a footer text as often as it likes (policy
+  2: it "counts once, even if the engine repeats it"), also when it writes the
+  text as a link into the document, which is marker-shaped (Q59, ADR 0022 B5).
+  Before 1.2.0 was finished, two such copies scored text_f1 0.667.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: " "}
+  regions:
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "1, 2"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2"
+    description: The footer once, as plain text.
+    output: |
+      1, 2
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      table_cell_f1: {applicable: false}
+      teds: {applicable: false}
+
+  - id: repeated-as-a-link
+    kind: equivalence
+    policy: "2"
+    description: The footer written twice as a link into the document.
+    output: |
+      [1, 2](#x)
+
+      [1, 2](#x)
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: repeated-on-four-pages
+    kind: equivalence
+    policy: "2"
+    description: The footer written four times, once plain and three times as a link.
+    output: |
+      1, 2
+
+      [1, 2](#p2)
+
+      [1, 2](#p3)
+
+      [1, 2](#p4)
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: link-without-the-space
+    kind: equivalence
+    policy: "2"
+    description: >
+      A copy written as one word, "1,2": it has the tokens 1 , 2 of the footer
+      text (punctuation is a token of its own wherever it stands, policy 5).
+    output: |
+      1, 2
+
+      [1,2](#x)
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: half-a-copy
+    kind: known-bad
+    policy: "2"
+    description: >
+      The footer once and then only "2" as a link: a fragment of a repeatable
+      text is not a repetition. The link's "2" is set apart (the reference has no
+      token left for it) and, without footnotes, counts as added content: 3
+      matched of 4 counted, recall 3/3, F1 = 6/7.
+    output: |
+      1, 2
+
+      [2](#x)
+    expect:
+      text_f1:
+        value: [0.857142, 0.857143]
+        precision: [0.75, 0.75]
+        recall: [1.0, 1.0]

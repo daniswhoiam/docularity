@@ -1,0 +1,107 @@
+schema_version: 1
+author: implementer
+description: >
+  One row of two cells: "Tabelle " followed by a link into the document whose
+  text is "2" and a footnote reference, and "Wert"; the footnote "Ein Hinweis".
+  5 text tokens (Tabelle, 2, Wert, Ein, Hinweis), 2 cells. Rendered as HTML, the
+  marker stands inside the linked number, a marker-shaped element inside another
+  (Q58, ADR 0022 B6): the link is set apart as a whole or kept, and if kept the
+  superscript is decided on its own. Before 1.2.0 was finished, the reference
+  rendering scored text_f1 0.889, table_cell_f1 0.5 and teds 0.875.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines:
+                - {type: text, text: "Tabelle "}
+                - type: link
+                  href: "#a1"
+                  inlines:
+                    - {type: text, text: "2"}
+                    - {type: footnote_ref, id: fn1}
+            - {inlines: [{type: text, text: "Wert"}]}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Ein Hinweis"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2"
+    description: The reference rendering, the marker inside the link.
+    output: |
+      <table>
+      <tr><td>Tabelle <a href="#a1">2<sup>1</sup></a></td><td>Wert</td></tr>
+      </table>
+
+      <sup>1</sup> Ein Hinweis
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: pipe-table-markdown-link
+    kind: equivalence
+    policy: "4"
+    description: The same as a pipe table, the link in Markdown with the superscript inside it.
+    output: |
+      | Tabelle [2<sup>1</sup>](#a1) | Wert |
+      |---|---|
+
+      <sup>1</sup> Ein Hinweis
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: marker-left-out
+    kind: equivalence
+    policy: "2"
+    description: The reference marker is optional; the linked number without it.
+    output: |
+      <table>
+      <tr><td>Tabelle <a href="#a1">2</a></td><td>Wert</td></tr>
+      </table>
+
+      Ein Hinweis
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: note-inline-in-the-link
+    kind: equivalence
+    policy: "2"
+    description: The footnote text written inline at the reference, inside the link.
+    output: |
+      <table>
+      <tr><td>Tabelle <a href="#a1">2 Ein Hinweis</a></td><td>Wert</td></tr>
+      </table>
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: wrong-number
+    kind: known-bad
+    policy: "4"
+    description: >
+      "3" where the document has "2": no reading of the cell is "Tabelle 2". The
+      cell's "31" is set apart (2 marker elements, within the budget), so 4 of 5
+      reference tokens are matched by 4 output tokens, text_f1 = 8/9. One cell
+      matched and one wrong, of two: table_cell_f1 = 1/2.
+    output: |
+      <table>
+      <tr><td>Tabelle <a href="#a1">3<sup>1</sup></a></td><td>Wert</td></tr>
+      </table>
+
+      <sup>1</sup> Ein Hinweis
+    expect:
+      text_f1: {value: [0.888888, 0.888889], precision: [1.0, 1.0], recall: [0.8, 0.8]}
+      table_cell_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}

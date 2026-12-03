@@ -1,0 +1,183 @@
+# Scorer fixtures for teds written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1, the teds docstring and the TEDS
+# definition (Zhong et al., 2020) before the scorer was run.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). One 3 x 3 table: 'A | B | C c'; 'D' spanning two columns, then 'F'; 'G | H | I' with footnote a after 'I'. Tree: table, 3 tr, 8 td = 12 nodes. Text distance is the token Levenshtein distance over the longer length."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "A"}]}
+            - {inlines: [{type: text, text: "B"}]}
+            - {inlines: [{type: text, text: "C c"}]}
+        - cells:
+            - {inlines: [{type: text, text: "D"}], colspan: 2}
+            - {inlines: [{type: text, text: "F"}]}
+        - cells:
+            - {inlines: [{type: text, text: "G"}]}
+            - {inlines: [{type: text, text: "H"}]}
+            - {inlines: [{type: text, text: "I"}, {type: footnote_ref, id: a}]}
+  footnotes:
+    - {type: footnote, id: a, blocks: [{type: paragraph, inlines: [{type: text, text: "Hinweis."}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: "HTML with the column span, marker in <sup>. Same tree: 1.0."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td>G</td><td>H</td><td>I<sup>1</sup></td></tr>
+      </table>
+
+      <sup>1</sup> Hinweis.
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: anchor-only-pipe-table
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table with 'D' at the anchor and the covered cell empty: rewritten as one cell with the ground truth's span. 1.0."
+    output: |
+      | A | B | C c |
+      |---|---|---|
+      | D |  | F |
+      | G | H | I<sup>1</sup> |
+
+      <sup>1</sup> Hinweis.
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: duplicated-pipe-table
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table with 'D' in both covered positions: rewritten likewise. 1.0."
+    output: |
+      | A | B | C c |
+      |---|---|---|
+      | D | D | F |
+      | G | H | I¹ |
+
+      ¹ Hinweis.
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: note-inline-in-cell
+    kind: equivalence
+    policy: "2"
+    description: "'I Hinweis.': the footnote text inline in its cell is an accepted text, distance 0. 1.0."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td>G</td><td>H</td><td>I Hinweis.</td></tr>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: empty-row-in-the-middle
+    kind: equivalence
+    policy: "4"
+    description: "An entirely empty row between the second and the third, written as one cell spanning all columns: ignored. 1.0."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td colspan="3"></td></tr>
+      <tr><td>G</td><td>H</td><td>I<sup>1</sup></td></tr>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: header-row-and-empty-column
+    kind: equivalence
+    policy: "4"
+    description: "First row as th in a thead, and an entirely empty fourth column: header-ness and empty columns are ignored. 1.0."
+    output: |
+      <table>
+      <thead><tr><th>A</th><th>B</th><th>C c</th><th></th></tr></thead>
+      <tbody>
+      <tr><td colspan="2">D</td><td>F</td><td></td></tr>
+      <tr><td>G</td><td>H</td><td>I</td><td></td></tr>
+      </tbody>
+      </table>
+    expect: {teds: {value: [1.0, 1.0]}}
+  - id: one-cell-renamed
+    kind: known-bad
+    policy: "4"
+    description: "'X' for 'H': one rename of cost 1 (one token of one differs). d = 1: 1 - 1/12 = 11/12."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td>G</td><td>X</td><td>I</td></tr>
+      </table>
+    expect: {teds: {value: [0.91666, 0.91667]}}
+  - id: one-token-of-two-wrong
+    kind: known-bad
+    policy: "5"
+    description: "'C x' for 'C c': token distance 1 of 2, rename cost 1/2. 1 - 0.5/12 = 23/24."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C x</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td>G</td><td>H</td><td>I</td></tr>
+      </table>
+    expect: {teds: {value: [0.95833, 0.95834]}}
+  - id: cell-emptied
+    kind: known-bad
+    policy: "4"
+    description: "'B' left empty: rename to a cell without tokens costs 1 (1 of max(1, 0, 1)). 1 - 1/12 = 11/12."
+    output: |
+      <table>
+      <tr><td>A</td><td></td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      <tr><td>G</td><td>H</td><td>I</td></tr>
+      </table>
+    expect: {teds: {value: [0.91666, 0.91667]}}
+  - id: last-row-missing
+    kind: known-bad
+    policy: "4"
+    description: "The third row dropped: 8 output nodes; delete one tr and three td. d = 4: 1 - 4/12 = 2/3."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      </table>
+    expect: {teds: {value: [0.66666, 0.66667]}}
+  - id: span-lost-value-moved
+    kind: known-bad
+    policy: "4.1"
+    description: "'| D | F |  |': the covered position holds 'F', so the area is not rewritten. Row 2 is D (1 x 1), F, empty against D (1 x 2), F: rename D (spans differ) 1, insert the empty cell 1. d = 2 over max(12, 13 output nodes): 1 - 2/13 = 11/13."
+    output: |
+      | A | B | C c |
+      |---|---|---|
+      | D | F |  |
+      | G | H | I |
+    expect: {teds: {value: [0.84615, 0.84616]}}
+  - id: extra-column-of-values
+    kind: known-bad
+    policy: "1"
+    description: "A fourth column 'Z' in every row: three inserted cells, 15 output nodes. d = 3: 1 - 3/15 = 0.8."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td><td>Z</td></tr>
+      <tr><td colspan="2">D</td><td>F</td><td>Z</td></tr>
+      <tr><td>G</td><td>H</td><td>I</td><td>Z</td></tr>
+      </table>
+    expect: {teds: {value: [0.8, 0.8]}}
+  - id: table-split-in-two
+    kind: known-bad
+    policy: "4"
+    description: "The table split after its second row. The first part has five matched cells and is paired (TEDS 2/3: one tr and three td deleted); the second part is an output table without a partner. teds = (2/3) / max(1, 2) = 1/3."
+    output: |
+      <table>
+      <tr><td>A</td><td>B</td><td>C c</td></tr>
+      <tr><td colspan="2">D</td><td>F</td></tr>
+      </table>
+
+      <table>
+      <tr><td>G</td><td>H</td><td>I</td></tr>
+      </table>
+    expect: {teds: {value: [0.33333, 0.33334]}}
+  - id: empty-output
+    kind: known-bad
+    policy: "4"
+    description: "No table: the ground-truth table has no partner. 0."
+    output: |
+      A B C c D F G H I
+    expect: {teds: {value: [0.0, 0.0]}}

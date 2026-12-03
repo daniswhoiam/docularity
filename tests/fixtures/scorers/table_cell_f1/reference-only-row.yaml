@@ -1,0 +1,180 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 8: the middle row holds only a footnote reference. Units (4): A B
+  C D; the reference-only row is soft: shown or left out, it scores the same. teds: the tree has 10 nodes
+  (table, 3 rows, 6 cells).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: A
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: B
+        rowspan: 1
+        colspan: 1
+        is_header: false
+    - cells:
+      - inlines:
+        - type: footnote_ref
+          id: n1
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines: []
+        rowspan: 1
+        colspan: 1
+        is_header: false
+    - cells:
+      - inlines:
+        - type: text
+          text: C
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: D
+        rowspan: 1
+        colspan: 1
+        is_header: false
+  footnotes:
+  - type: footnote
+    id: n1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note text.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4'
+  description: The reference rendering.
+  output: '<table>
+
+    <tr><td>A</td><td>B</td></tr>
+
+    <tr><td><sup>1</sup></td><td></td></tr>
+
+    <tr><td>C</td><td>D</td></tr>
+
+    </table>
+
+
+    <sup>1</sup> Note text\.
+
+    '
+  expect:
+    table_cell_f1: &id001
+      value:
+      - 1.0
+      - 1.0
+    teds: &id002
+      value:
+      - 1.0
+      - 1.0
+- id: marker
+  kind: equivalence
+  policy: '2'
+  description: The marker as <sup> in the row.
+  output: '| A | B |
+
+    |---|---|
+
+    | <sup>1</sup> | |
+
+    | C | D |
+
+
+    1. Note text.
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds: *id002
+- id: superscript-digit
+  kind: equivalence
+  policy: '2'
+  description: The marker as a superscript digit.
+  output: '| A | B |
+
+    |---|---|
+
+    | ¹ | |
+
+    | C | D |
+
+
+    1. Note text.
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds: *id002
+- id: note-inline
+  kind: equivalence
+  policy: '2'
+  description: The note's text in the cell of the reference.
+  output: '| A | B |
+
+    |---|---|
+
+    | Note text. | |
+
+    | C | D |
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds: *id002
+- id: row-left-out
+  kind: equivalence
+  policy: '2'
+  description: 'No marker, so no row: the soft row is left out.'
+  output: '| A | B |
+
+    |---|---|
+
+    | C | D |
+
+
+    Note text.
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds: *id002
+- id: wrong-value
+  kind: known-bad
+  policy: '4'
+  description: 'D written as X: 3 of 4 units matched, 1 cell wrong, P = R = F1 = 0.75. teds: one rename
+    of cost 1 in 10 nodes, 0.9.'
+  output: '| A | B |
+
+    |---|---|
+
+    | <sup>1</sup> | |
+
+    | C | X |
+
+
+    1. Note text.
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 0.75
+      - 0.75
+    teds:
+      value:
+      - 0.9
+      - 0.9

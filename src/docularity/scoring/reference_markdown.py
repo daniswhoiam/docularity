@@ -139,7 +139,10 @@ class _Renderer:
         lines: list[str] = []
         for number, item in enumerate(block.items, 1):
             marker = f"{number}. " if block.ordered else "- "
-            lines.append(f"{indent}{marker}{self._line(item.inlines)}")
+            # An empty list item cannot interrupt a paragraph (CommonMark), and
+            # would be read as more of it; an HTML comment shows nothing.
+            text = self._line(item.inlines) or "<!-- -->"
+            lines.append(f"{indent}{marker}{text}")
             for sublist in item.sublists:
                 lines.extend(self._list(sublist, indent + " " * len(marker)))
         return lines

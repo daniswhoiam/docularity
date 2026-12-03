@@ -1,0 +1,232 @@
+# Scorer fixtures for table_cell_f1 written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1 and the table_cell_f1 and tables
+# docstrings before the scorer was run.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). One 5 x 3 table: 'Name | Wert | Einheit'; 'Länge' merged over rows 1 and 2 next to '12 | m' and '15 | cm'; row 3 holds only footnote a in its first cell (a soft row); 'Breite | 3 (footnote b) | m'. Units: 11 cells with text. Two footnotes."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Name"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+            - {inlines: [{type: text, text: "Einheit"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Länge"}], rowspan: 2}
+            - {inlines: [{type: text, text: "12"}]}
+            - {inlines: [{type: text, text: "m"}]}
+        - cells:
+            - {inlines: [{type: text, text: "15"}]}
+            - {inlines: [{type: text, text: "cm"}]}
+        - cells:
+            - {inlines: [{type: footnote_ref, id: a}]}
+            - {inlines: []}
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Breite"}]}
+            - {inlines: [{type: text, text: "3"}, {type: footnote_ref, id: b}]}
+            - {inlines: [{type: text, text: "m"}]}
+  footnotes:
+    - {type: footnote, id: a, blocks: [{type: paragraph, inlines: [{type: text, text: "Gemessen."}]}]}
+    - {type: footnote, id: b, blocks: [{type: paragraph, inlines: [{type: text, text: "Gerundet."}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: "HTML with the row span, the soft row showing its marker, the marker of '3' in <sup>. 11 matched, nothing wrong."
+    output: |
+      <table>
+      <tr><th>Name</th><th>Wert</th><th>Einheit</th></tr>
+      <tr><td rowspan="2">Länge</td><td>12</td><td>m</td></tr>
+      <tr><td>15</td><td>cm</td></tr>
+      <tr><td><sup>1</sup></td><td></td><td></td></tr>
+      <tr><td>Breite</td><td>3<sup>2</sup></td><td>m</td></tr>
+      </table>
+
+      <sup>1</sup> Gemessen.
+
+      <sup>2</sup> Gerundet.
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: anchor-only-soft-row-left-out
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table, anchor-only form, the marker of footnote a omitted so its row is gone: the soft row is left out of the ground truth too. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Breite | 3<sup>2</sup> | m |
+
+      Gemessen.
+
+      <sup>2</sup> Gerundet.
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: duplicated-superscript-markers
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table, 'Länge' repeated in the covered cell (repeated, counts nothing), the soft row shown with a superscript marker, '3²'. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      | Länge | 15 | cm |
+      | ¹ |  |  |
+      | Breite | 3² | m |
+
+      ¹ Gemessen. ² Gerundet.
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: soft-row-note-inline
+    kind: equivalence
+    policy: "2"
+    description: "The soft row shows footnote a's text inline where its reference stands; a cell without text of its own accepts it as nothing. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Gemessen. |  |  |
+      | Breite | 3 | m |
+
+      Gerundet.
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: cell-note-inline
+    kind: equivalence
+    policy: "2"
+    description: "Footnote b's text inline in its cell, '3 Gerundet.': an accepted text of that cell. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Breite | 3 Gerundet. | m |
+
+      Gemessen.
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: soft-row-as-empty-row
+    kind: equivalence
+    policy: "4"
+    description: "The marker omitted but its row kept entirely empty: an entirely empty row is ignored. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      |  |  |  |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: empty-column-added
+    kind: equivalence
+    policy: "4"
+    description: "An entirely empty fourth column; ignored on both sides. 11 of 11."
+    output: |
+      | Name | Wert | Einheit |  |
+      |---|---|---|---|
+      | Länge | 12 | m |  |
+      |  | 15 | cm |  |
+      | Breite | 3 | m |  |
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: header-cells-as-data-cells
+    kind: equivalence
+    policy: "4"
+    description: "HTML with td for the first row and the merged cell spanning down; header-ness is ignored. 11 of 11."
+    output: |
+      <table>
+      <tr><td>Name</td><td>Wert</td><td>Einheit</td></tr>
+      <tr><td rowspan="2">Länge</td><td>12</td><td>m</td></tr>
+      <tr><td>15</td><td>cm</td></tr>
+      <tr><td>Breite</td><td>3</td><td>m</td></tr>
+      </table>
+    expect: {table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: one-value-wrong
+    kind: known-bad
+    policy: "4"
+    description: "'16' instead of '15': matched 10, wrong 1. P = R = 10/11, F1 = 20/22."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 16 | cm |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.90909, 0.90910], precision: [0.90909, 0.90910], recall: [0.90909, 0.90910]}}
+  - id: covered-cell-different-value
+    kind: known-bad
+    policy: "4.1"
+    description: "The covered position of 'Länge' holds 'Höhe': 'a covered cell containing a different value is an error'. matched 11, wrong 1: P = 11/12, R = 1, F1 = 22/23."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      | Höhe | 15 | cm |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.95652, 0.95653], precision: [0.91666, 0.91667], recall: [1.0, 1.0]}}
+  - id: last-row-missing
+    kind: known-bad
+    policy: "4"
+    description: "The row 'Breite | 3 | m' dropped: matched 8, nothing wrong. P = 1, R = 8/11, F1 = 16/19."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+    expect: {table_cell_f1: {value: [0.84210, 0.84211], precision: [1.0, 1.0], recall: [0.72727, 0.72728]}}
+  - id: flattened-text
+    kind: known-bad
+    policy: "4"
+    description: "The table as running text: no table, no cell. F1 = 0."
+    output: |
+      Name Wert Einheit Länge 12 m 15 cm Breite 3 m
+    expect: {table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}}
+  - id: value-only-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: "'Länge' only in the covered position, its anchor empty: 'the anchor cell must contain the value'. The covered copy is a sanctioned repetition (nothing), the unit is missed. matched 10, wrong 0: P = 1, R = 10/11, F1 = 20/21."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      |  | 12 | m |
+      | Länge | 15 | cm |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.95238, 0.95239], precision: [1.0, 1.0], recall: [0.90909, 0.90910]}}
+  - id: two-units-swapped
+    kind: known-bad
+    policy: "4"
+    description: "'m' and 'cm' swapped between rows 1 and 2: matched 9, wrong 2. P = R = 9/11, F1 = 18/22."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | cm |
+      |  | 15 | m |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.81818, 0.81819], precision: [0.81818, 0.81819], recall: [0.81818, 0.81819]}}
+  - id: table-written-twice
+    kind: known-bad
+    policy: "1"
+    description: "The anchor-only table written twice: one copy is paired (11 matched), the other is an unmatched output table whose 11 cells with content count as wrong. P = 1/2, R = 1, F1 = 22/33."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Breite | 3 | m |
+
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.66666, 0.66667], precision: [0.5, 0.5], recall: [1.0, 1.0]}}
+  - id: soft-row-with-a-wrong-value
+    kind: known-bad
+    policy: "2"
+    description: "The soft row holds 'Falsch', which is neither its marker nor its note: one wrong cell where the row stands (leaving the soft row out instead would shift 'Breite'). matched 11, wrong 1: P = 11/12, F1 = 22/23."
+    output: |
+      | Name | Wert | Einheit |
+      |---|---|---|
+      | Länge | 12 | m |
+      |  | 15 | cm |
+      | Falsch |  |  |
+      | Breite | 3 | m |
+    expect: {table_cell_f1: {value: [0.95652, 0.95653], precision: [0.91666, 0.91667], recall: [1.0, 1.0]}}

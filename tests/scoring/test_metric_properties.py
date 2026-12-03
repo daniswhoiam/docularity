@@ -8,7 +8,7 @@ headings and cells.
 from __future__ import annotations
 
 import pytest
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree, Heading, Table
@@ -33,8 +33,124 @@ def test_all_four_metrics_of_slice_1_are_registered() -> None:
     assert METRICS == ("text_f1", "heading_f1", "table_cell_f1", "teds")
 
 
+def _tree(payload: dict[str, object]) -> DocTree:
+    return DocTree.model_validate({"schema_version": "1", **payload})
+
+
+def _text(value: str) -> dict[str, object]:
+    return {"type": "text", "text": value}
+
+
+#: Counterexamples found while reworking the scorers after the second review
+#: (exploring with fresh randomness), each a valid tree whose reference rendering
+#: did not score 1.0 at some point.
+_COUNTEREXAMPLES = [
+    # Two headings with the same tokens, one with a trailing space in its text.
+    _tree(
+        {
+            "blocks": [
+                {"type": "heading", "level": 1, "inlines": [_text("0")]},
+                {"type": "heading", "level": 1, "inlines": [_text("0"), _text(" ")]},
+            ]
+        }
+    ),
+    # An empty ordered list item under a list item: rendered as "1. " it could not
+    # interrupt the paragraph above and was read as more of it.
+    _tree(
+        {
+            "blocks": [
+                {
+                    "type": "list",
+                    "ordered": False,
+                    "items": [
+                        {
+                            "inlines": [_text("Seite")],
+                            "sublists": [
+                                {
+                                    "type": "list",
+                                    "ordered": True,
+                                    "items": [{"inlines": [_text(" ")]}],
+                                }
+                            ],
+                        }
+                    ],
+                }
+            ]
+        }
+    ),
+    # A table that holds only a footnote reference is not a table; the output
+    # table that shows its marker must not count against teds.
+    _tree(
+        {
+            "blocks": [
+                {
+                    "type": "table",
+                    "rows": [{"cells": [{"inlines": [{"type": "footnote_ref", "id": "fn1"}]}]}],
+                },
+                {
+                    "type": "table",
+                    "rows": [{"cells": [{"inlines": []}, {"inlines": [_text("x")]}]}],
+                },
+            ],
+            "footnotes": [
+                {
+                    "type": "footnote",
+                    "id": "fn1",
+                    "blocks": [{"type": "paragraph", "inlines": [_text(" und ")]}],
+                }
+            ],
+        }
+    ),
+    # Found by the independent review of 1.2.0: a soft row whose markers
+    # <sup>1</sup><sup>2</sup>, kept, read "12" above a merged "12". The fitting
+    # ranked the form that drops the soft row (one repeated cell more, one row
+    # off) first, and teds scored that form 2/3.
+    _tree(
+        {
+            "blocks": [
+                {
+                    "type": "table",
+                    "rows": [
+                        {
+                            "cells": [
+                                {
+                                    "inlines": [
+                                        {"type": "footnote_ref", "id": "fn1"},
+                                        {"type": "footnote_ref", "id": "fn2"},
+                                    ]
+                                },
+                                {"inlines": []},
+                            ]
+                        },
+                        {
+                            "cells": [
+                                {"inlines": [_text("12")], "rowspan": 2},
+                                {"inlines": [{"type": "footnote_ref", "id": "fn3"}]},
+                            ]
+                        },
+                        {"cells": [{"inlines": []}]},
+                    ],
+                }
+            ],
+            "footnotes": [
+                {
+                    "type": "footnote",
+                    "id": identifier,
+                    "blocks": [{"type": "paragraph", "inlines": [_text(value)]}],
+                }
+                for identifier, value in (("fn1", "eins"), ("fn2", "Anhang "), ("fn3", " "))
+            ],
+        }
+    ),
+]
+
+
 @settings(max_examples=300, deadline=None)
 @given(doc_trees())
+@example(_COUNTEREXAMPLES[0])
+@example(_COUNTEREXAMPLES[1])
+@example(_COUNTEREXAMPLES[2])
+@example(_COUNTEREXAMPLES[3])
 def test_a_trees_own_reference_rendering_scores_one_on_every_metric(tree: DocTree) -> None:
     markdown = render_reference_markdown(tree)
     for name, result in scores(tree, markdown).items():

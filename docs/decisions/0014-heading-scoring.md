@@ -1,13 +1,15 @@
 # 0014 — Heading view and `heading_f1`
 
-- **Status:** accepted for M1, revised after the independent review of scorer 1.0.0 (now 1.1.0).
+- **Status:** accepted for M1, revised after the independent review of scorer 1.0.0 (1.1.0) and
+  after the second adversarial review (1.2.0, see "Rework after the second review").
   Items marked **for the maintainer** read the representation policy where it leaves room
   (CLAUDE.md: ask-first); they are applied provisionally by the maintainer's decision of
   2026-11-30 to keep going, and can be overruled.
 - **Date:** 2026-11-30
-- **Code:** `src/docularity/scoring/` (`candidate.py`, `pieces.py`, `reference.py`, `matching.py`,
-  `metrics/heading_f1.py`)
+- **Code:** `src/docularity/scoring/` (`candidate.py`, `pieces.py`, `lattice.py`, `noted.py`,
+  `reference.py`, `matching.py`, `metrics/heading_f1.py`)
 - **Tests:** `tests/scoring/test_heading_f1.py`, `tests/scoring/test_matching.py`,
+  `tests/scoring/test_lattice.py`, `tests/scoring/test_second_review.py`,
   `tests/scoring/test_metric_properties.py`, fixtures in `tests/fixtures/scorers/heading_f1/`
 - **Sources:** SPEC §3.5 and §3.6; `docs/representation-policy.md` 0.1, §2, §3 and §5; the
   CommonMark specification for what a heading is; for the matching, H. W. Kuhn, "The Hungarian
@@ -58,17 +60,21 @@ The full definition is the docstring of `metrics/heading_f1.py`. What it settles
   copy is the title, the others are the header. (1.0.0 left such a heading out only if its text
   was not also a heading text; the reviewer showed that this made the common running title cost
   precision.) *Alternative:* count every such heading as added. *Recommendation:* keep.
-- **A heading that holds only a marker.** A ground-truth heading consisting of a footnote
-  reference alone has no text and is not a heading to find. *Applied (1.1.0):* in a document with
+- **A heading that holds only a marker.** A ground-truth heading consisting of footnote
+  references alone has no text and is not a heading to find. *Applied (1.1.0):* in a document with
   footnotes, an output heading that holds nothing but marker-shaped elements is optional in the
   same way, so rendering the marker is "neither rewarded nor penalized". (1.0.0 counted it as an
   added heading: the reviewer's fixture and the adversarial review both found this.)
+  *Applied (1.2.0):* an output heading whose text is such a heading with notes placed inline at
+  its references (policy section 2) is optional too: it is the same heading written the other
+  sanctioned way. (1.1.0 counted it as added; second review, finding 5.)
 - **Footnote markers in headings.** The marker is optional, and markup alone cannot tell a marker
-  from content (ADR 0006). Each marker-shaped element of a heading is decided on its own: the
-  heading matches if some choice gives exactly the ground truth's text. In a document without
-  footnotes there is no marker such an element could be, so its text is content. *Consequence:*
-  an engine that types a marker as ordinary text into a heading ("Aufbau1") loses that heading,
-  as it loses a token in `text_f1`.
+  from content (ADR 0006). Each marker-shaped element of a heading is decided on its own and as a
+  whole (its text kept in place or set apart, also where it holds a space and so touches several
+  words): the heading matches if some choice gives exactly the ground truth's text. In a document
+  without footnotes there is no marker such an element could be, so its text is content.
+  *Consequence:* an engine that types a marker as ordinary text into a heading ("Aufbau1") loses
+  that heading, as it loses a token in `text_f1`.
   *Not budgeted:* `text_f1` lets a document with n footnotes carry 3·n marker elements for free
   and counts the rest; `heading_f1` and the table metrics have no such budget, so one footnote in
   a document makes every marker-shaped element in every heading optional. *Alternative:* share
@@ -78,7 +84,9 @@ The full definition is the docstring of `metrics/heading_f1.py`. What it settles
   accepts its own text with that note's text placed at the reference. The reviewers split on
   this (one recommended to wait); it is applied because the policy sanctions the placement and
   requires sanctioned representations to score the same. No delimiters are accepted around the
-  note: "Methodik (Online erhoben.)" has two tokens the document does not have.
+  note: "Methodik (Online erhoben.)" has two tokens the document does not have. *Since 1.2.0*
+  each reference is decided on its own for any number of references (1.1.0 tried every
+  combination only up to three and otherwise none or all; second review, finding 6).
 - **Title style.** When a document uses the word processor's *Title* style
   (`render.title_style`), the tree still says: title at level 1, sections at level 2. An engine
   that renders the title and the sections at the same level, or the title not as a heading at
@@ -94,11 +102,19 @@ search). For headings without marker-shaped elements it reduces to counting. The
 are not optional are placed first, which keeps every one of them that can be paired in the final
 matching; the count of output headings is those plus the optional ones that are paired.
 
-Whether a heading's text can be read as a given token sequence is decided without listing its
-readings (`pieces.UnitText.matches`): each word's readings are tried against the positions of
-the target that the words before it can reach. (1.0.0 listed all readings up to six
-marker-shaped elements and only two beyond; a heading with seven then failed to match its own
-reference rendering.)
+Whether some reading of an output heading has the tokens of some reading of a ground-truth
+heading is decided without listing readings (`pieces.UnitText.spells`, `lattice.same_tokens`):
+both texts are lattices (each marker-shaped element of the output kept or set apart as a whole;
+each footnote reference of the ground truth with its note inline or not), and a walk through
+both in step decides it exactly, for any number of elements and references (ADR 0006, "Rework
+after the second review"). It is done once per output heading and ground-truth text, not per
+level or offset; output headings without marker-shaped elements that have the same tokens share
+one comparison (those with such elements do not, since each element is numbered where it stands;
+a comparison costs little, as the character filters of `lattice.same_tokens` reject most pairs at
+once: a megabyte of marked headings against 50 ground-truth headings takes about 1 s). Ground-truth headings without references are one text when their
+tokens are the same. (1.0.0 listed all readings up to six marker-shaped elements and only two
+beyond; 1.1.0 moved that bound to the word, and the tree's own rendering of a heading with seven
+elements in one word still scored 0.)
 
 A heading element inside another heading is part of that heading's text and not a heading of its
 own. HTML does not let headings nest, and counting each level made a hostile output cost time
@@ -127,11 +143,50 @@ about cost on hostile input, the marker-only heading, a header-text reading hidi
 seven-marker heading), 4 questions for the maintainer. All confirmed findings are fixed and have
 regression tests.
 
+## Rework after the second review
+
+**What was wrong (1.1.0).** A word with more than six marker-shaped elements was read only with
+all of them kept or all set apart, so the tree's own rendering of `# Anhang <a href="#anhang-a">A</a>`
+followed by six footnote references scored 0 (finding 2). With four or more references in a
+heading, an output that placed one note inline was not matched (finding 6). An output heading
+that wrote the note of a reference-only heading inline counted as added (finding 5). An element
+with a space inside was cut into parts decided independently (finding 12). Each comparison
+rebuilt and re-tokenized up to 64 readings per word, per ground-truth heading and per offset.
+
+**What the definition is now.** Version 1.2.0: exact comparison as described under "Matching",
+with no bound on elements or references; the third kind of optional heading (inline note of a
+reference-only heading). Everything else is unchanged.
+
+**Measured:** 1,000 output headings each with six superscript runs against 20 ground-truth
+headings of their level: 9.5 s before, 0.01 s after (each comparison is decided once, without
+listing readings).
+
+**Limits that remain:** a heading written in HTML whose text holds a link to a fragment of the
+document with a footnote marker inside it (`<h2>Tabelle <a href="#a1">2<sup>1</sup></a></h2>`)
+read the link as one marker-shaped element, "21" or nothing, never "2". Decided on 2026-12-01
+(Q58, ADR 0022 B6) and lifted: the outer element is set apart as a whole or kept, and if kept,
+the marker inside it is decided on its own (ADR 0006, "Q58 and Q59, decided"; fixture
+`heading_f1/marker-inside-a-linked-number.yaml`). Markdown footnote syntax does not produce this:
+inside a raw HTML link the parser closes the link before the marker's own link, and a Markdown
+link whose text holds a footnote reference is not parsed as a link at all.
+
+**Open questions** (unchanged, for the maintainer): whether a superscript run after content
+that ends in a superscript digit (`m²¹`) should be readable as content plus marker, and whether
+`¹,²` is a marker (plain-superscript-markers); a heading budget for markers as in `text_f1` (see
+"Not budgeted").
+
+**Independent review of the rework.** A reviewer who had not written the rework re-ran the
+heading findings (all hold, also with 7 and 70 elements in one word and up to 8 references),
+compared the matcher with listing every reading on 60,000 random units written as HTML headings
+(elements with spaces inside, glued on both sides, units of markers alone, combining marks and
+Hangul jamo at part boundaries; no disagreement) and wrote 17 heading cases by hand
+(`reviewer2-notes-and-levels.yaml`, all met).
+
 ## Known limits
 
 - No partial credit for heading text (see 3).
 - Order and nesting of headings are not scored; reading order is out of scope for slice 1.
 - A body paragraph whose text equals a header or footer text, promoted to a heading, is not
   counted as an added heading.
-- A word with more than six marker-shaped elements is tried only with all of them set apart or
-  all of them kept.
+- One footnote in a document makes every marker-shaped element of every heading optional (see
+  "Not budgeted").

@@ -215,3 +215,76 @@ def test_toc_page_numbers_count_as_content_end_to_end() -> None:
     assert text_f1.score(ref, pieces("Einleitung [3](#seite-3)")).value == 1.0
     dropped = text_f1.score(ref, pieces("Einleitung"))
     assert dropped.recall == 0.5
+
+
+# ---------------------------------------------------------------------------
+# text_f1 1.2.0: how readings are decided without a search
+# ---------------------------------------------------------------------------
+
+
+def _scored(tree: DocTree, markdown: str) -> float | None:
+    return text_f1.score(build_text_reference(tree), pieces(markdown)).value
+
+
+def _text(value: str) -> dict[str, object]:
+    return {"type": "text", "text": value}
+
+
+def test_a_word_is_read_as_the_reference_word_it_spells() -> None:
+    """Step (b): placing words on reference words, with the numbers they have."""
+    ref = TextReference(
+        tokens=("Seite1", "Seite"), repeatable=(), n_footnotes=1, words=("Seite1", "Seite")
+    )
+    output = "Seite[1](#s1) Seite<sup>2</sup>"
+    text, markers = text_f1.resolve_markers(ref, pieces(output))
+    assert (text, markers) == (["Seite1", "Seite"], [("2",)])
+
+
+def test_words_with_text_of_their_own_are_placed_before_marker_only_words() -> None:
+    """A note label "1" and a cell "1" with a marker glued to it: the cell must read
+    "1", although the label could read "1" as well (step b, then d)."""
+    referenced: list[dict[str, object]] = [_text("1"), {"type": "footnote_ref", "id": "n"}]
+    note: dict[str, object] = {
+        "type": "footnote",
+        "id": "n",
+        "blocks": [{"type": "paragraph", "inlines": [_text("und")]}],
+    }
+    tree = DocTree.model_validate(
+        {
+            "schema_version": "1",
+            "blocks": [{"type": "table", "rows": [{"cells": [{"inlines": referenced}]}]}],
+            "footnotes": [note],
+        }
+    )
+    markdown = "<table><tr><td>1<sup>1</sup></td></tr></table>\n\n<sup>1</sup> und\n"
+    assert _scored(tree, markdown) == 1.0
+
+
+def test_a_marker_only_word_contributes_tokens_the_reference_still_lacks() -> None:
+    """Step (d) is lenient by the token: ``[1]`` standing alone gives its "1" to a
+    reference "1" nothing else accounts for; its brackets are set apart, and the
+    element counts against the markers a footnote may carry."""
+    ref = TextReference(tokens=("body", "1", "text"), repeatable=(), n_footnotes=1)
+    text, markers = text_f1.resolve_markers(ref, pieces("body text <sup>[1]</sup>"))
+    assert (text, markers) == (["body", "text", "1"], [("[", "]")])
+    without_footnotes = TextReference(tokens=("body", "1", "text"), repeatable=(), n_footnotes=0)
+    result = text_f1.score(without_footnotes, pieces("body text <sup>[1]</sup>"))
+    assert result.counts["markers_counted"] == 2  # no marker is free without footnotes
+
+
+def test_a_header_the_document_carries_twice_may_be_glued_twice() -> None:
+    """Spare words: the reference rendering writes both copies of the header."""
+    header: dict[str, object] = {
+        "type": "region",
+        "kind": "header",
+        "blocks": [{"type": "paragraph", "inlines": [_text("Fläche m²")]}],
+    }
+    tree = DocTree.model_validate(
+        {
+            "schema_version": "1",
+            "blocks": [{"type": "paragraph", "inlines": [_text("Text")]}],
+            "regions": [header, header],
+        }
+    )
+    assert build_text_reference(tree).spare_words == ("Fläche", "m²")
+    assert _scored(tree, "Fläche m²\n\nFläche m²\n\nText\n") == 1.0

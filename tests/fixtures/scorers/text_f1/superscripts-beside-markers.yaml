@@ -1,0 +1,145 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 3: superscript digits that are content stand next to real footnote
+  markers, in a table cell and in the notes. Reference tokens (7): 2 ³ ⁹ ⁾ ² ¹2 X.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: '2'
+        - type: footnote_ref
+          id: f2
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: footnote_ref
+          id: f1
+        - type: footnote_ref
+          id: f0
+        rowspan: 1
+        colspan: 1
+        is_header: false
+    - cells:
+      - inlines: []
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: ³
+        rowspan: 1
+        colspan: 1
+        is_header: false
+  footnotes:
+  - type: footnote
+    id: f0
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: ⁹⁾²
+  - type: footnote
+    id: f1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: ¹2
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: X
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The reference rendering: markers as <sup>n</sup>, the superscript content as written.'
+  output: '<table>
+
+    <tr><td>2<sup>3</sup></td><td><sup>2</sup><sup>1</sup></td></tr>
+
+    <tr><td></td><td>³</td></tr>
+
+    </table>
+
+
+    <sup>1</sup> ⁹⁾²
+
+
+    <sup>2</sup> ¹2
+
+
+    <sup>3</sup> X
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: markers-left-out
+  kind: equivalence
+  policy: '2'
+  description: 'No marker at all: the reference marker is optional.'
+  output: '<table>
+
+    <tr><td>2</td><td></td></tr>
+
+    <tr><td></td><td>³</td></tr>
+
+    </table>
+
+
+    ⁹⁾²
+
+
+    ¹2
+
+
+    X
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: superscript-content-dropped
+  kind: known-bad
+  policy: '1'
+  description: 'The cell holding ³ is empty: 6 of 7 tokens remain, all correct. P = 1, R = 6/7, F1 = 12/13
+    = 0.923.'
+  output: '<table>
+
+    <tr><td>2<sup>3</sup></td><td><sup>2</sup><sup>1</sup></td></tr>
+
+    <tr><td></td><td></td></tr>
+
+    </table>
+
+
+    <sup>1</sup> ⁹⁾²
+
+
+    <sup>2</sup> ¹2
+
+
+    <sup>3</sup> X
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.923
+      - 0.9231
+      precision:
+      - 1.0
+      - 1.0

@@ -1,6 +1,6 @@
 """``teds``: Tree Edit Distance-based Similarity on the table structure (SPEC 3.5, secondary).
 
-Definition (scorer version 1.1.0)
+Definition (scorer version 1.2.0)
 ---------------------------------
 The measure is that of X. Zhong, E. ShafieiBavani and A. Jimeno Yepes,
 "Image-based table recognition: data, model, and evaluation" (ECCV 2020,
@@ -22,11 +22,14 @@ anchored is a ``tr`` without children.
 **Text distance** of a ground-truth cell and an output cell: 0 if the output
 cell holds a text the ground-truth cell accepts (as ``table_cell_f1`` decides
 it, :func:`docularity.scoring.tables.accepts`: a footnote marker is optional and
-a referenced note may stand inline). Otherwise the smallest value of the
-Levenshtein distance between two token sequences divided by the length of the
-longer one, taken over the texts the ground-truth cell accepts and over the
-output cell's text read with every marker-shaped element set apart and with
-every one kept (only the latter in a document without footnotes).
+referenced notes may stand inline, exactly, for any number of elements and
+references). Otherwise the smallest value of the Levenshtein distance between
+two token sequences divided by the length of the longer one, taken over the
+ground-truth cell's text with notes placed inline in every combination if it
+holds at most three references, otherwise with none and with all of them
+(:meth:`docularity.scoring.noted.NotedText.variants`), and over the output
+cell's text read with every marker-shaped element set apart and with every one
+kept (only the latter in a document without footnotes).
 
 **Similarity of two tables.** With ``d`` the tree edit distance
 (:mod:`docularity.scoring.tree_edit`) and ``|T|`` the number of nodes::
@@ -47,13 +50,21 @@ edge), those output cells become one cell with the ground truth's spans. An
 area that holds anything else is left as the engine wrote it.
 
 **A document.** Tables are paired, and each output table is put into canonical
-form, as for ``table_cell_f1`` (:mod:`docularity.scoring.tables`). With ``p``
+form, as for ``table_cell_f1`` (:mod:`docularity.scoring.tables`): where several
+forms of a pair rank the same for ``table_cell_f1`` (an empty line kept in one
+place or another, a soft line kept or left out), the one with the highest TEDS
+among those the fitting found is used. With ``p``
 ground-truth tables and ``q`` output tables (tables without any text are not
 tables on either side)::
 
     teds = sum of TEDS over the pairs / max(p, q)
 
-so a table without a partner, on either side, contributes 0. Every one of the
+so a table without a partner, on either side, contributes 0. One exception: in
+a document with footnotes, an output table whose cells hold nothing but
+marker-shaped elements is not counted in ``q`` unless it is paired. A table of
+the ground truth that holds only footnote references is not a table (it has no
+text), and showing its marker is "neither rewarded nor penalized" (policy
+section 2), as for a heading that holds only a marker. Every one of the
 ``min(p, q)`` pairs is scored, also one with no content in common: TEDS gives
 credit for structure alone.
 
@@ -82,12 +93,12 @@ from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import TableReference
-from docularity.scoring.tables import accepts, align
+from docularity.scoring.tables import accepts, compare_tables
 from docularity.scoring.tree_edit import Node, levenshtein, size, tree_edit_distance
 
 NAME: Final = "teds"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
-VERSION: Final = "1.1.0"
+VERSION: Final = "1.2.0"
 
 #: The largest pair of trees that is compared, as the product of their node
 #: counts. The edit distance takes time proportional to it: about 15 seconds at
@@ -194,7 +205,7 @@ class _Costs:
         self._reference = reference.cells
         self._output = output.cells
         self._markers_possible = markers_possible
-        self._reference_class = _classes([cell.accepted for cell in reference.cells])
+        self._reference_class = _classes([(cell.accepted, cell.target) for cell in reference.cells])
         self._output_class = _classes([cell.text for cell in output.cells])
         self._distances: dict[tuple[int, int], float] = {}
 
@@ -262,13 +273,21 @@ def score(reference: TableReference, tables: Sequence[Layout]) -> MetricScore:
         return MetricScore(value=None)
 
     markers_possible = reference.n_footnotes > 0
-    alignment = align(reference.tables, tables, markers_possible=markers_possible)
+    alignment = compare_tables(reference.tables, tables, markers_possible=markers_possible)
     similarities = [
-        table_similarity(pair.reference, pair.output, markers_possible=markers_possible)
+        max(
+            table_similarity(form_reference, form_output, markers_possible=markers_possible)
+            for form_reference, form_output in pair.forms or ((pair.reference, pair.output),)
+        )
         for pair in alignment.pairs
     ]
+    counted = len(alignment.pairs) + sum(
+        1
+        for grid in alignment.extra
+        if any(cell.text.content(markers_possible=markers_possible) for cell in grid.cells)
+    )
     # fsum is exact, so the mean does not depend on the order of the pairs.
-    value = math.fsum(similarities) / max(len(reference.tables), len(tables))
+    value = math.fsum(similarities) / max(len(reference.tables), counted)
     return MetricScore(
         value=min(1.0, value),
         counts={

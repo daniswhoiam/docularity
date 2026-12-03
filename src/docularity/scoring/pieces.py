@@ -1,56 +1,162 @@
-"""Output text as the scorers consume it: pieces, and the two readings of a unit.
+"""Output text as the scorers consume it: pieces, units, and their readings.
 
 An output element that has the markup and text of a footnote marker may be a
 marker (optional under policy section 2) or real content; markup alone cannot
 tell (see :mod:`docularity.scoring.html_dom`). So wherever output text is
-compared with ground truth, it is carried in both readings and the comparison
-decides.
+compared with ground truth, it is carried with every reading open: each such
+element's text kept in place or set apart, the element decided as a whole.
+
+A marker-shaped element may stand inside another (a linked number holding a
+footnote marker, ``<a href="#a1">2<sup>1</sup></a>``). The outer element is set
+apart as a whole or kept, and if it is kept, each element inside it is decided
+on its own (Q58, ADR 0006): such a word reads "21", "2" or nothing.
 """
 
 from __future__ import annotations
 
-import itertools
 from collections.abc import Iterable, Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cached_property
-from typing import Final
 from xml.etree.ElementTree import Element
 
 from docularity.scoring.html_dom import Segment, extract_segments
+from docularity.scoring.lattice import (
+    Group,
+    Lattice,
+    Part,
+    build_lattice,
+    same_tokens,
+    token_lattice,
+)
 from docularity.scoring.normalize import normalize_text
+from docularity.scoring.noted import NotedText
 from docularity.scoring.tokens import tokenize
 
 #: A piece read one way: the tokens of its running text, and the token groups of
 #: the marker-shaped elements set apart from it (one group per element).
 type Reading = tuple[tuple[str, ...], tuple[tuple[str, ...], ...]]
 
+#: Which marker-shaped elements a stretch of text lies in, outermost first: the
+#: element numbers of :class:`Segment`, or a key of its own for a segment whose
+#: element is not numbered. Empty for running text.
+type Path = tuple[object, ...]
 
-def _tokens(text: str) -> tuple[str, ...]:
+
+def tokens_of(text: str) -> tuple[str, ...]:
+    """The tokens of a stretch of output text: normalized, then tokenized."""
     return tuple(tokenize(normalize_text(text)))
+
+
+_tokens = tokens_of
+
+
+def segment_path(segment: Segment, own: object) -> Path:
+    """The elements ``segment`` lies in; ``own`` stands for an unnumbered element."""
+    if not segment.marker:
+        return ()
+    return (*segment.outer, segment.element if segment.element is not None else own)
+
+
+@dataclass
+class _Open:
+    """An element while its items are collected."""
+
+    key: object
+    items: list[str | _Open]
+
+
+def nested_items(texts: Sequence[tuple[str, Path]]) -> list[Part | Group]:
+    """Texts with the elements they lie in, as lattice items.
+
+    Each element becomes one optional item around its text and the elements
+    inside it: an optional :class:`Part` if it holds nothing but text (always so
+    without nesting, which keeps those lattices exactly as they were), otherwise
+    a :class:`Group`. Neighbouring texts of the same element are joined. An
+    element whose text holds whitespace separates the words on either side of it
+    when it is left out.
+    """
+    root: list[str | _Open] = []
+    #: the elements open at this point, outermost first
+    stack: list[_Open] = []
+    for text, path in texts:
+        depth = 0
+        while depth < len(stack) and depth < len(path) and stack[depth].key == path[depth]:
+            depth += 1
+        del stack[depth:]
+        for key in path[depth:]:
+            opened = _Open(key, [])
+            (stack[-1].items if stack else root).append(opened)
+            stack.append(opened)
+        target = stack[-1].items if stack else root
+        if target and isinstance(target[-1], str):
+            target[-1] += text
+        else:
+            target.append(text)
+    return [_as_item(item) for item in root]
+
+
+def _as_item(item: str | _Open) -> Part | Group:
+    if isinstance(item, str):
+        return Part(item)
+    children = [_as_item(child) for child in item.items]
+    gap = any(_has_space(child) for child in children)
+    if len(children) == 1 and isinstance(children[0], Part) and not children[0].optional:
+        return Part(children[0].text, optional=True, gap=gap)
+    return Group(tuple(children), gap=gap)
+
+
+def _has_space(item: Part | Group) -> bool:
+    if isinstance(item, Part):
+        return any(char.isspace() for char in item.text)
+    return any(_has_space(child) for child in item.items)
 
 
 @dataclass(frozen=True)
 class TextPiece:
     """A stretch of output text.
 
-    Most pieces are plain: a run of tokens and no ``parts``.
+    Most pieces are plain: a run of words without marker-shaped elements, carried
+    as tokens, and no ``parts``.
 
     A piece with ``parts`` is one whitespace-delimited word that contains
     marker-shaped elements. Each such element may be a footnote marker or real
     content, so the word can be read in more than one way: with an element's
     text set apart from the word, or kept in place. ``tokens`` is the reading
-    with every marker-shaped element set apart; :meth:`read` gives any other.
+    with every marker-shaped element set apart; :meth:`read` gives any other. An
+    element whose text holds whitespace reaches into more than one word; its
+    parts in each word carry the same :attr:`Segment.element`.
 
     For ``word<sup>1</sup>`` the readings are ``("word",)`` with the marker
     ``("1",)`` set apart, and ``("word1",)`` with nothing set apart.
+
+    The marker-shaped elements of a word are numbered in the order they open, an
+    element before the elements inside it (:attr:`elements`). A reading says for
+    each whether it is kept; an element inside one that is set apart is set apart
+    with it and is not decided on its own.
     """
 
     tokens: tuple[str, ...]
     parts: tuple[Segment, ...] = ()
+    sizes: tuple[int, ...] = field(default=(), compare=False)
+    """For a plain piece: how many tokens each of its words has, in order."""
+
+    @cached_property
+    def paths(self) -> tuple[Path, ...]:
+        """For each part, the marker-shaped elements it lies in, outermost first."""
+        return tuple(segment_path(part, ("part", index)) for index, part in enumerate(self.parts))
+
+    @cached_property
+    def elements(self) -> tuple[object, ...]:
+        """The marker-shaped elements of the word, in the order they open."""
+        return tuple(dict.fromkeys(key for path in self.paths for key in path))
+
+    @cached_property
+    def _numbers(self) -> dict[object, int]:
+        return {key: number for number, key in enumerate(self.elements)}
 
     @property
     def n_markers(self) -> int:
-        return sum(1 for part in self.parts if part.marker)
+        return len(self.elements)
 
     @property
     def marker_tokens(self) -> tuple[str, ...]:
@@ -63,27 +169,93 @@ class TextPiece:
         """The word's tokens with every marker-shaped element kept in place."""
         return self.read([True] * self.n_markers)[0]
 
+    @cached_property
+    def _flat(self) -> tuple[int, ...] | None:
+        """Without nesting: the number of each part's element (-1 for running text)."""
+        if any(len(path) > 1 for path in self.paths):
+            return None
+        numbers = self._numbers
+        return tuple(numbers[path[0]] if path else -1 for path in self.paths)
+
+    def _split(self, inline: Sequence[bool]) -> tuple[str, dict[object, list[str]]]:
+        """The text kept in place, and the text of each element set apart whose
+        surrounding elements are all kept, in the order they open."""
+        kept: list[str] = []
+        apart: dict[object, list[str]] = {}
+        flat = self._flat
+        if flat is not None:
+            elements = self.elements
+            for part, number in zip(self.parts, flat, strict=True):
+                if number < 0 or inline[number]:
+                    kept.append(part.text)
+                else:
+                    apart.setdefault(elements[number], []).append(part.text)
+            return "".join(kept), apart
+        numbers = self._numbers
+        for part, path in zip(self.parts, self.paths, strict=True):
+            owner = next((key for key in path if not inline[numbers[key]]), None)
+            if owner is None:
+                kept.append(part.text)
+            else:
+                apart.setdefault(owner, []).append(part.text)
+        return "".join(kept), apart
+
     def read(self, inline: Sequence[bool]) -> Reading:
         """Read the word with some marker-shaped elements kept in place.
 
         ``inline[k]`` says whether the k-th marker-shaped element's text stays in
         the word. Returns the word's tokens and, per element set apart, its tokens.
         """
+        tokens, apart = self.read_elements(inline)
+        return tokens, tuple(group for _, group in apart)
+
+    def read_elements(
+        self, inline: Sequence[bool]
+    ) -> tuple[tuple[str, ...], tuple[tuple[object, tuple[str, ...]], ...]]:
+        """:meth:`read`, with the element of each group set apart."""
         if not self.parts:
             return self.tokens, ()
-        kept: list[str] = []
-        apart: list[tuple[str, ...]] = []
-        marker_index = 0
-        for part in self.parts:
-            if not part.marker:
-                kept.append(part.text)
-                continue
-            if inline[marker_index]:
-                kept.append(part.text)
-            else:
-                apart.append(_tokens(part.text))
-            marker_index += 1
-        return _tokens("".join(kept)), tuple(apart)
+        kept, apart = self._split(inline)
+        return _tokens(kept), tuple((key, _tokens("".join(texts))) for key, texts in apart.items())
+
+    def running(self, inline: Sequence[bool]) -> tuple[str, ...]:
+        """The running-text tokens of a reading, without tokenizing what is set apart."""
+        if not self.parts:
+            return self.tokens
+        return _tokens(self._split(inline)[0])
+
+    def set_apart(self, inline: Sequence[bool]) -> int:
+        """How many elements a reading sets apart, not counting those inside one."""
+        if self._flat is not None:
+            return sum(1 for keep in inline if not keep)
+        return len(self._split(inline)[1])
+
+    def outermost(self) -> list[tuple[object, str]]:
+        """Each outermost marker-shaped element of the word with its whole text in
+        the word (the text of the elements inside it included), in order."""
+        found: dict[object, list[str]] = {}
+        for part, path in zip(self.parts, self.paths, strict=True):
+            if path:
+                found.setdefault(path[0], []).append(part.text)
+        return [(key, "".join(texts)) for key, texts in found.items()]
+
+    def words(self) -> Iterator[str]:
+        """The normalized words of a plain piece."""
+        start = 0
+        for size in self.sizes:
+            yield "".join(self.tokens[start : start + size])
+            start += size
+
+    @cached_property
+    def word_lattice(self) -> Lattice:
+        """Every reading of a piece with parts, each marker-shaped element of the
+        word decided on its own (an element reaching into other words is decided
+        here for this word only)."""
+        return build_lattice(
+            nested_items(
+                [(part.text, path) for part, path in zip(self.parts, self.paths, strict=True)]
+            )
+        )
 
 
 def _words(segments: Iterable[Segment]) -> Iterator[list[Segment]]:
@@ -109,7 +281,7 @@ def _words(segments: Iterable[Segment]) -> Iterator[list[Segment]]:
             if index > 0 and word:
                 yield word
                 word = []
-            word.append(Segment(chunk, segment.marker))
+            word.append(Segment(chunk, segment.marker, segment.element, segment.outer))
         if segment.text[-1].isspace() and word:
             yield word
             word = []
@@ -121,15 +293,19 @@ def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
     """Turn visible-text segments into pieces, merging runs of plain words."""
     pieces: list[TextPiece] = []
     plain: list[str] = []
+    sizes: list[int] = []
 
     def flush() -> None:
         if plain:
-            pieces.append(TextPiece(tokens=tuple(plain)))
+            pieces.append(TextPiece(tokens=tuple(plain), sizes=tuple(sizes)))
             plain.clear()
+            sizes.clear()
 
     for word in _words(segments):
         if not any(part.marker for part in word):
-            plain.extend(_tokens("".join(part.text for part in word)))
+            tokens = _tokens("".join(part.text for part in word))
+            plain.extend(tokens)
+            sizes.append(len(tokens))
             continue
         flush()
         pieces.append(
@@ -142,9 +318,37 @@ def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
     return tuple(pieces)
 
 
-#: A word with at most this many marker-shaped elements is tried in every
-#: reading; beyond that only with all of them set apart or all of them kept.
-MAX_WORD_MARKERS: Final = 6
+def _common(one: Path, other: Path) -> Path:
+    size = 0
+    while size < min(len(one), len(other)) and one[size] == other[size]:
+        size += 1
+    return one[:size]
+
+
+def _unit_parts(pieces: Sequence[TextPiece]) -> list[Part | Group]:
+    """The items of a unit for its lattice: plain text, and each marker-shaped
+    element as one optional item, decided as a whole also where its text spans
+    several words. The space between two words belongs to every element both
+    words lie in."""
+    texts: list[tuple[str, Path]] = []
+    last: Path = ()
+    for number, piece in enumerate(pieces):
+        if not piece.parts:
+            first: Path = ()
+            words = [(" ".join(piece.tokens), first)]
+        else:
+            paths = [
+                (*part.outer, part.element if part.element is not None else (number, index))
+                if part.marker
+                else ()
+                for index, part in enumerate(piece.parts)
+            ]
+            words = [(part.text, path) for part, path in zip(piece.parts, paths, strict=True)]
+        if number:
+            texts.append((" ", _common(last, words[0][1])))
+        texts.extend(words)
+        last = words[-1][1]
+    return nested_items(texts)
 
 
 @dataclass(frozen=True)
@@ -154,8 +358,9 @@ class UnitText:
     A unit is compared with a ground-truth unit as a whole. If it contains
     marker-shaped elements, each of them may be a footnote marker (optional
     under policy section 2) or content, so the unit can be read in several ways.
-    Listing them all would be exponential; :meth:`matches` decides instead
-    whether *some* reading equals a given token sequence.
+    Listing them all would be exponential; :meth:`spells` decides instead
+    whether *some* reading has the tokens of *some* reading of the ground truth
+    (:mod:`docularity.scoring.lattice`).
     """
 
     pieces: tuple[TextPiece, ...]
@@ -163,7 +368,7 @@ class UnitText:
     @classmethod
     def plain(cls, tokens: tuple[str, ...]) -> UnitText:
         """Text without marker-shaped elements."""
-        return cls(pieces=(TextPiece(tokens=tokens),) if tokens else ())
+        return cls(pieces=(TextPiece(tokens=tokens, sizes=(len(tokens),)),) if tokens else ())
 
     @cached_property
     def n_markers(self) -> int:
@@ -200,41 +405,32 @@ class UnitText:
         every marker-shaped element taken for a marker where it can be one."""
         return self.extremes(markers_possible=markers_possible)[0]
 
-    def matches(self, wanted: tuple[str, ...], *, markers_possible: bool) -> bool:
-        """True if one of the open readings is exactly ``wanted``.
+    @cached_property
+    def lattice(self) -> Lattice:
+        """Every reading: each marker-shaped element kept in place or set apart."""
+        return build_lattice(_unit_parts(self.pieces))
 
-        Each marker-shaped element is decided on its own, so a unit with a real
-        footnote marker next to a linked page number matches its ground truth.
-        The readings of one word are tried one by one; words are independent,
-        so the positions of ``wanted`` that can be reached are carried from word
-        to word instead of multiplying the readings out.
-        """
+    @cached_property
+    def kept_lattice(self) -> Lattice:
+        """The one reading with every marker-shaped element kept in place."""
+        return token_lattice(self.inline_tokens)
+
+    def readings(self, *, markers_possible: bool) -> Lattice:
+        """The readings that are open: all of them where a marker-shaped element
+        can be a marker, otherwise the one that keeps everything."""
+        return self.lattice if markers_possible and self.n_markers else self.kept_lattice
+
+    def spells(self, target: NotedText, *, markers_possible: bool) -> bool:
+        """True if an open reading has the tokens of some reading of ``target``."""
+        if not (markers_possible and self.n_markers) and not target.n_references:
+            return self.inline_tokens == target.tokens
+        return same_tokens(self.readings(markers_possible=markers_possible), target.lattice)
+
+    def matches(self, wanted: tuple[str, ...], *, markers_possible: bool) -> bool:
+        """True if one of the open readings is exactly ``wanted``."""
         if not markers_possible or not self.n_markers:
             return wanted == self.inline_tokens
-        reachable = {0}
-        for piece in self.pieces:
-            readings = _word_readings(piece)
-            advanced: set[int] = set()
-            for position in reachable:
-                for reading in readings:
-                    end = position + len(reading)
-                    if wanted[position:end] == reading:
-                        advanced.add(end)
-            if not advanced:
-                return False
-            reachable = advanced
-        return len(wanted) in reachable
-
-
-def _word_readings(piece: TextPiece) -> tuple[tuple[str, ...], ...]:
-    """The distinct token sequences a piece can be read as."""
-    count = piece.n_markers
-    if count == 0:
-        return (piece.tokens,)
-    if count > MAX_WORD_MARKERS:
-        return tuple(dict.fromkeys((piece.tokens, piece.inline_tokens)))
-    readings = (piece.read(mask)[0] for mask in itertools.product((False, True), repeat=count))
-    return tuple(dict.fromkeys(readings))
+        return same_tokens(self.lattice, token_lattice(wanted))
 
 
 def unit_text(element: Element) -> UnitText:

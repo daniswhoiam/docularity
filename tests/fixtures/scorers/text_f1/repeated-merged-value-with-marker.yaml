@@ -1,0 +1,115 @@
+schema_version: 1
+author: implementer
+description: >
+  A 2x2 table whose first-column cell "Wert" spans two rows and holds a footnote
+  reference, and the footnote "Eine Fussnote". 5 reference tokens (Wert, a, b,
+  Eine, Fussnote); "Wert" may appear one extra time (policy 4.1, form 3). The
+  duplicated form may keep the marker in a copy (Q59, ADR 0022 B5): before 1.2.0
+  was finished, such a copy scored text_f1 0.909.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines:
+                - {type: text, text: "Wert"}
+                - {type: footnote_ref, id: fn1}
+              rowspan: 2
+            - {inlines: [{type: text, text: "a"}]}
+        - cells:
+            - {inlines: [{type: text, text: "b"}]}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Eine Fussnote"}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: The reference rendering, with the span and the marker in the merged cell.
+    output: |
+      <table>
+      <tr><td rowspan="2">Wert<sup>1</sup></td><td>a</td></tr>
+      <tr><td>b</td></tr>
+      </table>
+
+      <sup>1</sup> Eine Fussnote
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: duplicated-marker-in-both-copies
+    kind: equivalence
+    policy: "4.1"
+    description: >
+      Representation 3 with the value written as it stands, marker included, in
+      both cells. Three marker elements (two copies and the note's label) are
+      within the one footnote's budget.
+    output: |
+      | Wert<sup>1</sup> | a |
+      |---|---|
+      | Wert<sup>1</sup> | b |
+
+      <sup>1</sup> Eine Fussnote
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: duplicated-marker-in-the-anchor
+    kind: equivalence
+    policy: "4.1"
+    description: Representation 3, the marker kept in the anchor cell and left out of the copy.
+    output: |
+      | Wert<sup>1</sup> | a |
+      |---|---|
+      | Wert | b |
+
+      <sup>1</sup> Eine Fussnote
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: duplicated-marker-in-the-copy
+    kind: equivalence
+    policy: "4.1"
+    description: Representation 3, the marker left out of the anchor cell and kept in the copy.
+    output: |
+      | Wert | a |
+      |---|---|
+      | Wert<sup>1</sup> | b |
+
+      <sup>1</sup> Eine Fussnote
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds: {value: [1.0, 1.0]}
+
+  - id: one-copy-too-many
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The value with its marker in both cells and once more in a paragraph after
+      the note. The policy allows one extra "Wert"; the third copy is read
+      "Wert1" (the reference has no "Wert" left, and keeping the marker sets
+      nothing apart). 3 marker elements are within the budget. 7 running tokens,
+      1 absorbed: 5 matched of 6 counted, recall 5/5, F1 = 10/11.
+    output: |
+      | Wert<sup>1</sup> | a |
+      |---|---|
+      | Wert<sup>1</sup> | b |
+
+      <sup>1</sup> Eine Fussnote
+
+      Wert<sup>1</sup>
+    expect:
+      text_f1:
+        value: [0.909090, 0.909091]
+        precision: [0.833333, 0.833334]
+        recall: [1.0, 1.0]

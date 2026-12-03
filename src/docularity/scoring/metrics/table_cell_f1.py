@@ -1,6 +1,6 @@
 """``table_cell_f1``: cell-level F1 over (row, column, text), span-aware (SPEC 3.5, policy 4).
 
-Definition (scorer version 1.1.0)
+Definition (scorer version 1.2.0)
 ---------------------------------
 Every table, ground truth and output, is a canonical grid
 (:mod:`docularity.scoring.grid`): header rows are cells like any other, blank
@@ -21,7 +21,11 @@ and "the anchor cell must contain the value": a value that appears only in a
 covered cell leaves the unit unmatched.
 
 **Footnotes** (policy section 2). A marker in a cell is optional, and the text
-of a footnote referenced from a cell may stand inline in that cell.
+of a footnote referenced from a cell may stand inline in that cell, for any
+number of references. A row or column of the ground truth whose cells hold
+nothing but footnote references is a soft line: an output may show it (a
+marker, or the note's text inline, neither counted) or leave it out, and the
+forms score the same (:mod:`docularity.scoring.tables`, "Fitting").
 
 **A document.** ``matched`` and ``wrong`` are added up over all pairs. A
 ground-truth table without a partner adds its units to the reference count; an
@@ -48,11 +52,11 @@ from typing import Final
 from docularity.scoring.grid import Grid, Layout
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import TableReference
-from docularity.scoring.tables import align
+from docularity.scoring.tables import compare_tables
 
 NAME: Final = "table_cell_f1"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
-VERSION: Final = "1.1.0"
+VERSION: Final = "1.2.0"
 
 
 def content_cells(grid: Grid, *, markers_possible: bool) -> int:
@@ -70,7 +74,7 @@ def score(reference: TableReference, tables: Sequence[Layout]) -> MetricScore:
         return MetricScore(value=None)
 
     markers_possible = reference.n_footnotes > 0
-    alignment = align(reference.tables, tables, markers_possible=markers_possible)
+    alignment = compare_tables(reference.tables, tables, markers_possible=markers_possible)
     matched = sum(pair.tally.matched for pair in alignment.pairs)
     repeated = sum(pair.tally.repeated for pair in alignment.pairs)
     wrong = sum(pair.tally.wrong for pair in alignment.pairs) + sum(

@@ -344,6 +344,15 @@ def test_a_leading_byte_order_mark_is_not_content() -> None:
         "<dialog>secret words</dialog>",
         "<template>secret words</template>",
         "<span hidden>secret words</span>",
+        '<span hidden="until-found">secret words</span>',
+        "<div><video>secret words</video></div>",
+        "<div><audio controls>secret words</audio></div>",
+        '<div><object data="figure.svg">secret words</object></div>',
+        "<ruby><rp>(secret words)</rp></ruby>",
+        "<details><summary></summary>secret words</details>",
+        # Widgets that draw a gauge or a bar instead of their content (WHATWG 15.5).
+        '<p><meter value="0.4">secret words</meter></p>',
+        '<p><progress value="4" max="10">secret words</progress></p>',
     ],
 )
 def test_content_a_browser_hides_is_not_text(hidden: str) -> None:
