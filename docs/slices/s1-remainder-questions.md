@@ -48,7 +48,7 @@ and `M2.md` end at Q62).
 | Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | withdrawn under Q89 (c) | — |
 | Q92 | D1 draft | A header, footer or footnote with several paragraphs | **decided 2026-12-03: paragraph by paragraph** | — |
 | Q93 | D1 draft | A footnote text written more than once | **decided 2026-12-03: costs precision** | — |
-| Q94 | D1 draft | One line required by several headers, footers or footnotes | open, in the draft | — |
+| Q94 | D1 draft | One line required by several headers, footers or footnotes | **decided 2026-12-03: each needs its own occurrence** | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | open, in the draft | — |
 | Q104 | Q63 | A check that a pinned image still matches its adapter's files | open, not applied | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | open, in the draft | — |
@@ -340,7 +340,7 @@ Decisions: none is applied in code.
 | Q91 | Withdrawn, 2026-12-03: under Q89 (c) a tree's own rendering scores 1.0. |
 | Q92 | The draft's reading, 2026-12-03: matched paragraph by paragraph. |
 | Q93 | The draft's reading, 2026-12-03: further copies of a footnote text cost precision. Checked: ParseBench-2 lists "Paragraph repeated" and "One sentence repeated" as error scenarios. |
-| Q94 | |
+| Q94 | The draft's reading, 2026-12-03: each requirement needs its own occurrence (A6 carried over). |
 | Q95 | |
 | Q96 | |
 | Q97 | |
