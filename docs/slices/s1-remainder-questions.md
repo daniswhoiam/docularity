@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63, Q64 and Q88 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63, Q64, Q88 and Q89 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -43,7 +43,7 @@ and `M2.md` end at Q62).
 | Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
 | Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
 | Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **decided 2026-12-03: (c)** | — |
-| Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **open, blocks WP2** | Coding D1 |
+| Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **decided 2026-12-03: (c)**; the restated SPEC property comes back for approval | Coding D1 waits on version 3 and its paper review |
 | Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | open, in the draft | Coding D1 |
 | Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | open, in the draft | — |
 | Q92 | D1 draft | A header, footer or footnote with several paragraphs | open, in the draft | — |
@@ -265,7 +265,15 @@ draft" means exactly that.
   here, because (b) and (c) lead to different definitions and the choice gives up a SPEC
   property either way.
 - **Applied now:** nothing is coded.
-- **Decision:**
+- **Verified on 2026-12-03:** the ParseBench-2 quote on property 1, and that it counts running
+  headers and footers as content ("olmOCR-bench requires their omission, while OmniDocBench
+  ignores them"), in https://arxiv.org/abs/2611.17400. The Amigó and Granite-Docling points
+  above are still the research agent's reading.
+- **Decision:** (c), 2026-12-03: body first, with an intact header, footer or footnote
+  shielded. To be written as version 3 of ADR 0028 and reviewed on paper before any code. The
+  property of SPEC §3.6 is restated to what version 3 can prove, and that wording comes back to
+  the maintainer for approval. If version 3 fails on paper as well, the question returns to the
+  maintainer before a fourth version is started.
 
 ### Q90 to Q95. Further choices the draft had to make
 
