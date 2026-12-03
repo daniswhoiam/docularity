@@ -34,6 +34,8 @@
 | Review 2: §5's "3/5 when only one of c, d is" | wrong under its own formula. Under the decided rule the example credits 3/5 whenever three common tokens are available | §5 | 3/5 |
 | Decisions Q76 (c), Q77 (a), Q78, Q79 to Q87 and Q110 | cited at their rules | §2.7, O2, §8 | — |
 | The SPEC §3.6 wording | final form, four clauses, each tied to its smallest counterexample and its test | §3.7 | — |
+| SPEC §3.6's second sentence, "Adding content never increases precision" (the orchestrator, after `afd0ba7`) | new property P3b: it holds for additions the body does not lack, under clauses 1, 3 and 4. Counterexamples W0 to W4; tests T-P3b and T4. §3.7 states both sentences with one list of conditions, plus a part without exceptions for plain documents and for whole blocks of tokens that no header, footer, footnote or merged-cell text contains | P3b, §3.6, §3.7 | — |
+| The ANLS divisor | marked as this ADR's choice; neither the paper nor the README the orchestrator checked states it | C2, §7, §9 | — |
 
 ### 1.2 From version 3 to version 4 (confirmed by both reviewers)
 
@@ -342,7 +344,8 @@ These are 1.2.0 steps (a) to (e), with only these changes:
     insertions, deletions and substitutions, each costing 1, that turn the stretch `s` into the
     line `λ`. Tokens are compared after normalization, as everywhere in `text_f1`. The
     normalized distance is `NL(s, λ) = lev(s, λ)/max(|s|, |λ|)`, divided by the longer of the
-    two lengths (§9 on the source).
+    two lengths. The divisor is this ADR's choice: neither the paper nor the implementation
+    README the orchestrator checked states one (§9).
   - **Best stretch.** The *best stretch* has the lowest `NL`. Among stretches with the same `NL`,
     the shortest wins, and among those, the one whose first token comes first in output order.
     Only stretches with `|s| < 2|λ|` can reach `NL < 0.5`.
@@ -615,6 +618,72 @@ With readings held fixed, such a deletion never raises any recall:
 V1 to V12 each break one of these conditions. The wording for SPEC §3.6 is in §3.7.
 **Tests:** T-P3 and T1 to T3, §3.6.
 
+### P3b. Adding content never raises precision (SPEC §3.6, second sentence)
+
+**As written, it fails in every document, with or without D1.** Adding a word the body lacks
+raises the precision of any multiset match (W0 below). The property test that exists today reads
+the sentence as "adding content the document does not have": it appends a word absent from the
+reference (`tests/scoring/test_metric_properties.py`, "zzqx"). The statement below keeps that
+reading and states what D1 adds to it. Letters stand for words that are not label-shaped.
+
+**Statement.** Hold readings fixed. Take an addition whose tokens the body does not lack: each
+added token is of a type that the output already holds at least as often as the body does, or
+that the body does not hold. It never raises `text_f1` precision, unless it does what clause 1, 3
+or 4 of §3.7 names.
+
+| # | Tree | Output → after adding | Before → after | Clause (§3.7) |
+|---|---|---|---|---|
+| W0 | body "a b" | `a x` → add `b` | `text_f1` P 1/2 → 2/3 (any multiset metric) | the qualifier "does not lack" |
+| W1 | body "z", header "a b" | `z` \| `a` → add "b" to the second block | P 1/2 → 1 (the addition completes a copy; "a" alone has `NL` 1/2 and was extra) | 1 (creates) |
+| W2 | body "z", header "a b c d" | `z` \| `a b` → add "c" | P 1/3 → 1 (best `NL` 1/2, which fails, → 1/4) | 4 |
+| W3 | body "a b c d", footer "b c d e" | `a y` \| `b c d e` → insert "x" into the footer | P 1/2 → 2/3, `region_recall` 1 → 1/4 (a word no reference text contains breaks the copy and hands "b c d" to the body) | 1 (breaks) |
+| W4 | merged "a b" (rowspan 2) and paragraph "a" | both copies, paragraph missing → add the paragraph `a` | P 3/4 → 1 (the surplus copy becomes absorbable) | 3 |
+
+W3 shows that even content the document does not have can raise precision, when it lands inside
+a copy.
+
+**Why the rest holds.** Say the addition keeps the allocation, in P3's sense. The added tokens
+then enter the body stream, and since the body does not lack them, `matched` is unchanged. Each
+added token is extra, or counted if it is a set-apart element. Two side effects cannot raise
+precision:
+
+- An added token can make one more position of a stretch available, raising its `c`. Each newly
+  available position neutralizes at most one token of `P`, so `extra` cannot fall by more than
+  was added.
+- An addition can only lower `need`, so it can stop a claim but never start one. A stopped claim
+  moves the copy's tokens from matched to credited while the added words take their place. When
+  `need` reaches 0 for a header text, C4's correction can start to fire, which adds extra tokens.
+
+So precision falls or stays.
+
+**Clause 2 is for deletion only.** Adding a footnote's label makes the body give up an occurrence
+it had claimed: the reverse of V8, where `text_f1` recall falls and `footnote_recall` rises.
+Moving tokens from matched to neutral never raises precision, and I found no addition that
+raises precision through clause 2.
+
+**Without exception.**
+
+- **For a document without headers, footers, footnotes or merged cells**, both directions hold
+  as P3 and the statement above say. Deleting never raises recall. Adding tokens the body does
+  not lack never raises precision: `matched` is a multiset count, and a set-apart element is
+  counted, since `A = 0`. W0 shows that the qualifier is needed even there.
+- **For a whole block whose tokens no header, footer, footnote or merged-cell text contains**,
+  adding or deleting it in any document leaves `region_recall` and `footnote_recall` unchanged.
+  It changes `text_f1`'s `matched` by exactly `Σ_t [min(R'[t], B[t]) − min(R[t], B[t])]`, where
+  `R` and `R'` are the output's counts before and after. The reasons:
+  - Such a block holds no occurrence and no label.
+  - Its stretches have `NL` = 1, so they are never credited.
+  - Blocks are matched one by one, so no other block's occurrences, covers, first words or
+    stretches change.
+  - Its tokens are in no line text, so `need` changes only for types that no claim or C4
+    correction looks at.
+
+  When the block's tokens are also absent from the body, `matched` does not change and precision
+  falls. This is the per-type identity (T1) in its block form, and it is what today's "zzqx" test
+  checks.
+
+**Tests:** T-P3b and T4, §3.6.
+
 ### P4. Writing a header or footer again changes no score
 
 **Holds when `held_λ ≥ K_λ` before the copy is added**, which always holds when `K_λ = 0`.
@@ -656,51 +725,57 @@ tokens as extra. Round 3's R1-3 shape no longer fires the correction (E21). **Te
 | T1 | Per-type identity (round 3, R2). A token type `t` that no line text and no marker-shaped element can supply (a word of two or more letters that is no roman numeral and no label shape). With readings fixed, shuffling, merging or splitting blocks leaves `matched[t] = min(R[t], B[t])`, where `R[t]` is the output's count. | the report's per-type `matched` |
 | T2 | Deletions built from the rendering (round 3, R2). Delete `k` body tokens of such a type, never the first word of a block, from blocks that keep another token of such a type, where no new run of a line text or merged value arises. Then recall falls by exactly `k/|B|`, precision stays 1, and both furniture recalls stay 1. (Without these conditions a deletion can turn a body block into a furniture block whose cover differs from R6's choice.) Delete one of several copies of a header line: nothing changes. | no |
 | T3 | Conservation: matched + extra + neutral + credited equals all running tokens of the output on the final readings. | the report |
+| T-P3b | W0 to W4 as fixed cases. Self-consistency: random additions of tokens the body does not lack, whose before/after reports show the allocation kept, never raise precision. | the report |
+| T4 | Any output, faithful or not, of any generated tree (regions included). Add or delete a whole block of tokens that no header, footer, footnote or merged-cell text contains. Both furniture recalls are unchanged, and `matched` (recall × \|B\|) changes by exactly the multiset formula of P3b. Today's "zzqx" test is its special case without regions. | no |
 | T-P4 | Add one copy of a header or footer line to T-P1 outputs: no metric changes. | no |
 | T-P5 | In T-P1 outputs, move, glue, separate or respell references and labels, with counted elements kept within `A`: no metric changes, outside L1 and L6. | no |
-| Fixtures | The 185 reviewer cases (expected values as re-derived in §6), every counterexample of the three paper rounds, and E1 to E25, in words that are not label-shaped where a letter could be read as a label. | no |
+| Fixtures | The 185 reviewer cases (expected values as re-derived in §6), every counterexample of the three paper rounds and of P3 and P3b (V1 to V12, W0 to W4), and E1 to E25, in words that are not label-shaped where a letter could be read as a label. | no |
 
-### 3.7 The wording proposed for SPEC §3.6 (Q106)
+### 3.7 The wording proposed for SPEC §3.6 (Q106), both sentences
 
-> Hold the reading of every output word fixed. Deleting output then never raises `text_f1`
-> recall, `region_recall` or `footnote_recall`, unless the deletion
+> Hold the reading of every output word fixed. Deleting output never raises `text_f1` recall,
+> `region_recall` or `footnote_recall`, and adding output whose tokens the body does not lack
+> never raises `text_f1` precision, unless the change
 >
 > 1. creates, breaks or exposes a complete copy of a header, footer, footnote or merged-cell
 >    text;
-> 2. changes which complete copies the body takes, as removing a footnote's label can;
+> 2. (deleting only) changes which complete copies the body takes, as removing a footnote's
+>    label can;
 > 3. changes how many copies count as sanctioned repetitions; or
 > 4. changes which fragment of the output best matches a text found nowhere whole, or how
 >    similar that fragment is.
 >
-> For a document without headers, footers, footnotes or merged cells, deleting output never
-> raises `text_f1` recall.
+> Without exception: in a document without headers, footers, footnotes or merged cells, both
+> hold. In any document, adding or deleting a whole block whose tokens no header, footer,
+> footnote or merged-cell text contains leaves `region_recall` and `footnote_recall` unchanged,
+> and changes `text_f1` only as counting those tokens against the body does.
 
-| Clause | Smallest counterexample | What the test checks |
-|---|---|---|
-| 1 | V1 (breaks), V3 (creates), V5 (exposes), V6 (breaks a note and so its label) | T-P3 fixed cases. In the self-consistency check, the report's intact set changes |
-| 2 | V2; V8 (a label removed) | the report's claims change |
-| 3 | V4 | the report's `copies_v` or `c_λ` change |
-| 4 | V7 (across the threshold), V9 and V10 (another fragment), V11 (a fragment crosses and frees tokens for another text), V12 (the similarity rises) | the report's best stretch or its `NL` changes |
-| The last sentence | — (no counterexample: 1.2.0's multiset match cannot gain from a deletion) | T1, and random deletions on documents without furniture, footnotes or merged cells, without internals |
+"Tokens the body does not lack" means that every added token is of a type the output already
+holds at least as often as the body does, or that the body does not hold. Without that qualifier
+the precision sentence fails even for a plain multiset match (W0).
 
-All four clauses are needed. Each has a counterexample that none of the other clauses covers, and
-none can be shortened without losing one of them. Clause 4 is one clause, not three, because under
-the decided rule a credit is the fragment's similarity: a crossing of the threshold is one kind of
+| Clause | Deleting: smallest counterexample | Adding: smallest counterexample | What the test checks |
+|---|---|---|---|
+| The qualifier | — | W0 (any document) | T-P3b fixed case |
+| 1 | V1 (breaks), V3 (creates), V5 (exposes), V6 (breaks a note and so its label) | W1 (creates), W3 (breaks, with a word no reference text has) | T-P3 and T-P3b fixed cases. In the self-consistency checks, the report's intact set changes |
+| 2 | V2; V8 (a label removed) | none found (P3b): deleting only | the report's claims change |
+| 3 | V4 | W4 | the report's `copies_v` or `c_λ` change |
+| 4 | V7, V9, V10, V11, V12 | W2 | the report's best stretch or its `NL` changes |
+| Without exception: plain documents | none (a multiset match cannot gain from a deletion; an addition the body does not lack adds only extra or counted tokens) | none | random deletions and additions on documents without furniture, footnotes or merged cells; no internals |
+| Without exception: whole blocks | none | none | T4 and T1; no internals |
+
+Clauses 1, 3 and 4 are needed in both directions; clause 2 only for deleting. Each clause has a
+counterexample that none of the others covers. Clause 4 is one clause, because under the decided
+rule a credit is the fragment's similarity, so a crossing of the threshold is one kind of
 similarity change.
 
-**If the property were split** into a strict statement for documents without headers, footers,
-footnotes and merged cells, plus a separate weaker statement for the rest:
-
-- The strict statement needs no clause; it is the last sentence above.
-- For the rest, I found no weaker statement that is both true and simpler than the four clauses.
-  - "Deleting a whole block never raises a recall" is false (V2).
-  - "Matched plus credited tokens never rise" is false (V4: the copy that was absorbed becomes
-    credit).
-  - Restricting to deletions of words that no header, footer, footnote or merged-cell text
-    contains still needs extra conditions: not a block's first word, no new cover, and no
-    uncredited text, because of V12's padding.
-
-  The recommendation is therefore the single statement above.
+**A shorter alternative.** The paragraph after "Without exception" is true on its own and needs
+no clause. The SPEC could state only that paragraph, two sentences testable without internals,
+and leave the conditional form to this ADR (P3, P3b) and its tests T-P3 and T-P3b. What it gives
+up is any statement about edits inside a block in a document that has headers, footers, footnotes
+or merged cells. I recommend the full wording above, since the conditional part is what the
+self-consistency tests check. The shorter form is the maintainer's to choose if the SPEC should
+state only what is checked without the allocation report.
 
 ## 4. Worked examples
 
@@ -1081,7 +1156,8 @@ What changes from version 3:
 C2 states the rule. What it settles:
 
 - **The distance** is token-level Levenshtein (insertions, deletions and substitutions, each
-  costing 1), normalized by the longer of the two lengths: `NL = lev/max(|s|, |λ|)`.
+  costing 1), normalized by the longer of the two lengths: `NL = lev/max(|s|, |λ|)`. The
+  divisor is our choice; the source does not state one (§9).
 - **Ties.** Among stretches with the same `NL`, the shortest wins, then the one that starts
   first in output order.
 - **The credit is the similarity itself**, `1 − NL`, capped by the available tokens: the weight
@@ -1174,7 +1250,7 @@ which are decided limits. L6 and L7 are new in this revision.
 | "We check that each page's annotations receive a perfect score when used as both the expected content and the parser output" (P1, T-P1) | ParseBench-2, arXiv 2611.17400 v1 | yes (2026-12-03) |
 | Running headers and footers: "ParseBench v2.1 counts them as content. olmOCR-bench requires their omission, while OmniDocBench ignores them" | same | yes |
 | Repeated content is an error ("Row repeated") (Q93) | same, appendix | yes |
-| ANLS: "(1 − NL) if NL < τ, 0 if NL ⩾ τ", τ = 0.5; NL "the normalized Levenshtein distance … (notice that the normalized Levenshtein distance is a value between 0 and 1)" (Q105, C2) | Biten et al. 2019, arXiv 1905.13648 | yes (2026-12-03), from the PDF. **The paper does not state the divisor**; it cites a reference for the normalized Levenshtein similarity. Dividing by the longer length is the reading that keeps the value between 0 and 1 for every pair, and the one C2 fixes. I did not find it stated in a source |
+| ANLS: "(1 − NL) if NL < τ, 0 if NL ⩾ τ", τ = 0.5; NL "the normalized Levenshtein distance … (notice that the normalized Levenshtein distance is a value between 0 and 1)" (Q105, C2) | Biten et al. 2019, arXiv 1905.13648 | yes (2026-12-03), from the PDF. **The paper does not state the divisor**; it cites a reference for the normalized Levenshtein similarity. Nor does the implementation README the orchestrator checked (github.com/shunk031/ANLS; not read by me). Dividing by the longer of the two lengths is **this ADR's choice**: it keeps `NL` between 0 and 1 for every pair, since the distance never exceeds the longer length |
 | Revising metrics against fixed targets, "with the targets fixed and the implementation free to change" (Q108 (b), §3.6) | ParseBench-2 | per the questions log; not by me |
 | FinTOC titles "match at normalized Levenshtein similarity ≥ 0.85" (a rejected alternative) | as reported in ParseBench-2 | yes, there; not in the original |
 | ParseBench: token F1 ≥ 0.80 (a rejected alternative) | arXiv 2604.08538, per the questions log | no |
