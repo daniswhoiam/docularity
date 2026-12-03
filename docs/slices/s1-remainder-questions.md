@@ -50,7 +50,7 @@ and `M2.md` end at Q62).
 | Q93 | D1 draft | A footnote text written more than once | **decided 2026-12-03: costs precision** | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | **decided 2026-12-03: each needs its own occurrence** | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | **decided 2026-12-03: free** | — |
-| Q104 | Q63 | A check that a pinned image still matches its adapter's files | open, not applied | — |
+| Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses; `verify` judged at WP10** | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | waits on the paper review of ADR 0028 version 3 | Coding D1 |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
@@ -412,11 +412,22 @@ Decisions: none is applied in code.
   - (c) The same comparison as part of `docularity verify` (a new check, or part of V2), so a
     run made with a stale pin fails verification. Adding or changing a verify check is the
     maintainer's decision.
-- **Field practice:** not researched yet.
-- **Recommendation:** none yet; to be given with the field-practice check when this question's
-  turn comes.
-- **Applied now:** (a) in effect.
-- **Decision:**
+- **Field practice (checked 2026-12-03):** package managers treat a pin that no longer matches
+  its source as an error where builds must be reproducible. npm: "If dependencies in the
+  package lock do not match those in package.json, npm ci will exit with an error, instead of
+  updating the package lock" (https://docs.npmjs.com/cli/v11/commands/npm-ci). Cargo's
+  `--locked` "will exit with an error" if the lock file would change, for "environments where
+  deterministic builds are desired, such as in CI pipelines"
+  (https://doc.rust-lang.org/cargo/commands/cargo-build.html). A warning is weaker than that.
+  The run already refuses to start when the corpus manifest differs from its pin.
+- **Options as put to the maintainer:** (a) no check; (b) a warning; (c) `docularity run`
+  refuses to start and names the rebuild command, and `adapter test` reports the same; (d) as
+  (c), plus a check in `docularity verify` from a new receipt field.
+- **Applied now:** (a) in effect, until WP3 lands.
+- **Decision:** (c), 2026-12-03, built with WP3. Whether `verify` must check it too (d) is
+  judged at the integrity audit (WP10): the auditor tries to pass `verify` with a run made on a
+  stale pin; if it can, the change to the check comes back to the maintainer with that
+  evidence.
 
 ### Q65. Markers inside a sanctioned copy and the marker budget (metric definition)
 
