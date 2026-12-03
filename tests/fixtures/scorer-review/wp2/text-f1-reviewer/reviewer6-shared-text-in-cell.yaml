@@ -1,0 +1,92 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 version 4.2 at 3e7b78e: B3b''s exceptions in C4 and C2 against Q101, for a text that header and footer share in the same split. Tree: ''Sales by region.''; table North | 10 / South | 12; header and footer ''Annual Report 2024''. R1: B = 8. R2 (Q98): one requirement line (the header''s paragraph, span [0, 3)) and one copy line (the footer''s, span [0, 3)); R3: one line text. No footnote: A = 0, footnote_recall does not apply. b = 0. Compare reviewer6-cell-partial-credit, where only the header carries the text.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales by region.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: North
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+      - inlines:
+        - type: text
+          text: '12'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'B3 credits the first ''Annual Report 2024''; the second is held. The text has no uncredited requirement line, so C4 treats the held copy as a repetition: need 0, K = 0, s = 1, absorbed. 8/8: 1, 1.'
+  output: |
+    Annual Report 2024
+
+    Sales by region.
+
+    | North | 10 |
+    |---|---|
+    | South | 12 |
+
+    Annual Report 2024
+  expect:
+    text_f1: &id001
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: text-only-in-cell
+  kind: known-bad
+  policy: '2'
+  description: 'The shared text written only as a table row. A1: one intact occurrence, in a cell (a furniture block). B2: no claim (b = 0). B3: a cell never credits a header (Q101). B3b: it never uses an occurrence inside a table cell. B4: held. TWO READINGS (version 4.2). Taken: the held occurrence is the requirement line''s own text in its own split, not ''the text''s own writing in another split'', so C4 absorbs it as a repetition (K = 0, s = 1) and C2 finds no stretch near it: text_f1 8/8 = 1, region 0, as in cell-partial-credit/header-whole-in-cell. Other reading: the copy line has the same line text, so this is also ''a held copy line of a text that still has an uncredited requirement line''; C4 then leaves it in P and C2''s exception makes it stretch material: NL 0, c = 3, region 1 and text_f1 1. That reading credits a header in full from a table cell, which Q101 forbids, and only for texts that header and footer share.'
+  output: |
+    Sales by region.
+
+    | Annual Report 2024 |  |
+    |---|---|
+    | North | 10 |
+    | South | 12 |
+  expect:
+    text_f1: *id001
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

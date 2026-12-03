@@ -1,6 +1,6 @@
 schema_version: 1
 author: reviewer
-description: 'Policy 0.2, ADR 0028 at 886348c. C2, the ANLS partial credit at token level: threshold, ties, availability, padding. Tree: H1 ''Results''; ''The Report is final.''; ''Costs fell.'' + ref f; header ''Annual Report 2024''; note f ''Checked by the auditors.''. R1: B = 9. R2: note (5), header (3). O_F: note, header. A = 3. b = 0, ℓ = 0.'
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c). C2, the ANLS partial credit at token level: threshold, ties, availability, padding. Tree: H1 ''Results''; ''The Report is final.''; ''Costs fell.'' + ref f; header ''Annual Report 2024''; note f ''Checked by the auditors.''. R1: B = 9. R2: note (5), header (3). O_F: note, header. A = 3. b = 0, ℓ = 0. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1.'
 tree:
   schema_version: '1'
   blocks:
