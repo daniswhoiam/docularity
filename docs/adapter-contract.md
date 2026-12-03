@@ -42,3 +42,28 @@ Output limits, version 1 (`src/docularity/adapters/limits.py`):
 
 A test keeps this table equal to the module, and another requires every refusal of the
 scorers to stand at one of these limits.
+
+## Statuses
+
+Every attempt ends with exactly one status, and every attempt counts.
+
+| Status | Assigned by | When |
+|---|---|---|
+| `ok` | the adapter | it wrote an output |
+| `error` | the adapter | the engine failed |
+| `unsupported` | the adapter | the input format is not one it supports |
+| `timeout` | the runner | the attempt ran past the run's timeout (60 s by default) |
+| `malformed` | the runner | `result.json` is missing, invalid or larger than `MAX_RESULT_BYTES` |
+| `unscorable` | `docularity score` | an `ok` output exceeds one of the other output limits |
+
+- The runner writes the first five into the attempt log (`attempts.jsonl`). `unscorable` is
+  written only into the score record (`scores.jsonl`); the attempt record keeps the `ok` the
+  runner wrote.
+- Every status except `ok` scores 0 on every metric that applies to the document and stays
+  in every denominator (SPEC principle 2).
+- The report shows two rates next to each other (S1 remainder spec, decision D8): the
+  failure rate (attempts the runner recorded with any status but `ok`) and the unscorable
+  rate. An `unscorable` attempt is not a failure of the run, and not a success either.
+- Only a published limit makes an output `unscorable`. Anything else that goes wrong while
+  scoring is a defect of docularity: scoring stops and names the attempt, and nothing is
+  charged to the engine.

@@ -8,7 +8,13 @@ Definitions
   the metric applies to. Applicability comes from the ground truth alone, so the
   denominator is the same for every engine. It never depends on which attempts
   succeeded.
-* **Failure rate**: failed attempts divided by all attempts.
+* **Failure rate**: failed attempts divided by all attempts. An attempt failed
+  when the runner recorded any status but ``ok``.
+* **Unscorable rate**: ``unscorable`` attempts divided by all attempts: ``ok``
+  attempts whose output exceeds a published output limit (ADR 0022, decision
+  B4). They are not failures of the run and not successes either: they get a
+  rate of their own next to the failure rate, and like failures they score 0
+  and stay in every denominator (decision D8 of the S1 remainder spec).
 * **Confidence interval of a mean**: the 95 % percentile bootstrap interval over
   the documents the mean is taken over (:mod:`docularity.scoring.bootstrap`).
 * **Pairwise difference**: for two engines and a metric, the difference of
@@ -29,7 +35,7 @@ from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
-from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS
+from docularity.adapters.contract import OK_STATUS, SCORE_STATUSES, UNSCORABLE_STATUS
 from docularity.runner.attempts import AttemptKey
 from docularity.scoring.bootstrap import (
     Interval,
@@ -71,8 +77,13 @@ class GroupAggregate(_Model):
     n_docs: int
     n_attempts: int
     n_failed: int
+    """Attempts the runner recorded with a status other than ``ok``."""
     failure_rate: float
+    n_unscorable: int
+    """``ok`` attempts the score step found beyond a published output limit."""
+    unscorable_rate: float
     status_counts: dict[str, int]
+    """Attempts per outcome: an ``unscorable`` attempt is counted there, not as ``ok``."""
     metrics: dict[str, MetricAggregate]
 
 
@@ -197,13 +208,14 @@ def _group(
     by_key: dict[AttemptKey, ScoreRecord],
     per_doc: dict[str, dict[str, float | None]],
 ) -> GroupAggregate:
-    status_counts: dict[str, int] = dict.fromkeys(ATTEMPT_STATUSES, 0)
+    status_counts: dict[str, int] = dict.fromkeys(SCORE_STATUSES, 0)
     for doc in docs:
         for repetition in range(repetitions):
             key = AttemptKey(engine.engine, engine.config, doc.doc_id, repetition)
             status_counts[by_key[key].status] += 1
     n_attempts = len(docs) * repetitions
-    n_failed = n_attempts - status_counts[OK_STATUS]
+    n_unscorable = status_counts[UNSCORABLE_STATUS]
+    n_failed = n_attempts - status_counts[OK_STATUS] - n_unscorable
 
     metric_aggregates: dict[str, MetricAggregate] = {}
     for metric in metrics:
@@ -219,6 +231,8 @@ def _group(
         n_attempts=n_attempts,
         n_failed=n_failed,
         failure_rate=n_failed / n_attempts if n_attempts else 0.0,
+        n_unscorable=n_unscorable,
+        unscorable_rate=n_unscorable / n_attempts if n_attempts else 0.0,
         status_counts=status_counts,
         metrics=metric_aggregates,
     )

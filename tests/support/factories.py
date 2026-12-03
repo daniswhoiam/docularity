@@ -68,12 +68,18 @@ def doc_tree(doc_id: str) -> DocTree:
     )
 
 
-def write_corpus(root: Path, docs: int | Sequence[tuple[str, str]] = 3) -> LoadedManifest:
+def write_corpus(
+    root: Path,
+    docs: int | Sequence[tuple[str, str]] = 3,
+    *,
+    trees: Callable[[str], DocTree] | None = None,
+) -> LoadedManifest:
     """Write a small valid corpus under ``root`` and return its loaded manifest.
 
     ``docs`` is a count (ids ``doc-000``..., category ``prose``) or explicit
     ``(doc_id, category)`` pairs. The ``.docx`` files are arbitrary small bytes:
-    the runner only copies and hashes them.
+    the runner only copies and hashes them. ``trees`` gives each document's
+    ground truth (by default :func:`doc_tree`).
     """
     pairs = [(f"doc-{i:03d}", "prose") for i in range(docs)] if isinstance(docs, int) else docs
     entries: list[ManifestEntry] = []
@@ -81,7 +87,7 @@ def write_corpus(root: Path, docs: int | Sequence[tuple[str, str]] = 3) -> Loade
         doc_rel = f"documents/{doc_id}.docx"
         gt_rel = f"ground-truth/{doc_id}.json"
         data = f"not really a docx: {doc_id}\n".encode()
-        gt_text = pretty_json(doc_tree(doc_id))
+        gt_text = pretty_json((trees or doc_tree)(doc_id))
         (root / "documents").mkdir(parents=True, exist_ok=True)
         (root / "ground-truth").mkdir(parents=True, exist_ok=True)
         (root / doc_rel).write_bytes(data)
@@ -261,9 +267,10 @@ def make_run_env(
     repetitions: int = 1,
     timeout_s: float = 60,
     metrics: Sequence[str] = ("text_f1",),
+    trees: Callable[[str], DocTree] | None = None,
 ) -> RunEnv:
     """Corpus, one adapter per engine (declaring every config used) and a run spec."""
-    corpus = write_corpus(root / "corpus", docs)
+    corpus = write_corpus(root / "corpus", docs, trees=trees)
     adapters_dir = root / "adapters"
     configs: dict[str, list[str]] = {}
     for engine in engines:

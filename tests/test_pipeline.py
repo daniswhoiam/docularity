@@ -79,7 +79,7 @@ def test_failures_stay_in_the_denominators(tmp_path: Path) -> None:
     assert shaky.overall.n_failed == 4
     assert shaky.overall.failure_rate == pytest.approx(4 / 6)
     assert shaky.overall.status_counts == {
-        "ok": 2, "error": 1, "unsupported": 1, "timeout": 1, "malformed": 1,
+        "ok": 2, "error": 1, "unsupported": 1, "timeout": 1, "malformed": 1, "unscorable": 0,
     }  # fmt: skip
     partial = next(
         record.metrics["text_f1"].value

@@ -89,6 +89,27 @@ def mixed_behavior(request: ContainerRequest) -> FakeBehavior:
     return outcomes[doc_id]
 
 
+#: An output past a published output limit (tables nested nine deep; the limit is
+#: eight): ``docularity score`` finds it ``unscorable`` (ADR 0022, decision B4).
+TOO_DEEP_TABLES = "<table><tr><td>" * 9 + "Title of the document"
+
+
+def unscorable_behavior(request: ContainerRequest) -> FakeBehavior:
+    """steady is faithful; shaky writes one unscorable output, one failure and faithful rest.
+
+    shaky's alpha-doc-1 is ``ok`` in the attempt log and ``unscorable`` in the
+    scores; its alpha-doc-2 fails with an error. Over six documents shaky's honest
+    text_f1 mean is 4/6, its failure rate 1/6 and its unscorable rate 1/6.
+    """
+    doc_id = doc_of(request)
+    if engine_of(request) == "shaky":
+        if doc_id == "alpha-doc-1":
+            return ok_markdown(TOO_DEEP_TABLES)
+        if doc_id == "alpha-doc-2":
+            return error_result("ConversionError", "could not read the document")
+    return ok_markdown(markdown_for(doc_id))
+
+
 #: The four metrics of slice 1, in the order the run specs of these tests list them.
 ALL_METRICS: tuple[str, ...] = ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
 

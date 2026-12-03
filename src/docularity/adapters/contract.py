@@ -15,7 +15,12 @@ Outcome rules applied by the harness (the harness's measurement is authoritative
 * ``result.json`` is missing or invalid       -> ``malformed``
 * otherwise                                   -> the ``status`` in ``result.json``
 
-The container's exit code is recorded but does not change the status.
+The container's exit code is recorded but does not change the status. Scoring
+adds one more (SPEC 3.3; ADR 0022, decision B4): a valid ``ok`` output that
+exceeds a published output limit (:mod:`docularity.adapters.limits`) is
+``unscorable``, assigned by ``docularity score`` in the score record while the
+attempt record keeps ``ok``. Every status except ``ok`` scores 0 on every metric
+that applies and stays in every denominator.
 """
 
 from __future__ import annotations
@@ -45,6 +50,25 @@ ATTEMPT_STATUSES: tuple[AttemptStatus, ...] = ("ok", "error", "unsupported", "ti
 OK_STATUS: AttemptStatus = "ok"
 #: What the harness assigns when a container left no result it could read (SPEC 3.3).
 MALFORMED_STATUS: AttemptStatus = "malformed"
+
+#: Statuses a score record can carry: the attempt's own, or ``unscorable``, which
+#: ``docularity score`` assigns to an ``ok`` output beyond a published output limit
+#: (SPEC 3.3; ADR 0022, decision B4). It scores 0, stays in every denominator and
+#: is reported with a rate of its own, next to the failure rate (decision D8 of
+#: the S1 remainder spec).
+ScoreStatus = Literal["ok", "error", "unsupported", "timeout", "malformed", "unscorable"]
+
+SCORE_STATUSES: tuple[ScoreStatus, ...] = (
+    "ok",
+    "error",
+    "unsupported",
+    "timeout",
+    "malformed",
+    "unscorable",
+)
+
+#: The status ``docularity score`` assigns to an ``ok`` output it may not score.
+UNSCORABLE_STATUS: ScoreStatus = "unscorable"
 
 #: ``\Z``, not ``$``: a reference followed by a line break is not a reference.
 _DIGEST_REF = re.compile(r"^(?P<repository>[^@\s]+)@(?P<digest>sha256:[0-9a-f]{64})\Z")

@@ -72,7 +72,7 @@ def test_failed_attempts_score_zero_and_stay_in_the_mean() -> None:
     assert (result.overall.n_attempts, result.overall.n_failed) == (3, 2)
     assert result.overall.failure_rate == pytest.approx(2 / 3)
     assert result.overall.status_counts == {
-        "ok": 1, "error": 1, "unsupported": 0, "timeout": 1, "malformed": 0,
+        "ok": 1, "error": 1, "unsupported": 0, "timeout": 1, "malformed": 0, "unscorable": 0,
     }  # fmt: skip
 
 

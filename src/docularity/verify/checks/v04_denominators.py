@@ -15,12 +15,16 @@ is stored:
    one the runner derives from the attempt's evidence record and stored result
    (:func:`docularity.runner.execute.attempt_from_evidence`);
 2. scoring the stored outputs again gives exactly the records in ``scores.jsonl``,
-   one per attempt, failed attempts at 0;
+   one per attempt, failed attempts at 0, and ``unscorable`` exactly where an
+   ``ok`` output exceeds a published output limit;
 3. aggregating those scores gives exactly the numbers in ``report.json``: the
    engines, metrics, document and category counts, attempt and failure counts,
-   failure rates, means and their confidence intervals, the pairwise
-   differences with their intervals, and each baseline's bounds, observed
-   means and verdicts;
+   failure rates, unscorable counts and rates, means and their confidence
+   intervals, the pairwise differences with their intervals, and each
+   baseline's bounds, observed means and verdicts. An ``unscorable`` attempt
+   counts as a scored 0 in every denominator, exactly like a failure (ADR 0022,
+   decision B4; the change to V4 approved in section 4 of the S1 remainder
+   spec): it is never left out and never counted as a success;
 4. what ``report.json`` says those numbers mean follows from the run: run id,
    spec and policy versions, repetitions, timeout, the corpus summary, each
    engine's identity as pinned in the receipt, and the receipt it embeds;
@@ -51,7 +55,13 @@ from collections import Counter
 from collections.abc import Callable
 from typing import get_args
 
-from docularity.adapters.contract import ATTEMPT_STATUSES, OK_STATUS, ResultStatus
+from docularity.adapters.contract import (
+    ATTEMPT_STATUSES,
+    OK_STATUS,
+    SCORE_STATUSES,
+    UNSCORABLE_STATUS,
+    ResultStatus,
+)
 from docularity.baselines import baseline_bounds
 from docularity.canonical import pretty_json
 from docularity.jsonl import JsonlError, describe_error, lines_not_as_written
@@ -431,6 +441,17 @@ def _check_report(
     score_of = {record.key: record for record in scores}
     applies = _applicability(docs, metrics, scores)
 
+    def counted_as(key: AttemptKey) -> str | None:
+        """What an attempt counts as: the runner's status, or ``unscorable`` where the
+        score step found an ``ok`` output beyond a published output limit. That the
+        score record is right is link 2's to show; here it is counted, as a scored 0
+        in every denominator (ADR 0022, decision B4; S1 remainder spec, section 4)."""
+        status = status_of.get(key)
+        record = score_of.get(key)
+        if status == OK_STATUS and record is not None and record.status == UNSCORABLE_STATUS:
+            return UNSCORABLE_STATUS
+        return status
+
     def document_values(engine: EngineKey, members: list[DocRef], metric: str) -> list[float]:
         """The scores a mean is taken over: one per document the metric applies to."""
         return [
@@ -473,13 +494,14 @@ def _check_report(
             where = f"{engine.engine}/{engine.config} {label}"
             n_attempts = len(members) * repetitions
             statuses = Counter(
-                status_of.get(AttemptKey(engine.engine, engine.config, doc.doc_id, repetition))
+                counted_as(AttemptKey(engine.engine, engine.config, doc.doc_id, repetition))
                 for doc in members
                 for repetition in range(repetitions)
             )
             n_ok = statuses[OK_STATUS]
-            n_failed = n_attempts - n_ok
-            expected_counts = {status: statuses[status] for status in ATTEMPT_STATUSES}
+            n_unscorable = statuses[UNSCORABLE_STATUS]
+            n_failed = n_attempts - n_ok - n_unscorable
+            expected_counts = {status: statuses[status] for status in SCORE_STATUSES}
 
             if group.n_docs != len(members):
                 differences.append(f"{where}: n_docs {group.n_docs}, recomputed {len(members)}")
@@ -489,12 +511,22 @@ def _check_report(
                 )
             if group.n_failed != n_failed:
                 differences.append(f"{where}: n_failed {group.n_failed}, recomputed {n_failed}")
+            if group.n_unscorable != n_unscorable:
+                differences.append(
+                    f"{where}: n_unscorable {group.n_unscorable}, recomputed {n_unscorable}"
+                )
             if group.status_counts != expected_counts:
                 differences.append(f"{where}: status counts differ from the attempt log")
             failure_rate = n_failed / n_attempts if n_attempts else 0.0
             if group.failure_rate != failure_rate:
                 differences.append(
                     f"{where}: failure rate {group.failure_rate!r}, recomputed {failure_rate!r}"
+                )
+            unscorable_rate = n_unscorable / n_attempts if n_attempts else 0.0
+            if group.unscorable_rate != unscorable_rate:
+                differences.append(
+                    f"{where}: unscorable rate {group.unscorable_rate!r}, "
+                    f"recomputed {unscorable_rate!r}"
                 )
 
             if sorted(group.metrics) != sorted(metrics):

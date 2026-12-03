@@ -355,6 +355,16 @@ def score(
     typer.echo(
         f"scored {outcome.n_records} attempt(s), {outcome.n_failed} of them failed and score 0"
     )
+    if outcome.unscorable:
+        typer.echo(
+            f"{outcome.n_unscorable} attempt(s) are unscorable and score 0: their output exceeds "
+            "a published output limit (docs/adapter-contract.md)"
+        )
+        for item in outcome.unscorable:
+            key = item.key
+            typer.echo(
+                f"  {key.engine}/{key.config}/{key.doc_id}/rep-{key.repetition}: {item.limit}"
+            )
 
 
 @app.command("report")
