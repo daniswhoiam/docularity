@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63 to Q69, Q88 to Q104 decided or settled; Q105 to Q110 added, the last three from the third paper round). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Open: Q79, Q80, Q81, Q84, Q86 (one batch), Q105 to Q107. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -31,17 +31,17 @@ and `M2.md` end at Q62).
 | Q74 | WP7 | Every Eval Ever: the corpus has no name | **deferred to the S2 spec, confirmed 2026-12-03** | — |
 | Q75 | WP7 | Every Eval Ever: the oracle row | **deferred to the S2 spec, confirmed 2026-12-03** | — |
 | Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | **decided 2026-12-03: (c)** | — |
-| Q77 | WP1 review | A table of references only, written with the notes inline | open, not applied | — |
-| Q78 | WP1 review | A row or column that holds only markers | open, not applied | — |
+| Q77 | WP1 review | A table of references only, written with the notes inline | **decided 2026-12-03: (a)** | — |
+| Q78 | WP1 review | A row or column that holds only markers | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q79 | WP1 review | A note written inline, but in parentheses or not exactly at its reference | open, not applied | Touches policy §2 |
 | Q80 | WP1 review | Markers on headings and cells that have no reference | open, not applied | — |
 | Q81 | WP1 review | A wrong value in a merged area written anchor-only costs more than with spans | open, not applied | — |
-| Q82 | WP1 review | `teds`: text distance when markers are nested | open, not applied | — |
-| Q83 | WP1 review | A fragment of a repeated text is absorbed, which hides dropped content | open, not applied | — |
+| Q82 | WP1 review | `teds`: text distance when markers are nested | **deferred 2026-12-03**: no slice-1 dependency | — |
+| Q83 | WP1 review | A fragment of a repeated text is absorbed, which hides dropped content | **settled by Q89 (c) and ADR 0028: (a)** | — |
 | Q84 | WP1 review | A copy of a merged cell's value outside its table is absorbed | open, not applied | — |
-| Q85 | WP1 review | A footnote's label can stand in for dropped content | open, not applied | — |
+| Q85 | WP1 review | A footnote's label can stand in for dropped content | **settled by Q96 and Q100: (b)** | — |
 | Q86 | WP1 review | Which reading a nested marker-only word gets when none is faithful | applied as recommended | — |
-| Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
+| Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | **settled by ADR 0028: (a)** | — |
 | Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **decided 2026-12-03: (c)** | — |
 | Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **decided 2026-12-03: (c)**; the restated SPEC property comes back for approval | Coding D1 waits on version 3 and its paper review |
 | Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | settled by Q89 (c) | — |
@@ -57,7 +57,7 @@ and `M2.md` end at Q62).
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
-| Q110 | paper round 3 | Known limits found in round 3, for acceptance | open, after version 4 | — |
+| Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -474,7 +474,10 @@ Decisions: none is applied in code.
 
 ### Q110. Known limits found in round 3, for acceptance
 
-- **From:** both reviewers of paper round 3. To be put once version 4 says which of them remain.
+- **From:** both reviewers of paper round 3.
+- **Deferred, 2026-12-03:** none of the shapes occurs in the corpus. Version 4 of ADR 0028
+  records the limits that remain, each with its smallest example; they are put to the
+  maintainer at the slice's checkpoint with the other deferred questions.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
@@ -731,7 +734,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   `table_footnote`, but those are notes below a table, not a table of references.
 - **Recommendation:** (a), for both table metrics.
 - **Applied now:** (c) in effect. No corpus tree has such a table.
-- **Decision:**
+- **Decision:** (a), 2026-12-03, for both table metrics. No slice-1 score depends on it, so it
+  is built with WP2 only if the pairing work there (B3) makes it cheap, and otherwise after the
+  slice.
 
 ### Q78. A row or column that holds only markers
 
@@ -755,7 +760,10 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   marker-only row would no longer shift a table. **To be reconsidered against the finding
   above when the question is decided.**
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** deferred, 2026-12-03 (the maintainer: "defer any questions where slice-1 has no
+  dependency/impact"). No ground-truth cell of the corpus holds only a reference, so no
+  faithful output has a marker-only row or column. The behaviour stays (a), which is also the
+  reading of TEDS and GriTS.
 
 ### Q79. A note written inline, but in parentheses or not exactly at its reference
 
@@ -845,7 +853,7 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (b). Small, and in line with Q58 (c). No corpus tree has a link into the
   document, so no score of the S1 run depends on it.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** deferred, 2026-12-03: no slice-1 dependency. The behaviour stays (a).
 
 ### Q83. A fragment of a repeated text is absorbed, which hides dropped content
 
@@ -873,7 +881,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (a), built in WP2. It is the rule decision D1 of the spec already sets
   for headers and footers ("whole texts first"), applied to merged-cell copies as well.
 - **Applied now:** (c).
-- **Decision:**
+- **Decision:** settled by Q89 (c), 2026-12-03, as (a): under ADR 0028 only whole copies are
+  absorbed, for headers, footers and merged-cell values alike. In the example the lost "2"
+  shows as lost recall (the footer family scores 24/25 in version 3). Built in WP2.
 
 ### Q84. A copy of a merged cell's value outside its table is absorbed
 
@@ -909,7 +919,8 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
 - **Recommendation:** (b), built in WP2. Decision D1 already has every footnote text found
   whole and taken out for `footnote_recall`; the label can go with it.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** settled by Q96 and Q100, 2026-12-03, as (b): a label directly before a
+  footnote's first line is that note's label and never content. Built in WP2.
 
 ### Q86. Which reading a nested marker-only word gets when none is faithful
 
@@ -958,7 +969,9 @@ fixtures are staged in `/tmp/claude-501/wp1-review/` until they are merged.
   this shape in a way that costs it.
 - **Applied now:** (c) in effect; the implementer's new property test leaves such trees out,
   which has to end with (a).
-- **Decision:**
+- **Decision:** settled by ADR 0028, 2026-12-03, as (a): the document's own occurrences are
+  counted inside single units. The reviewer's accidental-occurrence rendering scores 1, 1, 1
+  in version 3. Built in WP2; the property test then stops leaving such trees out.
 
 ### Needing no decision
 
@@ -1015,6 +1028,7 @@ For the record; none of these is open.
 | 2026-12-01 | WP3 stays one package and starts after WP1 is merged (not split). |
 | 2026-12-01 | `docker builder prune` (build cache only) is allowed when disk space gets tight. Volumes stay off limits. |
 | 2026-12-01 | `.claude/agents/*.md` is committed, for now. |
+| 2026-12-03 | "Defer any questions where slice-1 has no dependency/impact." A deferred question keeps today's behaviour, is marked "deferred" with the reason, and comes back at the slice's checkpoint. |
 
 ## Notes from the maintainer, not yet acted on
 
