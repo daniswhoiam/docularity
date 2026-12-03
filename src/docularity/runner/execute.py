@@ -45,6 +45,7 @@ from docularity.adapters.contract import (
     AttemptStatus,
     parse_result,
 )
+from docularity.adapters.limits import MAX_RESULT_BYTES as OUTPUT_MAX_RESULT_BYTES
 from docularity.adapters.registry import get_adapter
 from docularity.adapters.runtime import (
     ContainerRequest,
@@ -76,8 +77,10 @@ from docularity.runner.receipt import EngineReceipt, HarnessVersion, Receipt, wr
 from docularity.runner.spec import LoadedRunSpec, RunSpecError, load_run_spec
 from docularity.versions import POLICY_VERSION, RECEIPT_SCHEMA_VERSION
 
-#: Largest ``result.json`` the harness reads. Anything bigger is ``malformed``.
-MAX_RESULT_BYTES = 64 * 1024 * 1024
+#: Largest ``result.json`` the harness reads. Anything bigger is ``malformed``. An
+#: output limit of the adapter contract (:mod:`docularity.adapters.limits`), held
+#: here as a module attribute so that tests can lower it for this module alone.
+MAX_RESULT_BYTES = OUTPUT_MAX_RESULT_BYTES
 
 #: Entries a run directory may hold before its ``run.json`` exists: what an
 #: interrupted start of the same run leaves behind.

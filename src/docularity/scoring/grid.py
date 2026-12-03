@@ -62,6 +62,7 @@ from functools import cached_property
 from typing import Final
 from xml.etree.ElementTree import Element
 
+from docularity.adapters.limits import MAX_GRID_POSITIONS, MAX_TABLE_NESTING
 from docularity.scoring.html_dom import ProjectionError, is_invisible, shown_children, tag_of
 from docularity.scoring.noted import NotedText
 from docularity.scoring.pieces import UnitText, unit_text
@@ -69,17 +70,14 @@ from docularity.scoring.pieces import UnitText, unit_text
 #: Bump when a grid would differ for any table.
 TABLE_PROJECTION_VERSION: Final = "3"
 
-#: The HTML table model caps ``colspan`` at 1000 and ``rowspan`` at 65534.
+#: The HTML table model caps ``colspan`` at 1000 and ``rowspan`` at 65534. A
+#: larger value is read as these, as a browser reads it; it is not refused.
 MAX_COLSPAN: Final = 1000
 MAX_ROWSPAN: Final = 65534
 
-#: The largest table the scorers lay out. A table of a few hundred rows has a few
-#: thousand positions; spans can declare millions in a few bytes.
-MAX_GRID_POSITIONS: Final = 200_000
-
-#: How deep tables may stand inside the cells of other tables. The text of a
-#: nested table is also text of every cell around it, so each level reads it again.
-MAX_TABLE_NESTING: Final = 8
+# The largest table the scorers lay out (MAX_GRID_POSITIONS) and how deep tables
+# may nest (MAX_TABLE_NESTING) are output limits of the adapter contract,
+# published in docularity.adapters.limits.
 
 _BLANK: Final = UnitText.plain(())
 
