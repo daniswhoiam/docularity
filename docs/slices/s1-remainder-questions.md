@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63 and Q64 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -18,7 +18,7 @@ and `M2.md` end at Q62).
 | # | From | Question | State | Blocks |
 |---|---|---|---|---|
 | Q63 | WP6 | What an adapter's build may see | **decided 2026-12-03: (a)** | — |
-| Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **open, blocking** | Merging WP1; then WP2 and WP3 |
+| Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **decided 2026-12-03: (a)** | — |
 | Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | open, not applied | Nothing yet; wanted before WP2 ends |
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | applied as recommended | — |
 | Q67 | WP6 | The `source` label while there is no remote | applied as recommended | — |
@@ -123,7 +123,9 @@ changes no schema, contract, metric definition or verify check. It stays open un
   between the copies) score 1.0 with 1.1.0 and 0.889 with the WP1 code. That is a defect, not
   part of this question: it is being fixed, and the family is being added to the comparison.
   Reading (a) only holds once that fix is in and the comparison is rerun.
-- **Decision:**
+- **Decision:** (a), 2026-12-03. The evidence line of WP1 reads "no faithful output scores lower
+  than with 1.1.0". The code does not meet it yet in the `text_f1` corners of Q88 (three
+  faithful outputs at `a5eeb24`, plus one accidental-occurrence case); Q88 decides when it must.
 
 ### Q88. Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2
 
@@ -156,6 +158,14 @@ changes no schema, contract, metric definition or verify check. It stays open un
     it reviewed on paper against the 185 cases before any of it is coded.
 - **Field practice:** OmniDocBench's furniture "participates in matching but is excluded from
   metric calculations" (ADR 0022), which is the whole-texts-first shape of D1.
+- **Field practice on the way of working (checked 2026-12-03):** ParseBench-2 (LlamaIndex,
+  https://arxiv.org/abs/2611.17400) builds its metrics against test scenarios whose expected
+  score changes are fixed first: "with the targets fixed and the implementation free to
+  change", each revision is tested "against the same policy targets to decide which changes to
+  keep". It also checks "that each page's annotations receive a perfect score when used as both
+  the expected content and the parser output". Options (b) and (c) work that way (the 185
+  hand-derived cases are the fixed targets); (a) also does, but on logic WP2 replaces. No
+  source found on reviewing a definition on paper before coding it; that part of (c) is ours.
 - **Recommendation:** (c).
 - **Applied now:** nothing merged; no fourth repair ordered. The definition draft of (c) has
   been started, because WP2 needs it under every option.
