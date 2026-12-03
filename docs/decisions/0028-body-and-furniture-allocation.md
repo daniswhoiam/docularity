@@ -1,15 +1,18 @@
 # 0028 — Body and furniture: how output text is allocated (decision D1)
 
-- **Status:** defined on paper, version 4.3.
+- **Status:** defined on paper, version 4.4.
+  - Version 4.4 settles two points of A4 that the second reviewer found (§1.1): a copy must
+    fill its cell, and an inline note anywhere in a copy's cell belongs to the copy. Both make
+    the definition meet P1 and Q109 (a); neither needs a new decision.
   - Version 4.3 closes five holes found by WP2's property test, by the first reviewer's 238
     cases, and by checking which other output can hide the body's need. It also settles four
-    steps that read two ways (§1.1). All of them make the definition meet P1, Q98, Q101 or
+    steps that read two ways (§1.2). All of them make the definition meet P1, Q98, Q101 or
     policy §5; none needs a new decision.
   - Both paper reviewers confirmed version 4 (`fc485c7`) on their round-3 findings (Q108 (b);
     `docs/reviews/0028-paper-review-round-3.md`, confirmation section).
-  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.3 and the
+  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.4 and the
     reviewers' slips.
-  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.2). Both make the
+  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.3). Both make the
     definition meet decided rules (P1, Q98), so neither needs a new decision.
   - It is to be coded in WP2, test-first, with the property test T-P1 (§3.6) as the check of P1.
     Nothing here is implemented.
@@ -28,7 +31,26 @@
 
 ## 1. What changed
 
-### 1.1 After WP2's property test and the first reviewer's 238 cases (version 4.3)
+### 1.1 After the second reviewer's check of A4 (version 4.4)
+
+| # | Finding | Change | Rule | Values (4.3 → 4.4) |
+|---|---|---|---|---|
+| A4-1 | A4 can mark body text as the copy. Merged cell "North" over two rows above a cell "North East" equal to the header: the first two cell occurrences of "North" in output order were taken as the value's own, so the "North" inside "North East" became the surplus copy (`1-equivalence/reviewer-eq-merged-value-in-header-cell`) | A4 counts the value's own occurrences, and marks copies, only among occurrences that **fill their cell**. Notes are read as holes and markers set apart. `own^fill_v` counts the tree's cells whose whole text is `v` | R4, A4, C3 | duplicated form 5/6, 2/2 → **1, 1**; anchor-only and spans 1, 1 |
+| A4-2 | The inline note beside a copy reads two ways. 4.3 neutralized a held note only "within the copy's span"; in `North Estimated values.` twice, or E25's merged `12 Estimated.` twice, the note follows a one-token value, so read literally it entered `P` | an intact occurrence anywhere in a surplus copy's **cell** belongs to the copy (Q109 (a)). Since a copy fills its cell with notes as holes, that is exactly the inline note within or directly beside it | A4, B2, B3, B4, C1, C3, C4 | 6/7 and 0.75 (literal reading) → **1** and **1, –, 1**, as E28 states |
+
+Checked:
+- **A merged value that is a proper part of another cell's text**, in the same table or in
+  another table ("North" in "North East"). That cell is not filled by `v`, so it is neither
+  the value's own nor a copy; it is body text.
+- **Q109:** a copy `North Estimated values.` fills its cell, with the note as a hole.
+- **The defective cases:** a covered cell written `North West` or `Nort` does not fill its
+  cell with `v`. It is not a copy and is not absorbed, so its words are body text, extra where
+  the body has no room for them. Policy §4.1 calls a different value in a covered cell an
+  error.
+- **E11, E15, E16, E23, E25, E28 (F3 to F5) and the Q65 cases:** their copies fill their cells,
+  so the values are unchanged.
+
+### 1.2 After WP2's property test and the first reviewer's 238 cases (version 4.3)
 
 | # | Finding | Change | Rule | Values (4.2 → 4.3) |
 |---|---|---|---|---|
@@ -58,7 +80,7 @@
   paragraph, with the paragraph still written, is now visible (4/5); in 4.2 the copy stood in
   for it (E28).
 
-### 1.2 After the WP2 fixtures (version 4.2)
+### 1.3 After the WP2 fixtures (version 4.2)
 
 The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 
@@ -73,7 +95,7 @@ The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 A scan of the 185 `text_f1` reviewer cases and the WP2 recall-reviewer cases found these two
 shapes only in the two fixtures named, so no other expected value moves.
 
-### 1.3 Since version 4 (after the reviewers' confirmation)
+### 1.4 Since version 4 (after the reviewers' confirmation)
 
 | Point | Change | Rule | Values |
 |---|---|---|---|
@@ -88,7 +110,7 @@ shapes only in the two fixtures named, so no other expected value moves.
 | SPEC §3.6's second sentence, "Adding content never increases precision" (the orchestrator, after `afd0ba7`) | new property P3b: it holds for additions the body does not lack, under clauses 1, 3 and 4. Counterexamples W0 to W4; tests T-P3b and T4. §3.7 states both sentences with one list of conditions, plus a part without exceptions for plain documents and for whole blocks of tokens that no header, footer, footnote or merged-cell text contains | P3b, §3.6, §3.7 | — |
 | The ANLS divisor | marked as this ADR's choice; neither the paper nor the README the orchestrator checked states it | C2, §7, §9 | — |
 
-### 1.4 From version 3 to version 4 (confirmed by both reviewers)
+### 1.5 From version 3 to version 4 (confirmed by both reviewers)
 
 R1-*n* is round 3, review 1, finding *n*; R2-*x* is round 3, review 2, item *x*. Values are
 `text_f1`, `region_recall`, `footnote_recall` on the finding's own case. "Was" gives the value
@@ -154,7 +176,10 @@ earlier versions.
 - **R4 Merged values** (`text_f1` only), as 1.2.0 without regions:
   - `extra_v` = Σ (k − 1) over the merged cells holding `v`;
   - `own_v` = the non-overlapping occurrences of `v` inside single units;
-  - `own^cell_v` = those of them inside table-cell units (version 4.3, A4).
+  - `own^fill_v` = the table cells of the tree whose whole text, read as tokens, is `v`
+    (version 4.4, A4). A cell such as "North East" holds "North" but is not filled by it;
+  - `own^out_v` = the occurrences of `v` that `own_v` counts in units that are not table cells
+    (C3).
 - **R5 Allowance** `A = 3n`, where `n` is the number of footnotes (Q65 (b): the allowance is not
   raised; markers inside surplus copies (A4) and copies absorbed in C3 are free instead, C5).
 - **R6 The body's own count `b_λ`.** Run A1 and A3 on every body unit's tokens: plain tokens,
@@ -168,7 +193,7 @@ earlier versions.
   the output side cannot form it otherwise (A1, Q102). Without this, B1's set-apart count (below)
   would let B2 (b) claim a page footer "2" for a body link "see section [2](#s2)" (E29).
 - **R7 Label-shaped body text `ℓ_{λ,w}`** (round 3, R1-6, R2 P1-B, G1, G2; the inline form,
-  §1.3). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
+  §1.4). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
   word* is a unit's first word whose text has a label shape in A2's grammar, punctuation included
   (Q96, Q97); `w` is then that text. `ℓ_{λ,w}` counts the body units in which one of these holds:
   - **(i)** the first word is label-shaped, and an A1 occurrence of `λ` (before A3) begins at
@@ -308,21 +333,27 @@ earlier versions.
 - **A4 Surplus merged copies** (version 4.3; policy §4.1, Q65 (b), Q83 (a), Q109 (a); WP2's
   property test, F3 to F5). The surplus copies of a duplicated merged value are settled here,
   once, and every later step reads this one result.
-  1. For each merged value `v`, in R4 order, find its occurrences inside output table cells, on
-     the set-apart reading. An intact occurrence of a footnote-only line text is read both ways:
-     as a hole (an inline note inside the copy, Q109) and as text (a copy that is itself a note's
-     text, F5). Earlier values' copies are masked.
-  2. In output order, the first `own^cell_v` occurrences are the value's own. The next, up to
-     `extra_v`, are its **surplus copies**.
+  1. For each merged value `v`, in R4 order, find the output table cells that **`v` fills**:
+     the cell's running tokens on the set-apart reading are exactly `v` (version 4.4, second
+     reviewer). An intact occurrence of a footnote-only line text in the cell is read both
+     ways: as a hole (an inline note written in the copy, Q109) and as text (a copy that is
+     itself a note's text, F5). A cell that also holds other words, such as "North East" for
+     `v` = "North", is not filled by `v`: its words are body text. Earlier values' cells are
+     masked.
+  2. In output order, the first `own^fill_v` such cells are the value's own. The next, up to
+     `extra_v`, hold its **surplus copies**.
   3. **A surplus copy is sanctioned non-body output.**
      - Its pieces are not outside words (B1).
-     - An intact occurrence lying within its span is never claimed (B2). It credits only a
-       footnote requirement, and only when that requirement has no other occurrence (B3).
+     - An intact occurrence anywhere in its cell is part of the copy (version 4.4; Q109 (a)).
+       Because the copy fills its cell with notes read as holes, this is the inline note
+       within the copy or directly beside it, or a header word inside the copy (E11). Such an
+       occurrence is never claimed (B2). It credits only a footnote requirement, and only
+       when that requirement has no other occurrence (B3).
      - Held, such an occurrence is neutral with the copy (B4).
      - The copy's running tokens never enter `P`; they are neutral.
      - Its elements, and the back-link of each freed reference, are free (C5, Q65 (b)).
 
-  A4 looks only in table cells, where the duplicated form writes its copies. A value's word
+  A4 looks only at whole table cells, where the duplicated form writes its copies. A value's word
   inside a header or footer line, or inside a body paragraph, is never a copy (F4). Copies
   written outside any table are left to C3's residual count (Q84 (a)). Because A4 counts by
   table cells and the reference's own count there, it needs nothing from B or C, and no step
@@ -362,7 +393,7 @@ earlier versions.
   4. earlier.
 
   **An occurrence with a label belongs to its footnote and is never claimed** (Q100). **Nor is
-  an occurrence within a surplus copy** (A4, F5): the copy is not the body's. The body *claims*
+  an occurrence in a surplus copy's cell** (A4, F5): the copy is not the body's. The body *claims*
   an occurrence `o` when **it needs all of it**, tested in this order (round 3, R1-2):
   - **(b)** If fewer than `b_λ` occurrences of `λ` have been claimed under (b), and every
     tentative token of `o` is needed, `o` is claimed under (b). Example: a title equal to the
@@ -380,7 +411,7 @@ earlier versions.
   intact, unclaimed, uncredited occurrence of its line text, preferring:
   1. for a footnote's first line, one that is not an alternative in a two-way block (A3), so
      that a header or footer copy is not read as the note while the note stands elsewhere, and
-     not within a surplus copy (A4: such an occurrence credits only a note written nowhere
+     not in a surplus copy's cell (A4: such an occurrence credits only a note written nowhere
      else);
   2. for a footnote's first line, one that is labelled;
   3. one in a furniture block;
@@ -421,7 +452,7 @@ earlier versions.
 
   A requirement left without credit here is *uncredited*.
 - **B4 Held.** Intact occurrences that are neither claimed nor credited are *held*. They keep
-  their tentative reading and stay out of the body. A held occurrence within a surplus copy is
+  their tentative reading and stay out of the body. A held occurrence in a surplus copy's cell is
   neutral with the copy (A4); its tokens never enter `P`. In a two-way block where neither
   alternative was taken, the region-line alternative is held and the footnote alternative is
   dropped. Its
@@ -466,7 +497,7 @@ These are 1.2.0 steps (a) to (e), with only these changes:
 ### 2.5 Step C: the tally
 
 - **C1** `matched = Σ_t min(C[t], B[t])`. The pool `P` is `C − matched` (per token) plus the
-  running tokens of held occurrences, except those within a surplus copy (A4).
+  running tokens of held occurrences, except those in a surplus copy's cell (A4).
 - **C3 Merged copies outside tables** (Q83 (a), Q84 (a); version 4.3). The copies in table
   cells were settled in A4 and never entered `P`. C3 counts what is left: copies written outside
   any table, which Q84 (a) keeps absorbable. Go through the values in R4 order.
@@ -475,12 +506,12 @@ These are 1.2.0 steps (a) to (e), with only these changes:
      lying wholly inside a credited or held header, footer or footnote occurrence is not
      counted: it is that line's text, and C4 or Q93 decides it (F4). Inside a claimed
      occurrence it counts, since that text is the body's.
-  2. `surplus_v = min(extra_v − cop_v, max(0, occ^res_v − (own_v − own^cell_v)))`, where `cop_v`
+  2. `surplus_v = min(extra_v − cop_v, max(0, occ^res_v − own^out_v))`, where `cop_v`
      is A4's number of surplus copies.
   3. `copies_v = min(surplus_v, min over t of ⌊P[t]/v[t]⌋)`.
   4. `P −= copies_v·v`. These tokens are neutral.
 
-  Q109 (a) is applied in A4: a held inline note within a surplus copy is neutral with it.
+  Q109 (a) is applied in A4: a held inline note in a surplus copy's cell is neutral with it.
   Anywhere else, a note text written again stays in `P` (Q93).
 - **C4 Repeated header and footer lines.** Go through each region line text `λ` in order `O_F`.
   - Correction term: `K_λ = max(0, b_λ − claimed_λ − o_λ)` if `need[t] = 0` for every token `t`
@@ -495,7 +526,7 @@ These are 1.2.0 steps (a) to (e), with only these changes:
   The correction keeps a held copy that is really the body's own text from passing as a header
   copy when stray tokens stood in for that text (round 1, review 1, D1). It applies only when the
   body lacks none of the text's tokens, so a damaged body text is not charged twice. Held copies
-  of footnote-only line texts stay in `P` (Q93), except within a surplus copy (A4, Q109 (a)).
+  of footnote-only line texts stay in `P` (Q93), except in a surplus copy's cell (A4, Q109 (a)).
 
   **A held occurrence of a distinct copy line (B3b) of a text `T` that still has an
   uncredited requirement line is not a repetition**, so C4 leaves it in `P` for C2 (Q98,
@@ -960,7 +991,7 @@ tokens as extra. Round 3's R1-3 shape no longer fires the correction (E21). **Te
 
 | Test | What it checks | Needs internals? |
 |---|---|---|
-| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Trees in L1's or L6's shape are generated and expected at the values of §8. | no |
+| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Trees in L1's or L6's shape are generated and expected at the values of §8. | no |
 | T-P2 | From each T-P1 output, single defects of the four kinds of P2. The metric pattern must hold; trees in an X-shape (detected from the tree) expect the listed values. | no |
 | T-P3 | V1 to V12 as fixed cases. Self-consistency: random deletions whose before/after allocation reports show the allocation kept never raise a recall. | the report (§2.8) |
 | T1 | Per-type identity (round 3, R2). A token type `t` that no line text and no marker-shaped element can supply (a word of two or more letters that is no roman numeral and no label shape). With readings fixed, shuffling, merging or splitting blocks leaves `matched[t] = min(R[t], B[t])`, where `R[t]` is the output's count. | the report's per-type `matched` |
@@ -1155,7 +1186,7 @@ The other cases:
   is held. C4: `K = 0`, so it is neutral.
 - **1, 1** (version 3, read as "(a)": 8/10, 1).
 
-**E25. A short number and a reference, with the note written inline** (§1.3; R7 (ii)).
+**E25. A short number and a reference, with the note written inline** (§1.4; R7 (ii)).
 
 - **Tree:** a table with cells "Cost" and "12" + a reference to f; note f "Estimated.".
   `B` = {Cost, 12}, `n = 1`, `A = 3`, `λ` = "Estimated .".
@@ -1276,12 +1307,12 @@ round 1, review 2, item 3 (iii); fixture `5-paper-rounds/reviewer-r1-footer-type
 **E28. Merged copies against furniture** (version 4.3; WP2's property test, F3 to F5).
 
 **F3.** Paragraph "Annual Report"; a table with cell "Annual" over two rows beside "Kiwi" / "Lime";
-footer "Annual Report". `B` = Annual ×2, Report, Kiwi, Lime. `own_v` = 2, `own^cell_v` = 1,
+footer "Annual Report". `B` = Annual ×2, Report, Kiwi, Lime. `own_v` = 2, `own^fill_v` = 1,
 `extra_v` = 1.
 
 | Form | 4.2 | 4.3 | Derivation in 4.3 |
 |---|---|---|---|
-| Spans | 1, 1 | **1, 1** | A4 finds one cell, the value's own. B1: `need` = {Annual 1, Report 1}, so B2 (b) claims the paragraph and the footer is credited from its block. C3: the claimed paragraph's "Annual" is the body's (`own_v − own^cell_v` = 1), so there is no surplus |
+| Spans | 1, 1 | **1, 1** | A4 finds one cell, the value's own. B1: `need` = {Annual 1, Report 1}, so B2 (b) claims the paragraph and the footer is credited from its block. C3: the claimed paragraph's "Annual" is the body's (`own^out_v` = 1), so there is no surplus |
 | Anchor-only | 1, 1 | **1, 1** | as spans |
 | Duplicated | 0.8, 1 | **1, 1** | A4: the second cell is a surplus copy, so it is not an outside word. B1: `need` = {Annual 1, Report 1}, so the paragraph is claimed. The copy is neutral |
 | Duplicated, the paragraph's "Annual" lost (`Report`) | 1, 1 (the copy stood in) | **8/9, 1** (R 4/5) | `need` = {Annual 1}; the footer copy is not all needed, so it is not claimed; the loss stays in the body |
@@ -1679,9 +1710,10 @@ Worst shape: as in version 2, bounded by the contract's output limits.
    to T3 test what can be tested without it.
 7. **A4 (version 4.3)** tells a value's own cell from its surplus copies by output order inside
    table cells, not by table geometry. When a copy is written before the value's own cell, the
-   two swap; the tokens are the same, but the markers counted move with them. A body cell that
-   happens to hold the merged value's text elsewhere in a table can be taken for a copy if it
-   comes after the merged cell's copies; the generator shapes of §3.6 include it.
+   two swap; the tokens are the same, but the markers counted move with them. Since 4.4 only
+   cells that `v` fills count. A body cell whose whole text happens to equal the merged value,
+   elsewhere in a table, can still be taken for a copy if it comes after the merged cell's
+   copies; the tokens are again the same. The generator shapes of §3.6 include it.
 
 ## Appendix: earlier versions, in short
 
