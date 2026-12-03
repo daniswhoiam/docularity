@@ -56,7 +56,7 @@ and `M2.md` end at Q62).
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
-| Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | open | — |
+| Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | open, after version 4 | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
@@ -464,10 +464,13 @@ Decisions: none is applied in code.
   precision (Q93)?
 - **Options:** (a) part of the copy, free, as Q65 (b) makes its marker; (b) it costs precision
   (0.8 in the example).
-- **Field practice:** not researched yet.
-- **Recommendation:** to be given with the field-practice check when its turn comes; the
-  reviewer recommends (a).
-- **Decision:**
+- **Field practice:** GriTS and RD-TableBench repeat a spanning cell's whole value into every
+  cell it covers (ADR 0022); no benchmark combines that with inline notes. (a) is with the
+  grain by analogy.
+- **Recommendation:** (a); the reviewer recommends the same.
+- **Decision:** (a), 2026-12-03. A note written inline in a sanctioned copy of a merged value is
+  part of that copy and free. A note's text written twice anywhere else still costs precision
+  (Q93).
 
 ### Q110. Known limits found in round 3, for acceptance
 
