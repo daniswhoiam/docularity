@@ -25,11 +25,11 @@ and `M2.md` end at Q62).
 | Q68 | WP6 | Always building without the layer cache | **decided 2026-12-03: (a)** | — |
 | Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | **decided 2026-12-03: (a)** | — |
 | Q70 | WP4b | LibreOffice headings carry outline numbering | **decided 2026-12-03: (a)** | — |
-| Q71 | WP7 | Every Eval Ever: publisher and evaluator relationship | applied as recommended | — |
-| Q72 | WP7 | Every Eval Ever: the engine's developer in the model id | applied as recommended | — |
-| Q73 | WP7 | Every Eval Ever: baselines in the export | applied as recommended | — |
-| Q74 | WP7 | Every Eval Ever: the corpus has no name | applied as recommended | — |
-| Q75 | WP7 | Every Eval Ever: the oracle row | applied as recommended | Decided with WP5 |
+| Q71 | WP7 | Every Eval Ever: publisher and evaluator relationship | **deferred to the S2 spec, confirmed 2026-12-03** | — |
+| Q72 | WP7 | Every Eval Ever: the engine's developer in the model id | **deferred to the S2 spec, confirmed 2026-12-03** | — |
+| Q73 | WP7 | Every Eval Ever: baselines in the export | **deferred to the S2 spec, confirmed 2026-12-03** | — |
+| Q74 | WP7 | Every Eval Ever: the corpus has no name | **deferred to the S2 spec, confirmed 2026-12-03** | — |
+| Q75 | WP7 | Every Eval Ever: the oracle row | **deferred to the S2 spec, confirmed 2026-12-03** | — |
 | Q76 | WP1 review | A long run of superscript digits is cut into marker-sized pieces | open, not applied | — |
 | Q77 | WP1 review | A table of references only, written with the notes inline | open, not applied | — |
 | Q78 | WP1 review | A row or column that holds only markers | open, not applied | — |
@@ -662,6 +662,12 @@ a change touches. They are meant to be decided with the S2 spec.
 | Q73 | 3 | Baselines in the export | Exported, marked `role: baseline` | Leave them out | |
 | Q74 | 4 | The corpus has no name | `docularity-corpus` plus the manifest hash | `name` and `version` in the manifest (a schema change) | |
 | Q75 | 5 | The oracle row | Not exported | Export it as an evaluation | |
+
+**Decision for all five, 2026-12-03:** the deferral to the S2 spec is confirmed; each stays as
+applied. One note for that decision: Q73 as applied goes against the format's own guide, which
+treats a published random baseline as an exclusion, not an evaluation. The S2 decision starts
+from "leave baselines out of what is submitted"; the local export keeps them, so that its counts
+equal `attempts.jsonl`.
 
 ## From the independent review of WP1
 

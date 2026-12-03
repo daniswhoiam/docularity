@@ -101,7 +101,7 @@ code of that repository was read, and neither was any other project's exporter (
 ## Questions for the maintainer
 
 **Status (2026-12-01): open, each applied as recommended.** The maintainer has seen all five and
-left them provisional. They are to be decided when the S2 spec is written, which is where
+left them provisional, and confirmed that on 2026-12-03 (questions log, Q71 to Q75). They are to be decided when the S2 spec is written, which is where
 records are first submitted (ROADMAP §5). The table after the questions says where each choice
 lives, so that changing one is a small edit.
 
@@ -134,6 +134,10 @@ lives, so that changing one is a small edit.
    Field practice: EEE's conversion guide treats a published random baseline as an exclusion,
    not an evaluation. **Recommendation: (a).** They are attempts of the run, and the export's
    counts must equal `attempts.jsonl`; a consumer filters on `role`.
+
+   *Note of 2026-12-03 (questions log, Q73):* (a) goes against that guide for records that are
+   submitted. The S2 decision starts from "leave baselines out of what is submitted"; a local
+   export keeps them.
 4. **The corpus has no name.** The manifest has no name or version field, so the export uses the
    constant `docularity-corpus` plus the manifest hash. Options:
    - (a) keep it;
