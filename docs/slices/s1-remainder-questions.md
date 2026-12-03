@@ -55,7 +55,7 @@ and `M2.md` end at Q62).
 | Q105 | Q99 | The value of the partial-credit threshold | waits on the paper review of ADR 0028 version 3 | Coding D1 |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
-| Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **open, blocks WP2** | Coding D1 |
+| Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | open | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | open, after version 4 | — |
 
@@ -372,7 +372,16 @@ Decisions: none is applied in code.
   or 0.85 any single-token damage zeroes the line, and its remaining tokens are then also
   charged to `text_f1` as extra. At a bare 0.5 one stray token earns credit; the two-token floor
   removes that. If one of the three values must be taken as it stands: 0.8.
-- **State:** ready to be put to the maintainer.
+- **A further candidate (the orchestrator's, 2026-12-03):** the ANLS rule as published, at token
+  level: credit is 1 minus the normalised edit distance when that distance is below 0.5, and
+  zero otherwise (Biten et al. 2019, "(1 − NL) if NL < τ, 0 if NL ⩾ τ", τ = 0.5;
+  https://arxiv.org/abs/1905.13648, read from the paper's text in a search result). By my own
+  arithmetic, not yet checked by the author or a reviewer: a stray "." for the 3-token note
+  "Checked twice." has distance 2/3 and earns nothing, a stray "Annual" for "Annual Report" has
+  1/2 and earns nothing, a note with one wrong token of three has 1/3 and is credited, and a
+  note cut exactly in half earns nothing. It would need no two-token floor.
+- **State:** waits for version 4 of ADR 0028 to work the candidates through on the same
+  examples; then put to the maintainer.
 - **Decision:**
 
 ### Q106. The new wording of the property in SPEC §3.6
@@ -438,7 +447,12 @@ Decisions: none is applied in code.
   against themselves (https://arxiv.org/abs/2611.17400). No source was found for certifying a
   metric definition on paper.
 - **Recommendation:** (b).
-- **Decision:**
+- **Decision:** (b), 2026-12-03. Version 4 is written with the fixes of round 3 and confirmed by
+  both reviewers on their own findings only. WP2 is then coded test-first against it, with a
+  property test that every generated tree's own rendering, in every accepted form, scores 1.0
+  (over trees built to make the texts overlap), the 185 reviewer cases and every counterexample
+  of the three rounds as fixtures, and the independent scorer review afterwards. This replaces
+  "a clean paper round before any code" of Q88 (c); WP2's exit criteria stay as decided.
 
 ### Q109. A note written inline in every copy of a duplicated merged cell
 
