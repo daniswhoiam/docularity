@@ -558,6 +558,10 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
     inline) failed in version 4 and is fixed.
   - L7, added in the final revision: a label-shaped first word directly before an accidental
     occurrence of a note's first line.
+  - L8, added in version 4.2 (2026-12-03): a footer line that is a label-shaped word plus a
+    note's exact text; if the note is missing and the footer is written twice, one footer copy
+    stands in for the note (1, 1, 1 where the policy gives 1, 1, 0). It is the price of closing
+    a hole in which the tree's own rendering lost that footer.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
