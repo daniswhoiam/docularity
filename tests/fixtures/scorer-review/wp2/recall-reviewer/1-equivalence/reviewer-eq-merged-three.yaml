@@ -1,58 +1,28 @@
-schema_version: 1
 author: reviewer
-description: 'Tree M3: as M with the merged cell over three rows. |B| = 10. v = ''North'', extra_v = 2,
-  own_v = 1. n = 1, A = 3. Duplicated forms: C3 occ_v 3, copies 2, both copies absorbed; Q65 (b): markers
-  in absorbed copies are free, and so are the back-links of the freed references (counted by number).'
-tree:
-  schema_version: '1'
-  blocks:
-  - type: paragraph
-    inlines:
-    - type: text
-      text: Figures in thousands.
-  - type: table
-    rows:
-    - cells:
-      - inlines:
-        - type: text
-          text: Region
-      - inlines:
-        - type: text
-          text: Sales
-    - cells:
-      - inlines:
-        - type: text
-          text: North
-        - type: footnote_ref
-          id: '1'
-        rowspan: 3
-      - inlines:
-        - type: text
-          text: '120'
-    - cells:
-      - inlines:
-        - type: text
-          text: '140'
-    - cells:
-      - inlines:
-        - type: text
-          text: '160'
-  footnotes:
-  - type: footnote
-    id: '1'
-    blocks:
-    - type: paragraph
-      inlines:
-      - type: text
-        text: Estimated values.
 cases:
-- id: markdown-duplicated-all-three
-  kind: equivalence
-  policy: '4.1'
-  description: 'Markdown references in all three copies: references [1], [1:1], [1:2] and three back-links.
+- description: 'Markdown references in all three copies: references [1], [1:1], [1:2] and three back-links.
     Free: the two copy references and two back-links; counted: [1] and one back-link, 2 <= 3. 10/10, 3/3.
     (With the back-links counted, Q65 (b) read literally, four elements would count and one would exceed
     A.)'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: markdown-duplicated-all-three
+  kind: equivalence
   output: |
     Figures in thousands.
 
@@ -63,27 +33,27 @@ cases:
     | North[^1] | 160 |
 
     [^1]: Estimated values.
+  policy: '4.1'
+- description: 'Superscripts in all three copies: two free, one counted.'
   expect:
-    text_f1:
+    footnote_recall:
       value:
       - 1.0
       - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
       precision:
       - 1.0
       - 1.0
       recall:
       - 1.0
       - 1.0
-    region_recall:
-      applicable: false
-    footnote_recall:
       value:
       - 1.0
       - 1.0
-- id: sup-duplicated-all-three
+  id: sup-duplicated-all-three
   kind: equivalence
-  policy: '4.1'
-  description: 'Superscripts in all three copies: two free, one counted.'
   output: |
     Figures in thousands.
 
@@ -94,27 +64,27 @@ cases:
     | North¹ | 160 |
 
     ¹ Estimated values.
+  policy: '4.1'
+- description: Anchor-only with a Markdown note.
   expect:
-    text_f1:
+    footnote_recall:
       value:
       - 1.0
       - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
       precision:
       - 1.0
       - 1.0
       recall:
       - 1.0
       - 1.0
-    region_recall:
-      applicable: false
-    footnote_recall:
       value:
       - 1.0
       - 1.0
-- id: markdown-anchor-only
+  id: markdown-anchor-only
   kind: equivalence
-  policy: '4.1'
-  description: Anchor-only with a Markdown note.
   output: |
     Figures in thousands.
 
@@ -125,20 +95,56 @@ cases:
     |  | 160 |
 
     [^1]: Estimated values.
-  expect:
-    text_f1:
-      value:
-      - 1.0
-      - 1.0
-      precision:
-      - 1.0
-      - 1.0
-      recall:
-      - 1.0
-      - 1.0
-    region_recall:
-      applicable: false
-    footnote_recall:
-      value:
-      - 1.0
-      - 1.0
+  policy: '4.1'
+description: 'Tree M3: as M with the merged cell over three rows. |B| = 10. v = ''North'', extra_v = 2,
+  own_v = 1. n = 1, A = 3. Duplicated forms: C3 occ_v 3, copies 2, both copies absorbed; Q65 (b): markers
+  in absorbed copies are free, and so are the back-links of the freed references (counted by number).
+  Last checked against ADR 0028 v4.5 (b2d946c): the duplicated copies are settled by A4, not C3 as the
+  case descriptions (written under v4.1) say. A copy fills its cell (inline notes read as holes, markers
+  set apart); the first own^fill_v such cells are the value''s own, the next up to extra_v are surplus
+  copies: not outside words, never claimed, out of the body stream (B5), neutral, their markers and back-links
+  free, an intact occurrence in a copy''s cell part of the copy (Q109 (a)), T-i''s allowance own_v + extra_v
+  - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - inlines:
+    - text: Figures in thousands.
+      type: text
+    type: paragraph
+  - rows:
+    - cells:
+      - inlines:
+        - text: Region
+          type: text
+      - inlines:
+        - text: Sales
+          type: text
+    - cells:
+      - inlines:
+        - text: North
+          type: text
+        - id: '1'
+          type: footnote_ref
+        rowspan: 3
+      - inlines:
+        - text: '120'
+          type: text
+    - cells:
+      - inlines:
+        - text: '140'
+          type: text
+    - cells:
+      - inlines:
+        - text: '160'
+          type: text
+    type: table
+  footnotes:
+  - blocks:
+    - inlines:
+      - text: Estimated values.
+        type: text
+      type: paragraph
+    id: '1'
+    type: footnote
+  schema_version: '1'

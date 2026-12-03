@@ -1,73 +1,56 @@
-schema_version: 1
 author: reviewer
-description: 'Round 2, review 2, finding 3 (E15): letterhead header with two lines ''ACME'' and ''Berlin'';
-  merged value ''ACME Group'' (rowspan 2). |B| = 4. v = ''ACME Group'', extra 1, own 1. Region total 2.
-  R6: b(ACME) = 1 (inside the cell unit).'
-tree:
-  schema_version: '1'
-  blocks:
-  - type: table
-    rows:
-    - cells:
-      - inlines:
-        - type: text
-          text: ACME Group
-        rowspan: 2
-      - inlines:
-        - type: text
-          text: '2023'
-    - cells:
-      - inlines:
-        - type: text
-          text: '2024'
-  regions:
-  - type: region
-    kind: header
-    blocks:
-    - type: paragraph
-      inlines:
-      - type: text
-        text: ACME
-    - type: paragraph
-      inlines:
-      - type: text
-        text: Berlin
 cases:
-- id: letterhead-one-line-duplicated
-  kind: equivalence
-  policy: '4.1'
-  description: '''ACME Berlin'' on one line, the merged value duplicated. A3: the letterhead block is
+- description: '''ACME Berlin'' on one line, the merged value duplicated. A3: the letterhead block is
     a furniture block (cover {ACME, Berlin}); the cells are not. B1 need {ACME}; B2 (b) claims cell 1''s
     ''ACME'' (outside a furniture block, in a cell). B3 credits both lines from the letterhead block.
     Cell 2''s ''ACME'' held and visible; C3 absorbs cell 2''s copy. 4/4, 2/2 (version 2: 0.8, 1).'
-  output: |
-    ACME Berlin
-
-    | ACME Group | 2023 |
-    |---|---|
-    | ACME Group | 2024 |
   expect:
-    text_f1:
+    footnote_recall:
+      applicable: false
+    region_recall:
       value:
       - 1.0
       - 1.0
+    text_f1:
       precision:
       - 1.0
       - 1.0
       recall:
       - 1.0
       - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: letterhead-one-line-duplicated
+  kind: equivalence
+  output: |
+    ACME Berlin
+
+    | ACME Group | 2023 |
+    |---|---|
+    | ACME Group | 2024 |
+  policy: '4.1'
+- description: 'Rendering: letterhead lines as two blocks, HTML spans. B2 (b) claims the cell''s ''ACME'';
+    B3 credits both lines. 4/4, 2/2.'
+  expect:
+    footnote_recall:
+      applicable: false
     region_recall:
       value:
       - 1.0
       - 1.0
-    footnote_recall:
-      applicable: false
-- id: rendering
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: rendering
   kind: perfect
-  policy: '2'
-  description: 'Rendering: letterhead lines as two blocks, HTML spans. B2 (b) claims the cell''s ''ACME'';
-    B3 credits both lines. 4/4, 2/2.'
   output: |
     ACME
 
@@ -77,20 +60,42 @@ cases:
     <tr><td rowspan="2">ACME Group</td><td>2023</td></tr>
     <tr><td>2024</td></tr>
     </table>
-  expect:
-    text_f1:
-      value:
-      - 1.0
-      - 1.0
-      precision:
-      - 1.0
-      - 1.0
-      recall:
-      - 1.0
-      - 1.0
-    region_recall:
-      value:
-      - 1.0
-      - 1.0
-    footnote_recall:
-      applicable: false
+  policy: '2'
+description: 'Round 2, review 2, finding 3 (E15): letterhead header with two lines ''ACME'' and ''Berlin'';
+  merged value ''ACME Group'' (rowspan 2). |B| = 4. v = ''ACME Group'', extra 1, own 1. Region total 2.
+  R6: b(ACME) = 1 (inside the cell unit). Last checked against ADR 0028 v4.5 (b2d946c): the duplicated
+  copies are settled by A4, not C3 as the case descriptions (written under v4.1) say. A copy fills its
+  cell (inline notes read as holes, markers set apart); the first own^fill_v such cells are the value''s
+  own, the next up to extra_v are surplus copies: not outside words, never claimed, out of the body stream
+  (B5), neutral, their markers and back-links free, an intact occurrence in a copy''s cell part of the
+  copy (Q109 (a)), T-i''s allowance own_v + extra_v - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - rows:
+    - cells:
+      - inlines:
+        - text: ACME Group
+          type: text
+        rowspan: 2
+      - inlines:
+        - text: '2023'
+          type: text
+    - cells:
+      - inlines:
+        - text: '2024'
+          type: text
+    type: table
+  regions:
+  - blocks:
+    - inlines:
+      - text: ACME
+        type: text
+      type: paragraph
+    - inlines:
+      - text: Berlin
+        type: text
+      type: paragraph
+    kind: header
+    type: region
+  schema_version: '1'
