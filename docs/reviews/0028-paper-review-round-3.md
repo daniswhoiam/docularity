@@ -116,4 +116,151 @@ reviewer would test finding 1's mechanism generatively first.
 
 ## Review 2 (the reviewer of round 2)
 
-Not in yet when this file was first written.
+**Verdict: not ready to code.** All seven round-2 findings are answered (finding 6 only at
+θ = 0.85), and the shield does what P2 asks in the common cases. P1 still fails on three trees'
+own renderings, each through a step the P1 sketch skips; P2 has two unlisted exceptions; C2 has
+one undetermined step. "The fixes are local wording in R6, C4, A2, T-ii and C2. A v4 needs no
+new design, but it needs these rules stated."
+
+### The round-2 findings under version 3
+
+| # | Case | Values | State |
+|---|---|---|---|
+| 1 | "Results hold." with the full stop lost, note intact | 0.8, –, 1; the 100-token case 190/195 | answered |
+| 2 | "a b c" plus reference, note "a b", header and footer "b c" | 1, 1, 1 | answered |
+| 3 | `ACME Berlin` \| `ACME Group` \| `ACME Group` | 1, 1 | answered |
+| 4 | "Draft Report<sup>1</sup>" duplicated, header "Draft", a note | 1, 1, 1 | answered |
+| 5 | duplicated "x y", paragraph "w¹", note "y z" missing | 1, –, 0 | answered |
+| 6 | "Results Annual hold Report." against header "Annual Report" | 1, 1 at θ ≤ 0.8; 0.75, 0 at 0.85 | answered only at 0.85 |
+| 7 | the label standing in for a lost "1" | 12/13, –, 0 ("claimable"); 0.6, –, 1 ("never") | answered |
+
+### P1-A. A reference glued after a full stop (P1 step 1)
+
+- Tree: paragraph "a b." plus reference to f; f = "a b"; header "b.". In real words: "the final
+  Draft." plus reference, note "final Draft", header "Draft.".
+- R6: note first, `b(note) = 1`, `b(header) = 0`. On the output, the note cannot end inside the
+  marker word "b.[1]", so it has no occurrence in the body block, while the header "b ." is
+  found there and is intact.
+- Result: 0.5, 1, 1 (real words: 0.67). The same cause as review 1's finding 1.
+- Fix proposed here: R6 treats a word carrying a glued reference as one entry, as A1 does (the
+  opposite direction to review 1's fix, which makes A1 cut as R6 does).
+
+### P1-B. Q96 takes label-shaped body text as a label
+
+- Tree: paragraph "A note on methods.", paragraph "x" plus reference, note "note on methods.".
+  "A" is a letter in the marker grammar and stands directly before the note's first line, so it
+  is read as a label and never as content: 10/11, –, 1. It hits any unit that starts with a
+  1 to 3 digit number, a letter or a roman numeral followed by a note's first line.
+- R6 does not say whether labels are identified on the reference side: unit "1 a b" with first
+  lines "1 a" and "a b" gives `footnote_recall` 1/2 or 1 on the rendering.
+- Fix: identify labels in R6 too; when the body claims an occurrence whose reference-side match
+  had a label word, that word is content.
+
+### P1-C. A B2 (a) claim that splits the body's own occurrence defeats C4's correction
+
+- Tree: cell "t p " plus reference to a table note "n" plus " q"; f2 = "p 1 q" referenced from
+  paragraph "x"; header and footer "t p". The spurious "p 1 q" is claimed under (a); "t p" is
+  then not claimed; the footer copy is held and not neutralized: 0.8, 1, 1.
+- P5 fails the same way: moving a reference into "t p q" changes the score from 1.0 to 0.8.
+- Fix: count `o_λ` on the final body stream (B5).
+
+### A sanctioned form that needs a policy decision: a note inline in both duplicated copies
+
+- Cell "a" plus reference plus " b", rowspan 2; note "c"; output cells `a c b` / `a c b`.
+- Cell 1's "c" is credited, cell 2's is held and stays visible, so the copy is not recognized:
+  4/7, –, 1. Q93 alone would cost only the second "c" (0.8).
+- Fix for the mechanics: skip held occurrences of footnote-only texts in step T and C3.
+- The open question: is a note written inline in a duplicated copy part of that copy, as Q65
+  makes its marker? The reviewer recommends yes.
+
+### P2-1. A lost word inside the body's own copy of a repeated header is charged twice
+
+- Tree: paragraph "x Annual Report y", header "Annual Report". Output
+  `Annual Report` | `x Annual y` | `Annual Report`: 0.67, 1; the policy wants 0.86. With k
+  copies, exactly one is always extra. The same defect as review 1's finding 3, with the same
+  fix (apply the correction only when need is 0 for every token of the text).
+
+### P2-2. A body deletion turns body text plus an inline note into a header copy
+
+- Tree: paragraph "See the Annual Report" plus reference, note "2024", header
+  "Annual Report 2024". The faithful `Annual Report 2024` | `See the Annual Report 2024` scores
+  1, 1, 1. Delete "See the": the block is now covered by the header text and becomes a
+  furniture block: 0, 1, 0, where the policy wants 2/3, 1, 1. Not X6, because the header is
+  written.
+
+### X3 and the claim rule B2 (a)
+
+It reaches only as far as "every plain token of the copy is needed": short page footers and
+notes holding a linked number. It bites only when the furniture text is written once. Treating
+references as wildcards in R6, together with the fix of P1-A, would let (a) go.
+
+### Leniency beyond the records: C2 picks a stretch by position but draws credit by token type
+
+- Tree: paragraph "Annual Report for 2024", header "Annual Report 2024". Output
+  `Annual Report for 2024` | `2024 Report Annual`: the header is dropped and its words are
+  written scrambled. The best stretch is the body's own paragraph (0.86, above every θ), and the
+  credit is then drawn from the scrambled block's tokens: 1, 1 at every θ, where the policy
+  wants about 0.73 and 0.
+- A real fix needs to know which positions are excess, which a multiset metric avoids. Record
+  it as a limit.
+
+### Determinacy
+
+- C2: the longest common subsequence is not unique ("a b c d e" against "a b d c e"); the credit
+  is 3/5 or 4/5. State: the one with the most tokens still available.
+- R6 with or without label identification (P1-B).
+- B2 (a), "need falls by those tokens": the tentative reading's or the qualifying reading's.
+- B1: whether intact occurrences are visible to step T's merged-value search.
+
+### The proposed SPEC §3.6 wording
+
+Two deletions that raise a recall and that no listed condition covers, readings fixed:
+
+- A better stretch replaces the best one, both at or above θ (note "a b c" missing, blocks
+  `a b` and `a b x y c`; delete "y": `footnote_recall` 2/3 to 1).
+- An earlier text's fragment falls below θ and frees a token for a later text (note "a b c d"
+  and header "a w" missing, block `a b`; delete "b": `region_recall` 0 to 1/2).
+
+Proposed addition: "…or changes which fragment is a text's best match, or moves one across the
+threshold in either direction".
+
+Testable only as a self-consistency check, since "keeps the allocation" is read from the
+scorer's own report. Tests that need no internals, proposed next to it:
+
+- For every token type that no header, footer or footnote line contains, `matched[t] =
+  min(R[t], B[t])` still holds exactly with readings fixed: shuffle, merge and split an output's
+  blocks, and the matched count of such a type must not change.
+- From the rendering: delete body tokens of types that appear in no line text and no merged
+  value; `text_f1` recall must fall by exactly that count and both furniture recalls stay 1.
+  Delete one of several header copies; nothing may change.
+- Conservation: matched plus extra plus neutral plus credited equals all running tokens.
+
+### The threshold of Q99
+
+For a clean fragment of k tokens of an n-token line, θ means k ≥ n/3 at 0.5, k ≥ 2n/3 at 0.8
+and k ≥ 0.74n at 0.85.
+
+| Example | 0.5 | 0.8 | 0.85 |
+|---|---|---|---|
+| Note "Checked twice." with a typo (similarity 0.67) | 2/3 | 0, and 3 tokens extra | 0, and 3 extra |
+| Note of 8 tokens cut in half (0.67) | 1/2 | 0, and 4 extra | 0, and 4 extra |
+| Header "Annual Report 2024" with one word lost (0.8) | 2/3 | 2/3 | 0, and 2 extra |
+
+The reviewer's view: θ = 0.5 with at least two tokens in common. Furniture lines have 2 to 6
+tokens; at 0.8 or 0.85 any single-token damage zeroes the line and also charges `text_f1`. At a
+bare 0.5 one stray token earns credit (a stray "Annual" gives a dropped "Annual Report" 1/2);
+the two-token floor removes that. ANLS's 0.5 is the nearest precedent. If one of the three
+values must be taken as it stands: 0.8.
+
+### Not checked
+
+§9 (cost); the §8 sources; §6's table beyond three rows; Q65 (a) values; Q101 "no" beyond X5;
+P4's argument; the E1 to E9 rows marked "same".
+
+## What the two reviews share
+
+- Both say the design of Q89 (c) stands and that the fixes are local.
+- Both found the glued reference after punctuation (finding 1, P1-A), the typed label on body
+  text (finding 6, P1-B; the author's own G1 and G2), and C4's correction (finding 3, P2-1).
+- They propose opposite directions for the first fix (make A1 scan as R6 does, or R6 as A1).
+- Every faithful case of the 185 reviewer cases that was re-derived reaches 1.0.

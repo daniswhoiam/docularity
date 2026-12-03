@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03 (Q63, Q64, Q88 to Q103 decided or settled; Q104 to Q107 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63 to Q69, Q88 to Q104 decided or settled; Q105 to Q110 added, the last three from the third paper round). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -23,7 +23,7 @@ and `M2.md` end at Q62).
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | **decided 2026-12-03: (b), applied** | — |
 | Q67 | WP6 | The `source` label while there is no remote | **decided 2026-12-03: (a)** | — |
 | Q68 | WP6 | Always building without the layer cache | **decided 2026-12-03: (a)** | — |
-| Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | applied as recommended | — |
+| Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | **decided 2026-12-03: (a)** | — |
 | Q70 | WP4b | LibreOffice headings carry outline numbering | applied as recommended | — |
 | Q71 | WP7 | Every Eval Ever: publisher and evaluator relationship | applied as recommended | — |
 | Q72 | WP7 | Every Eval Ever: the engine's developer in the model id | applied as recommended | — |
@@ -55,6 +55,9 @@ and `M2.md` end at Q62).
 | Q105 | Q99 | The value of the partial-credit threshold | waits on the paper review of ADR 0028 version 3 | Coding D1 |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | waits on the paper review of ADR 0028 version 3 | Coding the property tests |
 | Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
+| Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **open, blocks WP2** | Coding D1 |
+| Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | open | — |
+| Q110 | paper round 3 | Known limits found in round 3, for acceptance | open, after version 4 | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
 changes no schema, contract, metric definition or verify check. It stays open until decided.
@@ -364,8 +367,12 @@ Decisions: none is applied in code.
 - **Candidates:** 0.5, 0.8 and 0.85, with their consequences worked out in ADR 0028 version 3,
   §7. Sources named there: ANLS 0.5 and FinTOC 0.85 as ParseBench-2 reports them (verified by
   the ADR's author), ParseBench's token F1 ≥ 0.80 (not verified).
-- **State:** waits on the paper review of version 3; one reviewer is asked for a view on the
-  value. To be put to the maintainer with a recommendation after that.
+- **The reviewer's view (2026-12-03, `docs/reviews/0028-paper-review-round-3.md`):** 0.5 with
+  at least two tokens in common. Header, footer and footnote lines have 2 to 6 tokens; at 0.8
+  or 0.85 any single-token damage zeroes the line, and its remaining tokens are then also
+  charged to `text_f1` as extra. At a bare 0.5 one stray token earns credit; the two-token floor
+  removes that. If one of the three values must be taken as it stands: 0.8.
+- **State:** ready to be put to the maintainer.
 - **Decision:**
 
 ### Q106. The new wording of the property in SPEC §3.6
@@ -393,6 +400,72 @@ Decisions: none is applied in code.
   - Policy §2: a header and a footer with the same words are the same text, however the words
     are split into paragraphs (Q98).
 - **State:** wording to be proposed when the walk through the questions is done.
+- **Decision:**
+
+### Q108. How to go on with ADR 0028 after version 3 failed on paper
+
+- **From:** the third paper round, 2026-12-03 (`docs/reviews/0028-paper-review-round-3.md`). At
+  Q89 the maintainer was promised this question before a fourth version is started.
+- **What the round found:** both reviewers say "not ready to code", and both say the design of
+  Q89 (c) stands and the fixes are local. Every re-derived faithful case of the 185 reviewer
+  cases reaches 1.0. The failures are new variants:
+  - a tree's own rendering below 1.0 in three shapes (a reference directly after a full stop
+    with overlapping note and header texts; a body paragraph that starts with a label-shaped
+    word and then repeats a note's text, which follows from Q96 and Q100; a claim that splits
+    the body's own copy of a repeated header);
+  - a one-word body loss multiplied when a header equal to the title is repeated;
+  - one step that can be read two ways, and two smaller ones;
+  - gaps in the proposed SPEC §3.6 wording;
+  - two leniencies to record as limits (Q110) and one policy edge (Q109).
+  Two of the three main causes were found by both reviewers independently, and by the author.
+- **Options:**
+  - (a) A version 4 on paper with these fixes, then a full fourth paper round by both
+    reviewers, before any code. Each round so far has found new shapes by hand; nothing says
+    the fourth is the last.
+  - (b) A version 4 on paper with these fixes, confirmed by both reviewers on their own
+    findings only. Then WP2 is coded test-first against it, with the search for further shapes
+    done by machine: a property test that every generated tree's own rendering, in every form
+    the policy accepts, scores 1.0 on every applicable metric, run over trees built to make
+    body, header, footer, footnote and merged-cell texts overlap; the reviewers' 185 cases and
+    every counterexample of the three paper rounds as fixtures; the tests that need no
+    internals which the second reviewer proposed; and the independent scorer review afterwards.
+    WP2's exit criteria stay as decided in Q64 and Q88.
+  - (c) Stop and simplify the rule set first, for example by taking back Q96 (typed labels),
+    which caused one of the three failures.
+- **Field practice (checked 2026-12-03):** ParseBench-2 develops its metrics by testing each
+  revision of the implementation against fixed targets ("with the targets fixed and the
+  implementation free to change") and checks by machine that annotations score perfectly
+  against themselves (https://arxiv.org/abs/2611.17400). No source was found for certifying a
+  metric definition on paper.
+- **Recommendation:** (b).
+- **Decision:**
+
+### Q109. A note written inline in every copy of a duplicated merged cell
+
+- **From:** the second reviewer of paper round 3.
+- **Question:** the policy accepts a merged cell written with its value repeated in every
+  covered cell (§4.1), and a footnote written inline at its reference (§2). Together: cell "a"
+  plus reference plus " b" over two rows, note "c", written `a c b` in both cells. Is the
+  second inline "c" part of the sanctioned copy, or a repeated footnote text that costs
+  precision (Q93)?
+- **Options:** (a) part of the copy, free, as Q65 (b) makes its marker; (b) it costs precision
+  (0.8 in the example).
+- **Field practice:** not researched yet.
+- **Recommendation:** to be given with the field-practice check when its turn comes; the
+  reviewer recommends (a).
+- **Decision:**
+
+### Q110. Known limits found in round 3, for acceptance
+
+- **From:** both reviewers of paper round 3. To be put once version 4 says which of them remain.
+- **Candidates:**
+  - A dropped header whose words are written scrambled elsewhere is credited, when the body's
+    own text holds a similar stretch (the partial-credit rule picks a stretch by position but
+    draws credit by token type).
+  - A lost body word is hidden when a footer holding a linked number is written twice (the
+    analogue of Q103).
+  - A body sentence that loses its first words and is left equal to a header text, with an
+    inline note, is read as a header copy: body 0, footnote 0, where the loss is two words.
 - **Decision:**
 
 ## Open, not applied
@@ -531,10 +604,17 @@ Decisions: none is applied in code.
   - (b) Replace the platform token during repacking.
   - (c) Build and run the image for one platform only.
 - **Field practice:** publish images and pin them by registry digest (ADR 0022, C3).
+- **Checked 2026-12-03:** fixing one platform is a real practice: EvalScope's documentation for
+  SWE-bench says that for one dataset it "always uses `x86_64`" and otherwise auto-detects the
+  host architecture (https://evalscope.readthedocs.io/en/latest/third_party/swe_bench.html). So
+  (c) has a precedent; (a) is the usual state before images are published. Whether the platform
+  token is the only difference between architectures has not been tested.
 - **Recommendation:** (a) now; (b) plus a multi-platform image pinned by its index digest when
   images are published.
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a), 2026-12-03, for slice 1. The manifest hash `12f95fd9…56d3` is the arm64
+  one; the report discloses that a slice-1 run cannot be reproduced byte for byte on amd64.
+  (b) or (c) is settled when images are published.
 
 ### Q70. LibreOffice headings carry outline numbering
 
