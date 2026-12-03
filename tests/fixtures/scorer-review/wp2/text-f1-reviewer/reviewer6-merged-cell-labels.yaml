@@ -1,0 +1,217 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. A merged cell holding a short number and a reference: R7 (ii) counted once per covered cell, C3 with Q109 (a). Tree: ''Costs by site.''; table Zone | Site / 3 + ref f (rowspan 2) | North / South; note f ''Shared zone.''. R1: B = 9. R2: note (3). R4: v = ''3'', k = 2, extra_v = 1, own_v = 1. R7 (ii): ℓ^cell(λ, ''3'') = 2. A = 3. b = 0. No region.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs by site.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Zone
+        is_header: true
+      - inlines:
+        - type: text
+          text: Site
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: '3'
+        - type: footnote_ref
+          id: f
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: North
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Shared zone.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'HTML rowspan; ''3<sup>1</sup>'' spells ''3''; the label free; the note credited. 9/9: 1, -, 1.'
+  output: |
+    Costs by site.
+
+    <table>
+    <tr><th>Zone</th><th>Site</th></tr>
+    <tr><td rowspan="2">3<sup>1</sup></td><td>North</td></tr>
+    <tr><td>South</td></tr>
+    </table>
+
+    <sup>1</sup> Shared zone.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-inline-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated (policy 4.1 form 3) with the note inline in both copies. A2: each cell''s ''3'' labels an occurrence; A2'' pass 1 releases both (ℓ^cell = 2). B1: C_out = B + ''3'', need 0. B2: no claim. B3: neither labelled nor in a furniture block, both in cells: the earlier credited, the other held (footnote-only). C1: matched 9, P = {3} + ''Shared zone .''. C3: occ_v = 2 (holes skipped), surplus_v = 1, copies_v = 1: the second cell''s ''3'' absorbed; Q109 (a): the held note beside it in the same block leaves P with it. 9/9: 1, -, 1 (as ADR 0028 E25''s merged row). TWO READINGS at T-v: typed list labels are ''judged on body-stream words only''. Taken: the released ''3'' is followed by no body-stream text on its line (the note is a hole), so it is no typed label. Other reading: the note on the line counts as ''more text'', both ''3'' are typed labels, the first read as content, the second set apart (free); C3 then finds occ_v = 1, nothing is absorbed, Q109 (a) does not apply, and the held note stays extra: n = 12, F1 = 6/7, P = 3/4.'
+  output: |
+    Costs by site.
+
+    | Zone | Site |
+    |---|---|
+    | 3 Shared zone. | North |
+    | 3 Shared zone. | South |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: anchor-only-inline
+  kind: equivalence
+  policy: '4.1'
+  description: 'Anchor-only (form 2), note inline in the anchor: one labelled occurrence, released (pass 1, up to 2); credited. 9/9: 1, -, 1.'
+  output: |
+    Costs by site.
+
+    | Zone | Site |
+    |---|---|
+    | 3 Shared zone. | North |
+    |   | South |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-markers-note-separate
+  kind: equivalence
+  policy: '4.1'
+  description: Duplicated with '<sup>1</sup>' in both cells, the note labelled separately. C3 absorbs the copy, its marker free; the anchor's counted 1 <= 3. 1, -, 1.
+  output: |
+    Costs by site.
+
+    | Zone | Site |
+    |---|---|
+    | 3<sup>1</sup> | North |
+    | 3<sup>1</sup> | South |
+
+    <sup>1</sup> Shared zone.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-inline-in-copy-only
+  kind: equivalence
+  policy: '4.1'
+  description: 'Anchor ''3'', copy ''3 Shared zone.'': the copy''s label released (pass 1); its occurrence credited (the only one). C3: occ_v = 2, copies_v = 1, the copy''s ''3'' absorbed. 9/9: 1, -, 1.'
+  output: |
+    Costs by site.
+
+    | Zone | Site |
+    |---|---|
+    | 3 | North |
+    | 3 Shared zone. | South |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-anchor-note-in-empty-copy
+  kind: known-bad
+  policy: '4.1'
+  description: 'Anchor ''3 Shared zone.'', covered cell ''Shared zone.'' without the value: the note written twice. A2'': the anchor''s label released. A3: the covered cell is a furniture block. B3: none labelled; the furniture block''s occurrence credited, the anchor''s held. C3: occ_v = 1, no absorbed copy, so Q109 (a) does not apply: the held note stays in P (Q93). matched 9, extra 3: n = 12, F1 = 18/21 = 6/7, P = 3/4. footnote 1.'
+  output: |
+    Costs by site.
+
+    | Zone | Site |
+    |---|---|
+    | 3 Shared zone. | North |
+    | Shared zone. | South |
+  expect:
+    text_f1:
+      value:
+      - 0.857142
+      - 0.857143
+      precision:
+      - 0.75
+      - 0.75
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

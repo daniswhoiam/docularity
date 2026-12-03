@@ -54,5 +54,11 @@ them.
   - A defective output that scores 1.0 on every metric (limits L2 and X2) cannot be written as a
     known-bad case in the fixture format; it is written as an equivalence and marked LIMIT in
     its description.
-- The re-derivation of the 185 `wp1/text_f1` cases for the three metrics follows in
-  `wp2/text-f1-reviewer/`.
+- `wp2/text-f1-reviewer/`: 29 files, 238 cases, 714 expectations. The 185 `wp1/text_f1` cases
+  re-derived for the three metrics (trees and outputs unchanged; the old value and derivation
+  kept after "Before policy 0.2:"), and 53 new cases in the `reviewer6-*` files.
+  - Three cases expect the policy's value where the reviewer holds the ADR as written to give
+    another: `title-claim/perfect`, `footer-linked-trailing-period`, and
+    `label-release-body/body-unit-lost-typed-label`.
+  - Two cases carry both values of a step the reviewer could read two ways:
+    `glued-note-spurious-markers` and `merged-cell-labels/dup-inline-both`.

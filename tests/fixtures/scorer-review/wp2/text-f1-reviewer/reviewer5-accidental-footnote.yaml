@@ -1,0 +1,152 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c: text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 2 (''First Draft''). R2: note ''Report due .'' (3), header ''Draft Report'' (2). A = 3. b = 0, ℓ = 0. Before policy 0.2: Smallest tree of all: a heading ''First Draft'' with a footnote ''Report due.'' and a header ''Draft Report''. In the reference the heading''s ''Draft'' is followed by the footnote''s ''Report'', so the reference tokens hold ''Draft Report'' twice. Reference: 7 tokens = ''First Draft'' (2) + ''Report due .'' (3) + ''Draft Report'' (2). One footnote: 3 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: First Draft
+    - type: footnote_ref
+      id: f
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Report due.
+cases:
+- id: perfect-note-last
+  kind: perfect
+  policy: '2'
+  description: 'Occurrences only within a block; the note labelled or a Markdown definition, credited; the header block credited; a further header copy held and absorbed (C4, K = 0). Body 2/2. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header top, heading, note last. 7/7.'
+  output: |
+    Draft Report
+
+    # First Draft<sup>1</sup>
+
+    <sup>1</sup> Report due.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-twice-note-last
+  kind: equivalence
+  policy: '2'
+  description: 'Occurrences only within a block; the note labelled or a Markdown definition, credited; the header block credited; a further header copy held and absorbed (C4, K = 0). Body 2/2. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header top and bottom, note before the bottom one. 7/7.'
+  output: |
+    Draft Report
+
+    # First Draft<sup>1</sup>
+
+    <sup>1</sup> Report due.
+
+    Draft Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-twice-note-first
+  kind: equivalence
+  policy: '2'
+  description: 'Occurrences only within a block; the note labelled or a Markdown definition, credited; the header block credited; a further header copy held and absorbed (C4, K = 0). Body 2/2. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header twice, note first (placement free): the heading and the note are no longer adjacent. 7/7.'
+  output: |
+    Draft Report
+
+    <sup>1</sup> Report due.
+
+    # First Draft<sup>1</sup>
+
+    Draft Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-twice-markdown-note
+  kind: equivalence
+  policy: '2'
+  description: 'Occurrences only within a block; the note labelled or a Markdown definition, credited; the header block credited; a further header copy held and absorbed (C4, K = 0). Body 2/2. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header twice, Markdown footnote whose definition stands right after the heading. 7/7.'
+  output: |
+    Draft Report
+
+    # First Draft[^f]
+
+    [^f]: Report due.
+
+    Draft Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

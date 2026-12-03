@@ -1,0 +1,250 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. R7 (ii) and A2'' in a table: a cell holding a short number and a reference. Tree: ''Prices by year.''; table Year | Index / 2023 | 7 + ref f / 2024 | 9; note f ''Provisional figure.''. R1: B = 10. R2: note (3). A = 3. R7 (ii): the cell ''7'' + ref: ℓ^cell(λ, ''7'') = 1 (''2023'' has four digits; ''9'' has no reference). b = 0. No region.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Prices by year.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Year
+        is_header: true
+      - inlines:
+        - type: text
+          text: Index
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: '2023'
+      - inlines:
+        - type: text
+          text: '7'
+        - type: footnote_ref
+          id: f
+    - cells:
+      - inlines:
+        - type: text
+          text: '2024'
+      - inlines:
+        - type: text
+          text: '9'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Provisional figure.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: '''7<sup>1</sup>'' spells ''7''. A2: ''<sup>1</sup>'' labels the note; a marker-only label matches no typed shape ''7'', so A2'' releases nothing. Credited. 10/10: 1, -, 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | 7<sup>1</sup> |
+    | 2024 | 9 |
+
+    <sup>1</sup> Provisional figure.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-in-cell
+  kind: equivalence
+  policy: '2'
+  description: 'Note written inline in the cell: ''7 Provisional figure.''. A2: ''7'' labels the occurrence. A2'' pass 1: the first ℓ^cell = 1 occurrence labelled ''7'' inside an output table cell loses its label; ''7'' is an ordinary word. A3: the cell is no furniture block. B1: need 0; B2: no claim (b = 0); B3: credited. Body 10/10: 1, -, 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | 7 Provisional figure. |
+    | 2024 | 9 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-in-cell-with-marker
+  kind: equivalence
+  policy: '2'
+  description: '''7<sup>1</sup> Provisional figure.'' in the cell. ''7¹'' is a marker word with text of its own: neither marker-only nor a plain word of marker text, so no label (A2) and nothing to release. ''7¹'' spells ''7''; the note credited. 1, -, 1. (Read as the plain text ''71'', a label shape, it would be a label matching no ''7'': 18/19. The grammar''s ''plain word'' excludes that.)'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | 7<sup>1</sup> Provisional figure. |
+    | 2024 | 9 |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: separate-note-typed-label-equal
+  kind: equivalence
+  policy: '2'
+  description: 'The engine numbers the note 7: cell ''7<sup>7</sup>'', note ''7 Provisional figure.'' outside the table. A2'': pass 1 releases only inside output table cells, and ℓ^other = 0: the label ''7'' stays a label (free). ''7⁷'' spells ''7''. 10/10: 1, -, 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | 7<sup>7</sup> |
+    | 2024 | 9 |
+
+    7 Provisional figure.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: cell-number-lost-note-typed
+  kind: known-bad
+  policy: '2'
+  description: 'The cell is empty; the note ''7 Provisional figure.'' outside the table keeps its label (no release outside cells). The body lacks ''7'': matched 9, n = 9, F1 = 18/19, R = 9/10. footnote 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 |   |
+    | 2024 | 9 |
+
+    7 Provisional figure.
+  expect:
+    text_f1:
+      value:
+      - 0.947368
+      - 0.947369
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9
+      - 0.9
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: cell-number-lost-note-inline
+  kind: known-bad
+  policy: '2'
+  description: 'The cell holds only ''Provisional figure.'': the occurrence fills the cell (a furniture block, no label) and is credited (Q101 concerns headers and footers). The body lacks ''7'': 18/19. footnote 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | Provisional figure. |
+    | 2024 | 9 |
+  expect:
+    text_f1:
+      value:
+      - 0.947368
+      - 0.947369
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9
+      - 0.9
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline-and-separate
+  kind: known-bad
+  policy: '2'
+  description: 'Note inline in the cell and again separately with the typed label ''7''. A2'' pass 1 releases the cell''s label (ℓ^cell = 1); the separate one keeps its label. B3 prefers the labelled one; the cell''s occurrence is held (B4), a footnote-only text beside no absorbed copy, so it stays in P (Q93). matched 10, extra 3: n = 13, F1 = 20/23, P = 10/13. footnote 1.'
+  output: |
+    Prices by year.
+
+    | Year | Index |
+    |---|---|
+    | 2023 | 7 Provisional figure. |
+    | 2024 | 9 |
+
+    7 Provisional figure.
+  expect:
+    text_f1:
+      value:
+      - 0.869565
+      - 0.869566
+      precision:
+      - 0.76923
+      - 0.769231
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

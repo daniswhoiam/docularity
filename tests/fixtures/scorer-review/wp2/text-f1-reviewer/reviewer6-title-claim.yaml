@@ -1,0 +1,129 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. A title equal to the running header ''Rev. 1'', and a body ''Rev.'' with a reference. Tree: H1 ''Rev. 1''; ''See Rev.'' + ref f + '' for details.''; header ''Rev. 1''; note f ''Draft only.''. R1: B = 9. R2: note (3), header ''Rev . 1'' (3). R6: b(''Rev . 1'') = 1 (the title). A = 3. ℓ = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Rev. 1
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See Rev.
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' for details.'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Rev. 1
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft only.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The tree''s own rendering: policy 1, 1, 1, and P1. ADR 0028 read literally: A1 finds ''Rev . 1'' three times: the header block, the title, and ''Rev.¹'' kept in the body block. B1: need = {Rev 1, . 1, 1 1} (the title is a hole). B2 takes occurrences outside furniture blocks first: the body block''s ''Rev.¹'' is claimed under (b) (fewer than b = 1 claimed, every tentative token needed), which uses up b. The header block and the title are plain: not claimed. B3 credits the header block; the title is held; C4: need[Rev] = need[.] = 1, so K = 0, s = 1: absorbed. B5 re-reads ''Rev.¹'' from scratch as ''Rev.'' (step (b)), so the title''s ''Rev . 1'' is lost: matched 6, n = 6, F1 = 12/15 = 4/5, R = 2/3; region 1, footnote 1. A counterexample to P1 not in section 8. Expected to fail against a literal implementation; reported.'
+  output: |
+    Rev. 1
+
+    # Rev. 1
+
+    See Rev.<sup>1</sup> for details.
+
+    <sup>1</sup> Draft only.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: body-marker-omitted
+  kind: equivalence
+  policy: '2'
+  description: 'Body ''See Rev. for details.'' (the marker is optional): no occurrence in the body block. B2 claims the header block (the earlier furniture block) under (b); B3 credits the title block for the header. 9/9: 1, 1, 1.'
+  output: |
+    Rev. 1
+
+    # Rev. 1
+
+    See Rev. for details.
+
+    <sup>1</sup> Draft only.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: markdown-footnote
+  kind: equivalence
+  policy: '2'
+  description: 'Body ''See Rev.[^f] for details.'': the reference renders as ''[1]'', so ''Rev.[1]'' kept reads ''Rev . [ 1 ]'', no occurrence. As body-marker-omitted; reference and back-link counted 2 <= 3. 1, 1, 1.'
+  output: |
+    Rev. 1
+
+    # Rev. 1
+
+    See Rev.[^f] for details.
+
+    [^f]: Draft only.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

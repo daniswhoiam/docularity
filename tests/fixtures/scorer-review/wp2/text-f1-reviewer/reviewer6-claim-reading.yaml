@@ -1,0 +1,166 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. Claims under (a): a footer ''Rev. [1](#r1)'' beside the body''s ''Rev.'' with a reference. Tree: ''See Rev.'' + ref f + '' for details.''; ''Second page text.''; footer ''Rev. [1](#r1)''; note f ''Draft only.''. R1: B = 10. R2: note (3), footer ''Rev . 1'' (3). O_F: note, footer. A = 3. b = 0, ℓ = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See Rev.
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' for details.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Rev. '
+      - type: link
+        href: '#r1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft only.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: '''Rev.<sup>1</sup>'' kept reads ''Rev . 1'' (split at ''.''): an intact occurrence of the footer text in the body block (A1). B1: need = {Rev 1, . 1}. B2: it comes first (outside a furniture block); (b) b = 0; (a) the reading with ''¹'' set apart gives ''Rev .'', all needed: claimed under (a), need falls by ''Rev .''. The footer block: (a) no longer needed. B3: the footer block and the note credited. B5 re-reads the claimed word as ''Rev.''. 10/10: 1, 1, 1.'
+  output: |
+    See Rev.<sup>1</sup> for details.
+
+    Second page text.
+
+    <sup>1</sup> Draft only.
+
+    Rev. [1](#r1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice
+  kind: equivalence
+  policy: '2'
+  description: 'As perfect; the second footer copy held; C4: need 0 for ''Rev'', ''.'', ''1'', K = 0: absorbed. 1, 1, 1.'
+  output: |
+    See Rev.<sup>1</sup> for details.
+
+    Rev. [1](#r1)
+
+    Second page text.
+
+    <sup>1</sup> Draft only.
+
+    Rev. [1](#r1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-plain
+  kind: equivalence
+  policy: '2'
+  description: Footer written 'Rev. 1'; the same allocation. 1, 1, 1.
+  output: |
+    See Rev.<sup>1</sup> for details.
+
+    Second page text.
+
+    <sup>1</sup> Draft only.
+
+    Rev. 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: body-word-lost-footer-once
+  kind: known-bad
+  policy: '2'
+  description: 'X3 (recorded limit): the body lost ''Rev.'' (''See¹ for details.''), the footer written once. B1: need = {Rev 1, . 1}. B2: the footer''s occurrence: (b) b = 0; (a) ''Rev .'' with ''[1]'' set apart, all needed: claimed. B3: footer uncredited; C2: no stretch within NL < 0.5 (claimed occurrences are no stretch). text_f1 10/10 = 1, region 0, footnote 1. Policy: 8/9, 1, 1.'
+  output: |
+    See<sup>1</sup> for details.
+
+    Second page text.
+
+    <sup>1</sup> Draft only.
+
+    Rev. [1](#r1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

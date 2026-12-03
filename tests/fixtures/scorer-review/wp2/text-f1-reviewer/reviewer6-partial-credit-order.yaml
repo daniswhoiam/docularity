@@ -1,0 +1,77 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 at 886348c. C2''s order-respecting cap on c. Tree: ''Checked by auditors.''; ''Costs fell.'' + ref f; note f ''Checked by the external auditors.'' (6 tokens). R1: B = 7. R2: note (6). A = 3. b = 0, ℓ = 0. No region.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Checked by auditors.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs fell.
+    - type: footnote_ref
+      id: f
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked by the external auditors.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2.1'
+  description: 'Label free, note credited. 7/7: 1, -, 1.'
+  output: |
+    Checked by auditors.
+
+    Costs fell.<sup>1</sup>
+
+    <sup>1</sup> Checked by the external auditors.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reordered-note-body-lost
+  kind: known-bad
+  policy: '2.1'
+  description: 'The first paragraph is lost and the note is written with ''the'' and ''external'' swapped: no occurrence, no label. Q89 (c): the note''s ''Checked'', ''by'', ''auditors'', ''.'' fill the body (matched 7); P = {external, the}. C2: best stretch the whole note (lev 2, NL 1/3; every shorter stretch has NL >= 1/2). Only ''external'' and ''the'' are available, in the opposite order to the line: one common subsequence holds at most one of them, c = 1. Weight = min(1, (2/3) * 6) = 1, share 1/6. ''external'' (the earlier) leaves P; ''the'' extra. n = 8, F1 = 14/15, P = 7/8. footnote 1/6. (Ignoring order: c = 2, 1/3 and text_f1 1.)'
+  output: |
+    Costs fell.<sup>1</sup>
+
+    <sup>1</sup> Checked by external the auditors.
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.166666
+      - 0.166667
