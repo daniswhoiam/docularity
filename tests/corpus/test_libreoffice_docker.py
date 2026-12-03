@@ -14,6 +14,7 @@ from pathlib import Path
 import pytest
 
 from docularity.adapters.docker import DockerRuntime
+from docularity.adapters.reproducible import LICENSES_LABEL
 from docularity.corpus.categories import CATEGORY_ORDER
 from docularity.corpus.generator import build_tree, generate_corpus, render_all
 from docularity.corpus.producers import LibreOfficeProducer, UnsupportedNodeError
@@ -67,18 +68,20 @@ def test_a_corpus_of_both_producers_is_reproduced_and_validated(tmp_path: Path) 
     assert validate_corpus(first.path, runtime=DockerRuntime()) == []
 
 
-#: Where the build test puts its image, so that it never moves the tag of the pinned one: a
-#: rebuild gets another digest as long as the build records a provenance attestation.
+#: Where the build test puts its image, so that it never moves the tag of the pinned one.
 TEST_REPOSITORY = "docularity-test/producer-libreoffice"
 
 
-def test_building_through_the_harness_pins_the_image_it_built(tmp_path: Path) -> None:
-    """The image is built with the harness's runtime, as adapters are, checked to hold the
-    recorded LibreOffice, and pinned by the content digest the image store gave the build."""
+def test_a_build_through_the_harness_gives_exactly_the_pinned_image(tmp_path: Path) -> None:
+    """The image is built reproducibly with the harness's runtime, as adapters are (ADR 0026),
+    checked to hold the recorded LibreOffice, and pinned by the content digest the image store
+    gave the build. Built from the checkout's unchanged inputs, without the build cache, it is
+    the very image the checkout pins: the repository name is not part of an image's digest."""
     directory = tmp_path / "libreoffice"
     shutil.copytree(checkout_pin(), directory)
+    pinned = load_description(directory)
     description = directory / "producer.yaml"
-    pinned_line = f"image: {load_description(directory).image}"
+    pinned_line = f"image: {pinned.image}"
     text = description.read_text(encoding="utf-8")
     assert pinned_line in text
     description.write_text(
@@ -87,11 +90,13 @@ def test_building_through_the_harness_pins_the_image_it_built(tmp_path: Path) ->
     )
     runtime = DockerRuntime()
     try:
-        pinned = build_image(runtime, runtime, directory)
-        image = runtime.inspect_image(pinned.image)
+        built = build_image(runtime, runtime, directory)
+        image = runtime.inspect_image(built.description.image)
         assert image is not None
-        assert pinned.image == f"{TEST_REPOSITORY}@{image.image_id}"
-        assert load_description(directory) == pinned
+        assert built.description.image == f"{TEST_REPOSITORY}@{image.image_id}"
+        assert load_description(directory) == built.description
+        assert image.image_id == pinned.digest
+        assert image.labels[LICENSES_LABEL] == pinned.license
     finally:
         tag = f"{TEST_REPOSITORY}:{load_description(directory).libreoffice_version}"
         subprocess.run(["docker", "rmi", tag], capture_output=True, check=False)
