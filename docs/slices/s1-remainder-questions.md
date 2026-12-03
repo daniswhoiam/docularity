@@ -24,7 +24,7 @@ and `M2.md` end at Q62).
 | Q67 | WP6 | The `source` label while there is no remote | **decided 2026-12-03: (a)** | — |
 | Q68 | WP6 | Always building without the layer cache | **decided 2026-12-03: (a)** | — |
 | Q69 | WP4b | The LibreOffice half of the corpus depends on the machine's architecture | **decided 2026-12-03: (a)** | — |
-| Q70 | WP4b | LibreOffice headings carry outline numbering | applied as recommended | — |
+| Q70 | WP4b | LibreOffice headings carry outline numbering | **decided 2026-12-03: (a)** | — |
 | Q71 | WP7 | Every Eval Ever: publisher and evaluator relationship | applied as recommended | — |
 | Q72 | WP7 | Every Eval Ever: the engine's developer in the model id | applied as recommended | — |
 | Q73 | WP7 | Every Eval Ever: baselines in the export | applied as recommended | — |
@@ -645,7 +645,9 @@ Decisions: none is applied in code.
     that look for "heading N".
 - **Recommendation:** (a), named in the report's breakdown by producer (WP5).
 - **Applied now:** (a).
-- **Decision:**
+- **Decision:** (a), 2026-12-03. Kept as LibreOffice writes it; the corpus is not shaped around
+  what an engine can read. The report's breakdown by producer names the difference. No field
+  practice was found to check this against.
 
 ### Q71 to Q75. Every Eval Ever export
 
