@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03 (Q63 decided, Q104 added). Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -17,7 +17,7 @@ and `M2.md` end at Q62).
 
 | # | From | Question | State | Blocks |
 |---|---|---|---|---|
-| Q63 | WP6 | What an adapter's build may see | **open, blocking** | Merging WP6; the corpus freeze |
+| Q63 | WP6 | What an adapter's build may see | **decided 2026-12-03: (a)** | — |
 | Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **open, blocking** | Merging WP1; then WP2 and WP3 |
 | Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | open, not applied | Nothing yet; wanted before WP2 ends |
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | applied as recommended | — |
@@ -50,6 +50,7 @@ and `M2.md` end at Q62).
 | Q93 | D1 draft | A footnote text written more than once | open, in the draft | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | open, in the draft | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | open, in the draft | — |
+| Q104 | Q63 | A check that a pinned image still matches its adapter's files | open, not applied | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | open, in the draft | — |
 
 "Applied as recommended" means the recommended option is what the code does today, and that it
@@ -76,7 +77,18 @@ changes no schema, contract, metric definition or verify check. It stays open un
   per-engine build contexts found nothing usable. With the grain in substance.
 - **Recommendation:** (a).
 - **Applied now:** (a), on the unmerged branch.
-- **Decision:**
+- **Considered on 2026-12-03:**
+  - Pinning by a version number instead of the digest. Rejected: `engine_version` does not
+    change when the Dockerfile, the entrypoint, the base image or a locked dependency changes,
+    and V2 exists to catch exactly that. Docker's build guide: "Image tags are mutable … By
+    pinning your images to a digest, you're guaranteed to always use the same image version"
+    (https://docs.docker.com/build/building/best-practices/). Any identifier computed from the
+    content (the `revision` label is one) raises the same question of which files are inputs.
+  - (c) An adapter declares what its build sees with its own `.dockerignore`, and the three
+    exclusions apply when it declares nothing. Not needed by any adapter today; it can be added
+    later without breaking a pin made under (a).
+- **Decision:** (a), 2026-12-03. The rule is to be named in SPEC §3.3 at its next revision.
+  The stale-pin check that came up here is Q104.
 
 ### Q64. 148 values score lower than with scorers 1.1.0
 
@@ -319,6 +331,27 @@ Decisions: none is applied in code.
 | Q103 | |
 
 ## Open, not applied
+
+### Q104. A check that a pinned image still matches its adapter's files
+
+- **From:** the discussion of Q63, 2026-12-03.
+- **Question:** every image the harness builds carries a `revision` label, the hash of exactly
+  the files it was built from (ADR 0026 §4). Nothing compares that label with the adapter's
+  files as they are now. After an edit to `entrypoint.py` without a rebuild, the pin in
+  `adapter.yaml` names an image built from older files, and nothing says so.
+- **Options:**
+  - (a) No check; whoever edits an adapter rebuilds it.
+  - (b) A warning, in `docularity adapter test` and at the start of `docularity run`, when the
+    hash of the current build inputs differs from the pinned image's `revision` label. No
+    rebuild is needed to compute it.
+  - (c) The same comparison as part of `docularity verify` (a new check, or part of V2), so a
+    run made with a stale pin fails verification. Adding or changing a verify check is the
+    maintainer's decision.
+- **Field practice:** not researched yet.
+- **Recommendation:** none yet; to be given with the field-practice check when this question's
+  turn comes.
+- **Applied now:** (a) in effect.
+- **Decision:**
 
 ### Q65. Markers inside a sanctioned copy and the marker budget (metric definition)
 
