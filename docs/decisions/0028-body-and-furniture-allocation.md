@@ -1,24 +1,27 @@
 # 0028 — Body and furniture: how output text is allocated (decision D1)
 
-- **Status:** defined on paper, version 4.6.
+- **Status:** defined on paper, version 4.7.
+  - Version 4.7 closes two more P1 holes from the implementer's property test (§1.1), with the
+    rules the implementer tried in the code: both reviewer sets stay met in full and no
+    fixture moves. Neither needs a new decision.
   - Version 4.6 closes two P1 holes the implementer found, states O3 as both reviewer sets
-    were met, and replaces the P3 and P3b examples that A4 had made stale (§1.1). None needs a
+    were met, and replaces the P3 and P3b examples that A4 had made stale (§1.2). None needs a
     new decision; the SPEC §3.6 wording (Q106) is unchanged, only the examples it cites are.
   - Version 4.5 settles three more points of A4, found by the first reviewer's check of its
-    240 cases against 4.3 (§1.2), after one deliberate pass over every place an occurrence of
+    240 cases against 4.3 (§1.3), after one deliberate pass over every place an occurrence of
     a merged value can stand (§2.2, the A4 table). None needs a new decision.
-  - Version 4.4 settles two points of A4 that the second reviewer found (§1.3): a copy must
+  - Version 4.4 settles two points of A4 that the second reviewer found (§1.4): a copy must
     fill its cell, and an inline note anywhere in a copy's cell belongs to the copy. Both make
     the definition meet P1 and Q109 (a); neither needs a new decision.
   - Version 4.3 closes five holes found by WP2's property test, by the first reviewer's 238
     cases, and by checking which other output can hide the body's need. It also settles four
-    steps that read two ways (§1.4). All of them make the definition meet P1, Q98, Q101 or
+    steps that read two ways (§1.5). All of them make the definition meet P1, Q98, Q101 or
     policy §5; none needs a new decision.
   - Both paper reviewers confirmed version 4 (`fc485c7`) on their round-3 findings (Q108 (b);
     `docs/reviews/0028-paper-review-round-3.md`, confirmation section).
-  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.6 and the
+  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.7 and the
     reviewers' slips.
-  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.5). Both make the
+  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.6). Both make the
     definition meet decided rules (P1, Q98), so neither needs a new decision.
   - It is to be coded in WP2, test-first, with the property test T-P1 (§3.6) as the check of P1.
     Nothing here is implemented.
@@ -37,7 +40,26 @@
 
 ## 1. What changed
 
-### 1.1 After the implementation of 4.5 (version 4.6)
+### 1.1 After the implementation of 4.6 (version 4.7)
+
+| # | Finding | Change | Rule | Values (4.6 → 4.7) |
+|---|---|---|---|---|
+| 7b | Paragraph "Zinc" + ref n0; note n0 "Annual"; header "1 Annual"; footer "Annual". In the forms whose note block itself spells the header (`<sup>1</sup> Annual` with `¹` kept, or typed `1 Annual`), the footnote requirement of the shared line text "Annual" went first, took the only unlabelled block (the footer's) under preference 1, and left the footer requirement only labelled occurrences, which 4.6 forbids | **within one line text, B3 serves header and footer requirements before footnote requirements**, since a footnote requirement may take a labelled occurrence and a header or footer requirement may not. Swapping B3's preferences 1 and 2 instead breaks E26's inline-note form | B3 | `region_recall` 2/3 → **1** in all 84 forms |
+| 8 | Paragraph "Zinc" + ref n0; cell "1" + ref n1 beside "Lime"; n0 "Annual"; n1 "Annual Annual". Inline (`Zinc Annual` \| cell `1 Annual Annual`): R7 (ii) releases "1" from n1's occurrence, but "1" stayed the label of n0's "Annual", which A1 also found at the cell's second word. Those labelled occurrences then covered the cell, n1's occurrence left "1" uncovered, and the body lost "1" | **a released word is an ordinary word of its block and labels no occurrence there.** The clause "unless it is still the label of another occurrence" (version 4) is dropped | A2' | `text_f1` 4/7 → **1**, `footnote_recall` 1/3 → **1** in every inline form |
+
+**What the dropped clause was for.** Version 4 wrote it for a word that labels occurrences of
+two first lines at once, where the reference side counted only one of them. R7 (i) counts every
+A1 occurrence that begins at a unit's second word. So in a rendering every first line that
+starts there is counted and released together, and the clause never acted. E20 ("1 a b" with
+first lines "1 a" and "a b") and E25 do not depend on it and keep their values (1, –, 1). Only
+R7 (ii) counts a single line, n1's; there the clause kept a label that the tree says is content
+(finding 8).
+
+**Re-checked under the new B3 order:** E26 (footer "1 Noted." and note "Noted." are different
+line texts, so the order does not apply: 1, 1, 1), finding 7's form of 4.6 (1, 1, 1), and Q94
+(two requirements sharing a line still need an occurrence each).
+
+### 1.2 After the implementation of 4.5 (version 4.6)
 
 | # | Finding | Change | Rule | Values (4.5 → 4.6) |
 |---|---|---|---|---|
@@ -47,14 +69,14 @@
 | V, W | V4 and W4 are no counterexamples under A4 (a copy in a cell is settled before B and C); V6 was none either, because B5's benefit of the doubt read the body's own reference as the lost "1" | V4 and W4 now write the copy outside any table (C3's residual count, Q84 (a)); V6 now writes the note with a typed label and no body reference. All other V and W rows re-derived under 4.6: unchanged | P3, P3b | V4: `footnote_recall` 0 → 3/4; W4: P 3/4 → 1; V6: R 3/4 → 1 |
 | A4 table | the claimed-occurrence row said C3 counts it, the own-cell row that C3 does not | the row now says: counted outside table cells, not in a cell (C3 looks only outside tables) | A4 | — |
 
-### 1.2 After the first reviewer's check of 4.3 (version 4.5)
+### 1.3 After the first reviewer's check of 4.3 (version 4.5)
 
 | # | Finding | Change | Rule | Values (4.4 → 4.5) |
 |---|---|---|---|---|
 | 1 | A4 read cells only on the set-apart reading, so a merged value that is itself marker-shaped content (a linked number) read as nothing, and its duplicated copies stayed in the body (P1, policy §4.1 form 3) | A4 finds the cells that `v` fills **on any reading that spells `v`**, as step T reads marker words (Q58 (c)), taking the one with the fewest kept elements. The fill rule of 4.4 uses the same readings | A4 | `merged-link-value` dup-links-all-three and dup-sup-and-plain 9/10 → **1**, dup-plus-stray-link 6/7 → the reviewer's value, where only the stray link costs precision; `nested-markers`, three duplicated cases 35/36 → **1**; `merged-nested-labels`, five duplicated cases 11/12 → **1**, third-copy-stray 22/25 → 22/23 (row 3) |
 | 2 | B5 did not exclude surplus copies, so read literally a copy could match a lost body word (E28's 8/9) | the body stream excludes surplus copies, stated where it is formed | B5 | E28 **8/9** as stated |
 | 3 | T-i still allowed `own_v + extra_v` after A4 had used the copies: `third-copy-stray` read 22/23 or 11/12 | the allowance is `own_v + extra_v − cop_v`. A4's copies use it up, so a stray copy beyond them gets no copy slot and its tokens are extra | T-i | **22/23** |
-| 4 | §1.4 omitted that items 4 and 5 of the first reviewer's earlier list also move `text_f1` | added there | §1.4 | 8/9 and 9/10 |
+| 4 | §1.5 omitted that items 4 and 5 of the first reviewer's earlier list also move `text_f1` | added there | §1.5 | 8/9 and 9/10 |
 
 The pass over A4 (the table after A4 in §2.2) found four cells that version 4.4 left open,
 and decided them:
@@ -66,7 +88,7 @@ and decided them:
 - **A stray copy beyond `extra_v`** is body text. In B1 it can supply a need, as limit L9's
   damaged copies can; it is no accepted form.
 
-### 1.3 After the second reviewer's check of A4 (version 4.4)
+### 1.4 After the second reviewer's check of A4 (version 4.4)
 
 | # | Finding | Change | Rule | Values (4.3 → 4.4) |
 |---|---|---|---|---|
@@ -85,7 +107,7 @@ Checked:
 - **E11, E15, E16, E23, E25, E28 (F3 to F5) and the Q65 cases:** their copies fill their cells,
   so the values are unchanged.
 
-### 1.4 After WP2's property test and the first reviewer's 238 cases (version 4.3)
+### 1.5 After WP2's property test and the first reviewer's 238 cases (version 4.3)
 
 | # | Finding | Change | Rule | Values (4.2 → 4.3) |
 |---|---|---|---|---|
@@ -115,7 +137,7 @@ Checked:
   paragraph, with the paragraph still written, is now visible (4/5); in 4.2 the copy stood in
   for it (E28).
 
-### 1.5 After the WP2 fixtures (version 4.2)
+### 1.6 After the WP2 fixtures (version 4.2)
 
 The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 
@@ -130,7 +152,7 @@ The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 A scan of the 185 `text_f1` reviewer cases and the WP2 recall-reviewer cases found these two
 shapes only in the two fixtures named, so no other expected value moves.
 
-### 1.6 Since version 4 (after the reviewers' confirmation)
+### 1.7 Since version 4 (after the reviewers' confirmation)
 
 | Point | Change | Rule | Values |
 |---|---|---|---|
@@ -145,7 +167,7 @@ shapes only in the two fixtures named, so no other expected value moves.
 | SPEC §3.6's second sentence, "Adding content never increases precision" (the orchestrator, after `afd0ba7`) | new property P3b: it holds for additions the body does not lack, under clauses 1, 3 and 4. Counterexamples W0 to W4; tests T-P3b and T4. §3.7 states both sentences with one list of conditions, plus a part without exceptions for plain documents and for whole blocks of tokens that no header, footer, footnote or merged-cell text contains | P3b, §3.6, §3.7 | — |
 | The ANLS divisor | marked as this ADR's choice; neither the paper nor the README the orchestrator checked states it | C2, §7, §9 | — |
 
-### 1.7 From version 3 to version 4 (confirmed by both reviewers)
+### 1.8 From version 3 to version 4 (confirmed by both reviewers)
 
 R1-*n* is round 3, review 1, finding *n*; R2-*x* is round 3, review 2, item *x*. Values are
 `text_f1`, `region_recall`, `footnote_recall` on the finding's own case. "Was" gives the value
@@ -228,7 +250,7 @@ earlier versions.
   the output side cannot form it otherwise (A1, Q102). Without this, B1's set-apart count (below)
   would let B2 (b) claim a page footer "2" for a body link "see section [2](#s2)" (E29).
 - **R7 Label-shaped body text `ℓ_{λ,w}`** (round 3, R1-6, R2 P1-B, G1, G2; the inline form,
-  §1.6). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
+  §1.7). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
   word* is a unit's first word whose text has a label shape in A2's grammar, punctuation included
   (Q96, Q97); `w` is then that text. `ℓ_{λ,w}` counts the body units in which one of these holds:
   - **(i)** the first word is label-shaped, and an A1 occurrence of `λ` (before A3) begins at
@@ -338,9 +360,10 @@ earlier versions.
      cell;
   2. then the first `ℓ^other_{λ,w}` of those left, anywhere.
 
-  A released word is an ordinary word of its block, unless it is still the label of another
-  occurrence. The reasoning: where the tree says that very word stands before that very line, or
-  before that note's reference, in the body, the word is content. Restricting cell releases to
+  A released word is an ordinary word of its block and labels no occurrence there (version 4.7,
+  finding 8; version 4 kept it as the label of any other occurrence). The reasoning: where the
+  tree says that very word stands before that very line, or before that note's reference, in the
+  body, the word is content. Restricting cell releases to
   table cells keeps a note written separately with a typed label from being released, even when
   its label happens to equal a cell's number (E25).
 - **A3 Overlaps.** Two occurrences *overlap* if they share a token or one holds the other's
@@ -469,8 +492,11 @@ earlier versions.
   "All needed" means that each token's count is at most `need[t]`. After a claim, `need` falls by
   the tokens of the reading that qualified (the tentative reading under (b), the chosen one under
   (a)), never below 0. `claimed_λ` counts the claims under (b).
-- **B3 Credit.** Go through requirements in order `O_F`, then in requirement order. Each takes one
-  intact, unclaimed, uncredited occurrence of its line text, preferring:
+- **B3 Credit.** Go through requirements in order `O_F`, then in requirement order; within one
+  line text, header and footer requirements come before footnote requirements (version 4.7,
+  finding 7b), since a footnote requirement may take a labelled occurrence and a header or
+  footer requirement may not. Each takes one intact, unclaimed, uncredited occurrence of its
+  line text, preferring:
   1. for a footnote's first line, one that is not an alternative in a two-way block (A3), so
      that a header or footer copy is not read as the note while the note stands elsewhere, and
      not in a surplus copy's cell (A4: such an occurrence credits only a note written nowhere
@@ -1064,7 +1090,7 @@ tokens as extra. Round 3's R1-3 shape no longer fires the correction (E21). **Te
 
 | Test | What it checks | Needs internals? |
 |---|---|---|
-| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Trees in L1's or L6's shape are generated and expected at the values of §8. | no |
+| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Since version 4.7 also: a line text shared by a note and a footer, beside a header that is a label-shaped word plus that text, in every note form (labels kept as markers, typed labels; finding 7b); and an inline note whose text begins with another note's first line, after a label-shaped first word of a cell or unit (finding 8). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Trees in L1's or L6's shape are generated and expected at the values of §8. | no |
 | T-P2 | From each T-P1 output, single defects of the four kinds of P2. The metric pattern must hold; trees in an X-shape (detected from the tree) expect the listed values. | no |
 | T-P3 | V1 to V12 as fixed cases. Self-consistency: random deletions whose before/after allocation reports show the allocation kept never raise a recall. | the report (§2.8) |
 | T1 | Per-type identity (round 3, R2). A token type `t` that no line text and no marker-shaped element can supply (a word of two or more letters that is no roman numeral and no label shape). With readings fixed, shuffling, merging or splitting blocks leaves `matched[t] = min(R[t], B[t])`, where `R[t]` is the output's count. | the report's per-type `matched` |
@@ -1259,7 +1285,7 @@ The other cases:
   is held. C4: `K = 0`, so it is neutral.
 - **1, 1** (version 3, read as "(a)": 8/10, 1).
 
-**E25. A short number and a reference, with the note written inline** (§1.6; R7 (ii)).
+**E25. A short number and a reference, with the note written inline** (§1.7; R7 (ii)).
 
 - **Tree:** a table with cells "Cost" and "12" + a reference to f; note f "Estimated.".
   `B` = {Cost, 12}, `n = 1`, `A = 3`, `λ` = "Estimated .".
