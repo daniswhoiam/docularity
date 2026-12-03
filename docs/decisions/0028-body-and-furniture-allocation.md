@@ -4,7 +4,7 @@
   - Version 4.8 records limits only (Q118 (b), 2026-12-03): no rule, step or decided example
     changes, so no reviewer expectation moves (§1.1). P1's guarantee is stated with the scope
     the maintainer decided (§3, P1), and each known failure outside it is a named limit
-    (§8.1), except one shape found while checking the scopes, which goes back as a new finding.
+    (§8.1).
   - Version 4.7 closes two more P1 holes from the implementer's property test (§1.2), with the
     rules the implementer tried in the code: both reviewer sets stay met in full and no
     fixture moves. Neither needs a new decision.
@@ -58,8 +58,9 @@ wider search found is a named limit. Version 4.8:
   of §8, by name;
 - brings L10 to the scope widened under Q110, and widens L6 to paragraphs and to a second note
   of the same first line (one of the two residue families of the wider sweep);
-- adds L11 (recorded so far only in the questions log) and L12 to L17: findings 11 to 14, the
-  wider family around L11, and the other residue family (§8.1).
+- adds L11 (recorded so far only in the questions log) and L12 to L18: findings 11 to 14, the
+  wider family around L11, the other residue family, and a shape found while checking the
+  scopes (§8.1).
 
 Each limit in §8.1 has a scope that a predicate over (tree, form) can implement, its smallest
 tree, its values, and whether it can be fixed. Findings 12 and 13 have a candidate rule, noted
@@ -835,7 +836,7 @@ The maintainer asked for P1 and P2 and accepted that P3 fails in constructed cas
 **Scope of the guarantee (Q118 (b), 2026-12-03).** P1 is guaranteed for every corpus tree in
 every accepted form, for both reviewers' sets, for the agreed fixtures and for the suite's fixed
 property test. Beyond that scope it is not guaranteed. The trees and forms known to fail it are
-the limits L1, L6, L7 and L10 to L17 (§8; scopes in §8.1).
+the limits L1, L6, L7 and L10 to L18 (§8; scopes in §8.1).
 
 - The property tests exclude exactly these limits, by name: T-P1, and the two older tests that
   score a tree's reference rendering. Each limit is excluded through a predicate that implements
@@ -843,13 +844,13 @@ the limits L1, L6, L7 and L10 to L17 (§8; scopes in §8.1).
 - Q64's line, that no faithful output scores lower than with scorers 1.1.0, is guaranteed with
   the same scope.
 
-**Holds, except limits L1, L6, L7 and L10 to L17 (§8).**
+**Holds, except limits L1, L6, L7 and L10 to L18 (§8).**
 
 - The S1 generator cannot produce L1.
 - L6 needs a paragraph, heading or list item that begins with one label-shaped word and a
   reference, and a note typed with a label of the same text (§8.1).
 - L7 needs a note whose text is body words with the note's own output number among them.
-- L10 to L17 are listed in §8.1. The corpus run of Q118 (200 trees, 50,400 tree-and-form pairs)
+- L10 to L18 are listed in §8.1. The corpus run of Q118 (200 trees, 50,400 tree-and-form pairs)
   scores 1.0 throughout with no limit needed.
 
 The rendering
@@ -1128,7 +1129,7 @@ tokens as extra. Round 3's R1-3 shape no longer fires the correction (E21). **Te
 
 | Test | What it checks | Needs internals? |
 |---|---|---|
-| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Since version 4.7 also: a line text shared by a note and a footer, beside a header that is a label-shaped word plus that text, in every note form (labels kept as markers, typed labels; finding 7b); and an inline note whose text begins with another note's first line, after a label-shaped first word of a cell or unit (finding 8). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Since version 4.8 (Q118 (b)), a (tree, form) under a limit of §8 (L1, L6, L7, L10 to L17) is excluded by name, through a predicate of the scope §8.1 states, and nothing wider; each limit's smallest tree is pinned at its values as a limit test. | no |
+| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Since version 4.7 also: a line text shared by a note and a footer, beside a header that is a label-shaped word plus that text, in every note form (labels kept as markers, typed labels; finding 7b); and an inline note whose text begins with another note's first line, after a label-shaped first word of a cell or unit (finding 8). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Since version 4.8 (Q118 (b)), a (tree, form) under a limit of §8 (L1, L6, L7, L10 to L18) is excluded by name, through a predicate of the scope §8.1 states, and nothing wider; each limit's smallest tree is pinned at its values as a limit test. | no |
 | T-P2 | From each T-P1 output, single defects of the four kinds of P2. The metric pattern must hold; trees in an X-shape (detected from the tree) expect the listed values. | no |
 | T-P3 | V1 to V12 as fixed cases. Self-consistency: random deletions whose before/after allocation reports show the allocation kept never raise a recall. | the report (§2.8) |
 | T1 | Per-type identity (round 3, R2). A token type `t` that no line text and no marker-shaped element can supply (a word of two or more letters that is no roman numeral and no label shape). With readings fixed, shuffling, merging or splitting blocks leaves `matched[t] = min(R[t], B[t])`, where `R[t]` is the output's count. | the report's per-type `matched` |
@@ -1787,11 +1788,11 @@ label-shaped.
 | X6 | units joined so a header line arises across them | §3, P2 | — | the output joins units | Q87 |
 | X7 | a damaged copy with `NL ≥ 0.5`: its words are also extra | header "Annual Report 2024" written "Annual" | precision falls; the header 0 | any damage to half a line or more | inherent in a threshold (Q99, Q105) |
 
-| L11 to L17 | the limits of P1 recorded under Q118 (version 4.8) | §8.1 | §8.1 | §8.1 | §8.1 |
+| L11 to L18 | the limits of P1 recorded under Q118 (version 4.8) | §8.1 | §8.1 | §8.1 | §8.1 |
 
-All of L1 to L17 and X3 are deferred to the slice's checkpoint (Q110), as are X1, X2, X6 and X7,
+All of L1 to L18 and X3 are deferred to the slice's checkpoint (Q110), as are X1, X2, X6 and X7,
 which are decided limits. L6 and L7 are new in version 4.1, L8 in version 4.2, L9 and L5's wider
-scope in version 4.3, L10 in version 4.6, and L11 to L17, with the wider scopes of L6 and L10,
+scope in version 4.3, L10 in version 4.6, and L11 to L18, with the wider scopes of L6 and L10,
 in version 4.8. Under Q118 they come back at the checkpoint with Q82 and Q110; which of them
 occur in real documents is measured then.
 
@@ -1806,11 +1807,8 @@ predicate (§3, P1).
 
 I checked each scope in a scratch copy of the implementer's tests. The scopes stood in for the
 implementer's predicates, and the opt-in sweep (both sets of shapes, 3,600 pairs each) and the
-older property tests ran on top. One more failing shape turned up that none of these names, and
-it is not recorded here: a cell merged over two rows that holds a reference, written duplicated
-with the note inline in both copies, whose value is also the text of a cell in the second row.
-Cell "hold" + reference over two rows, beside "Sales" and then "hold", scores `text_f1` 3/4 in
-the 18 inline duplicated forms. It goes back as a new finding.
+older property tests ran on top. One more failing shape turned up that none of L6 to L17 names;
+it is L18.
 
 **Terms used in the scopes.**
 
@@ -2003,10 +2001,39 @@ footer or note line).
     the note's block. B3b covers "Zinc" through the footer's block.
 - **Faithful outputs. Fixable.** The written split covers the whole text, so a reading that
   credits every line exists.
-- **A correction to the residue's description.** The residue described this family as "a
-  content link glued to a body word" and called it inherent. Neither the link nor the body
-  word is needed: the same tree fails without them. The minimiser kept them only because it
-  cannot remove a link or a block's only word.
+- **Not inherent, and the link is not needed.** The residue described this family as "a content
+  link glued to a body word beside header and footer texts split differently" and called it
+  inherent. The smallest tree above has neither a link nor a body word that a line shares:
+  header "Annual Report" \| "Annual" against footer "Annual" \| "Report Annual", beside a
+  paragraph "Zinc", fails as stated. The minimiser kept the link only because it cannot remove
+  a link or a block's only word.
+
+**L18** (found while checking these scopes: a merged value whose equal cell comes after one of
+its copies).
+
+- **Scope:**
+  - notes are written inline, and merged cells are written duplicated (the copies carry the
+    inline note, Q109 (a));
+  - a merged cell, spanning more than one row or column, holds a reference; `v` is its own
+    words;
+  - another table cell whose own words are exactly `v` stands, in output order (tables in
+    order, rows top to bottom, cells left to right), after the merged cell's first copy.
+- **Smallest tree:** a table of two rows. The first holds a cell "hold" + reference to a note
+  "Estimated.", merged over both rows, and a cell "Sales"; the second holds a cell "hold".
+  Written `hold Estimated.` \| `Sales` / `hold Estimated.` \| `hold`, it scores `text_f1`
+  **3/4** (1) in all 18 forms with notes inline and merged cells duplicated. The other forms
+  score 1.0.
+- **How it fails:** A4 step 2 takes the value's own cells in output order. The first two cells
+  that `v` fills are the merged cell and its copy, so the genuine cell "hold" is marked as the
+  surplus copy. The copy's inline note is then part of no copy: it is held, and its two tokens
+  are extra.
+- **Where it stands:** an equal cell before the first copy scores 1.0 (in the same row before
+  the merged cell, or in an earlier table). An equal cell anywhere after it fails, also in a
+  later table, as does a spanning column. It is not inside L12: the note shares no word with the
+  body, and the mechanism is A4's, not A3's cut.
+- **Faithful outputs. Fixable.** The copies stand at the positions the merge covers and carry
+  its note, which the genuine cell does not. A rule that picks the surplus copies by that, not
+  by output order, would find them. Not worked out.
 
 ## 9. Field practice
 
@@ -2051,7 +2078,7 @@ Worst shape: as in version 2, bounded by the contract's output limits.
 
 1. **P1 after the fixes.** O3, R6, R7, A2' and A3 are argued, and checked on every shape of the
    three rounds and on E25, but not exhaustively. T-P1 is the real check (Q108 (b)). L1, L6, L7
-   and L10 to L17 are known, and Q118 (b) bounds what P1 guarantees (§3).
+   and L10 to L18 are known, and Q118 (b) bounds what P1 guarantees (§3).
 2. **The release rule A2'.** It matches typed labels by text, marker labels by class, and cells
    by position. L5 and L6 are its known costs. A rule that tells a heading's inline note from a
    separately written note may exist; I did not find one that the output can see.
