@@ -472,6 +472,12 @@ Decisions: none is applied in code.
   corpus tree fails in an accepted form, that shape is fixed whatever is decided here.
 - **Applied now:** the implementation is committed with the property test over the clean set
   of shapes, and the wider search in an opt-in script, so nothing is lost either way.
+- **The corpus run, reported by the implementer on 2026-12-03:** generator 0.3.0, seed 2026,
+  200 trees, 252 forms (the 84 accepted forms times the three placements of a text shared by
+  header and footer): 50,400 of 50,400 tree-and-form pairs score 1.0 on every applicable
+  metric, with no limit or open finding needed to explain any pair. The script is
+  `tests/scoring/p1_corpus_all_forms.py` on the implementer's branch (opt-in). The condition of
+  the recommendation is met. Not yet re-run by the orchestrator.
 - **Decision:**
 
 ### Q111 to Q114. From WP3 (ADR 0029)
