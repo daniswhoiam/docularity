@@ -44,9 +44,9 @@ and `M2.md` end at Q62).
 | Q87 | WP1 review | A repeated text that also arises by accident across two texts of the document | open, not applied | — |
 | Q88 | orchestrator | Keep repairing scorers 1.2.0, or settle the remaining `text_f1` placement in WP2 | **decided 2026-12-03: (c)** | — |
 | Q89 | D1 draft | D1 breaks "deleting content never increases recall" (SPEC §3.6) | **decided 2026-12-03: (c)**; the restated SPEC property comes back for approval | Coding D1 waits on version 3 and its paper review |
-| Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | open, in the draft | Coding D1 |
-| Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | open, in the draft | — |
-| Q92 | D1 draft | A header, footer or footnote with several paragraphs | open, in the draft | — |
+| Q90 | D1 draft | Who has the first claim when a header or footnote text also occurs in the body | settled by Q89 (c) | — |
+| Q91 | D1 draft | A tree's own rendering can lose its body text to a footer (a new limit) | withdrawn under Q89 (c) | — |
+| Q92 | D1 draft | A header, footer or footnote with several paragraphs | **decided 2026-12-03: paragraph by paragraph** | — |
 | Q93 | D1 draft | A footnote text written more than once | open, in the draft | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | open, in the draft | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | open, in the draft | — |
@@ -336,9 +336,9 @@ Decisions: none is applied in code.
 
 | # | Decision |
 |---|---|
-| Q90 | |
-| Q91 | |
-| Q92 | |
+| Q90 | Settled by Q89 (c), 2026-12-03: the body's own count comes first; further occurrences are furniture. |
+| Q91 | Withdrawn, 2026-12-03: under Q89 (c) a tree's own rendering scores 1.0. |
+| Q92 | The draft's reading, 2026-12-03: matched paragraph by paragraph. |
 | Q93 | |
 | Q94 | |
 | Q95 | |
