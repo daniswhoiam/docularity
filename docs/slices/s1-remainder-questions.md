@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 open, Q120 settled by D4, Q121 deferred. Open: Q119; Q107 at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -64,7 +64,7 @@ and `M2.md` end at Q62).
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
-| Q119 | WP5 | Where the oracle's scores are stored | **open** | The oracle row (exit criterion 5) |
+| Q119 | WP5 | Where the oracle's scores are stored | **decided 2026-12-04: (a)** | — |
 | Q120 | WP5 | V4 recomputes intervals with trees as the unit | settled by D4, 2026-12-03 | — |
 | Q121 | WP5 | V4 recomputing the producer groups and the oracle row | deferred to the integrity audit (WP10) | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
@@ -1366,7 +1366,8 @@ Raised by the WP5 agent on 2026-12-03.
 - **Recommendation:** (a).
 - **Applied now:** the agent builds (a) on its unmerged branch in commits of its own, so that
   another answer removes them cleanly.
-- **Decision:**
+- **Decision:** (a), 2026-12-04. `oracle.jsonl` in the run directory, in the existing
+  score-record schema; report schema 4.
 
 #### Q120. V4 recomputes intervals with trees as the unit
 
