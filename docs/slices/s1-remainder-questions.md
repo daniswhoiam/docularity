@@ -762,6 +762,19 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
 
 ## Open, not applied
 
+- **Limits added under Q118 (b), 2026-12-03** (ADR 0028 version 4.8, §8.1, merged at
+  `1ecd880`; no rule changed). All affect faithful outputs; none occurs in the corpus.
+  - L6 is widened (it takes in the heading residue family) and L10 and L11 are written into the
+    ADR as recorded above.
+  - L12 (finding 11), L13 (finding 12), L14 (finding 13), L15 (finding 14, the mirror of L11 on
+    a body unit), L16 (marker-shaped content anywhere beside a header, footer or note; the
+    family the older property tests skip), L17 (equal header and footer text split
+    differently; needs no link), L18 (a merged cell with a reference, and a cell of the same
+    words after its first copy, in forms with inline notes and duplicated merged cells).
+  - The author rates L12, L13, L14, L17 and L18 fixable, and L6 inherent; L10, L11, L15 and L16
+    "inherent so far". Candidate rules are noted, not applied, for L13 (step A2' spends a body
+    unit's releases first on blocks that equal no header or footer line) and L14 (in B2, an
+    occurrence whose kept element is the unit's own content link is not demoted).
 ### Q104. A check that a pinned image still matches its adapter's files
 
 - **From:** the discussion of Q63, 2026-12-03.
