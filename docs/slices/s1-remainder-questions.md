@@ -19,7 +19,7 @@ and `M2.md` end at Q62).
 |---|---|---|---|---|
 | Q63 | WP6 | What an adapter's build may see | **decided 2026-12-03: (a)** | — |
 | Q64 | WP1 | 148 values score lower than with scorers 1.1.0 | **decided 2026-12-03: (a)** | — |
-| Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | open, not applied | Nothing yet; wanted before WP2 ends |
+| Q65 | WP1 | Markers inside a sanctioned copy and the marker budget | **decided 2026-12-03: (b)**, built in WP2 | — |
 | Q66 | baseline | Two version tests are red until the code implements 0.2 | applied as recommended | — |
 | Q67 | WP6 | The `source` label while there is no remote | applied as recommended | — |
 | Q68 | WP6 | Always building without the layer cache | applied as recommended | — |
@@ -447,7 +447,9 @@ Decisions: none is applied in code.
   form score 1.0; (b) frees more than the copies need. The `text_f1` reviewer recommends (c),
   the implementer (b).
 - **Applied now:** (a), unchanged behaviour. No corpus tree has a merged cell with a reference.
-- **Decision:**
+- **Decision:** (b), 2026-12-03: markers set apart inside an absorbed surplus copy are free.
+  Chosen over (c) for consistency with Q95 (markers inside a found header, footer or footnote
+  are free) and because it is nearer to the field, where markers are not counted. Built in WP2.
 
 ## Applied as recommended
 
