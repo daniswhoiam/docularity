@@ -88,12 +88,13 @@ def test_a_timeout_must_be_a_finite_number(tmp_path: Path, value: str) -> None:
         parse_run_spec(_spec(timeout_s=value), tmp_path / "run.yaml")
 
 
-@pytest.mark.parametrize("value", ["1e400", "1e309", "inf", "nan"])
+@pytest.mark.parametrize("value", ["1e3", "60e0", "1e400", "1e309", "inf", "nan"])
 def test_a_word_that_only_spells_a_number_is_not_a_number(tmp_path: Path, value: str) -> None:
     """YAML 1.1 reads these as strings (its floats need a dot, its infinity is ``.inf``).
 
-    They used to be converted to numbers and then refused as infinite; read
-    strictly (ADR 0022, decision C5, question Q35), a string is not a number.
+    They used to be converted to numbers, ``1e3`` and ``60e0`` silently into valid
+    timeouts, the others into infinities that were then refused. Read strictly
+    (ADR 0022, decision C5, question Q35), a string is not a number.
     """
     with pytest.raises(RunSpecError, match="timeout_s: Input should be a valid number"):
         parse_run_spec(_spec(timeout_s=value), tmp_path / "run.yaml")
