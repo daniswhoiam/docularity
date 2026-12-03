@@ -1,12 +1,14 @@
 """``text_f1``: token-level precision, recall and F1 over the multiset of tokens (SPEC 3.5).
 
-Definition (scorer version 1.2.0)
+Definition (scorer version 1.3.0)
 ---------------------------------
 Let R be the multiset of reference tokens. The output's visible text arrives as
 whitespace-delimited words in output order (pieces,
 :class:`docularity.scoring.candidate.TextPiece`). A word that contains
-marker-shaped elements (elements with the markup and text of a footnote marker)
-can be read in more than one way: each element's text kept in place, or set
+marker-shaped elements (elements with the markup and text of a footnote marker,
+stated once in :mod:`docularity.scoring.html_dom`; a run of more than three
+Unicode superscript digits is several elements of at most three digits each,
+Q76) can be read in more than one way: each element's text kept in place, or set
 apart. Once a reading is fixed, the output is a sequence C of running-text
 tokens plus the text set apart, element by element, in output order.
 
@@ -16,9 +18,12 @@ tokens plus the text set apart, element by element, in output order.
    text can match. Text set apart as a marker never does.
 
 2. *Markers* (policy section 2: "The reference marker in the body is optional
-   and neither rewarded nor penalized"). A document with n footnotes can carry
-   up to three marker elements per footnote: the reference in the body, the
-   label in front of the note, and a link back. An element counts as a marker
+   and neither rewarded nor penalized"). A document whose ground truth has n
+   footnotes (the output's own footnotes play no part) can carry up to three
+   marker elements per footnote: the reference in the body, the label in front
+   of the note, and a link back. Elements on headings and in table cells count
+   here like any other (``heading_f1`` and the table metrics, which have no
+   allowance, let them be free on any heading or cell: Q80). An element counts as a marker
    element if any of its text was set apart. The first ``3 * n`` of them, in
    output order, are ignored; of every further one, the text set apart counts as
    added content, token by token. In a document without footnotes there is no
@@ -81,6 +86,17 @@ number: how often the reference tokens hold the text. A header or footer text
 the document carries more than once is in them once, so its further copies are
 surplus everywhere, the document's own as well as those an engine adds, and
 step 3 absorbs them all alike.
+
+*Typed list labels* (policy section 2, ADR 0022 A4) are decided before
+anything else. A label is a word of its own at the start of a list item or of a
+line in a table cell, label-shaped and followed by more text on its line
+(:mod:`docularity.scoring.labels`). It is read as content only where it spells
+a word of the reference that the plain words (step a) leave over, one label per
+such word in output order; then it is a plain word. Otherwise it is set apart,
+and a label set apart is neither matched nor counted, in every document, with
+or without footnotes, and never against the marker allowance of step 2. So a
+list item that really begins with "(1)" keeps it, and a number an engine types
+in front of an item costs nothing.
 
 a. *Plain words.* A word without marker-shaped elements is running text as it
    stands.
@@ -199,7 +215,7 @@ from docularity.scoring.tokens import is_punctuation
 
 NAME: Final = "text_f1"
 #: Bump on any change to the definition above.
-VERSION: Final = "1.2.0"
+VERSION: Final = "1.3.0"
 
 #: Marker elements a footnote can come with: the reference in the body, the
 #: label in front of the note, and a link back from the note.
@@ -799,9 +815,34 @@ def score_tokens(
     )
 
 
+def read_labels(reference: TextReference, pieces: Sequence[TextPiece]) -> list[TextPiece]:
+    """Decide every typed list label ("Typed list labels" in the module docstring).
+
+    A label that spells a reference word the plain words leave over becomes a
+    plain word; every other label is set apart, which leaves nothing to count.
+    """
+    if not any(piece.label for piece in pieces):
+        return list(pieces)
+    room: Counter[str] = Counter(reference.all_words)
+    for piece in pieces:
+        if not piece.parts:
+            room.subtract(word for _, _, word in _plain_words(piece))
+    decided: list[TextPiece] = []
+    for piece in pieces:
+        if not piece.label:
+            decided.append(piece)
+            continue
+        tokens = piece.inline_tokens
+        word = "".join(tokens)
+        if room[word] > 0:
+            room[word] -= 1
+            decided.append(TextPiece(tokens=tokens, sizes=(len(tokens),)))
+    return decided
+
+
 def score(reference: TextReference, pieces: Sequence[TextPiece]) -> MetricScore:
     """Score the text view of an engine output against a reference."""
     if not applies(reference):
         return MetricScore(value=None)
-    text_tokens, marker_elements = resolve_markers(reference, pieces)
+    text_tokens, marker_elements = resolve_markers(reference, read_labels(reference, pieces))
     return score_tokens(reference, text_tokens, marker_elements)

@@ -19,7 +19,8 @@ from dataclasses import dataclass, field
 from functools import cached_property
 from xml.etree.ElementTree import Element
 
-from docularity.scoring.html_dom import Segment, extract_segments
+from docularity.scoring.html_dom import OPENS_HEADING, OPENS_ITEM, Segment, extract_segments
+from docularity.scoring.labels import is_label
 from docularity.scoring.lattice import (
     Group,
     Lattice,
@@ -159,6 +160,13 @@ class TextPiece:
         return len(self.elements)
 
     @property
+    def label(self) -> bool:
+        """True for a typed list label (:mod:`docularity.scoring.labels`): a word
+        of its own whose :attr:`tokens` are empty (the label set apart) and whose
+        :attr:`inline_tokens` are the label read as content."""
+        return bool(self.parts) and self.parts[0].label
+
+    @property
     def marker_tokens(self) -> tuple[str, ...]:
         """Tokens of every marker-shaped element in the piece."""
         apart = self.read([False] * self.n_markers)[1]
@@ -258,39 +266,79 @@ class TextPiece:
         )
 
 
-def _words(segments: Iterable[Segment]) -> Iterator[list[Segment]]:
+#: A word, whether a typed list label may stand as it (the first word after the
+#: start of a list item or of a line in a table cell), and whether a block
+#: boundary stands between it and the word before.
+type _Word = tuple[list[Segment], bool, bool]
+
+
+def _words(segments: Iterable[Segment]) -> Iterator[_Word]:
     """Group segments into whitespace-delimited words.
 
     Whitespace is every character ``str.split`` treats as such, which is the set
     normalization maps to a space. Normalization never turns a whitespace
-    character into anything else or the other way round, so splitting before
-    normalizing gives the same words as splitting after.
+    character into anything else or the other way round (it removes
+    default-ignorable code points, none of which is whitespace), so splitting
+    before normalizing gives the same words as splitting after.
     """
     word: list[Segment] = []
+    flags: tuple[bool, bool] = (False, False)
+    #: for the next word: a label may stand as it; a block boundary came first
+    opens = fresh = False
     for segment in segments:
+        if segment.boundary:
+            if word:
+                yield word, flags[0], flags[1]
+                word = []
+            fresh = True
+            if segment.boundary == OPENS_ITEM:
+                opens = True
+            elif segment.boundary == OPENS_HEADING:
+                opens = False
+            continue
         chunks = segment.text.split()
         if not chunks:
             if segment.text and word:  # all whitespace: a word boundary
-                yield word
+                yield word, flags[0], flags[1]
                 word = []
             continue
         if segment.text[0].isspace() and word:
-            yield word
+            yield word, flags[0], flags[1]
             word = []
         for index, chunk in enumerate(chunks):
             if index > 0 and word:
-                yield word
+                yield word, flags[0], flags[1]
                 word = []
+            if not word:
+                flags = (opens, fresh)
+                opens = fresh = False
             word.append(Segment(chunk, segment.marker, segment.element, segment.outer))
         if segment.text[-1].isspace() and word:
-            yield word
+            yield word, flags[0], flags[1]
             word = []
     if word:
-        yield word
+        yield word, flags[0], flags[1]
+
+
+def _label(words: Sequence[_Word], position: int) -> str | None:
+    """The raw text of the word at ``position`` if it is a typed list label
+    (:mod:`docularity.scoring.labels`, ADR 0022 A4): a word where a label may
+    stand, all running text, label-shaped, and followed by another word on the
+    same line."""
+    word, opens, _ = words[position]
+    if not opens or position + 1 >= len(words) or words[position + 1][2]:
+        return None
+    if any(part.marker for part in word):
+        return None
+    text = "".join(part.text for part in word)
+    return text if is_label(normalize_text(text)) else None
 
 
 def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
-    """Turn visible-text segments into pieces, merging runs of plain words."""
+    """Turn visible-text segments into pieces, merging runs of plain words.
+
+    A typed list label becomes a piece of its own (:attr:`TextPiece.label`).
+    """
     pieces: list[TextPiece] = []
     plain: list[str] = []
     sizes: list[int] = []
@@ -301,11 +349,18 @@ def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
             plain.clear()
             sizes.clear()
 
-    for word in _words(segments):
+    words = list(_words(segments))
+    for position, (word, _, _) in enumerate(words):
+        label = _label(words, position)
+        if label is not None:
+            flush()
+            pieces.append(TextPiece(tokens=(), parts=(Segment(label, marker=False, label=True),)))
+            continue
         if not any(part.marker for part in word):
             tokens = _tokens("".join(part.text for part in word))
-            plain.extend(tokens)
-            sizes.append(len(tokens))
+            if tokens:
+                plain.extend(tokens)
+                sizes.append(len(tokens))
             continue
         flush()
         pieces.append(
@@ -325,11 +380,13 @@ def _common(one: Path, other: Path) -> Path:
     return one[:size]
 
 
-def _unit_parts(pieces: Sequence[TextPiece]) -> list[Part | Group]:
+def _unit_parts(pieces: Sequence[TextPiece], *, markers: bool = True) -> list[Part | Group]:
     """The items of a unit for its lattice: plain text, and each marker-shaped
     element as one optional item, decided as a whole also where its text spans
     several words. The space between two words belongs to every element both
-    words lie in."""
+    words lie in. A typed list label is an optional item too; without
+    ``markers``, marker-shaped elements are plain text and only labels are
+    optional."""
     texts: list[tuple[str, Path]] = []
     last: Path = ()
     for number, piece in enumerate(pieces):
@@ -339,7 +396,9 @@ def _unit_parts(pieces: Sequence[TextPiece]) -> list[Part | Group]:
         else:
             paths = [
                 (*part.outer, part.element if part.element is not None else (number, index))
-                if part.marker
+                if part.marker and markers
+                else (("label", number),)
+                if part.label
                 else ()
                 for index, part in enumerate(piece.parts)
             ]
@@ -375,6 +434,23 @@ class UnitText:
         return sum(piece.n_markers for piece in self.pieces)
 
     @cached_property
+    def n_labels(self) -> int:
+        """Typed list labels (:mod:`docularity.scoring.labels`): optional in every
+        document, whether or not it has footnotes."""
+        return sum(1 for piece in self.pieces if piece.label)
+
+    def _open(self, *, markers_possible: bool) -> bool:
+        """True if the unit can be read in more than one way."""
+        return bool((markers_possible and self.n_markers) or self.n_labels)
+
+    @cached_property
+    def _labels_apart(self) -> tuple[str, ...]:
+        """Every typed list label set apart, every marker-shaped element kept."""
+        return tuple(
+            token for piece in self.pieces if not piece.label for token in piece.inline_tokens
+        )
+
+    @cached_property
     def tokens(self) -> tuple[str, ...]:
         """The reading with every marker-shaped element set apart."""
         return tuple(token for piece in self.pieces for token in piece.tokens)
@@ -394,10 +470,13 @@ class UnitText:
 
         In a document with footnotes: everything set apart, and everything kept.
         In a document without footnotes there is no marker a marker-shaped
-        element could be, so its text is content and only the second is open.
+        element could be, so its text is content: the typed list labels set
+        apart, and everything kept (the first only if there are labels).
         """
         if markers_possible and self.n_markers:
             return (self.tokens, self.inline_tokens)
+        if self.n_labels:
+            return (self._labels_apart, self.inline_tokens)
         return (self.inline_tokens,)
 
     def content(self, *, markers_possible: bool) -> tuple[str, ...]:
@@ -415,22 +494,30 @@ class UnitText:
         """The one reading with every marker-shaped element kept in place."""
         return token_lattice(self.inline_tokens)
 
+    @cached_property
+    def label_lattice(self) -> Lattice:
+        """Every marker-shaped element kept, each typed list label kept or set apart."""
+        return build_lattice(_unit_parts(self.pieces, markers=False))
+
     def readings(self, *, markers_possible: bool) -> Lattice:
         """The readings that are open: all of them where a marker-shaped element
-        can be a marker, otherwise the one that keeps everything."""
-        return self.lattice if markers_possible and self.n_markers else self.kept_lattice
+        can be a marker; otherwise those that keep every marker-shaped element,
+        with each typed list label kept or set apart."""
+        if markers_possible and self.n_markers:
+            return self.lattice
+        return self.label_lattice if self.n_labels else self.kept_lattice
 
     def spells(self, target: NotedText, *, markers_possible: bool) -> bool:
         """True if an open reading has the tokens of some reading of ``target``."""
-        if not (markers_possible and self.n_markers) and not target.n_references:
+        if not self._open(markers_possible=markers_possible) and not target.n_references:
             return self.inline_tokens == target.tokens
         return same_tokens(self.readings(markers_possible=markers_possible), target.lattice)
 
     def matches(self, wanted: tuple[str, ...], *, markers_possible: bool) -> bool:
         """True if one of the open readings is exactly ``wanted``."""
-        if not markers_possible or not self.n_markers:
+        if not self._open(markers_possible=markers_possible):
             return wanted == self.inline_tokens
-        return same_tokens(self.lattice, token_lattice(wanted))
+        return same_tokens(self.readings(markers_possible=markers_possible), token_lattice(wanted))
 
 
 def unit_text(element: Element) -> UnitText:
