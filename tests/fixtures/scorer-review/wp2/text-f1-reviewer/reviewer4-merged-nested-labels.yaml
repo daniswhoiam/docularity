@@ -1,6 +1,6 @@
 schema_version: 1
 author: reviewer
-description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 11 (''Totals by step .'' 4, ''Step 1 done late'' 4, ''Costs fell .'' 3). R2: ''First note .'', ''Second note .'' (6). R4: v = ''Step 1'', k = 2, extra_v = 1, own_v = 1. A = 6. b = 0, ℓ = 0. No region. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A merged cell (rowspan 2) ''Step 1'' whose number is a link holding footnote a''s reference; footnote a''s label also reads ''1''. Reference: 17 tokens = ''Totals by step .'' (4) + ''Step 1 done late'' (4) + ''Costs fell .'' (3) + ''First note .'' (3) + ''Second note .'' (3). Multiset: ''.'' 4, note 2, every other token 1 (''step'' and ''Step'' differ). Repeatable: ''Step 1'', 1 extra occurrence. Two footnotes: 6 marker elements ignored. The cell word <a>1<sup>1</sup></a> reads ''11'', ''1'' or nothing (Q58).'
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 11 (''Totals by step .'' 4, ''Step 1 done late'' 4, ''Costs fell .'' 3). R2: ''First note .'', ''Second note .'' (6). R4: v = ''Step 1'', k = 2, extra_v = 1, own_v = 1. A = 6. b = 0, ℓ = 0. No region. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A merged cell (rowspan 2) ''Step 1'' whose number is a link holding footnote a''s reference; footnote a''s label also reads ''1''. Reference: 17 tokens = ''Totals by step .'' (4) + ''Step 1 done late'' (4) + ''Costs fell .'' (3) + ''First note .'' (3) + ''Second note .'' (3). Multiset: ''.'' 4, note 2, every other token 1 (''step'' and ''Step'' differ). Repeatable: ''Step 1'', 1 extra occurrence. Two footnotes: 6 marker elements ignored. The cell word <a>1<sup>1</sup></a> reads ''11'', ''1'' or nothing (Q58). Last checked against ADR 0028 version 4.3 (9873634): expectations unchanged; six cases fail against 4.3 read literally (A4 hole); third-copy-stray has two readings.'
 tree:
   schema_version: '1'
   blocks:
@@ -90,7 +90,7 @@ cases:
 - id: dup-labels-last
   kind: equivalence
   policy: '4.1'
-  description: 'Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the covered cell''s ''Step 1'' (its marker free). 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with the nested marker in both rows, labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 11/12 (n = 13). The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the covered cell''s ''Step 1'' (its marker free). 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with the nested marker in both rows, labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
   output: |
     Totals by step.
 
@@ -124,7 +124,7 @@ cases:
 - id: dup-labels-first
   kind: equivalence
   policy: '4.1'
-  description: 'Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, labels first. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 11/12. The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, labels first. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
   output: |
     <sup>1</sup> First note.
 
@@ -158,7 +158,7 @@ cases:
 - id: dup-label-before-table
   kind: equivalence
   policy: '4.1'
-  description: 'Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, label ''1'' right before the table, label ''2'' last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 11/12. The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, label ''1'' right before the table, label ''2'' last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
   output: |
     Totals by step.
 
@@ -192,7 +192,7 @@ cases:
 - id: dup-markdown
   kind: equivalence
   policy: '4.1'
-  description: 'Definitions credited. C3 absorbs the copy with its reference and one back-link; counted [1], [2] and two back-links, 4 <= 6. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Pipe table duplicated with a linked ''1'' and a Markdown reference in both rows; ''Costs[^b]''. Marker elements: [1], [1:1], [2] and three back-links = 6, the allowance of two footnotes. 1.0.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 11/12. The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. Definitions credited. C3 absorbs the copy with its reference and one back-link; counted [1], [2] and two back-links, 4 <= 6. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Pipe table duplicated with a linked ''1'' and a Markdown reference in both rows; ''Costs[^b]''. Marker elements: [1], [1:1], [2] and three back-links = 6, the allowance of two footnotes. 1.0.'
   output: |
     Totals by step.
 
@@ -225,7 +225,7 @@ cases:
 - id: dup-marker-in-copy-only
   kind: equivalence
   policy: '4.1'
-  description: 'Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy with its marker. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated: anchor''s link without marker, copy with the nested marker; labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 11/12. The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy with its marker. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated: anchor''s link without marker, copy with the nested marker; labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
   output: |
     Totals by step.
 
@@ -293,7 +293,7 @@ cases:
 - id: third-copy-stray
   kind: known-bad
   policy: '4.1'
-  description: 'T: allowance 2 for v, taken by the anchor and the covered cell; the stray ''Step 1¹'' is in none and its link reads nothing (R''s ''1'' used). C3: occ_v = 2, copies_v = 1. P = {Step}. n = 12, F1 = 22/23; footnote 1. Before policy 0.2: expected text_f1 [0.971428, 0.971429], P [0.944444, 0.944445], R [1.0, 1.0]. Duplicated plus a stray paragraph ''Step <a>1<sup>1</sup></a>'' beyond the allowance. The stray word is in no occurrence taken; nothing is left for its ''1'', so step (d) sets it apart (6 of 6 markers). Running: 17 + ''Step 1'' (copy, absorbed) + ''Step'' (stray): n = 18, matched 17. F1 = 34/35.'
+  description: 'A4 HOLE (ADR 4.3 read literally): A4 looks for the merged value on the set-apart reading, where the value''s own marker-shaped content (the link ''1'' in ''Step 1'') reads nothing, so it finds no copy; C3 now counts only copies outside tables, so the copy stays in the body: literal value 22/25 (n = 14). With A4 seeing the copies there are TWO READINGS: taken, T''s allowance excludes the copy A4 settled (''no step counts a copy twice''), the stray is in no occurrence and its link reads nothing: 22/23 as expected; T-i as written (own_v + extra_v) gives the stray a copy slot, read ''Step 1'': n = 13, 11/12. The expectation keeps the policy''s value (form 3 of policy 4.1 is equally correct). Reported. T: allowance 2 for v, taken by the anchor and the covered cell; the stray ''Step 1¹'' is in none and its link reads nothing (R''s ''1'' used). C3: occ_v = 2, copies_v = 1. P = {Step}. n = 12, F1 = 22/23; footnote 1. Before policy 0.2: expected text_f1 [0.971428, 0.971429], P [0.944444, 0.944445], R [1.0, 1.0]. Duplicated plus a stray paragraph ''Step <a>1<sup>1</sup></a>'' beyond the allowance. The stray word is in no occurrence taken; nothing is left for its ''1'', so step (d) sets it apart (6 of 6 markers). Running: 17 + ''Step 1'' (copy, absorbed) + ''Step'' (stray): n = 18, matched 17. F1 = 34/35.'
   output: |
     Totals by step.
 

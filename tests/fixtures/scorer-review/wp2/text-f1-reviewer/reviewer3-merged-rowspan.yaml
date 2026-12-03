@@ -1,6 +1,6 @@
 schema_version: 1
 author: reviewer
-description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 22 (''Sales by region and quarter .'' 6, table 12, ''Figures are rounded .'' 4). R2/R3: one requirement, the footnote line ''Estimated .'' (2 tokens, footnote-only). R4: v = ''North region'', k = 2, extra_v = 1, own_v = 1. R5: A = 3. R6: b = 0. R7: ℓ = 0 (the merged cell''s first word ''North'' is not label-shaped). No region: region_recall does not apply. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A sales table whose merged cell (rowspan 2) holds ''North region'' with a footnote reference; the body also has the word ''region''. Reference: 24 tokens = ''Sales by region and quarter .'' (6) + table ''Region Quarter Sales North region Q1 10 Q2 12 South Q1 7'' (12) + ''Figures are rounded .'' (4) + footnote ''Estimated .'' (2). Multiset: Sales 2, region 2, ''.'' 3, Q1 2, every other token 1. Repeatable: ''North region'', 1 extra occurrence allowed (in the reference once). One footnote: 3 marker elements are ignored.'
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 22 (''Sales by region and quarter .'' 6, table 12, ''Figures are rounded .'' 4). R2/R3: one requirement, the footnote line ''Estimated .'' (2 tokens, footnote-only). R4: v = ''North region'', k = 2, extra_v = 1, own_v = 1. R5: A = 3. R6: b = 0. R7: ℓ = 0 (the merged cell''s first word ''North'' is not label-shaped). No region: region_recall does not apply. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A sales table whose merged cell (rowspan 2) holds ''North region'' with a footnote reference; the body also has the word ''region''. Reference: 24 tokens = ''Sales by region and quarter .'' (6) + table ''Region Quarter Sales North region Q1 10 Q2 12 South Q1 7'' (12) + ''Figures are rounded .'' (4) + footnote ''Estimated .'' (2). Multiset: Sales 2, region 2, ''.'' 3, Q1 2, every other token 1. Repeatable: ''North region'', 1 extra occurrence allowed (in the reference once). One footnote: 3 marker elements are ignored. Last checked against ADR 0028 version 4.3 (9873634): A4 now settles the covered-cell copy (surplus, neutral, markers free) where C3 did; B5 is read as excluding surplus copies, as E28 requires. Changed: dup-drops-body-word, dup-markers-drops-body-word.'
 tree:
   schema_version: '1'
   blocks:
@@ -733,7 +733,7 @@ cases:
 - id: dup-drops-body-word
   kind: known-bad
   policy: '4.1'
-  description: 'C1: the copy''s ''region'' matches the body''s lost one: matched 22, P = {North}. C3: occ_v = 2, surplus_v = 1, copies_v = min(1, P[North]/1 = 1, P[region]/1 = 0) = 0. n = 23, F1 = 44/45, P = 22/23, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. Body lost ''region'', table duplicated. As a multiset this is the reference plus one ''North'': the copy''s ''region'' matches the body''s, so recall is 1 (SPEC 3.6: deleting the stray ''North'' would give 1.0, so recall cannot be lower). The excess {North} holds no whole copy of ''North region'', so nothing is absorbed: output 25, matched 24, P = 24/25, F1 = 48/49. Absorbing the lone ''North'' absorbs a fragment and gives 1.0. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  description: 'ADR 4.3: A4 makes the covered cell a surplus copy, outside the body (not outside words, never in C or P), so its ''region'' no longer stands in for the body''s lost one. matched 21, n = 21, F1 = 42/43, P = 1, R = 21/22; footnote 1. Before 4.3: expected text_f1 [0.977777, 0.977778], footnote_recall [1.0, 1.0]. C1: the copy''s ''region'' matches the body''s lost one: matched 22, P = {North}. C3: occ_v = 2, surplus_v = 1, copies_v = min(1, P[North]/1 = 1, P[region]/1 = 0) = 0. n = 23, F1 = 44/45, P = 22/23, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. Body lost ''region'', table duplicated. As a multiset this is the reference plus one ''North'': the copy''s ''region'' matches the body''s, so recall is 1 (SPEC 3.6: deleting the stray ''North'' would give 1.0, so recall cannot be lower). The excess {North} holds no whole copy of ''North region'', so nothing is absorbed: output 25, matched 24, P = 24/25, F1 = 48/49. Absorbing the lone ''North'' absorbs a fragment and gives 1.0. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
   output: |
     Sales by and quarter.
 
@@ -749,14 +749,14 @@ cases:
   expect:
     text_f1:
       value:
-      - 0.977777
-      - 0.977778
+      - 0.976744
+      - 0.976745
       precision:
-      - 0.956521
-      - 0.956522
+      - 1.0
+      - 1.0
       recall:
-      - 1.0
-      - 1.0
+      - 0.954545
+      - 0.954546
     region_recall:
       applicable: false
     footnote_recall:
@@ -766,7 +766,7 @@ cases:
 - id: dup-markers-drops-body-word
   kind: known-bad
   policy: '4.1'
-  description: 'As dup-drops-body-word: no copy absorbed, so both cells'' ''¹'' are body-stream elements, counted 2 <= 3 (free). n = 23, F1 = 44/45; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. As dup-drops-body-word with the marker kept in both cells (2 markers, ignored): 24/25, F1 = 48/49. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  description: 'ADR 4.3: as dup-drops-body-word; the copy''s ''¹'' is free with the copy, the anchor''s counted 1 <= 3. F1 = 42/43, R = 21/22; footnote 1. Before 4.3: expected text_f1 [0.977777, 0.977778], footnote_recall [1.0, 1.0]. As dup-drops-body-word: no copy absorbed, so both cells'' ''¹'' are body-stream elements, counted 2 <= 3 (free). n = 23, F1 = 44/45; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. As dup-drops-body-word with the marker kept in both cells (2 markers, ignored): 24/25, F1 = 48/49. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
   output: |
     Sales by and quarter.
 
@@ -782,14 +782,14 @@ cases:
   expect:
     text_f1:
       value:
-      - 0.977777
-      - 0.977778
+      - 0.976744
+      - 0.976745
       precision:
-      - 0.956521
-      - 0.956522
+      - 1.0
+      - 1.0
       recall:
-      - 1.0
-      - 1.0
+      - 0.954545
+      - 0.954546
     region_recall:
       applicable: false
     footnote_recall:
