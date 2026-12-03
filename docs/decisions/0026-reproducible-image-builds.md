@@ -3,12 +3,15 @@
 - **Status:** accepted for S1 (WP6); the points marked **for the maintainer** are applied and
   wait for confirmation
 - **Date:** 2026-12-01
-- **Code:** `src/docularity/adapters/reproducible.py` (new), `build.py`, `docker.py`
-  (`build_argv`, `build_image`), `runtime.py` (`ImageInfo.labels`), `cli.py` (`adapter build`)
+- **Code:** `src/docularity/adapters/reproducible.py` (new; `build_reproducibly`), `build.py`,
+  `docker.py` (`build_argv`, `build_image`), `runtime.py` (`ImageInfo.labels`), `cli.py`
+  (`adapter build`, `corpus build-producer`), `corpus/producers/libreoffice.py` (since
+  2026-12-03, section "The producer image")
 - **Adapters:** every `adapters/<name>/Dockerfile`; new `requirements.lock` for `markitdown`
-  and `docling`
-- **Tests:** `tests/adapters/test_reproducible.py`, `test_build.py`, `test_docker.py`,
-  `test_reproducible_docker.py` (Docker), and each adapter's `tests/`
+  and `docling`; `producers/libreoffice/producer.yaml` gains `license`
+- **Tests:** `tests/adapters/test_reproducible.py`, `test_build_reproducibly.py`,
+  `test_build.py`, `test_docker.py`, `test_reproducible_docker.py` (Docker), each adapter's
+  `tests/`, `tests/corpus/test_libreoffice.py` and `test_libreoffice_docker.py` (Docker)
 - **Builds on:** ADR 0004 ("Locally built images"), 0005, 0009, 0010, 0016 and 0017 (the
   adapters), 0020 (V2), 0022 row C3
 
@@ -261,6 +264,49 @@ bytecode costs no measurable time: one `docling` conversion took 4.2 to 4.5 s wi
 Only builds with the final design (`SOURCE_DATE_EPOCH=0`, no cache) are counted. The earlier
 experimental builds of `empty` under the first design are described in point 4 of the context.
 
+## The producer image (added 2026-12-03)
+
+The LibreOffice producer image of ADR 0025 (`producers/libreoffice/`) is the second kind of
+image the harness builds. It now takes the same path: `build_reproducibly`
+(`adapters/reproducible.py`) holds what `adapter build` did after reading `adapter.yaml`, and both
+`build_adapter` and the producer's `build_image` (`docularity corpus build-producer`) call it.
+What differs is passed in:
+
+- **What is not an input.** `producer.yaml` records the result of the build, as `adapter.yaml`
+  does, so it is left out, with `README.md` and `tests/` for symmetry (the directory has
+  neither). The inputs are `Dockerfile`, `convert.sh` and `snapshot.sources`.
+- **The licence.** `producer.yaml` gains `license: MPL-2.0`, the image's `licenses` label.
+  LibreOffice's licence page: "LibreOffice is made available subject to the terms of the Mozilla
+  Public License v2.0" (https://www.libreoffice.org/about-us/licenses/, read 2026-12-03); third-party
+  code it bundles and the Debian packages under it carry their own licences, which the licence
+  review before publishing covers, as for the adapters (section 7). `producer.yaml` is not the
+  adapter contract, so this was decided here.
+
+An adapter's build sees and does exactly what it did (same arguments, same staged files, same
+labels): `empty` rebuilt to `sha256:cda20ced…` after the change.
+
+**Results**, same machine and Docker as above:
+
+- Two builds without the cache gave one digest,
+  `sha256:915c4618cfc7e3c56f1990b7b8eaba239df0ec4a9ce8dbba7ac22b417ba7de79`; revision (git tree)
+  `b9e6465d`, base `debian:trixie-slim` index `sha256:8aa5a7bf…`. The `apt-get install` ran
+  again in each (110 MB fetched from the snapshot); a Docker test builds the checkout's directory
+  once more and requires the pinned digest.
+- Nothing in the Dockerfile had to change. The snapshot archive fixes the packages, and the
+  removal of logs, caches and package lists (ADR 0025) takes out what holds the time of the
+  build; with `SOURCE_DATE_EPOCH=0` and `rewrite-timestamp` the rest is the same bytes. Checked
+  in the image: no user is added (`/etc/shadow` is the base image's), and no text file holds the
+  build date (a positive control found the snapshot date in the apt sources).
+- The pin moved from `sha256:e6f3207b…` (a plain build) to `sha256:915c4618…`. The LibreOffice
+  inside is the same: all 200 LibreOffice documents of the seed-2026 corpus are byte-identical
+  when converted with either image.
+- `docularity corpus generate --seed 2026 --size 200`, run twice into two directories: 400
+  documents each, no fidelity refusal, the two directories byte-identical, manifest
+  `sha256:12f95fd954411787b1e36d7344ecfb59c1fc1e7e607d14ba0a5316cdaab156d3`.
+
+*What this does not show:* a build on another day. Two builds a minute apart rule out any time of
+second or minute resolution; the checks above found no date of day resolution in the image.
+
 ## What this does not show
 
 - **Another machine.** Digests are compared on one machine. Another machine with the same
@@ -329,6 +375,7 @@ published package metadata for the pinned release, on 2026-12-01. None changed.
 | `docling` | `MIT` | `LICENSE` in github.com/docling-project/docling (SPDX `MIT`); PyPI `docling` 2.155.0: `license_expression: MIT`. The README adds that individual models carry their own licences; this image holds no model weights (ADR 0010). |
 | `xberg` | `MIT` | `LICENSE` in github.com/xberg-io/xberg (SPDX `MIT`); PyPI `xberg` 1.5.4: `license_expression: MIT` |
 | `tika` | `Apache-2.0` | `LICENSE.txt` in github.com/apache/tika (SPDX `Apache-2.0`); tika.apache.org/download.html: "Apache Tika releases are available under the Apache License, Version 2.0." |
+| producer `libreoffice` | `MPL-2.0` (in `producer.yaml`) | libreoffice.org/about-us/licenses: "LibreOffice is made available subject to the terms of the Mozilla Public License v2.0"; `COPYING.MPL` in github.com/LibreOffice/core is the MPL 2.0 text; bundled third-party code is under other licences (read 2026-12-03) |
 
 Sources: https://api.github.com/repos/microsoft/markitdown/license,
 https://api.github.com/repos/docling-project/docling/license,
