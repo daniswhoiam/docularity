@@ -131,9 +131,11 @@ number of matched cells of the pair, the number of sanctioned repetitions, and t
 coefficient of the two tables' token multisets. The pairing is the assignment that is best in
 that order (ADR 0013), computed on exact integers, and the lexicographically first among equals.
 Both metrics use this one pairing, computed once per document (`tables.compare_tables` keeps the
-last alignment, for the same ground-truth and output objects). Every one of the `min(p, q)` pairs
-is kept, even one with nothing in common: for `table_cell_f1` that is the same as leaving both
-unmatched, and `teds` then measures what TEDS measures, structure included.
+last alignment, for the same ground-truth and output objects). Until scorers 1.2.0, every one
+of the `min(p, q)` pairs was kept, even one with nothing in common, and `teds` gave it credit
+for structure. Since 1.3.0, a pair that shares no content (no matched cell, no repeated cell, no
+token in common in any reading) is not made: decision B3 of ADR 0022, applied as ADR 0030
+describes. For `table_cell_f1` that changes nothing; `teds_policy` gives such tables 0.
 
 *Why not tokens alone* (as in 1.0.0): the duplicated form of a merged cell repeats its tokens, so
 two faithfully rendered tables could be paired crosswise and score 0.125 (found by a reviewer's

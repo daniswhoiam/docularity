@@ -1,0 +1,107 @@
+schema_version: 1
+author: implementer
+description: >-
+  Typed list labels inside a table cell (ADR 0022 A4, Q17; the label shape in
+  docularity.scoring.labels). A 2x2 table without footnotes: [Schritt,
+  Beschreibung], [1, a paragraph "Folgendes prüfen:" and a list (Kabel,
+  Stecker)]. 4 table_cell_f1 units: Schritt, Beschreibung, 1, and "Folgendes
+  prüfen : Kabel Stecker" (5 tokens). teds_policy tree: table + 2 tr + 4 td =
+  7 nodes. A label may begin a line of a cell: at its start, after a <br>, or
+  at the start of a block inside it, and it must be followed by text.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Schritt}]}
+            - {inlines: [{type: text, text: Beschreibung}]}
+        - cells:
+            - {inlines: [{type: text, text: "1"}]}
+            - blocks:
+                - {type: paragraph, inlines: [{type: text, text: "Folgendes prüfen:"}]}
+                - type: list
+                  ordered: false
+                  items:
+                    - {inlines: [{type: text, text: Kabel}]}
+                    - {inlines: [{type: text, text: Stecker}]}
+cases:
+  - id: html-list-in-the-cell
+    kind: perfect
+    policy: "2"
+    description: An HTML table whose cell holds the paragraph and a real list; 1.0.
+    output: |
+      <table>
+      <tr><td>Schritt</td><td>Beschreibung</td></tr>
+      <tr><td>1</td><td><p>Folgendes prüfen:</p><ul><li>Kabel</li><li>Stecker</li></ul></td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+  - id: dashes-after-line-breaks
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The list written the only way a pipe cell allows, "<br>- Kabel<br>-
+      Stecker" (the dispute of Q17): each dash begins a line of the cell and
+      is followed by text, so it is a label and may be set apart; 1.0.
+    output: |
+      | Schritt | Beschreibung |
+      |---|---|
+      | 1 | Folgendes prüfen:<br>- Kabel<br>- Stecker |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+  - id: typed-bullets-after-line-breaks
+    kind: equivalence
+    policy: "2"
+    description: The same with typed bullets (U+2022); 1.0.
+    output: |
+      | Schritt | Beschreibung |
+      |---|---|
+      | 1 | Folgendes prüfen:<br>• Kabel<br>• Stecker |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+  - id: typed-numbers-in-html-items
+    kind: equivalence
+    policy: "2"
+    description: An HTML list in the cell with numbers typed into its items; 1.0.
+    output: |
+      <table>
+      <tr><td>Schritt</td><td>Beschreibung</td></tr>
+      <tr><td>1</td><td>Folgendes prüfen:<ol><li>1. Kabel</li><li>2. Stecker</li></ol></td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+  - id: dashes-in-the-middle-of-a-line
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Without line breaks the dashes stand in the middle of the line and are
+      text: the cell is wrong. table_cell_f1: 3 matched, 1 wrong, F1 = 0.75.
+      teds_policy: one rename, 5 reference tokens against 7, Levenshtein 2,
+      text distance 2/7; TEDS = 1 - (2/7)/7 = 47/49 = 0.959184.
+    output: |
+      | Schritt | Beschreibung |
+      |---|---|
+      | 1 | Folgendes prüfen: - Kabel - Stecker |
+    expect:
+      table_cell_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+      teds_policy: {value: [0.9591, 0.9592]}
+  - id: a-cell-that-is-only-a-label-shape
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The step number written "1.": alone in its cell, nothing follows it, so
+      it is the cell's text, not a label, and the cell is wrong. table_cell_f1:
+      3 matched, 1 wrong, F1 = 0.75. teds_policy: "1 ." against "1",
+      Levenshtein 1 over 2 tokens; TEDS = 1 - (1/2)/7 = 13/14 = 0.928571.
+    output: |
+      | Schritt | Beschreibung |
+      |---|---|
+      | 1. | Folgendes prüfen:<br>- Kabel<br>- Stecker |
+    expect:
+      table_cell_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+      teds_policy: {value: [0.9285, 0.9286]}

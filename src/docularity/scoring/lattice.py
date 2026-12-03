@@ -50,7 +50,7 @@ from dataclasses import dataclass
 from functools import cache, cached_property
 from typing import Final
 
-from docularity.scoring.normalize import normalize_text
+from docularity.scoring.normalize import is_default_ignorable, normalize_text
 from docularity.scoring.tokens import is_punctuation
 
 #: A word boundary in an emission.
@@ -90,7 +90,14 @@ def is_stable(char: str) -> bool:
     decomposition are starters (canonical combining class 0, so reordering
     stops there) and that first character never combines with a preceding one.
     Then ``NFC(a + char + b) == NFC(a) + NFC(char + b)`` for all ``a`` and ``b``.
+
+    A default-ignorable character is never stable: normalization removes it
+    before composing, so the characters on either side of it may still combine
+    (ADR 0022 A8). Removal works character by character, so for a stable
+    ``char`` the equation above holds for :func:`normalize_text` as well.
     """
+    if is_default_ignorable(char):
+        return False
     if unicodedata.combining(char):
         return False
     first = unicodedata.normalize("NFD", char)[0]

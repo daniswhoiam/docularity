@@ -1,4 +1,10 @@
 schema_version: 1
+# Moved from tests/fixtures/scorer-disputes/ by the implementer of WP2 (2026-12-03):
+# the question was decided as Q18 (ADR 0022, section E: keep, merged areas are looked
+# for at the ground truth's own positions). The bound of the marked case is the
+# decided value 16/31, which the reviewer derived in the same description under
+# 'positions as they are'; the reviewer had expected 0.8. The independent reviewer of
+# WP2 checks it by hand and removes the mark.
 author: reviewer
 description: >-
   One 5 x 4 table with a row span (Region, rows 0-1), a column span (Umsatz,
@@ -34,10 +40,13 @@ tree:
             - {inlines: [{type: text, text: "West"}]}
             - {inlines: [{type: text, text: "offen"}]}
 cases:
+  # re-derived-by: implementer, pending reviewer check
   - id: extra-row-above-anchor-only
     kind: known-bad
     policy: "4.1"
     description: >-
+      Decided as Q18 (ADR 0022, section E): the bound is 16/31 = 0.516129, the
+      value derived below under "positions as they are". Before the decision:
       (Added after the first run.) The same defect, one invented row on top,
       on the sanctioned anchor-only spelling. Policy preamble and 4.1: the
       representations are "equally correct", so the same defect should cost
@@ -62,4 +71,4 @@ cases:
       | Süd | keine Daten |  | geschätzt |
       | West |  |  | offen |
     expect:
-      teds_policy: {value: [0.79999, 0.80001]}
+      teds_policy: {value: [0.51612, 0.51613]}

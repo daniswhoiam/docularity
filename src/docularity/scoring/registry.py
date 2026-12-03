@@ -15,6 +15,7 @@ from docularity.scoring.bootstrap import BOOTSTRAP_VERSION
 from docularity.scoring.candidate import Candidate
 from docularity.scoring.grid import TABLE_PROJECTION_VERSION
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
+from docularity.scoring.labels import LIST_LABEL_VERSION
 from docularity.scoring.metrics import heading_f1, table_cell_f1, teds_policy, text_f1
 from docularity.scoring.normalize import NORMALIZER_VERSION
 from docularity.scoring.records import MetricScore, failed_metric_score
@@ -82,6 +83,7 @@ def component_versions() -> dict[str, str]:
     """
     return {
         "bootstrap": BOOTSTRAP_VERSION,
+        "list_labels": LIST_LABEL_VERSION,
         "markdown_projection": MARKDOWN_PROJECTION_VERSION,
         "normalizer": NORMALIZER_VERSION,
         "output_limits": OUTPUT_LIMITS_VERSION,

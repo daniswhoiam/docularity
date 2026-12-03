@@ -76,9 +76,14 @@ the Dice coefficient of their token multisets, ``2 * |A & B| / (|A| + |B|)``. Th
 pairing is the assignment of ``min(p, q)`` pairs among ``p`` ground-truth and
 ``q`` output tables that is best in that order
 (:mod:`docularity.scoring.assignment`, on exact integers); among several such
-assignments, the lexicographically first. Tables left over on either side are
-unmatched. Both table metrics use this one pairing, computed once per document
-(:func:`compare_tables`).
+assignments, the lexicographically first. A pair of that assignment that shares
+no content (no matched cell, no repeated cell and a token similarity of 0) is
+then not made: tables that share no content stay unpaired (decision B3, ADR
+0022, with the smallest threshold there is, so there is no tuning knob). Tables
+left over on either side are unmatched. Both table metrics use this one
+pairing, computed once per document (:func:`compare_tables`). Dropping such
+pairs changes no other pair: their weight is 0, so the assignment is also a
+best one among those that leave them out.
 
 Matched cells come first because they are what ``table_cell_f1`` counts: no
 other pairing gives the document more matched cells, so removing an output
@@ -576,7 +581,13 @@ def align(
         ]
         for pairs, values in zip(fitted, similarity, strict=True)
     ]
-    assigned = dict(max_similarity_assignment(weights))
+    # B3 (ADR 0022): a pair with nothing in common (no matched cell, no repeated
+    # cell, no token in common in any reading) is not made.
+    assigned = {
+        index: partner
+        for index, partner in max_similarity_assignment(weights)
+        if weights[index][partner] > 0
+    }
     taken = set(assigned.values())
     return Alignment(
         pairs=tuple(

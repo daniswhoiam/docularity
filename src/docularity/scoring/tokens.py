@@ -1,9 +1,9 @@
-"""The tokenizer: representation policy section 5, step 7.
+"""The tokenizer: representation policy section 5, step 8.
 
     "Tokenize on whitespace and Unicode punctuation boundaries (exact tokenizer
     specified and versioned in code)."
 
-Tokenizer version 1, exactly:
+Tokenizer version 2, exactly:
 
 * The input is normalized text (:func:`docularity.scoring.normalize.normalize_text`).
 * Whitespace separates tokens and is never part of one.
@@ -26,7 +26,12 @@ import unicodedata
 from typing import Final
 
 #: Bump when :func:`tokenize` would return different tokens for any input.
-TOKENIZER_VERSION: Final = "1"
+#: Version 2 (policy 0.2): the rules above are unchanged. The version moves with
+#: normalizer version 2, as the spec bumps both (ADR 0022, Consequences), because
+#: the tokens of a text change through it: the minus sign, a math symbol that
+#: stayed glued to its number ("\u22125" was one token), is now ``-`` and a
+#: token of its own, and invisible characters no longer sit inside tokens.
+TOKENIZER_VERSION: Final = "2"
 
 
 def is_punctuation(char: str) -> bool:

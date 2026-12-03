@@ -7,6 +7,7 @@ belongs here.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 import pytest
@@ -19,12 +20,27 @@ AGREED = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
 _FIXTURES = fx.load_fixtures(DISPUTES)
 
 
+def _listed(readme: str) -> set[str]:
+    """The files the README's table lists: rows whose first column names a YAML file."""
+    return set(re.findall(r"^\| `([^`]+\.yaml)` \|", readme, flags=re.MULTILINE))
+
+
 def test_the_disputed_cases_are_the_ones_the_readme_lists() -> None:
+    """Both ways: every file is listed and every listed file exists. The directory
+    may be empty (every dispute decided), so a wrong path shows as a listed file
+    that is not found rather than as an empty directory."""
     readme = (DISPUTES / "README.md").read_text(encoding="utf-8")
-    assert _FIXTURES, "no disputed fixtures found"
+    present = {path.name for path in DISPUTES.glob("*.yaml")}
+    assert {fixture.path.name for fixture in _FIXTURES} == present
+    assert _listed(readme) == present
     for fixture in _FIXTURES:
-        assert f"`{fixture.path.name}`" in readme, f"{fixture.path.name} is not in the README"
         assert fixture.content.author == "reviewer"
+
+
+def test_the_readme_check_reads_a_listed_file() -> None:
+    """The check above would see a listed file: the pattern matches a table row."""
+    row = "| `a-case.yaml` | A question. | today | expected |\n"
+    assert _listed(row) == {"a-case.yaml"}
 
 
 @pytest.mark.parametrize("fixture", _FIXTURES, ids=[fixture.name for fixture in _FIXTURES])

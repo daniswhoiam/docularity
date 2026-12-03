@@ -1,4 +1,8 @@
 schema_version: 1
+# The implementer of WP2 re-derived one case of this file for decision B3 (ADR 0022,
+# 2026-12-03): it is marked 're-derived-by: implementer, pending reviewer check' and
+# keeps the reviewer's derivation after 'Before B3:'. The independent reviewer of WP2
+# checks it by hand and removes the mark.
 author: reviewer
 description: >-
   One 4 x 3 table (header row marked is_header) between two paragraphs, no
@@ -316,11 +320,15 @@ cases:
     expect:
       teds_policy: {value: [0.97058, 0.97059]}
 
+  # re-derived-by: implementer, pending reviewer check
   - id: unrelated-table-same-shape
     kind: known-bad
     policy: "4"
     description: >-
-      The output's only table has the same 4 x 3 shape and the same empty
+      Decision B3 (ADR 0022): tables that share no content stay unpaired, so
+      the ground-truth table is missed and the output table is extra:
+      teds_policy = 0 / max(1, 1) = 0. Before B3: The output's only table has
+      the same 4 x 3 shape and the same empty
       position but no token in common with the ground truth (Dice 0). Pairing
       assigns min(p, q) = 1 pair regardless of similarity (tables.py), so the
       pair is scored. The 11 non-empty ground-truth cells have no zero-cost
@@ -338,4 +346,4 @@ cases:
 
       Stand: Montag.
     expect:
-      teds_policy: {value: [0.35294, 0.35295]}
+      teds_policy: {value: [0.0, 0.0]}

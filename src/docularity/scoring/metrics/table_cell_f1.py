@@ -1,6 +1,6 @@
 """``table_cell_f1``: cell-level F1 over (row, column, text), span-aware (SPEC 3.5, policy 4).
 
-Definition (scorer version 1.2.0)
+Definition (scorer version 1.3.0)
 ---------------------------------
 Every table, ground truth and output, is a canonical grid
 (:mod:`docularity.scoring.grid`): header rows are cells like any other, blank
@@ -27,9 +27,38 @@ nothing but footnote references is a soft line: an output may show it (a
 marker, or the note's text inline, neither counted) or leave it out, and the
 forms score the same (:mod:`docularity.scoring.tables`, "Fitting").
 
-**A document.** ``matched`` and ``wrong`` are added up over all pairs. A
-ground-truth table without a partner adds its units to the reference count; an
-output table without a partner adds its cells with content to ``wrong``::
+What is marker-shaped is stated once, in :mod:`docularity.scoring.html_dom`. A
+document *has footnotes* when its ground truth has at least one; the output's
+own footnotes play no part. In such a document a marker-shaped element is free
+in any cell, also in one that holds no reference (Q80, decided (a) for slice
+1): this metric has no marker allowance (``text_f1``, which reads the same cells
+as text, counts them against its own). In a document without footnotes, a
+marker-shaped element is content. An element inside another (Q58, ADR 0022 B6)
+is set apart with it as a whole or, if the outer one is kept, decided on its
+own.
+
+**Typed list labels** (policy section 2, ADR 0022 A4). A label at the start of a
+line of a cell (:mod:`docularity.scoring.labels`: at the start of the cell,
+after a ``<br>``, at the start of a block or list item in it) may be set apart,
+in every document: ``Folgendes prüfen:<br>- Kabel<br>- Stecker`` is the cell
+"Folgendes prüfen: Kabel Stecker". It may also be read as content.
+
+**Empty has two senses here.** A cell is *blank* if it holds nothing at all, not
+even a marker: a blank cell is not judged, and a row or column whose positions
+are all blank (and hold no footnote reference) is not part of the grid. A cell
+is *without content* if nothing is left once every marker-shaped element is
+taken for a marker (in a document with footnotes) and every typed list label is
+set apart: such a cell is never wrong, an output table whose cells are all
+without content is not counted as an extra table, and in a merged area it is
+the "empty" covered cell of policy 4.1. A row or column that holds only markers
+is therefore part of the grid, although its cells are without content (Q78,
+deferred).
+
+**A document.** ``matched`` and ``wrong`` are added up over all pairs. Tables
+that share no content are not paired (B3, ADR 0022; see
+:mod:`docularity.scoring.tables`, "Pairing"). A ground-truth table without a
+partner adds its units to the reference count; an output table without a
+partner adds its cells with content to ``wrong``::
 
     precision = matched / (matched + wrong)      recall = matched / units
     F1        = 2 * matched / (units + matched + wrong)
@@ -56,7 +85,7 @@ from docularity.scoring.tables import compare_tables
 
 NAME: Final = "table_cell_f1"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
-VERSION: Final = "1.2.0"
+VERSION: Final = "1.3.0"
 
 
 def content_cells(grid: Grid, *, markers_possible: bool) -> int:

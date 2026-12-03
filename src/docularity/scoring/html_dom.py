@@ -47,8 +47,9 @@ from docularity.adapters.limits import MAX_BLOCK_NESTING, MAX_HTML_NESTING, MAX_
 from docularity.scoring.normalize import normalize_text
 
 #: Bump when the parsed tree, the visible-text rules or the marker rules change
-#: for any input.
-MARKDOWN_PROJECTION_VERSION: Final = "4"
+#: for any input. Version 5: block boundaries say where a typed list label may
+#: begin a line (ADR 0022 A4).
+MARKDOWN_PROJECTION_VERSION: Final = "5"
 
 #: Elements whose content a browser does not show by default (WHATWG HTML,
 #: "Rendering"): those the user agent style sheet of section 15.3.1 sets to
@@ -80,31 +81,48 @@ _BLOCK: Final = frozenset(
     }
 )  # fmt: skip
 
+# What "marker-shaped" means. This is the one statement of it; the metrics
+# refer to it (ADR 0006).
+#
 # Footnote reference markers (policy section 2: "The reference marker in the body
-# is optional and neither rewarded nor penalized"). Text is *marker-shaped* if
-# its markup or its characters say so:
-#   * a <sup> element whose whole text is a marker;
-#   * a link to a fragment of the same document (href="#...") whose whole text is
-#     a marker or a back-reference arrow;
+# is optional and neither rewarded nor penalized"). Output text is *marker-shaped*
+# if its markup or its characters say so. There are exactly three shapes:
+#   * a <sup> element whose whole visible text, normalized, is a marker
+#     (_MARKER_TEXT);
+#   * a link to a fragment of the same document (href="#...") whose whole visible
+#     text, normalized, is a marker or a back-reference arrow (_BACKREF_TEXT);
 #   * a run of Unicode superscript digits, optionally in superscript parentheses,
-#     wherever it stands: the plain-text way of writing a marker.
+#     wherever it stands: the plain-text way of writing a marker. A run longer
+#     than three digits is cut, from its start, into pieces of at most three
+#     digits, and each piece is an element of its own (_SUPERSCRIPT_RUN). Unicode
+#     digits carry no element boundary, so two adjacent references such as notes
+#     10 and 11 ("¹⁰¹¹") cannot be told from one number; <sup> says where an
+#     element ends (Q76, decided (c) on 2026-12-03). Each piece counts against
+#     the marker allowance where a metric has one, and a run that matches content
+#     is still read as content.
 # Markdown footnote syntax ([^label]) renders to the first two shapes. A marker's
-# text is a number, a letter, a roman numeral or one to three of the symbols
-# * † ‡ § ¶, or several of these separated by commas, semicolons or hyphens
-# ("1,2", "1-3"), optionally in brackets or parentheses; a repeated Markdown
-# reference renders as "[1:1]". Class attributes play no part: raw HTML in an
-# output can set any class. Ordinary digits and letters in running text are
-# never guessed to be markers.
-# A marker-shaped element may hold another: a link into the document whose text
-# is a number and a footnote marker, <a href="#a1">2<sup>1</sup></a>. The inner
-# element is an element of its own inside the outer one (Q58): the outer one is
-# set apart as a whole or kept, and if kept, the inner one is decided on its own.
-# An element whose whole text is one element inside it (a Markdown footnote
-# reference, a link inside a superscript) is that one element.
+# text is one to three digits, optionally followed by a colon and one to three more
+# (a repeated Markdown reference renders as "[1:1]"),
+# one letter, a roman numeral of up to seven letters in one case, one to three of
+# the symbols * † ‡ § ¶, or one to three superscript digits, or up to eight of
+# these joined by commas, semicolons or hyphens ("1,2", "1-3"), optionally in
+# brackets or parentheses. A <sup> or a link whose text is longer is not
+# marker-shaped: "<sup>1011</sup>" is content. Class attributes play no part:
+# raw HTML in an output can set any class. Ordinary digits and letters in running
+# text are never guessed to be markers.
+# Nesting (Q58, decided (c), ADR 0022 B6): a marker-shaped element may hold
+# another, a link into the document whose text is a number and a footnote marker,
+# <a href="#a1">2<sup>1</sup></a>. The inner element is an element of its own
+# inside the outer one: the outer one is set apart as a whole or kept, and if
+# kept, the inner one is decided on its own. An element whose whole text is one
+# element inside it (a Markdown footnote reference, a link inside a superscript)
+# is that one element.
 # Marker-shaped does not mean "is a marker": a table of contents links page
 # numbers the same way, and "m²" is a unit. So such text is never thrown away. It
-# is tagged, and the scorers decide with the ground truth in hand
-# (see docularity.scoring.metrics.text_f1 and docularity.scoring.pieces).
+# is tagged, and each metric decides with the ground truth in hand. A metric
+# lets a marker-shaped element be a marker only in a document whose ground truth
+# has footnotes; the output's own footnotes play no part in that.
+# (See docularity.scoring.metrics.text_f1 and docularity.scoring.pieces.)
 _SUPERSCRIPT_DIGITS: Final = "⁰¹²³⁴⁵⁶⁷⁸⁹"
 _ONE_MARKER: Final = (
     r"(?:\d{1,3}(?::\d{1,3})?|[*†‡§¶]{1,3}|[A-Za-z]|[ivxlcdm]{1,7}|[IVXLCDM]{1,7}"
@@ -113,6 +131,17 @@ _ONE_MARKER: Final = (
 _MARKER_TEXT: Final = re.compile(rf"^[\[(]?{_ONE_MARKER}(?: ?[,;-] ?{_ONE_MARKER}){{0,7}}[\])]?$")
 _BACKREF_TEXT: Final = re.compile(r"^[↑↩↵⏎⤴^][\ufe0e\ufe0f]?$")
 _SUPERSCRIPT_RUN: Final = re.compile(rf"(⁽?[{_SUPERSCRIPT_DIGITS}]{{1,3}}⁾?)")
+
+#: Kinds of block boundary (:attr:`Segment.boundary`). A typed list label
+#: (:mod:`docularity.scoring.labels`) may begin the text after the start of a
+#: list item and after any boundary inside a table cell; the start of a heading
+#: cancels that, and any other boundary leaves it as it is.
+BOUNDARY: Final = 1
+OPENS_ITEM: Final = 2
+OPENS_HEADING: Final = 3
+
+_CELLS: Final = frozenset({"td", "th"})
+_HEADINGS: Final = frozenset({"h1", "h2", "h3", "h4", "h5", "h6"})
 
 #: No marker is longer than this many characters or spread over more than this
 #: many nodes, so a candidate element is read only this far.
@@ -483,6 +512,14 @@ class Segment:
     outer: tuple[int, ...] = ()
     """The marker-shaped elements around :attr:`element`, outermost first: empty
     unless the element stands inside another marker-shaped element."""
+    boundary: int = 0
+    """For the line break of a block boundary: :data:`BOUNDARY`, or
+    :data:`OPENS_ITEM` where a typed list label may begin the text that follows,
+    or :data:`OPENS_HEADING` where a heading begins (a heading has none). 0 for
+    text."""
+    label: bool = False
+    """True for a typed list label (:mod:`docularity.scoring.labels`); set by
+    :func:`docularity.scoring.pieces.text_pieces`, never here."""
 
 
 @dataclass
@@ -588,23 +625,37 @@ def extract_segments(root: Element) -> list[Segment]:
     # element, entering=False emits what follows it (its closing boundary and,
     # unless it stands in a collapsed details element, its tail).
     stack: list[tuple[Element, bool, bool]] = [(root, True, False)]
+    #: how many table cells the current element stands in, itself included
+    cells = 0
     while stack:
         element, entering, tail_shown = stack.pop()
-        is_block = tag_of(element) in _BLOCK
+        tag = tag_of(element)
+        is_block = tag in _BLOCK
         if not entering:
+            if tag in _CELLS:
+                cells -= 1
             if is_block:
-                segments.append(Segment("\n", marker=False))
+                after = OPENS_ITEM if cells else BOUNDARY
+                segments.append(Segment("\n", marker=False, boundary=after))
             if tail_shown and element.tail:
                 add_text(element.tail)
             continue
         stack.append((element, False, tail_shown))
+        if tag in _CELLS:
+            cells += 1
         if is_invisible(element):
             continue
         if is_marker_shaped(element):
             add_node(_marker_node(element), ())
             continue
         if is_block:
-            segments.append(Segment("\n", marker=False))
+            if tag in _HEADINGS:
+                kind = OPENS_HEADING
+            elif tag == "li" or cells:
+                kind = OPENS_ITEM
+            else:
+                kind = BOUNDARY
+            segments.append(Segment("\n", marker=False, boundary=kind))
         collapsed = is_collapsed(element)
         if element.text and not collapsed:
             add_text(element.text)

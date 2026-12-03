@@ -1,0 +1,153 @@
+schema_version: 1
+author: implementer
+description: >-
+  Typed list labels (policy section 2, Lists; ADR 0022 A4; the label shape in
+  docularity.scoring.labels). A short checklist with a nested item, no
+  footnotes. The last item really begins with "(1)", which is content. 13
+  reference tokens: "Prüfliste" ":" (2), "Kabel prüfen" (2), "Stecker ziehen"
+  (2), "Sicherung wechseln" (2), "(" "1" ")" "Ventil" "schließen" (5).
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Prüfliste:"}]}
+    - type: list
+      ordered: false
+      items:
+        - {inlines: [{type: text, text: Kabel prüfen}]}
+        - inlines: [{type: text, text: Stecker ziehen}]
+          sublists:
+            - type: list
+              ordered: false
+              items:
+                - {inlines: [{type: text, text: Sicherung wechseln}]}
+        - {inlines: [{type: text, text: "(1) Ventil schließen"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      Markdown list markers are syntax. "(1)" stands where a label may stand
+      and has a label's shape, but it spells the reference word "(1)", which no
+      plain word uses: it is read as content. 13 of 13.
+    output: |
+      Prüfliste:
+
+      - Kabel prüfen
+      - Stecker ziehen
+        - Sicherung wechseln
+      - (1) Ventil schließen
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: typed-numbers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Numbers typed into the items ("1." escaped so that Markdown keeps it as
+      text, and a multi-level "2.1."). Each is the first word of its item,
+      followed by text, label-shaped, and spells no reference word: set apart,
+      free (A4). "(1)" after "3." is not the first word of its item and stays
+      content. 13 of 13.
+    output: |
+      Prüfliste:
+
+      - 1\. Kabel prüfen
+      - 2\. Stecker ziehen
+        - 2.1. Sicherung wechseln
+      - 3\. (1) Ventil schließen
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: letters-roman-and-bullet-in-html
+    kind: equivalence
+    policy: "2"
+    description: >-
+      An HTML list with a letter, a roman numeral in parentheses and a typed
+      bullet: all three are labels, set apart. 13 of 13.
+    output: |
+      Prüfliste:
+
+      <ul><li>a) Kabel prüfen</li><li>b) Stecker ziehen<ul><li>(iv) Sicherung wechseln</li></ul></li><li>• (1) Ventil schließen</li></ul>
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: typed-bullets-in-markdown-items
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The bullet glyphs of the document typed into Markdown items (U+2022, an
+      en dash, which normalizes to "-", U+25AA, U+25E6): labels, set apart.
+      13 of 13.
+    output: |
+      Prüfliste:
+
+      - • Kabel prüfen
+      - – Stecker ziehen
+        - ▪ Sicherung wechseln
+      - ◦ (1) Ventil schließen
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: list-written-as-paragraphs
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The items written as paragraphs with a typed bullet. A paragraph is not a
+      list item, so the bullets are text (ADR 0030 asks whether they should be
+      free). 4 extra tokens: output 17, matched 13; P = 13/17, R = 1,
+      F1 = 26/30 = 0.866667.
+    output: |
+      Prüfliste:
+
+      • Kabel prüfen
+
+      • Stecker ziehen
+
+      • Sicherung wechseln
+
+      • (1) Ventil schließen
+    expect:
+      text_f1: {value: [0.8666, 0.8667], precision: [0.7647, 0.7648], recall: [1.0, 1.0]}
+  - id: content-that-looks-like-a-label-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The "(1)" of the last item left out. It is content of the document, not
+      a label: 3 missed. Output 10, matched 10; P = 1, R = 10/13,
+      F1 = 20/23 = 0.869565.
+    output: |
+      Prüfliste:
+
+      - Kabel prüfen
+      - Stecker ziehen
+        - Sicherung wechseln
+      - Ventil schließen
+    expect:
+      text_f1: {value: [0.8695, 0.8696], precision: [1.0, 1.0], recall: [0.7692, 0.7693]}
+  - id: label-glued-to-its-text
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "1.Kabel": a label is a word of its own, so this word is text: "1" and
+      "." are extra. Output 15, matched 13; P = 13/15, F1 = 26/28 = 0.928571.
+    output: |
+      Prüfliste:
+
+      - 1.Kabel prüfen
+      - Stecker ziehen
+        - Sicherung wechseln
+      - (1) Ventil schließen
+    expect:
+      text_f1: {value: [0.9285, 0.9286], precision: [0.8666, 0.8667], recall: [1.0, 1.0]}
+  - id: lone-label-is-content
+    kind: known-bad
+    policy: "2"
+    description: >-
+      An added item that holds nothing but "a)": a label precedes text on its
+      line, so this one is text. Output 15, matched 13; F1 = 26/28 = 0.928571.
+    output: |
+      Prüfliste:
+
+      - Kabel prüfen
+      - Stecker ziehen
+        - Sicherung wechseln
+      - (1) Ventil schließen
+      - a)
+    expect:
+      text_f1: {value: [0.9285, 0.9286], precision: [0.8666, 0.8667], recall: [1.0, 1.0]}
