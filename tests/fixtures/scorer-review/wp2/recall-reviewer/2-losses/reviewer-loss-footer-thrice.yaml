@@ -34,15 +34,11 @@ tree:
       inlines:
       - type: text
         text: 'Page '
-    - type: paragraph
-      inlines:
       - type: link
         href: '#p2'
         inlines:
         - type: text
           text: '2'
-    - type: paragraph
-      inlines:
       - type: text
         text: ' of 5'
 cases:

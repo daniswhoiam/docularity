@@ -23,8 +23,6 @@ tree:
       inlines:
       - type: text
         text: 'Page '
-    - type: paragraph
-      inlines:
       - type: link
         href: '#p1'
         inlines:
