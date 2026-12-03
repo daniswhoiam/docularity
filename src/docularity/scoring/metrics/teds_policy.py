@@ -1,6 +1,6 @@
 """``teds_policy``: Tree Edit Distance-based Similarity on table structure (SPEC 3.5, secondary).
 
-Definition (scorer version 1.2.0)
+Definition (scorer version 1.3.0)
 ---------------------------------
 The measure is that of X. Zhong, E. ShafieiBavani and A. Jimeno Yepes,
 "Image-based table recognition: data, model, and evaluation" (ECCV 2020,
@@ -28,8 +28,26 @@ two token sequences divided by the length of the longer one, taken over the
 ground-truth cell's text with notes placed inline in every combination if it
 holds at most three references, otherwise with none and with all of them
 (:meth:`docularity.scoring.noted.NotedText.variants`), and over the output
-cell's text read with every marker-shaped element set apart and with every one
-kept (only the latter in a document without footnotes).
+cell's text read in two ways: with every typed list label set apart, and every
+marker-shaped element too in a document with footnotes; and with everything
+kept. (Without labels or footnotes the two are one.)
+
+What is marker-shaped is stated once, in :mod:`docularity.scoring.html_dom`. A
+document *has footnotes* when its ground truth has at least one; the output's
+own footnotes play no part. In such a document a marker-shaped element is free
+in any cell, also in one that holds no reference (Q80, decided (a) for slice 1;
+this metric has no marker allowance). An element inside another (Q58, ADR 0022
+B6) is set apart with it as a whole or, if the outer one is kept, decided on its
+own. A typed list label at the start of a line of a cell
+(:mod:`docularity.scoring.labels`, ADR 0022 A4) may be set apart in every
+document.
+
+**Empty has two senses**, as in ``table_cell_f1``: a *blank* cell holds nothing,
+not even a marker, and a row or column of blank positions is not part of the
+grid (a row or column holding only markers is, Q78 deferred); a cell *without
+content* holds nothing once markers are taken for markers and labels set apart,
+and that is what "empty" means for a covered cell of a merged area below and
+for an output table that is not counted in ``q``.
 
 **Similarity of two tables.** With ``d`` the tree edit distance
 (:mod:`docularity.scoring.tree_edit`) and ``|T|`` the number of nodes::
@@ -47,7 +65,11 @@ the ground truth has a merged cell, and the output positions it covers hold
 exactly what policy 4.1 accepts (the value at the anchor; every other cell in
 the area empty or holding the same value; no cell reaching across the area's
 edge), those output cells become one cell with the ground truth's spans. An
-area that holds anything else is left as the engine wrote it.
+area that holds anything else is left as the engine wrote it. A merged cell
+that holds only a footnote reference has a value too: its marker, nothing, or
+the note's text inline (policy 2 with 4.1), so its anchor-only and duplicated
+forms are rewritten like any other (repaired in 1.3.0; 1.2.0 rewrote such an
+area only when its anchor was empty).
 
 **A document.** Tables are paired, and each output table is put into canonical
 form, as for ``table_cell_f1`` (:mod:`docularity.scoring.tables`): where several
@@ -64,9 +86,10 @@ a document with footnotes, an output table whose cells hold nothing but
 marker-shaped elements is not counted in ``q`` unless it is paired. A table of
 the ground truth that holds only footnote references is not a table (it has no
 text), and showing its marker is "neither rewarded nor penalized" (policy
-section 2), as for a heading that holds only a marker. Every one of the
-``min(p, q)`` pairs is scored, also one with no content in common: TEDS gives
-credit for structure alone.
+section 2), as for a heading that holds only a marker. Tables that share no
+content are not paired (B3, ADR 0022): no matched cell, no repeated cell and no
+token in common in any reading. A pair that shares anything is scored, and its
+TEDS then gives credit for structure too.
 
 Adjustments to the published measure:
 
@@ -98,7 +121,7 @@ from docularity.scoring.tree_edit import Node, levenshtein, size, tree_edit_dist
 
 NAME: Final = "teds_policy"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
-VERSION: Final = "1.2.0"
+VERSION: Final = "1.3.0"
 
 #: The largest pair of trees that is compared, as the product of their node
 #: counts. The edit distance takes time proportional to it: about 15 seconds at
@@ -137,7 +160,11 @@ def with_reference_spans(reference: Grid, output: Grid, *, markers_possible: boo
         inside = {covering[position].anchor: covering[position] for position in area}
         if any(position not in area for cell in inside.values() for position in cell.positions()):
             continue  # a cell reaches across the edge of the area
-        has_value = bool(merged.text.tokens)
+        # A merged cell that holds only a footnote reference has a value too: the
+        # marker, nothing, or the note's text inline (policy 2 with 4.1). Its
+        # three forms are equal, so its area is rewritten like any other (the
+        # defect found in the review of 1.2.0).
+        has_value = bool(merged.text.tokens) or merged.references
 
         def holds_value(cell: GridCell, merged: GridCell = merged) -> bool:
             return accepts(merged, cell, markers_possible=markers_possible)

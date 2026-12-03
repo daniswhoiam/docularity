@@ -108,9 +108,22 @@ def test_an_added_column_costs_one_cell_per_row() -> None:
 
 
 def test_a_table_of_the_same_shape_with_other_text_keeps_the_structure_credit() -> None:
-    """Every cell is renamed at cost 1; the table node and the rows are free."""
+    """As a pair, every cell is renamed at cost 1; the table node and the rows are free."""
     markdown = pipe_table(["a", "b"], ["c", "d"], ["e", "f"])
-    assert value(SIMPLE, markdown) == 1 - 6 / SIMPLE_NODES
+    (reference,) = build_table_reference(SIMPLE).tables
+    (layout,) = project_markdown(markdown).tables
+    similarity = teds_policy.table_similarity(reference, layout.grid, markers_possible=False)
+    assert similarity == 1 - 6 / SIMPLE_NODES
+
+
+def test_a_table_with_nothing_in_common_is_not_paired() -> None:
+    """B3 (ADR 0022): tables that share no content stay unpaired, so the
+    structure credit above is never given in a document: the ground-truth table
+    is missed and the output table is extra."""
+    markdown = pipe_table(["a", "b"], ["c", "d"], ["e", "f"])
+    assert value(SIMPLE, markdown) == 0.0
+    shared = pipe_table(["a", "b"], ["c", "d"], ["e", "20"])
+    assert value(SIMPLE, shared) > 0.0
 
 
 def test_the_value_never_falls_below_zero() -> None:
@@ -122,7 +135,7 @@ def test_the_value_never_falls_below_zero() -> None:
     (reference,) = build_table_reference(wide).tables
     (layout,) = project_markdown(tall).tables
     assert size(teds_policy.table_tree(reference)) == size(teds_policy.table_tree(layout.grid)) == 9
-    assert value(wide, tall) == 0.0
+    assert teds_policy.table_similarity(reference, layout.grid, markers_possible=False) == 0.0
 
 
 def test_flattened_text_and_empty_output_score_zero() -> None:

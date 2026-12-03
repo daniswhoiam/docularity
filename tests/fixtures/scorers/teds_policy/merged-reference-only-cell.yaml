@@ -1,0 +1,137 @@
+schema_version: 1
+author: implementer
+description: >-
+  A 3x2 table whose merged cell holds nothing but a footnote reference (the
+  defect from the review of 1.2.0, WP2 of the S1 remainder). Rows: [Key,
+  Value], [One, R (rowspan 2)], [Two]. R holds only a reference to note n
+  ("Unaudited."). Column 2 keeps "Value", so no line is soft. Ground-truth
+  tree: table + 3 tr + 5 td = 9 nodes. Policy 2 accepts the marker, its
+  absence and the note inline; policy 4.1 accepts spans, anchor-only and
+  duplicated. All six combinations are the same table. table_cell_f1 has 4
+  units (Key, Value, One, Two); R has no text of its own and is no unit.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Key}]}
+            - {inlines: [{type: text, text: Value}]}
+        - cells:
+            - {inlines: [{type: text, text: One}]}
+            - {inlines: [{type: footnote_ref, id: n}], rowspan: 2}
+        - cells:
+            - {inlines: [{type: text, text: Two}]}
+  footnotes:
+    - type: footnote
+      id: n
+      blocks:
+        - {type: paragraph, inlines: [{type: text, text: Unaudited.}]}
+cases:
+  - id: spans-with-marker
+    kind: perfect
+    policy: "4.1"
+    description: The reference rendering's form; TEDS 1.
+    output: |
+      <table>
+      <tr><td>Key</td><td>Value</td></tr>
+      <tr><td>One</td><td rowspan="2"><sup>1</sup></td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+
+      1. Unaudited.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: spans-note-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Spans, the note's text inline in the merged cell (policy 2: "Inline
+      placement of the footnote text is also accepted"); TEDS 1.
+    output: |
+      <table>
+      <tr><td>Key</td><td>Value</td></tr>
+      <tr><td>One</td><td rowspan="2">Unaudited.</td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: anchor-only-marker
+    kind: equivalence
+    policy: "4.1"
+    description: Anchor-only with the marker at the anchor, the covered cell empty; TEDS 1.
+    output: |
+      | Key | Value |
+      |---|---|
+      | One | <sup>1</sup> |
+      | Two |  |
+
+      1. Unaudited.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: anchor-only-note-inline
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Anchor-only with the note inline at the anchor, the covered cell empty.
+      Before the repair the area was rewritten only when its anchor was empty,
+      so it stayed two 1x1 cells: 10 nodes, d = span rename 1 + insert 1 = 2,
+      TEDS = 1 - 2/10 = 0.8. Policy 2 and 4.1 make it the same table: TEDS 1.
+    output: |
+      | Key | Value |
+      |---|---|
+      | One | Unaudited. |
+      | Two |  |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: duplicated-note-inline
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Duplicated, the note inline in both covered positions. Before the repair
+      0.8, as above; TEDS 1.
+    output: |
+      | Key | Value |
+      |---|---|
+      | One | Unaudited. |
+      | Two | Unaudited. |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+  - id: different-value-at-the-anchor
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The anchor holds a text that is neither the marker nor the note
+      ("Audited."), so the area is not the merged cell and stays two 1x1
+      cells: d = span rename 1 + insert 1 = 2 over max(9, 10) nodes, TEDS 0.8.
+      table_cell_f1: 4 matched, 1 wrong ("Audited." is content where the
+      ground truth has no unit), F1 = 8/9.
+    output: |
+      | Key | Value |
+      |---|---|
+      | One | Audited. |
+      | Two |  |
+    expect:
+      teds_policy: {value: [0.8, 0.8]}
+      table_cell_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+  - id: different-value-in-the-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The note inline at the anchor, but another text in the covered position
+      ("a covered cell containing a different value is an error"): not
+      rewritten, TEDS 0.8 as above. table_cell_f1: "Restated." is a wrong cell,
+      F1 = 8/9.
+    output: |
+      | Key | Value |
+      |---|---|
+      | One | Unaudited. |
+      | Two | Restated. |
+    expect:
+      teds_policy: {value: [0.8, 0.8]}
+      table_cell_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
