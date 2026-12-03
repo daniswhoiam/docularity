@@ -1,0 +1,106 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L5 (X11), E20''s G2
+  tree: table cell ''Wages'' plus a reference to t; table note t ''Checked twice.'' (3); paragraph made
+  of a reference to g, then '' Checked twice.''; note g ''Other.'' (2). |B| = 4 (Wages, Checked, twice,
+  .). Footnote total 5. n = 2, A = 6. R6: b(Checked twice .) = 1. R7 (iii): the paragraph begins with
+  a reference followed by whitespace and the line, so l^other(Checked twice ., marker-only) = 1.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Wages
+        - type: footnote_ref
+          id: t
+  - type: paragraph
+    inlines:
+    - type: footnote_ref
+      id: g
+    - type: text
+      text: ' Checked twice.'
+  footnotes:
+  - type: footnote
+    id: t
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+  - type: footnote
+    id: g
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Other.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Rendering-like: cell ''Wages¹'', the paragraph ''[^g] Checked twice.'', the table note
+    ''¹ Checked twice.'', note g. A2 labels the paragraph''s occurrence with its marker; A2'' (pass 2)
+    releases the first marker-only label of the line in output order, the paragraph''s. B2 (b) claims
+    the paragraph''s occurrence; B3 credits t from the table note (labelled) and g. Counted: two references
+    and one back-link, <= 6. 4/4, 5/5.'
+  output: |
+    | Wages¹ |
+    |---|
+
+    [^g] Checked twice.
+
+    ¹ Checked twice.
+
+    [^g]: Other.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-l5-paragraph-lost
+  kind: known-bad
+  policy: '2'
+  description: 'The paragraph is lost; the table note ''¹ Checked twice.'' and note g are kept. A2'' still
+    releases one marker-only label of the line, now the table note''s. B1 need {Checked, twice, .}; B2
+    (b) claims that occurrence (b = 1). t is uncredited; C2 has no stretch. text 4/4; footnote (0 + 2)/5
+    = 2/5 (ADR: 1, -, 2/5; policy: 2/5, -, 1).'
+  output: |
+    | Wages¹ |
+    |---|
+
+    ¹ Checked twice.
+
+    ² Other.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.4
+      - 0.4

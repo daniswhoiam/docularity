@@ -1,0 +1,81 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L6 (X12): a list item
+  ''1'' plus a reference; note ''Estimated.'' (2). |B| = 1. n = 1, A = 3. R7 (ii): the item''s first word
+  ''1'' is label-shaped and directly followed by the reference: l^other(Estimated ., ''1'') = 1 (pass
+  2 releases anywhere).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: list
+    ordered: false
+    items:
+    - inlines:
+      - type: text
+        text: '1'
+      - type: footnote_ref
+        id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Markdown rendering: ''- 1[^1]'' and the note. No label; nothing released. 1/1, 2/2.'
+  output: |
+    - 1[^1]
+
+    [^1]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-l6-typed-note-label
+  kind: known-bad
+  policy: '2'
+  description: 'A faithful output: the item ''1¹'', the note typed with the label ''1'' (''1 Estimated.'').
+    A2'' (pass 2) releases that label, since it cannot tell the note block from an inline item. The released
+    ''1'' is plain body text and takes the body''s one ''1''; ''1¹'' can no longer be placed and is read
+    kept as one extra token. matched 1, n_output 2: P 1/2, F1 2/3; footnote 2/2 (ADR: 2/3, -, 1; policy
+    1, -, 1).'
+  output: |
+    - 1¹
+
+    1 Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

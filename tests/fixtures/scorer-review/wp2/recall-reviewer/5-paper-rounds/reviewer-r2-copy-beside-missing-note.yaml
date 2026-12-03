@@ -1,0 +1,95 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 5 (E17): merged ''Net Cost'' (rowspan 2), paragraph ''Wages''
+  plus a reference, note ''Cost estimate.'' (3). |B| = 5. v = ''Net Cost'', extra 1, own 1. n = 1, A =
+  3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Net Cost
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '100'
+    - cells:
+      - inlines:
+        - type: text
+          text: '200'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Cost estimate.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: Duplicated form, note present. 5/5, 3/3.
+  output: |
+    | Net Cost | 100 |
+    |---|---|
+    | Net Cost | 200 |
+
+    Wages¹
+
+    ¹ Cost estimate.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-missing-beside-copy
+  kind: known-bad
+  policy: '4.1'
+  description: 'The note dropped. C1: P = {Net, Cost} (the copy). C3 runs before C2 and absorbs the copy;
+    C2 for the note then finds nothing (best stretch ''Cost'' has NL 2/3 anyway). 5/5; footnote 0 (version
+    2: 6/7, -, 1/2).'
+  output: |
+    | Net Cost | 100 |
+    |---|---|
+    | Net Cost | 200 |
+
+    Wages¹
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

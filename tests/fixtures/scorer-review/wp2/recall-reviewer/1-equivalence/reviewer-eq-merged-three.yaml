@@ -1,0 +1,144 @@
+schema_version: 1
+author: reviewer
+description: 'Tree M3: as M with the merged cell over three rows. |B| = 10. v = ''North'', extra_v = 2,
+  own_v = 1. n = 1, A = 3. Duplicated forms: C3 occ_v 3, copies 2, both copies absorbed; Q65 (b): markers
+  in absorbed copies are free, and so are the back-links of the freed references (counted by number).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures in thousands.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Region
+      - inlines:
+        - type: text
+          text: Sales
+    - cells:
+      - inlines:
+        - type: text
+          text: North
+        - type: footnote_ref
+          id: '1'
+        rowspan: 3
+      - inlines:
+        - type: text
+          text: '120'
+    - cells:
+      - inlines:
+        - type: text
+          text: '140'
+    - cells:
+      - inlines:
+        - type: text
+          text: '160'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated values.
+cases:
+- id: markdown-duplicated-all-three
+  kind: equivalence
+  policy: '4.1'
+  description: 'Markdown references in all three copies: references [1], [1:1], [1:2] and three back-links.
+    Free: the two copy references and two back-links; counted: [1] and one back-link, 2 <= 3. 10/10, 3/3.
+    (With the back-links counted, Q65 (b) read literally, four elements would count and one would exceed
+    A.)'
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North[^1] | 120 |
+    | North[^1] | 140 |
+    | North[^1] | 160 |
+
+    [^1]: Estimated values.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: sup-duplicated-all-three
+  kind: equivalence
+  policy: '4.1'
+  description: 'Superscripts in all three copies: two free, one counted.'
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North¹ | 120 |
+    | North¹ | 140 |
+    | North¹ | 160 |
+
+    ¹ Estimated values.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: markdown-anchor-only
+  kind: equivalence
+  policy: '4.1'
+  description: Anchor-only with a Markdown note.
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North[^1] | 120 |
+    |  | 140 |
+    |  | 160 |
+
+    [^1]: Estimated values.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

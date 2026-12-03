@@ -1,0 +1,74 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 1: body ''Results hold.'' (|B| = 3) plus a reference; note ''Checked
+  twice.'' (3). n = 1, A = 3. b = 0, l = 0.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results hold.
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 3/3, 3/3.
+  output: |
+    Results hold.¹
+
+    ¹ Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: full-stop-lost
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost its full stop and the reference; the note is intact. B1 need {.}; the note
+    holds a ''.'', but B2 claims it only if the body needs all of it (b = 0; no marker word): shielded.
+    matched 2: R 2/3, F1 4/5; footnote 3/3 (version 2 gave 1, -, 2/3).'
+  output: |
+    Results hold
+
+    ¹ Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.6666
+      - 0.6667
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

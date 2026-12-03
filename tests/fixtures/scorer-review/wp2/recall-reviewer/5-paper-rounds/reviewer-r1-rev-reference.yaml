@@ -1,0 +1,98 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 2, finding 3 (ii) (E10): table cell ''Rev.'' plus a reference; note ''Noted.''
+  (2); footer ''Rev. 1'' (3 tokens: Rev . 1). |B| = 2. b(footer) = 0. n = 1, A = 3. The cell''s ''Rev.¹''
+  read with the reference kept spells the footer (a spurious occurrence).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Rev.
+        - type: footnote_ref
+          id: '1'
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Rev. 1
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'A1: the footer line in the cell (the uncut word ''Rev.<sup>1</sup>'' on its kept reading)
+    and in the footer block. B1 need {Rev, .}. B2 (b) fails (b = 0); (a): read with the reference set
+    apart, ''Rev .'' is all needed: claimed. B3: footer from its block, note from its block. Step T reads
+    ''Rev.'' with the reference set apart (counted, <= 3). 2/2, 3/3, 2/2.'
+  output: |
+    <table>
+    <tr><td>Rev.<sup>1</sup></td></tr>
+    </table>
+
+    <sup>1</sup> Noted.
+
+    Rev. 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-separated
+  kind: equivalence
+  policy: '2'
+  description: 'The reference separated from ''Rev.'' by a space (P5): ''Rev.'' plus the marker-only word,
+    kept, still spells the footer and fills the cell; (a) claims it as before. 2/2, 3/3, 2/2.'
+  output: |
+    | Rev. <sup>1</sup> |
+    |---|
+
+    <sup>1</sup> Noted.
+
+    Rev. 1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

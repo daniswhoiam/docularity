@@ -1,0 +1,136 @@
+schema_version: 1
+author: reviewer
+description: 'E25. One table row: cells ''Cost'' and ''12'' plus a reference to f; note ''Estimated.''
+  (2 tokens). |B| = 2 (Cost, 12). n = 1, A = 3. R7 (ii): the cell''s first word ''12'' has a label shape
+  and is directly followed by the reference, so l^cell(Estimated ., ''12'') = 1.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Cost
+      - inlines:
+        - type: text
+          text: '12'
+        - type: footnote_ref
+          id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: marker
+  kind: perfect
+  policy: '4'
+  description: '''12¹'' is one word: the cell has no second word and no label. A2'': no labelled occurrence
+    of the note lies in a cell with label ''12''. Note credited from its block (label ¹). One reference
+    counted. 2/2, 2/2.'
+  output: |
+    | Cost | 12¹ |
+    |---|---|
+
+    ¹ Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-separated
+  kind: equivalence
+  policy: '4'
+  description: '''12 ¹'': the second word is the reference, no note occurrence begins there. Same as marker.'
+  output: |
+    | Cost | 12 ¹ |
+    |---|---|
+
+    ¹ Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline
+  kind: equivalence
+  policy: '2'
+  description: 'Note inline: ''12 Estimated.''. A2 takes ''12'' as the label (first word, label-shaped,
+    before the line at word 2). A2'' pass 1 releases it (l^cell = 1, the occurrence lies in a table cell).
+    A3: not furniture (''12'' uncovered). B1: Cost, 12 outside, need 0. B2: b = 0, no claim. B3 credits
+    the occurrence. 2/2, 2/2.'
+  output: |
+    | Cost | 12 Estimated. |
+    |---|---|
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-label-outside-table
+  kind: equivalence
+  policy: '2'
+  description: 'Marker in the cell, note after the table with the typed label ''12'': its occurrence lies
+    in no table cell, so pass 1 does not release it, and l^other = 0: the label stays, free.'
+  output: |
+    | Cost | 12¹ |
+    |---|---|
+
+    12 Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

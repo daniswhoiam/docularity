@@ -1,0 +1,76 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 4 (E16): merged ''Draft Report'' plus a reference (rowspan 2),
+  header ''Draft'', table note ''Estimated.''. |B| = 4. v = ''Draft Report'', extra 1, own 1; b(Draft)
+  = 1; n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Draft Report
+        - type: footnote_ref
+          id: '1'
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '2023'
+    - cells:
+      - inlines:
+        - type: text
+          text: '2024'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: marker-in-both-copies
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated with ''<sup>1</sup>'' in both copies, header first. B2 (b) claims cell 1''s
+    ''Draft''; B3 credits the header block; cell 2''s ''Draft'' is held and stays visible (T-ii: a region
+    line). Step T then finds ''Draft Report<sup>1</sup>'' in cell 2 as a surplus copy, gives the marker
+    word its copy slot and reads ''Report''. C3 absorbs it; its reference is free (Q65 (b)). Counted:
+    cell 1''s reference (1). 4/4, 1/1, 2/2 (version 2: 0.8, 1, 1).'
+  output: |
+    Draft
+
+    | Draft Report<sup>1</sup> | 2023 |
+    |---|---|
+    | Draft Report<sup>1</sup> | 2024 |
+
+    <sup>1</sup> Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

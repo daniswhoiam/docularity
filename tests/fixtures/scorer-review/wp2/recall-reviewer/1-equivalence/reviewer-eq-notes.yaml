@@ -1,0 +1,392 @@
+schema_version: 1
+author: reviewer
+description: 'Tree N. |B| = 8 (Revenue grew strongly . / Costs fell slightly .); references contribute
+  nothing. Notes: f1 ''Audited by external staff.'' (5 tokens), f2 ''Excluding currency effects.'' (4):
+  footnote total 9. n = 2, A = 6. O_F: f1, f2. R6: b = 0; R7: the units'' first words (''Revenue'', ''Costs'')
+  have no label shape, so every l = 0. No regions. Common derivation: A1 finds each note''s line where
+  it is written whole; A2 takes a first word of the note''s block with a label shape as its label; A3:
+  a note block is a furniture block, a body block with an inline note is not (body words uncovered), so
+  the note occurrence is taken by O_F. B1: outside words = the body (references set apart), need 0. B2:
+  nothing (b = 0, no marker word inside an occurrence). B3 credits each note. C1 matched 8, P = {}. C5:
+  counted elements are the body references and Markdown back-links, at most 4 <= A = 6; labels free. 8/8,
+  9/9.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew strongly.
+    - type: footnote_ref
+      id: '1'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs fell slightly.
+    - type: footnote_ref
+      id: '2'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Audited by external staff.
+  - type: footnote
+    id: '2'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Excluding currency effects.
+cases:
+- id: markdown-notes
+  kind: perfect
+  policy: '2'
+  description: 'Rendering: Markdown footnotes. Note blocks without labels; two references and two back-links
+    counted, 4 <= 6.'
+  output: |
+    Revenue grew strongly.[^1]
+
+    Costs fell slightly.[^2]
+
+    [^1]: Audited by external staff.
+
+    [^2]: Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: sup-labels
+  kind: equivalence
+  policy: '2'
+  description: 'References and labels as <sup>: labels free (A2, C5); two references counted.'
+  output: |
+    Revenue grew strongly.<sup>1</sup>
+
+    Costs fell slightly.<sup>2</sup>
+
+    <sup>1</sup> Audited by external staff.
+
+    <sup>2</sup> Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: unicode-labels
+  kind: equivalence
+  policy: '2'
+  description: Unicode superscript references and labels.
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    ¹ Audited by external staff.
+
+    ² Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-labels
+  kind: equivalence
+  policy: '2'
+  description: 'Labels typed as plain digits: label-shaped first words before each note''s first line
+    (A2, Q96 (b)); l = 0, so nothing is released; free.'
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    1 Audited by external staff.
+
+    2 Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-labels-punctuation
+  kind: equivalence
+  policy: '2'
+  description: 'Typed labels with punctuation: ''1.'' (escaped so it is no list) and ''(2)'': a label
+    as a whole, punctuation included (Q97).'
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    1\. Audited by external staff.
+
+    (2) Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-labels-brackets
+  kind: equivalence
+  policy: '2'
+  description: 'Typed labels ''[1]'' and ''[2]'' (literal text: no link definition): label-shaped (bracketed
+    numbers), free.'
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    [1] Audited by external staff.
+
+    [2] Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: ordered-list-notes
+  kind: equivalence
+  policy: '2'
+  description: 'Notes as an ordered list: the numbers are list markers, not text; each item is a block
+    holding its note.'
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    1. Audited by external staff.
+    2. Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-at-reference
+  kind: equivalence
+  policy: '2'
+  description: 'Both notes written inline at their references (policy 2). A1: each note inside its body
+    block, beginning at the fourth word, so no label; A3: no cover, the note is taken; B1 need 0; B3 credits
+    both. No element. 8/8, 9/9.'
+  output: |
+    Revenue grew strongly. Audited by external staff.
+
+    Costs fell slightly. Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-and-at-end
+  kind: equivalence
+  policy: '2'
+  description: 'f1 inline, f2 at the end with its label: one reference counted.'
+  output: |
+    Revenue grew strongly. Audited by external staff.
+
+    Costs fell slightly.²
+
+    ² Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-with-parenthesis
+  kind: equivalence
+  policy: '2'
+  description: 'Labels ''¹)'' and ''²)'': marker plus punctuation, a label as a whole (Q97).'
+  output: |
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+
+    ¹) Audited by external staff.
+
+    ²) Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: link-labels
+  kind: equivalence
+  policy: '2'
+  description: 'References and labels as links into the document with marker text: marker-shaped; labels
+    free.'
+  output: |
+    Revenue grew strongly.[1](#fn1)
+
+    Costs fell slightly.[2](#fn2)
+
+    [1](#ref1) Audited by external staff.
+
+    [2](#ref2) Excluding currency effects.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: notes-before-body
+  kind: equivalence
+  policy: '2'
+  description: 'Notes written as separate blocks before the body (policy 2: a separate block). Same derivation.'
+  output: |
+    ¹ Audited by external staff.
+
+    ² Excluding currency effects.
+
+    Revenue grew strongly.¹
+
+    Costs fell slightly.²
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

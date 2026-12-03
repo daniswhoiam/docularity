@@ -1,0 +1,82 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 7: paragraph ''Chapter 1 ends.'' plus a reference, paragraph
+  ''Checked twice.'', note ''Checked twice.''. |B| = 7. R6: b = 1 (the second paragraph is the line).
+  R7: l = 0. n = 1, A = 3. Q100 ''never'': a labelled occurrence is never claimed.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends.
+    - type: footnote_ref
+      id: '1'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Checked twice.
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: B2 (b) claims the paragraph's unlabelled occurrence; B3 credits the labelled note. 7/7,
+    3/3.
+  output: |
+    Chapter 1 ends.¹
+
+    Checked twice.
+
+    ¹ Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: sentence-and-number-lost
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost ''1'' and the sentence; only the labelled note is written. It is never claimed
+    (Q100): credited, and its label is never content. matched 3: R 3/7, F1 6/10; footnote 3/3 (ADR E18:
+    0.6, -, 1).'
+  output: |
+    Chapter ends.¹
+
+    ¹ Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 0.6
+      - 0.6
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.4285
+      - 0.4286
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

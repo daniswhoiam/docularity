@@ -1,0 +1,140 @@
+schema_version: 1
+author: reviewer
+description: 'E25, merged: cell ''12'' plus a reference spans two rows; |B| = 3 (Cost, 12, Fees). v =
+  ''12'', extra 1, own 1. R7 (ii) counts a merged cell once per covered cell: l^cell(Estimated ., ''12'')
+  = 2. n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Cost
+      - inlines:
+        - type: text
+          text: '12'
+        - type: footnote_ref
+          id: '1'
+        rowspan: 2
+    - cells:
+      - inlines:
+        - type: text
+          text: Fees
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: inline-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated, note inline in both copies. A2 labels both ''12''; A2'' pass 1 releases both
+    (l^cell = 2). B1: ''12'' twice, need 0. B3 credits cell 1''s note; cell 2''s held, a hole (T-ii).
+    C3: occ_v 2, copies 1, cell 2''s copy absorbed and the held note beside it neutral (Q109 (a)). 3/3,
+    2/2.'
+  output: |
+    | Cost | 12 Estimated. |
+    |---|---|
+    | Fees | 12 Estimated. |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: markers-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'Duplicated with markers: no labels; C3 absorbs cell 2''s copy; its reference is free (Q65
+    (b)). One counted.'
+  output: |
+    | Cost | 12¹ |
+    |---|---|
+    | Fees | 12¹ |
+
+    ¹ Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-then-marker
+  kind: equivalence
+  policy: '4.1'
+  description: 'Inline in the first copy, marker in the second: one release, the note credited from cell
+    1, cell 2 absorbed, its marker free.'
+  output: |
+    | Cost | 12 Estimated. |
+    |---|---|
+    | Fees | 12¹ |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: anchor-only-inline
+  kind: equivalence
+  policy: '4.1'
+  description: 'Anchor-only with the note inline: one release (l^cell = 2 allows it).'
+  output: |
+    | Cost | 12 Estimated. |
+    |---|---|
+    | Fees |  |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

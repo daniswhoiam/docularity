@@ -1,0 +1,70 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 6: body ''Results hold.'' (|B| = 3), header ''Annual Report''
+  (2). No footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results hold.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 3/3, 2/2.
+  output: |
+    Annual Report
+
+    Results hold.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-words-sprinkled
+  kind: known-bad
+  policy: '2'
+  description: 'Header dropped, its words sprinkled: ''Results Annual hold Report.''. Best stretch ''Annual
+    hold Report'' (lev 1, NL 1/3); c = 2 (Annual, Report in P; ''hold'' is the body''s), weight min(2,
+    2/3·2) = 4/3. They leave P. text 3/3; region 2/3 (ADR: 1, 2/3).'
+  output: |
+    Results Annual hold Report.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.6666
+      - 0.6667
+    footnote_recall:
+      applicable: false

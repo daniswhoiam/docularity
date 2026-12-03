@@ -1,0 +1,105 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L7 (E22 read literally):
+  paragraph ''Wages'' plus a reference to f2; table cell ''A pay '' plus a reference to the table note
+  n plus '' net''; notes n ''Estimated.'' (2) and f2 ''pay 1 net'' (3); header and footer ''A pay'' (one
+  distinct text, 2 tokens). |B| = 4 (Wages, A, pay, net). n = 2, A = 6. O_F: f2, n, then ''A pay''. R6:
+  b(A pay) = 1, b(f2) = 0. R7: the cell''s first word ''A'' is label-shaped, but its tokens do not spell
+  ''pay 1 net'' and no reference follows ''A'', so l = 0. The ADR says only ''below 1.0''; the values
+  are mine.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: f2
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'A pay '
+        - type: footnote_ref
+          id: n
+        - type: text
+          text: ' net'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: A pay
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: A pay
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: pay 1 net
+cases:
+- id: limit-l7-rendering
+  kind: known-bad
+  policy: '2'
+  description: 'The tree''s own rendering (policy 1, 1, 1). In the cell ''A pay ¹ net'' the spurious f2
+    line ''pay 1 net'' (reference read as ''1'') begins at the block''s second word, and ''A'' is label-shaped:
+    A2 makes ''A'' its label; l = 0, no release. A3: {that occurrence + label} covers the cell; ''A pay''
+    is dropped. B1 need {A, pay, net}. B2: the labelled occurrence is never claimed (Q100); f2''s own
+    block: b = 0; ''A pay'' header block claimed (b). B3: f2 from the labelled cell occurrence (preference
+    1), n from its block, ''A pay'' from the footer block; f2''s own block held, footnote-only, extra
+    3. Body stream ''A pay'' (claimed) and ''Wages'': matched 3 of 4 (''net'' went with the credited occurrence).
+    Counted: [1] and one back-link (<= 6). n_output 3 + 3 = 6: P 1/2, R 3/4, F1 3/5; region 2/2; footnote
+    5/5.'
+  output: |
+    A pay
+
+    Wages[^f2]
+
+    <table>
+    <tr><td>A pay <sup>1</sup> net</td></tr>
+    </table>
+
+    <sup>1</sup> Estimated.
+
+    A pay
+
+    [^f2]: pay 1 net
+  expect:
+    text_f1:
+      value:
+      - 0.6
+      - 0.6
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

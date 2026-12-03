@@ -1,0 +1,104 @@
+schema_version: 1
+author: reviewer
+description: 'Round 2, review 2, finding 2 (E14 in words): paragraph ''Gross Revenue Growth'' plus a reference;
+  note ''Gross Revenue'' (2); header and footer ''Revenue Growth'' (one distinct text, 2 tokens, a copy
+  line with the same tokens). |B| = 3. O_F: note, then header. R6: in the unit the note''s and the header''s
+  occurrences overlap, there is no cover, the note comes first: b(note) = 1, b(header) = 0. n = 1, A =
+  3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Gross Revenue Growth
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Revenue Growth
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Revenue Growth
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Gross Revenue
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'Header, paragraph ''Gross Revenue Growth[^1]'', footer, note. A3 in the paragraph: no
+    cover; the note''s ''Gross Revenue'' stands, the header''s ''Revenue Growth[1]'' is dropped. B1: outside
+    ''Growth[1]'', need {Gross, Revenue}. B2 (b) claims the paragraph''s note occurrence. B3: note from
+    the note block, header from the header block; footer copy held, C4 K = 0, neutral. One reference,
+    one back-link counted. 3/3, 2/2, 2/2 (version 2: 0.75, 1, 1).'
+  output: |
+    Revenue Growth
+
+    Gross Revenue Growth[^1]
+
+    Revenue Growth
+
+    [^1]: Gross Revenue
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-and-footer-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'Both copies of the header text missing. The header''s occurrence inside the paragraph
+    is dropped in A3 as before; the note''s is claimed. C2 for the header: the only stretch outside intact
+    occurrences is ''Growth'' (NL 1/2): nothing. 3/3, 0, 2/2.'
+  output: |
+    Gross Revenue Growth[^1]
+
+    [^1]: Gross Revenue
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

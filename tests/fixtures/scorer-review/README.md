@@ -36,3 +36,23 @@ What happens to them:
 - The `text_f1` cases are written for a `text_f1` that still holds headers, footers and
   footnotes. When policy 0.2 moves those to `region_recall` and `footnote_recall`, each case is
   re-derived for the three metrics; its tree and output stay.
+
+## `wp2/`: the independent review of the body and furniture allocation (from 2026-12-03)
+
+Written by reviewers who do not see the implementation, by hand from ADR 0028
+(`docs/decisions/0028-body-and-furniture-allocation.md`), the policy and the decided questions.
+WP2 is done when these cases pass or each disagreement is settled. The implementer does not edit
+them.
+
+- `wp2/recall-reviewer/`: 50 files, 164 cases, 352 applicable expectations for `region_recall`,
+  `footnote_recall` and `text_f1`, in five groups: forms that must score 1.0, losses that must
+  show in the right metric, outputs that try to earn credit they should not, the recorded limits
+  (L1 to L7, X3), and the cases of the three paper rounds.
+  - Two cases are left at the policy's value although the ADR as written gives another, because
+    the reviewer holds the ADR to be wrong there: `1-equivalence/reviewer-eq-split-text`, case
+    `footer-form-once` (Q98), and `5-paper-rounds/reviewer-r1-footer-typed-label`.
+  - A defective output that scores 1.0 on every metric (limits L2 and X2) cannot be written as a
+    known-bad case in the fixture format; it is written as an equivalence and marked LIMIT in
+    its description.
+- The re-derivation of the 185 `wp1/text_f1` cases for the three metrics follows in
+  `wp2/text-f1-reviewer/`.

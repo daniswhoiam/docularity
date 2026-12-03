@@ -1,0 +1,97 @@
+schema_version: 1
+author: reviewer
+description: 'Q94, A6 (as in 1-equivalence/reviewer-eq-shared-line): the line ''Northwind Trading'' is
+  required by the header and by the footer (d = 2). Region total 8; |B| = 5.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Orders shipped on time.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Hamburg Office
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Northwind Trading
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Confidential copy
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Rendering: the shared line twice. 5/5, 8/8.'
+  output: |
+    Northwind Trading
+
+    Hamburg Office
+
+    Orders shipped on time.
+
+    Northwind Trading
+
+    Confidential copy
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: shared-line-once
+  kind: known-bad
+  policy: '2'
+  description: 'Two requirements served by one occurrence: the shared line written once. B3 gives it to
+    the first requirement (the header''s); the footer''s ''Northwind Trading'' is uncredited, and C2 finds
+    no stretch outside intact occurrences that shares a token. region 6/8; text 5/5.'
+  output: |
+    Northwind Trading
+
+    Hamburg Office
+
+    Orders shipped on time.
+
+    Confidential copy
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.75
+      - 0.75
+    footnote_recall:
+      applicable: false

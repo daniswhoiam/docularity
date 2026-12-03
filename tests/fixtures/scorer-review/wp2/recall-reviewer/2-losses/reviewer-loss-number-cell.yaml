@@ -1,0 +1,54 @@
+schema_version: 1
+author: reviewer
+description: 'E25 (as in 1-equivalence/reviewer-eq-number-cell): cells ''Cost'' and ''12'' plus a reference;
+  note ''Estimated.''. |B| = 2, n = 1, A = 3, l^cell(Estimated ., ''12'') = 1.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Cost
+      - inlines:
+        - type: text
+          text: '12'
+        - type: footnote_ref
+          id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: inline-in-parentheses
+  kind: known-bad
+  policy: '2'
+  description: 'Note inline in parentheses: ''12 (Estimated.)''. The occurrence begins at the second token
+    of the word ''(Estimated.'', not at the block''s second word, so there is no label and nothing to
+    release. Credited. ''('' and '')'' are body text (Q79 (a)): text matched 2, n_output 4, P 1/2, F1
+    2/3; footnote 2/2 (ADR E25).'
+  output: |
+    | Cost | 12 (Estimated.) |
+    |---|---|
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
