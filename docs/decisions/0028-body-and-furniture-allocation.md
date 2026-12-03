@@ -1,27 +1,31 @@
 # 0028 — Body and furniture: how output text is allocated (decision D1)
 
-- **Status:** defined on paper, version 4.7.
-  - Version 4.7 closes two more P1 holes from the implementer's property test (§1.1), with the
+- **Status:** defined on paper, version 4.8.
+  - Version 4.8 records limits only (Q118 (b), 2026-12-03): no rule, step or decided example
+    changes, so no reviewer expectation moves (§1.1). P1's guarantee is stated with the scope
+    the maintainer decided (§3, P1), and each known failure outside it is a named limit
+    (§8.1), except one shape found while checking the scopes, which goes back as a new finding.
+  - Version 4.7 closes two more P1 holes from the implementer's property test (§1.2), with the
     rules the implementer tried in the code: both reviewer sets stay met in full and no
     fixture moves. Neither needs a new decision.
   - Version 4.6 closes two P1 holes the implementer found, states O3 as both reviewer sets
-    were met, and replaces the P3 and P3b examples that A4 had made stale (§1.2). None needs a
+    were met, and replaces the P3 and P3b examples that A4 had made stale (§1.3). None needs a
     new decision; the SPEC §3.6 wording (Q106) is unchanged, only the examples it cites are.
   - Version 4.5 settles three more points of A4, found by the first reviewer's check of its
-    240 cases against 4.3 (§1.3), after one deliberate pass over every place an occurrence of
+    240 cases against 4.3 (§1.4), after one deliberate pass over every place an occurrence of
     a merged value can stand (§2.2, the A4 table). None needs a new decision.
-  - Version 4.4 settles two points of A4 that the second reviewer found (§1.4): a copy must
+  - Version 4.4 settles two points of A4 that the second reviewer found (§1.5): a copy must
     fill its cell, and an inline note anywhere in a copy's cell belongs to the copy. Both make
     the definition meet P1 and Q109 (a); neither needs a new decision.
   - Version 4.3 closes five holes found by WP2's property test, by the first reviewer's 238
     cases, and by checking which other output can hide the body's need. It also settles four
-    steps that read two ways (§1.5). All of them make the definition meet P1, Q98, Q101 or
+    steps that read two ways (§1.6). All of them make the definition meet P1, Q98, Q101 or
     policy §5; none needs a new decision.
   - Both paper reviewers confirmed version 4 (`fc485c7`) on their round-3 findings (Q108 (b);
     `docs/reviews/0028-paper-review-round-3.md`, confirmation section).
-  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.7 and the
+  - Version 4.1 applied the decisions taken since then, the inline-note fix of §1.8 and the
     reviewers' slips.
-  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.6). Both make the
+  - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.7). Both make the
     definition meet decided rules (P1, Q98), so neither needs a new decision.
   - It is to be coded in WP2, test-first, with the property test T-P1 (§3.6) as the check of P1.
     Nothing here is implemented.
@@ -40,7 +44,28 @@
 
 ## 1. What changed
 
-### 1.1 After the implementation of 4.6 (version 4.7)
+### 1.1 Limits recorded under Q118 (version 4.8)
+
+**No rule changed, so no reviewer expectation moves.** No rule, step or decided example of
+version 4.7 is touched, and every value in §4 and §6 stands.
+
+Q118 was decided (b) on 2026-12-03: the guarantee of P1, and Q64's line that no faithful output
+scores lower than with scorers 1.1.0, hold for every corpus tree in every accepted form, both
+reviewers' sets, the agreed fixtures and the suite's fixed property test. Everything else the
+wider search found is a named limit. Version 4.8:
+
+- writes that scope into P1 (§3) and says that the property tests exclude exactly the limits
+  of §8, by name;
+- brings L10 to the scope widened under Q110, and widens L6 to paragraphs and to a second note
+  of the same first line (one of the two residue families of the wider sweep);
+- adds L11 (recorded so far only in the questions log) and L12 to L17: findings 11 to 14, the
+  wider family around L11, and the other residue family (§8.1).
+
+Each limit in §8.1 has a scope that a predicate over (tree, form) can implement, its smallest
+tree, its values, and whether it can be fixed. Findings 12 and 13 have a candidate rule, noted
+in their entries and not applied.
+
+### 1.2 After the implementation of 4.6 (version 4.7)
 
 | # | Finding | Change | Rule | Values (4.6 → 4.7) |
 |---|---|---|---|---|
@@ -59,7 +84,7 @@ R7 (ii) counts a single line, n1's; there the clause kept a label that the tree 
 line texts, so the order does not apply: 1, 1, 1), finding 7's form of 4.6 (1, 1, 1), and Q94
 (two requirements sharing a line still need an occurrence each).
 
-### 1.2 After the implementation of 4.5 (version 4.6)
+### 1.3 After the implementation of 4.5 (version 4.6)
 
 | # | Finding | Change | Rule | Values (4.5 → 4.6) |
 |---|---|---|---|---|
@@ -69,14 +94,14 @@ line texts, so the order does not apply: 1, 1, 1), finding 7's form of 4.6 (1, 1
 | V, W | V4 and W4 are no counterexamples under A4 (a copy in a cell is settled before B and C); V6 was none either, because B5's benefit of the doubt read the body's own reference as the lost "1" | V4 and W4 now write the copy outside any table (C3's residual count, Q84 (a)); V6 now writes the note with a typed label and no body reference. All other V and W rows re-derived under 4.6: unchanged | P3, P3b | V4: `footnote_recall` 0 → 3/4; W4: P 3/4 → 1; V6: R 3/4 → 1 |
 | A4 table | the claimed-occurrence row said C3 counts it, the own-cell row that C3 does not | the row now says: counted outside table cells, not in a cell (C3 looks only outside tables) | A4 | — |
 
-### 1.3 After the first reviewer's check of 4.3 (version 4.5)
+### 1.4 After the first reviewer's check of 4.3 (version 4.5)
 
 | # | Finding | Change | Rule | Values (4.4 → 4.5) |
 |---|---|---|---|---|
 | 1 | A4 read cells only on the set-apart reading, so a merged value that is itself marker-shaped content (a linked number) read as nothing, and its duplicated copies stayed in the body (P1, policy §4.1 form 3) | A4 finds the cells that `v` fills **on any reading that spells `v`**, as step T reads marker words (Q58 (c)), taking the one with the fewest kept elements. The fill rule of 4.4 uses the same readings | A4 | `merged-link-value` dup-links-all-three and dup-sup-and-plain 9/10 → **1**, dup-plus-stray-link 6/7 → the reviewer's value, where only the stray link costs precision; `nested-markers`, three duplicated cases 35/36 → **1**; `merged-nested-labels`, five duplicated cases 11/12 → **1**, third-copy-stray 22/25 → 22/23 (row 3) |
 | 2 | B5 did not exclude surplus copies, so read literally a copy could match a lost body word (E28's 8/9) | the body stream excludes surplus copies, stated where it is formed | B5 | E28 **8/9** as stated |
 | 3 | T-i still allowed `own_v + extra_v` after A4 had used the copies: `third-copy-stray` read 22/23 or 11/12 | the allowance is `own_v + extra_v − cop_v`. A4's copies use it up, so a stray copy beyond them gets no copy slot and its tokens are extra | T-i | **22/23** |
-| 4 | §1.5 omitted that items 4 and 5 of the first reviewer's earlier list also move `text_f1` | added there | §1.5 | 8/9 and 9/10 |
+| 4 | §1.6 omitted that items 4 and 5 of the first reviewer's earlier list also move `text_f1` | added there | §1.6 | 8/9 and 9/10 |
 
 The pass over A4 (the table after A4 in §2.2) found four cells that version 4.4 left open,
 and decided them:
@@ -88,7 +113,7 @@ and decided them:
 - **A stray copy beyond `extra_v`** is body text. In B1 it can supply a need, as limit L9's
   damaged copies can; it is no accepted form.
 
-### 1.4 After the second reviewer's check of A4 (version 4.4)
+### 1.5 After the second reviewer's check of A4 (version 4.4)
 
 | # | Finding | Change | Rule | Values (4.3 → 4.4) |
 |---|---|---|---|---|
@@ -107,7 +132,7 @@ Checked:
 - **E11, E15, E16, E23, E25, E28 (F3 to F5) and the Q65 cases:** their copies fill their cells,
   so the values are unchanged.
 
-### 1.5 After WP2's property test and the first reviewer's 238 cases (version 4.3)
+### 1.6 After WP2's property test and the first reviewer's 238 cases (version 4.3)
 
 | # | Finding | Change | Rule | Values (4.2 → 4.3) |
 |---|---|---|---|---|
@@ -137,7 +162,7 @@ Checked:
   paragraph, with the paragraph still written, is now visible (4/5); in 4.2 the copy stood in
   for it (E28).
 
-### 1.6 After the WP2 fixtures (version 4.2)
+### 1.7 After the WP2 fixtures (version 4.2)
 
 The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 
@@ -152,7 +177,7 @@ The fixtures are those of `tests/fixtures/scorer-review/wp2/recall-reviewer/`.
 A scan of the 185 `text_f1` reviewer cases and the WP2 recall-reviewer cases found these two
 shapes only in the two fixtures named, so no other expected value moves.
 
-### 1.7 Since version 4 (after the reviewers' confirmation)
+### 1.8 Since version 4 (after the reviewers' confirmation)
 
 | Point | Change | Rule | Values |
 |---|---|---|---|
@@ -167,7 +192,7 @@ shapes only in the two fixtures named, so no other expected value moves.
 | SPEC §3.6's second sentence, "Adding content never increases precision" (the orchestrator, after `afd0ba7`) | new property P3b: it holds for additions the body does not lack, under clauses 1, 3 and 4. Counterexamples W0 to W4; tests T-P3b and T4. §3.7 states both sentences with one list of conditions, plus a part without exceptions for plain documents and for whole blocks of tokens that no header, footer, footnote or merged-cell text contains | P3b, §3.6, §3.7 | — |
 | The ANLS divisor | marked as this ADR's choice; neither the paper nor the README the orchestrator checked states it | C2, §7, §9 | — |
 
-### 1.8 From version 3 to version 4 (confirmed by both reviewers)
+### 1.9 From version 3 to version 4 (confirmed by both reviewers)
 
 R1-*n* is round 3, review 1, finding *n*; R2-*x* is round 3, review 2, item *x*. Values are
 `text_f1`, `region_recall`, `footnote_recall` on the finding's own case. "Was" gives the value
@@ -250,7 +275,7 @@ earlier versions.
   the output side cannot form it otherwise (A1, Q102). Without this, B1's set-apart count (below)
   would let B2 (b) claim a page footer "2" for a body link "see section [2](#s2)" (E29).
 - **R7 Label-shaped body text `ℓ_{λ,w}`** (round 3, R1-6, R2 P1-B, G1, G2; the inline form,
-  §1.7). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
+  §1.8). Here `λ` is a footnote first-line text and `w` a *label shape*. A *label-shaped first
   word* is a unit's first word whose text has a label shape in A2's grammar, punctuation included
   (Q96, Q97); `w` is then that text. `ℓ_{λ,w}` counts the body units in which one of these holds:
   - **(i)** the first word is label-shaped, and an A1 occurrence of `λ` (before A3) begins at
@@ -807,12 +832,25 @@ The maintainer asked for P1 and P2 and accepted that P3 fails in constructed cas
 
 ### P1. A tree's own rendering, in every accepted form, scores 1.0 on every applicable metric
 
-**Holds, except limits L1, L6 and L7 (§8).**
+**Scope of the guarantee (Q118 (b), 2026-12-03).** P1 is guaranteed for every corpus tree in
+every accepted form, for both reviewers' sets, for the agreed fixtures and for the suite's fixed
+property test. Beyond that scope it is not guaranteed. The trees and forms known to fail it are
+the limits L1, L6, L7 and L10 to L17 (§8; scopes in §8.1).
+
+- The property tests exclude exactly these limits, by name: T-P1, and the two older tests that
+  score a tree's reference rendering. Each limit is excluded through a predicate that implements
+  the scope stated for it, and nothing wider. A failure outside them is a new finding.
+- Q64's line, that no faithful output scores lower than with scorers 1.1.0, is guaranteed with
+  the same scope.
+
+**Holds, except limits L1, L6, L7 and L10 to L17 (§8).**
 
 - The S1 generator cannot produce L1.
-- L6 needs a heading or list item made of one label-shaped word and a reference, with a typed
-  note label of the same text.
+- L6 needs a paragraph, heading or list item that begins with one label-shaped word and a
+  reference, and a note typed with a label of the same text (§8.1).
 - L7 needs a note whose text is body words with the note's own output number among them.
+- L10 to L17 are listed in §8.1. The corpus run of Q118 (200 trees, 50,400 tree-and-form pairs)
+  scores 1.0 throughout with no limit needed.
 
 The rendering
 (`reference_markdown.py`) works like this:
@@ -1090,7 +1128,7 @@ tokens as extra. Round 3's R1-3 shape no longer fires the correction (E21). **Te
 
 | Test | What it checks | Needs internals? |
 |---|---|---|
-| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Since version 4.7 also: a line text shared by a note and a footer, beside a header that is a label-shaped word plus that text, in every note form (labels kept as markers, typed labels; finding 7b); and an inline note whose text begins with another note's first line, after a label-shaped first word of a cell or unit (finding 8). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Trees in L1's or L6's shape are generated and expected at the values of §8. | no |
+| T-P1 | Generated trees whose body, header, footer, footnote and merged-cell texts overlap (shared words, one text inside another, label-shaped first words, references after punctuation, overlapping note and header texts), and cells, headings and list items made of a short number, a letter or a roman numeral plus a reference (E25). Since version 4.2 it must also generate these shapes: header and footer lines that begin with a label-shaped word (typed, or a marker-shaped content link) followed by a footnote's first line, and by more text (E26); the same text carried by a header and a footer split into paragraphs differently (one line against several, and misaligned splits), written once in either split, in both, and partly (E27); and region lines that share a line with another text (Q94). Since version 4.3 also: a merged value that contains, equals or is contained in a header, footer or footnote line text, together with a body unit equal to that line text, in the three merged forms (spans, anchor-only, duplicated with and without markers and inline notes) and every note form, with the region written once and repeated (F3 to F5); a header and footer with one text that contains a merged value, in the same forms (F4); a title or other body unit equal to a header or footer line that holds a marker-spellable token (a number of one to three digits, a letter, a roman numeral), together with footnote references anywhere and body text whose word plus a reference spells that line (E29, R1); body content links of marker shape beside a one-token header or footer equal to their text (R6's Q102 mirror); content links followed by punctuation in header and footer lines (R2); headers written in table cells, whole and damaged (Q101, R4, R9). Since version 4.4 also: a merged value that is a proper part of another cell's text, in the same table and in another, with that other cell's text equal to a header, footer or footnote line (A4-1); a copy with an inline note where the value has one token, the note before or after it (A4-2); and copies with a wrong or added word, which must not be absorbed. Since version 4.6 also: notes whose text is a superscript digit or other marker-shaped content, in every note form; a header or footer line made of a label-shaped word and a text that is also a footer line and a note's first line (finding 7); and merged-value copies written outside any table, for P3's clause 3. Since version 4.7 also: a line text shared by a note and a footer, beside a header that is a label-shaped word plus that text, in every note form (labels kept as markers, typed labels; finding 7b); and an inline note whose text begins with another note's first line, after a label-shaped first word of a cell or unit (finding 8). Each tree is rendered in every accepted form (§3, P1), and every applicable metric must be 1.0. Since version 4.8 (Q118 (b)), a (tree, form) under a limit of §8 (L1, L6, L7, L10 to L17) is excluded by name, through a predicate of the scope §8.1 states, and nothing wider; each limit's smallest tree is pinned at its values as a limit test. | no |
 | T-P2 | From each T-P1 output, single defects of the four kinds of P2. The metric pattern must hold; trees in an X-shape (detected from the tree) expect the listed values. | no |
 | T-P3 | V1 to V12 as fixed cases. Self-consistency: random deletions whose before/after allocation reports show the allocation kept never raise a recall. | the report (§2.8) |
 | T1 | Per-type identity (round 3, R2). A token type `t` that no line text and no marker-shaped element can supply (a word of two or more letters that is no roman numeral and no label shape). With readings fixed, shuffling, merging or splitting blocks leaves `matched[t] = min(R[t], B[t])`, where `R[t]` is the output's count. | the report's per-type `matched` |
@@ -1285,7 +1323,7 @@ The other cases:
   is held. C4: `K = 0`, so it is neutral.
 - **1, 1** (version 3, read as "(a)": 8/10, 1).
 
-**E25. A short number and a reference, with the note written inline** (§1.7; R7 (ii)).
+**E25. A short number and a reference, with the note written inline** (§1.8; R7 (ii)).
 
 - **Tree:** a table with cells "Cost" and "12" + a reference to f; note f "Estimated.".
   `B` = {Cost, 12}, `n = 1`, `A = 3`, `λ` = "Estimated .".
@@ -1739,19 +1777,236 @@ label-shaped.
 | L3 = X9 | a body sentence that loses its first words and is left equal to a header text with an inline note (round 3, R2 P2-2) | paragraph "See the Annual Report"+ref, note "2024" inline, header "Annual Report 2024"; output `Annual Report 2024` \| `Annual Report 2024` | 0, 1, 0 (2/3, 1, 1) | an inline note plus the surviving body words spell exactly a header or footer line | §5: any fix is a lookahead whose failure is another exception |
 | L4 = X10 | scrambled furniture words credited through the body's own similar stretch (round 3, R2) | paragraph "Annual Report for 2024", header "Annual Report 2024"; output `Annual Report for 2024` \| `2024 Report Annual` | 1, 3/4 (8/11, 0). The best stretch is the body's own (`NL` 1/4); its common tokens are available by type, since the scrambled copies are extra | an uncredited text whose words are extra elsewhere, while body text holds a stretch within `NL < 0.5` of it | the body is matched as a multiset, so which positions are excess is not known |
 | L5 = X11 | a release (A2') hits a kept note (cases (i) and (iii); scope widened in 4.3 after the first reviewer's R3) | (iii): E20's G2 tree with its paragraph lost, the table note `¹ Checked twice.` kept. (i): body unit "(1) Tax included." lost, the note typed "(1) Tax included." kept | (iii): 1, –, 2/5 (2/5, –, 1). (i): 1, –, 0 (4/7, –, 1) | a body unit that begins with a label-shaped word (i) or a separate reference (iii) before a note's first line, lost while the note is written with a matching label. The S1 generator never begins a unit with a reference; case (i) needs a unit whose first word is a short number, a letter or a roman numeral followed by a note's whole first line | a lone block "(1) Tax included." is textually both the body unit and the labelled note. If the claim were held back when the note has no other occurrence, a lost note with the body unit kept would be misplaced instead |
-| L6 = X12 | a heading or list item made of a label-shaped word and a reference, beside a note whose typed label is that same text (E25) | list item "1" + ref to note 1 "Estimated."; output `- 1¹` \| `1 Estimated.` | 2/3, –, 1 (1, 1, 1); with the item's "1" lost (`- ¹`), 1, –, 1 (0, –, 1) | headings and list items whose first word is a number of one to three digits, a letter or a roman numeral followed directly by a reference, and an output that types the note's label with that text. Cells are not affected | the inline heading `12 Estimated.` and a separately written note `12 Estimated.` are the same text in blocks the output cannot tell apart |
+| L6 = X12 | a heading or list item made of a label-shaped word and a reference, beside a note whose typed label is that same text (E25); widened in 4.8 to a note of equal first line (§8.1) | list item "1" + ref to note 1 "Estimated."; output `- 1¹` \| `1 Estimated.` | 2/3, –, 1 (1, –, 1); with the item's "1" lost (`- ¹`), 1, –, 1 (0, –, 1) | §8.1 | the inline heading `12 Estimated.` and a separately written note `12 Estimated.` are the same text in blocks the output cannot tell apart |
 | L7 | a label-shaped first word before a spurious occurrence (round 3, review 2, E22 read literally) | cell "t p " + ref n + " q"; note f2 "p 1 q"; header and footer "t p"; rendering `t p ¹ q` | below 1.0 | a unit whose first word is label-shaped, followed by words that, with a reference read as its number, spell a footnote's first line | R7 cannot count it: the unit's tokens do not spell that line |
 | L8 = X13 | a missing note hidden by a repeated header or footer that is a label-shaped word plus the note's first line (version 4.2, E26) | cell "Wages"+ref, table note "Noted.", footer "1 Noted."; output `Wages¹` \| `1 Noted.` \| `1 Noted.` | 1, 1, 1 (1, 1, 0) | a region line equal to a label-shaped word plus a footnote's first line, written at least twice, with the note missing | each such block is textually both the footer and the labelled note, so with the note written nowhere else one copy serves as the note. With the block written once, the loss shows in `region_recall` instead, as in version 4.1 |
 | L9 | a non-intact copy of a header, footer or footnote supplies the body in B1 and hides a need (found checking F3's point 2) | paragraph "Annual Report" = footer; output `Annual Report` \| `Annual x` \| `Annual Report` | 1/2, 1 (2/3, 1) | a body unit equal to a line text, with a damaged copy of that line holding some of its words | the damaged copy's words are plain text like the body's; nothing tells them apart before the claims |
-| L10 | a note whose whole first line is marker-shaped content, written inline (version 4.6, finding 6) | paragraph "Zinc" + ref, note "²"; output `Zinc²` | 1, –, 0 (1, –, 1) | notes whose text is only superscript digits or other marker-shaped content, written inline at the reference | the inline occurrence is made only of kept elements and does not fill its block (Q102); relaxing Q102 there would let any body reference stand in for such a note |
+| L10 | a note whose whole first line is marker-shaped content (version 4.6, finding 6; widened by finding 9, recorded under Q110; §8.1) | paragraph "Zinc" + ref, note "²"; output `Zinc²` | 1, –, 0 (1, –, 1) | §8.1 | the inline occurrence is made only of kept elements and does not fill its block (Q102); relaxing Q102 there would let any body reference stand in for such a note |
 | X3 | the body word "Page" lost, footer "Page [1](#p1)" written once | as L2, the footer once | 1, 0 (2/3, 1) | as L2 | as L2 |
 | X1, X2 | title equal to the running header, title lost | §3, P2 | 1, 0 / 1, 1 | the title text is a header line | decided: Q90, Q103 |
 | X6 | units joined so a header line arises across them | §3, P2 | — | the output joins units | Q87 |
 | X7 | a damaged copy with `NL ≥ 0.5`: its words are also extra | header "Annual Report 2024" written "Annual" | precision falls; the header 0 | any damage to half a line or more | inherent in a threshold (Q99, Q105) |
 
-All of L1 to L10 and X3 are deferred to the slice's checkpoint (Q110), as are X1, X2, X6 and X7,
+| L11 to L17 | the limits of P1 recorded under Q118 (version 4.8) | §8.1 | §8.1 | §8.1 | §8.1 |
+
+All of L1 to L17 and X3 are deferred to the slice's checkpoint (Q110), as are X1, X2, X6 and X7,
 which are decided limits. L6 and L7 are new in version 4.1, L8 in version 4.2, L9 and L5's wider
-scope in version 4.3, and L10 in version 4.6.
+scope in version 4.3, L10 in version 4.6, and L11 to L17, with the wider scopes of L6 and L10,
+in version 4.8. Under Q118 they come back at the checkpoint with Q82 and Q110; which of them
+occur in real documents is measured then.
+
+### 8.1 The limits of P1 recorded under Q118 (version 4.8)
+
+Q118 (b) bounds P1's guarantee (§3) and makes every known failure outside it a named limit. No
+rule changes here. Each limit below fails P1, so each affects faithful outputs: a tree's own
+rendering in an accepted form. Values are `text_f1`, `region_recall`, `footnote_recall`, as far
+as they apply, with the policy's values in brackets. Each scope is written so that a predicate
+over (tree, form) can implement it, and the property tests exclude a limit through exactly that
+predicate (§3, P1).
+
+I checked each scope in a scratch copy of the implementer's tests. The scopes stood in for the
+implementer's predicates, and the opt-in sweep (both sets of shapes, 3,600 pairs each) and the
+older property tests ran on top. One more failing shape turned up that none of these names, and
+it is not recorded here: a cell merged over two rows that holds a reference, written duplicated
+with the note inline in both copies, whose value is also the text of a cell in the second row.
+Cell "hold" + reference over two rows, beside "Sales" and then "hold", scores `text_f1` 3/4 in
+the 18 inline duplicated forms. It goes back as a new finding.
+
+**Terms used in the scopes.**
+
+- *Marker-shaped content* in a tree is either of two things. Both are what the output
+  projection may read as a reference:
+  - a link into the document (`href` beginning with "#") whose whole text is a marker in the
+    projection's marker grammar (`html_dom.py`): one to three digits, a letter, a roman
+    numeral, one to three of `* † ‡ § ¶` or of superscript digits, or up to eight of these
+    joined by commas, semicolons or hyphens, optionally in brackets or parentheses;
+  - a run of Unicode superscript digits in text.
+- A *line* is a paragraph of a header, footer or footnote. A unit's *own words* are its text
+  without its references.
+- *Tokens with the content left out*: the text with that content removed, then tokenized.
+- A label *as the form types it* is "k", "k." or "(k)", where k is the number the form gives the
+  note. Markdown references number notes in order of first reference; every other form numbers
+  them in note order.
+
+**L6, widened** (E25; version 4.1, widened in 4.8).
+
+- **Scope:**
+  - notes are written at the end with typed labels ("k", "k." or "(k)");
+  - a paragraph, heading or list item, not a table cell, has as its first inline a text of one
+    word, directly followed by a reference to a note `n`;
+  - some note `m` has a label, as the form types it, equal to that word, and a first line that
+    begins with `n`'s first line. `m = n` is E25's case.
+- **Smallest trees:**
+  - Paragraph "1" + reference to note 1 "Estimated.", typed (`1¹` \| `1 Estimated.`):
+    **2/3, –, 1** (1, –, 1).
+  - Heading "1" + reference to `n1`; paragraph "Zinc" + reference to `n0`; `n0` and `n1` both
+    "Estimated.", typed (`## 1²` \| `Zinc¹` \| `1 Estimated.` \| `2 Estimated.`): **4/5, –, 1**
+    (1, –, 1).
+- **What widened:**
+  - Paragraphs: E25 names headings and list items, but a paragraph counts under `ℓ^other` in the
+    same way and fails the same way.
+  - `m ≠ n`: this is the residue family "a heading that starts with a short number and a
+    reference, with two notes of equal text". It is L6 itself: note `m`'s typed block begins,
+    textually, with the unit as it reads with `n` written inline at its reference, so A2'
+    releases its label.
+- **Faithful outputs. Inherent**, as L6.
+
+**L10, widened** (version 4.6, finding 6; widened after finding 9, recorded under Q110).
+
+- **Scope:** a note whose first line is made only of marker-shaped content and spaces. Any form.
+- **Smallest trees:**
+  - Paragraph "Zinc" + reference, note "²", written inline (`Zinc²`): **1, –, 0** (1, –, 1).
+  - Paragraph "Annual" + references to `n0` and `n1`, notes "²" and "² ²", Markdown notes at the
+    end: **2/3, –, 1/3** (1, –, 1). A3's criterion 2 reads the definition "² ²" as `n0` with
+    the label "²".
+  - A note made only of a link `[2](#a)`, written inline: **1, –, 0**.
+- **Faithful outputs. Inherent as far as known.** One alternative is to relax Q102, which would
+  let any body reference stand in for such a note. The other is to change the cover rule that
+  L1 depends on. The generator never writes such a note.
+
+**L11** (finding 10, recorded under Q110).
+
+- **Scope:** a header or footer line holding a marker-shaped link into the document, whose
+  tokens with that link left out are not empty, differ from its tokens, and equal another
+  header, footer or note line. Any form.
+- **Smallest tree:** paragraph "Zinc"; header "Annual [1](#p1)."; footer "Annual.". Every form
+  scores **1, 2/5** (1, 1): A3's criterion 2 (fewest kept elements) reads the header block as
+  the footer's text.
+- **Faithful outputs. Inherent as far as known.** It is the other side of L1: the output cannot
+  tell a reference glued before punctuation from a content link. The alternative, another order
+  of the cover criteria, was not tested.
+
+**L12** (finding 11: notes written inline that run together with body text of the same words).
+
+- **Scope:**
+  - notes are written inline, and some unit holds a reference;
+  - write the unit with each referenced note's first line in place of its reference;
+  - some line text (a note's first line, or a header or footer line) occurs in that text a
+    different number of times than in the unit's own words. An occurrence that is exactly one
+    inline note's whole first line is not counted.
+- **Smallest tree:** paragraph "Annual" + references to `n0` and `n1`; `n0` "Annual", `n1`
+  "Annual Annual". Written inline as `Annual Annual Annual Annual`, A3's fewest occurrences
+  reads it as `n1` twice: **0, –, 2/3** (1, –, 1).
+- **Why the count:** R6 counts the line text in the unit's own words. A3 cuts the written text
+  against that count, so the unit goes wrong only where the two counts differ. A unit whose own
+  words hold a line text beside an unrelated inline note has equal counts and scores 1.0.
+- **Faithful outputs. Fixable as far as I can see.** A cut that credits everything exists: the
+  body's words in R6's count, and each note whole. A3's fewest-occurrences criterion picks
+  another cut. No rule is worked out.
+
+**L13** (finding 12: a typed number on a body paragraph and on a header line before the same
+note text).
+
+- **Scope:**
+  - a header or footer line begins with a label-shaped head followed directly by a note's first
+    line `λ` (the head is one word, or tokens that join into one label-shaped word);
+  - a body unit's own words begin with the same head followed by the same `λ`.
+  - Any form.
+- **Smallest tree:**
+  - paragraph "Zinc" + references to `n0` and `n1`; paragraph "1 Annual Annual"; paragraph
+    "1 Annual" + reference to `n8`;
+  - notes `n0` "Annual", `n1` "Annual Annual", `n8` "Checked."; header "1 Annual Annual".
+  - With notes at the end, `text_f1` is **8/11 to 10/11** (1), and the reference rendering
+    scores 10/11. The other metrics are 1.
+- **How it fails:** A2' spends the releases that R7 counts for body units on labelled
+  occurrences in output order. The header block, written first, takes the release that the unit
+  "1 Annual" needed.
+- **Faithful outputs. Fixable.** Candidate rule, not applied and not worked out: A2' spends a
+  body unit's releases first on blocks that equal no header or footer line, and only then, in
+  output order, on the rest.
+
+**L14** (finding 13: a linked number in a table cell beside a header or footer equal to its
+text).
+
+- **Scope:** a table cell whose whole content is one marker-shaped link into the document, and a
+  header or footer line whose tokens equal the link's text. Any form.
+- **Smallest tree:** a table row of the cells "[1](#t1)" and "Zinc"; header "1". Forms that
+  write the header once score **1, 0** (1, 1). Written three times, it scores 1.0.
+- **How it fails:** B2 takes occurrences with fewer kept elements first (version 4.3), so it
+  claims the header block for the cell's need before the cell's own occurrence, whose link is
+  kept. Q101 then keeps the held cell from crediting the header.
+- **Faithful outputs. Fixable in principle.** The obvious rule, the other claim order, breaks a
+  reviewer case (Q118). Candidate rule, not applied: in B2, an occurrence whose kept elements
+  are the unit's own content link (a link whose text R6 counts in the unit) is not demoted by
+  "fewer kept first".
+
+**L15** (finding 14: the mirror of L11 on a body unit).
+
+- **Scope:** a body unit holding a marker-shaped link into the document, whose tokens with that
+  link left out are not empty, differ from its tokens, and equal a header or footer line. Any
+  form.
+- **Smallest tree:** paragraph "0" + a link "[1]" to "#anchor"; header "0". Every form scores
+  `text_f1` **2/5** (1).
+- **How it fails:** the body block reads as a furniture block, with the link as a glued
+  reference. B2 (b) claims the header block, which comes first. The body block then credits the
+  header with its link free, and the body loses the link's text.
+- **Seen, but not used to narrow the scope:** in the trees I checked, it failed only when the
+  link's text has brackets or parentheses and the line is a header. With the link text "1", or
+  with a footer, the same tree scores 1.0.
+- **Faithful outputs. Inherent as far as known**, as L11: the output cannot tell a reference
+  glued to a word from a content link.
+
+**L16** (the wider family around L11: marker-shaped content beside a text equal to a header,
+footer or note line).
+
+- **Scope:** the tree's text holds marker-shaped content anywhere, references aside (a
+  superscript digit counts inside any link too), and the tree has at least one header, footer
+  or footnote. Any form. What L10, L11 and L15 name is listed there.
+- **Why so wide:** I could not state a narrower scope with confidence. I tried the two shapes
+  (a) and (b) below in turn, in a scratch copy of the tests. Each time, the older tests'
+  hostile strategy found failing trees outside them, the last a footer holding an external
+  link whose text is "1²". The two shapes are the ones found so far, with their smallest trees:
+  - (a) A body unit, or a header, footer or note line, holds marker-shaped content. Its tokens
+    with all of that content left out are not empty, differ from its tokens, and equal a
+    header, footer or note line (another one, for a line).
+  - (b) A header or footer line is made only of marker-shaped content, and some body unit holds
+    marker-shaped content.
+- **Smallest trees for (a):**
+  - Paragraph "Zinc"; header "0"; footer "0²". Every form scores **1, 1/2** (1, 1).
+  - Paragraph "Zinc" + reference; note "Annual²"; header "Annual". With Markdown notes at the
+    end it scores **1, 1, 0** (1, 1, 1).
+  - A table row of an empty cell and a cell holding the list items "0", "0²" and "0", beside a
+    footer "0": the reference rendering scores `text_f1` **4/5** (1).
+- **Smallest trees for (b):**
+  - Paragraph "¹ Zinc" + reference to a note "Checked."; footer `[¹](#anchor)`. Forms that write
+    the footer once score `region_recall` **0** (1).
+  - Paragraph "²" + an external link "1,2"; footer `[1](#anchor)`. Every form scores `text_f1`
+    **4/5** (1).
+- **What it replaces:** the older property tests skipped every tree with any marker-shaped
+  link into the document or any superscript digit. The scope above adds only the condition that
+  the tree has a header, footer or footnote, without which nothing is allocated to furniture.
+  Many trees inside it score 1.0, for example a body paragraph "0²" beside a header "0", or a
+  footer `[¹](#anchor)` beside a body without marker-shaped content.
+- **Faithful outputs. Inherent as far as known**, as L11: a line or unit is read without its
+  marker-shaped content as another line, and in (b) the line's marker-shaped content is read as
+  a reference.
+
+**L17** (the second residue family: one text split differently, written in the last split).
+
+- **Scope:**
+  - two regions have texts that are equal token for token but split into lines differently
+    (Q98);
+  - the form writes only the last of them;
+  - a line of the first of them equals a footnote's line, or equals a line of the last that
+    starts at another token position of the common text.
+- **Smallest trees:**
+  - Paragraph "Zinc"; header "Annual Report" \| "Annual"; footer "Annual" \| "Report Annual".
+    Written in the footer's split only, once: **1/2, 1/3**; three times: **1/4, 1/3** (1, 1).
+  - Paragraph "Zinc" + reference to a note "Lime"; header "Zinc" \| "Lime"; footer
+    "Zinc Lime". With Markdown notes at the end, in the footer's split only: `footnote_recall`
+    **0** (1).
+- **How it fails:**
+  - B3 credits the header's line "Annual" from the footer's block "Annual", which stands at
+    another position of the text. B3b then cannot cover the header's "Annual Report", because
+    it leaves a copy line equal to a requirement line to B3 (first reviewer, R9).
+  - With the note, B3 serves the header's "Lime" before the footnote's (version 4.7) and takes
+    the note's block. B3b covers "Zinc" through the footer's block.
+- **Faithful outputs. Fixable.** The written split covers the whole text, so a reading that
+  credits every line exists.
+- **A correction to the residue's description.** The residue described this family as "a
+  content link glued to a body word" and called it inherent. Neither the link nor the body
+  word is needed: the same tree fails without them. The minimiser kept them only because it
+  cannot remove a link or a block's only word.
 
 ## 9. Field practice
 
@@ -1795,8 +2050,8 @@ Worst shape: as in version 2, bounded by the contract's output limits.
 ## 11. Where I am least sure
 
 1. **P1 after the fixes.** O3, R6, R7, A2' and A3 are argued, and checked on every shape of the
-   three rounds and on E25, but not exhaustively. T-P1 is the real check (Q108 (b)). L1, L6 and
-   L7 are known.
+   three rounds and on E25, but not exhaustively. T-P1 is the real check (Q108 (b)). L1, L6, L7
+   and L10 to L17 are known, and Q118 (b) bounds what P1 guarantees (§3).
 2. **The release rule A2'.** It matches typed labels by text, marker labels by class, and cells
    by position. L5 and L6 are its known costs. A rule that tells a heading's inline note from a
    separately written note may exist; I did not find one that the output can see.
