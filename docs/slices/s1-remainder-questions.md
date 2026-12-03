@@ -570,6 +570,12 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
   - L10, added in version 4.6 (2026-12-03): a footnote whose whole text is a marker-shaped
     element (a superscript digit), written inline at its reference, is not found (1, –, 0 where
     the policy gives 1, –, 1). Written with its label at the end it is found.
+    **Widened on 2026-12-03 by the orchestrator, under the deferral rule** (finding 9 of the
+    implementation): the limit covers every footnote whose first line is made only of
+    marker-shaped content. With notes "²" and "² ²" on one paragraph, the tree's own rendering
+    with Markdown references and notes at the end scores `text_f1` 2/3 and `footnote_recall`
+    1/3. The alternative was a change to the cover rule that limit L1 depends on. The generator
+    never writes such a note.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
