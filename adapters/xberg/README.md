@@ -11,7 +11,7 @@ same rules as every other engine: the documented default usage, no tuning and no
 | | |
 |---|---|
 | Engine | Xberg `1.5.4`, installed from PyPI as `xberg==1.5.4` (hash-checked) |
-| Engine licence | MIT |
+| Engine licence | MIT (`LICENSE` in the GitHub repository; PyPI `license_expression`; checked 2026-12-01) |
 | Configs | `default` |
 | Supports | `docx` (lower-cased file extension) |
 | Declared deterministic | yes (`nondeterministic: false`) |
@@ -68,10 +68,18 @@ input and the config. It is informational: the harness measures each attempt its
 ## Build and test
 
 ```sh
-docularity adapter build xberg   # builds the image and pins its digest in adapter.yaml
+docularity adapter build xberg   # builds the image reproducibly and pins its digest
 docularity adapter test xberg    # runs the conformance suite against the pinned image
 pytest adapters/xberg/tests      # the entrypoint's rules, without Docker or the engine
 ```
+
+The build is reproducible (`docs/decisions/0026-reproducible-image-builds.md`): only the
+build inputs reach it (this directory without `adapter.yaml`, `README.md` and `tests/`),
+`SOURCE_DATE_EPOCH` is 0, and no layer comes from the build cache, so building the same files
+again gives the same digest. The image is labelled
+`org.opencontainers.image.licenses=MIT`, `org.opencontainers.image.revision` (the git
+tree object name of the build inputs) and `org.opencontainers.image.base.digest` (the digest
+the `FROM` line pins).
 
 To run the image by hand, use exactly the harness's isolation flags:
 
@@ -90,6 +98,8 @@ must be readable by it. On a Linux host that usually means a world-writable outp
   one pin `xberg==1.5.4` is the complete set. It carries the SHA-256 digests PyPI publishes for
   the linux/arm64 and linux/amd64 wheels, and the image installs it with `--require-hashes
   --no-deps` followed by `pip check`. A rebuild therefore installs exactly those files or fails.
+  Bytecode is compiled at build time, hash-checked rather than timestamped (the build's
+  `SOURCE_DATE_EPOCH` reaches pip through `ARG SOURCE_DATE_EPOCH`).
 - Converting a DOCX with this config loads no model and downloads nothing, so no model weights are
   in the image. Importing the engine loads its bundled ONNX Runtime library, and on Docker Desktop
   for arm64 that library prints `onnxruntime cpuid_info warning: Unknown CPU vendor.

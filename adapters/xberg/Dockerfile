@@ -14,8 +14,12 @@ FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453
 # holds the complete set (the wheel has no Python dependencies) together with the SHA-256
 # digests PyPI publishes for the linux/arm64 and linux/amd64 wheels, so pip verifies the
 # download and refuses any other file; pip check proves the set is consistent. Bytecode is
-# compiled here because the root filesystem is read-only at run time.
+# compiled here because the root filesystem is read-only at run time. SOURCE_DATE_EPOCH, which
+# `docularity adapter build` passes, makes that bytecode hash-checked instead of timestamped
+# (Python's py_compile), so it does not depend on when the image was built and stays valid
+# after the build rewrites file times (ADR 0026).
 COPY requirements.lock /opt/adapter/requirements.lock
+ARG SOURCE_DATE_EPOCH
 RUN pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
         --require-hashes --no-deps --only-binary=:all: --compile \
         -r /opt/adapter/requirements.lock \

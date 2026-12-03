@@ -4,7 +4,7 @@ name: tika
 engine: Apache Tika
 engine_version: "4.2.0"
 # 'docularity adapter build tika' pins this line to the digest of the image it builds.
-image: docularity/adapter-tika@sha256:bc70d19ac7be7c9415dd314fcc4c88756b7dfb9bc94a5fdc6261965c40f842d3
+image: docularity/adapter-tika@sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e
 configs:
   default:
     description: >-

@@ -585,6 +585,9 @@ def test_the_image_installs_the_lock_and_nothing_else() -> None:
     assert {"--require-hashes", "--no-deps", "--only-binary=:all:", "--compile"} <= set(options)
     assert tokens[tokens.index("&&") + 1 : tokens.index("&&") + 3] == ["pip", "check"]
     assert sum(line.startswith("RUN ") for line in instructions) == 1
+    # Hash-checked bytecode (ADR 0026): the build's SOURCE_DATE_EPOCH reaches pip.
+    run = next(line for line in instructions if line.startswith("RUN pip install"))
+    assert instructions.index("ARG SOURCE_DATE_EPOCH") < instructions.index(run)
 
 
 def test_the_image_is_built_for_an_offline_read_only_root_filesystem() -> None:

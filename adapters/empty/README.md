@@ -35,10 +35,18 @@ constant kept equal to `engine_version` in `adapter.yaml`.
 ## Build and test
 
 ```sh
-docularity adapter build empty   # builds the image and pins its digest in adapter.yaml
+docularity adapter build empty   # builds the image reproducibly and pins its digest
 docularity adapter test empty    # runs the conformance suite against the pinned image
 pytest adapters/empty/tests      # the entrypoint's rules, without Docker
 ```
+
+The build is reproducible (`docs/decisions/0026-reproducible-image-builds.md`): only the
+build inputs reach it (this directory without `adapter.yaml`, `README.md` and `tests/`),
+`SOURCE_DATE_EPOCH` is 0, and no layer comes from the build cache, so building the same files
+again gives the same digest. The image is labelled
+`org.opencontainers.image.licenses=MIT`, `org.opencontainers.image.revision` (the git
+tree object name of the build inputs) and `org.opencontainers.image.base.digest` (the digest
+the `FROM` line pins).
 
 To run the image by hand, use exactly the harness's isolation flags:
 

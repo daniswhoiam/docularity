@@ -4,8 +4,8 @@ The engine call is replaced in-process, so these tests pin down what the
 entrypoint itself guarantees whatever the engine does: the config and format
 gates, the error mapping, the unmodified pass-through, the single atomic result
 file and the exit codes. They also tie together the values that are kept in
-step by hand (the entrypoint's constants, ``adapter.yaml`` and the Dockerfile's
-install pin), because nothing else does. The built image is exercised by
+step by hand (the entrypoint's constants, ``adapter.yaml``, the Dockerfile and the
+hash-pinned install lock), because nothing else does. The built image is exercised by
 ``docularity adapter test``.
 """
 
@@ -33,6 +33,7 @@ from docularity.paths import repo_root
 ADAPTER_DIR = Path(__file__).resolve().parents[1]
 ENTRYPOINT = ADAPTER_DIR / "entrypoint.py"
 DOCKERFILE = ADAPTER_DIR / "Dockerfile"
+LOCK = ADAPTER_DIR / "requirements.lock"
 RESULT_SCHEMA: dict[str, Any] = json.loads(
     (repo_root(ADAPTER_DIR) / "schemas" / "result.v1.json").read_text(encoding="utf-8")
 )
@@ -311,14 +312,35 @@ def test_as_a_process_without_an_output_path_it_writes_nothing_and_fails(tmp_pat
 
 
 #: ``name==version`` or ``name[extra]==version``: one exact version, nothing floating.
-EXACT_PIN = re.compile(r"[A-Za-z0-9._-]+(\[[\w,-]+\])?==\S+")
+EXACT_PIN = re.compile(r"[A-Za-z0-9._-]+(\[[\w,-]+\])?==[0-9][0-9A-Za-z.+!_-]*")
+SHA256_OPTION = re.compile(r"--hash=sha256:[0-9a-f]{64}")
+
+
+def joined_lines(path: Path) -> list[str]:
+    """Lines with continuations joined and comments and blank lines dropped."""
+    joined = re.sub(r"\\\n", " ", path.read_text(encoding="utf-8"))
+    lines = (line.strip() for line in joined.splitlines())
+    return [line for line in lines if line and not line.startswith("#")]
 
 
 def dockerfile_instructions() -> list[str]:
     """The Dockerfile's instructions with continuation lines joined and comments dropped."""
-    joined = re.sub(r"\\\n", " ", DOCKERFILE.read_text(encoding="utf-8"))
-    lines = (line.strip() for line in joined.splitlines())
-    return [line for line in lines if line and not line.startswith("#")]
+    return joined_lines(DOCKERFILE)
+
+
+def lock_entries() -> dict[str, list[str]]:
+    """Each requirement of the lock with its hash options."""
+    entries: dict[str, list[str]] = {}
+    for line in joined_lines(LOCK):
+        requirement, *options = line.split()
+        assert requirement not in entries, f"{requirement} is listed twice"
+        entries[requirement] = options
+    return entries
+
+
+def canonical(requirement: str) -> str:
+    name = re.split(r"[\[=]", requirement, maxsplit=1)[0]
+    return re.sub(r"[-_.]+", "-", name).lower()
 
 
 def test_the_entrypoint_mirrors_adapter_yaml(entrypoint: ModuleType, spec: AdapterSpec) -> None:
@@ -327,17 +349,40 @@ def test_the_entrypoint_mirrors_adapter_yaml(entrypoint: ModuleType, spec: Adapt
     assert sorted(entrypoint.SUPPORTED_EXTENSIONS) == sorted(spec.supports)
 
 
-def test_the_image_installs_exactly_the_declared_engine_version(
+def test_the_lock_pins_exactly_the_declared_engine_version_with_hashes(
     entrypoint: ModuleType, spec: AdapterSpec
 ) -> None:
-    install = next(line for line in dockerfile_instructions() if line.startswith("RUN pip install"))
-    tokens = install.split("&&", 1)[0].split()[3:]
-    requirements = [token.strip("'\"") for token in tokens if not token.startswith("-")]
+    entries = lock_entries()
     engine_requirement = f"{entrypoint.DISTRIBUTION}[docx]=={spec.engine_version}"
+    names = [canonical(requirement) for requirement in entries]
 
-    assert engine_requirement in requirements
+    assert engine_requirement in entries
     assert spec.configs["default"].options["install"] == engine_requirement
-    assert [item for item in requirements if not EXACT_PIN.fullmatch(item)] == []
+    assert len(names) == len(set(names))
+    for requirement, options in entries.items():
+        assert EXACT_PIN.fullmatch(requirement), requirement
+        assert all(SHA256_OPTION.fullmatch(option) for option in options), options
+        # One universal wheel, or one wheel each for linux/arm64 and linux/amd64.
+        assert len(set(options)) == len(options) in (1, 2), requirement
+
+
+def test_the_image_installs_the_lock_and_nothing_else() -> None:
+    instructions = dockerfile_instructions()
+    run = next(line for line in instructions if line.startswith("RUN pip install"))
+    tokens = run.split()
+    before_check = tokens[: tokens.index("&&")]
+    options = [token for token in before_check[3:] if token.startswith("-")]
+    operands = [token for token in before_check[3:] if not token.startswith("-")]
+    lock_target = before_check[before_check.index("-r") + 1]
+    copy = next(line for line in instructions if line.startswith("COPY requirements.lock "))
+
+    assert operands == [lock_target]
+    assert copy.split() == ["COPY", "requirements.lock", lock_target]
+    assert {"--require-hashes", "--no-deps", "--only-binary=:all:", "--compile"} <= set(options)
+    assert tokens[tokens.index("&&") + 1 : tokens.index("&&") + 3] == ["pip", "check"]
+    assert sum(line.startswith("RUN ") for line in instructions) == 1
+    # Hash-checked bytecode (ADR 0026): the build's SOURCE_DATE_EPOCH reaches pip.
+    assert instructions.index("ARG SOURCE_DATE_EPOCH") < instructions.index(run)
 
 
 def test_the_image_is_built_for_a_read_only_root_filesystem() -> None:

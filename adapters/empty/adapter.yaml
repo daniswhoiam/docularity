@@ -4,7 +4,7 @@ name: empty
 engine: docularity empty baseline
 engine_version: "1.0.0"
 # 'docularity adapter build empty' pins this line to the digest of the image it builds.
-image: docularity/adapter-empty@sha256:da18baf9556aa03077df24bd575184ee6051caebc3f547424da6bcec0da2b1d5
+image: docularity/adapter-empty@sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832
 configs:
   default:
     description: >-

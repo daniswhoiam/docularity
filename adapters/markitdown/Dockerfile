@@ -9,33 +9,19 @@
 FROM python:3.12.16-slim-trixie@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
 
 # The engine pinned exactly, with the extra its README names for Word files, plus every
-# package pip resolved for it on 2026-11-30 (the same set for linux/amd64 and linux/arm64).
-# --no-deps turns the list into a lock, so a rebuild cannot swap the converter stack
-# underneath an unchanged engine_version; pip check proves the set is complete.
+# package pip resolved for it on 2026-11-30 (the same set for linux/amd64 and linux/arm64),
+# each with the SHA-256 of its file (requirements.lock). --no-deps turns the list into a lock,
+# and --require-hashes makes pip refuse any other file, so a rebuild cannot swap the converter
+# stack underneath an unchanged engine_version; pip check proves the set is complete.
 # Bytecode is compiled here because the root filesystem is read-only at run time.
+# SOURCE_DATE_EPOCH, which `docularity adapter build` passes, makes that bytecode
+# hash-checked instead of timestamped (Python's py_compile), so it does not depend on when the
+# image was built and stays valid after the build rewrites file times (ADR 0026).
+COPY requirements.lock /opt/adapter/requirements.lock
+ARG SOURCE_DATE_EPOCH
 RUN pip install --no-cache-dir --disable-pip-version-check --root-user-action=ignore \
-        --no-deps --only-binary=:all: --compile \
-        'markitdown[docx]==0.1.9' \
-        beautifulsoup4==4.15.0 \
-        certifi==2026.11.20 \
-        charset-normalizer==3.5.3 \
-        click==8.5.1 \
-        cobble==0.1.4 \
-        defusedxml==0.7.1 \
-        flatbuffers==25.12.19 \
-        idna==3.20 \
-        lxml==6.2.1 \
-        magika==1.0.3 \
-        mammoth==1.13.0 \
-        markdownify==1.2.4 \
-        numpy==2.5.5 \
-        onnxruntime==1.32.0 \
-        packaging==26.4 \
-        protobuf==7.36.2 \
-        requests==2.34.2 \
-        soupsieve==4.1.3 \
-        typing_extensions==4.16.0 \
-        urllib3==2.8.0 \
+        --require-hashes --no-deps --only-binary=:all: --compile \
+        -r /opt/adapter/requirements.lock \
     && pip check --disable-pip-version-check
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

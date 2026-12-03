@@ -10,7 +10,7 @@ release is provisional until the maintainer confirms it.
 | | |
 |---|---|
 | Engine | Apache Tika `4.2.0`, the distribution `tika-app-4.2.0.zip` from the Apache archive, checked against its published SHA-512 and unpacked in the image |
-| Engine licence | Apache-2.0 |
+| Engine licence | Apache-2.0 (`LICENSE.txt` in the GitHub repository; the download page: "Apache Tika releases are available under the Apache License, Version 2.0."; checked 2026-12-01) |
 | Java runtime | Eclipse Temurin `21.0.13+9` (JRE), copied from `eclipse-temurin:21.0.13_9-jre`, pinned by digest |
 | Configs | `default` |
 | Supports | `docx` (lower-cased file extension) |
@@ -97,10 +97,18 @@ rename) with mode 0644. Its exit code is 0 whenever that file was written.
 ## Build and test
 
 ```sh
-docularity adapter build tika   # builds the image and pins its digest in adapter.yaml
+docularity adapter build tika   # builds the image reproducibly and pins its digest
 docularity adapter test tika    # runs the conformance suite against the pinned image
 pytest adapters/tika/tests      # the entrypoint's rules, without Docker, Java or the engine
 ```
+
+The build is reproducible (`docs/decisions/0026-reproducible-image-builds.md`): only the
+build inputs reach it (this directory without `adapter.yaml`, `README.md` and `tests/`),
+`SOURCE_DATE_EPOCH` is 0, and no layer comes from the build cache, so building the same files
+again gives the same digest. The image is labelled
+`org.opencontainers.image.licenses=Apache-2.0`, `org.opencontainers.image.revision` (the git
+tree object name of the build inputs) and `org.opencontainers.image.base.digest` (the digest
+the `FROM` line pins).
 
 To run the image by hand, use exactly the harness's isolation flags:
 

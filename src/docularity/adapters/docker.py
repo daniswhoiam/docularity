@@ -27,6 +27,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import IO, Final, cast
 
+from docularity.adapters.reproducible import (
+    COMPATIBILITY_VERSION,
+    SOURCE_DATE_EPOCH,
+    BuildSettings,
+    check_tag,
+)
 from docularity.adapters.runtime import (
     IN_MOUNT,
     NETWORK_NONE,
@@ -298,11 +304,22 @@ class DockerRuntime:
             reference=reference,
             image_id=_str(document, "Id", "image"),
             repo_digests=tuple(sorted(_str_list(document, "RepoDigests", "image"))),
+            labels=_image_labels(document),
         )
 
-    def build_image(self, context_dir: Path, tag: str) -> None:
-        """Build ``context_dir`` as ``tag``; docker's progress goes to standard error."""
-        status = self._stream([self._binary, "build", "-t", tag, str(context_dir)])
+    def build_image(
+        self, context_dir: Path, tag: str, settings: BuildSettings | None = None
+    ) -> None:
+        """Build ``context_dir`` as ``tag``; docker's progress goes to standard error.
+
+        With ``settings`` the build is reproducible (:func:`build_argv`); without,
+        it is a plain ``docker build``.
+        """
+        try:
+            argv = build_argv(context_dir, tag, settings)
+        except ValueError as exc:
+            raise ContainerRuntimeError(str(exc)) from exc
+        status = self._stream([self._binary, *argv])
         if status != 0:
             raise ContainerRuntimeError(
                 f"docker build of {context_dir} as {tag} failed with exit status {status}"
@@ -366,6 +383,49 @@ def create_argv(request: ContainerRequest, *, input_dir: str, output_dir: str) -
         request.image_ref,
         *request.args,
     ]
+    return argv
+
+
+def build_argv(context_dir: Path, tag: str, settings: BuildSettings | None) -> list[str]:
+    """The ``docker build`` arguments (after the binary).
+
+    Without ``settings``: a plain build tagged ``tag``. With them, a build whose
+    image digest depends only on its inputs (ADR 0026):
+
+    * ``--provenance=false --sbom=false``: no attestations. Docker adds a
+      provenance attestation by default, and it records when the build started
+      and finished.
+    * ``--build-arg SOURCE_DATE_EPOCH=<n>``: BuildKit uses it for the creation
+      time in the image config and its history. A Dockerfile that declares
+      ``ARG SOURCE_DATE_EPOCH`` also passes it to its ``RUN`` steps.
+    * ``--label`` for each label, in key order.
+    * ``--output type=image``: ``rewrite-timestamp=true`` clamps the timestamps
+      of the files in the new layers to ``SOURCE_DATE_EPOCH``;
+      ``compatibility-version`` pins how the image is assembled; ``unpack=false``
+      because the docker driver's exporter refuses to rewrite timestamps and
+      unpack in one step (the image is unpacked when a container is created).
+    * ``--no-cache`` if asked for, to show that a digest does not come from the cache.
+    """
+    check_tag(tag)
+    if settings is None:
+        return ["build", "-t", tag, str(context_dir)]
+    argv = [
+        "build",
+        "--provenance=false",
+        "--sbom=false",
+        "--build-arg",
+        f"{SOURCE_DATE_EPOCH}={settings.source_date_epoch}",
+    ]
+    for key in sorted(settings.labels):
+        argv += ["--label", f"{key}={settings.labels[key]}"]
+    exporter = (
+        f"type=image,name={tag},rewrite-timestamp=true,unpack=false,"
+        f"compatibility-version={COMPATIBILITY_VERSION}"
+    )
+    argv += ["--output", exporter]
+    if settings.no_cache:
+        argv.append("--no-cache")
+    argv.append(str(context_dir))
     return argv
 
 
@@ -545,6 +605,22 @@ def _keys(document: _Json, name: str, where: str) -> list[str]:
     if value is None:
         return []
     return list(_as_obj(value, f"{where}.{name}"))
+
+
+def _image_labels(document: _Json) -> dict[str, str]:
+    """``Config.Labels`` of ``docker image inspect``; absent or null means none."""
+    config = document.get("Config")
+    if config is None:
+        return {}
+    labels = _as_obj(config, "image.Config").get("Labels")
+    if labels is None:
+        return {}
+    found: dict[str, str] = {}
+    for key, value in _as_obj(labels, "image.Config.Labels").items():
+        if not isinstance(value, str):
+            raise _wrong_type(key, "image.Config.Labels", "a string")
+        found[key] = value
+    return found
 
 
 def _mount(item: object) -> MountFact:

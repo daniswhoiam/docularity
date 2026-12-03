@@ -18,12 +18,14 @@ from docularity.adapters.docker import (
     DockerRuntime,
     ExecResult,
     ExecTimeout,
+    build_argv,
     create_argv,
     parse_container_inspect,
     subprocess_attach,
     subprocess_execute,
     utc_timestamp,
 )
+from docularity.adapters.reproducible import BuildSettings
 from docularity.adapters.runtime import ContainerRequest, ContainerRuntimeError, ImageInfo
 from docularity.runner.attempts import STDERR_TAIL_BYTES
 
@@ -522,9 +524,46 @@ def test_build_image_streams_docker_build(tmp_path: Path) -> None:
     DockerRuntime(execute=ScriptedDocker(), stream=stream).build_image(tmp_path, "repo/x:1")
     assert streamed == [["docker", "build", "-t", "repo/x:1", str(tmp_path)]]
 
+    settings = BuildSettings(source_date_epoch=7, labels={"org.example.a": "b"})
+    DockerRuntime(execute=ScriptedDocker(), stream=stream).build_image(
+        tmp_path, "repo/x:1", settings
+    )
+    assert streamed[1] == ["docker", *build_argv(tmp_path, "repo/x:1", settings)]
+    assert "SOURCE_DATE_EPOCH=7" in streamed[1]
+
     failing = DockerRuntime(execute=ScriptedDocker(), stream=lambda _argv: 1)
     with pytest.raises(ContainerRuntimeError, match="exit status 1"):
         failing.build_image(tmp_path, "repo/x:1")
+    with pytest.raises(ContainerRuntimeError, match="cannot be passed to the image exporter"):
+        failing.build_image(tmp_path, "repo/x:1,push=true", settings)
+
+
+def test_image_labels_are_read_from_the_image_config() -> None:
+    labeled = {"Id": IMAGE_ID, "RepoDigests": [IMAGE], "Config": {"Labels": {"a.b": "c"}}}
+    docker = ScriptedDocker({"image inspect": [ok(json.dumps([labeled]).encode())]})
+    image = DockerRuntime(execute=docker).inspect_image(IMAGE)
+    assert image is not None
+    assert image.labels == {"a.b": "c"}
+
+
+@pytest.mark.parametrize(
+    "config", [None, {}, {"Labels": None}, {"Labels": {}}], ids=["none", "empty", "null", "{}"]
+)
+def test_an_image_without_labels_has_none(config: dict[str, Any] | None) -> None:
+    document: dict[str, Any] = {"Id": IMAGE_ID, "RepoDigests": [IMAGE]}
+    if config is not None:
+        document["Config"] = config
+    docker = ScriptedDocker({"image inspect": [ok(json.dumps([document]).encode())]})
+    image = DockerRuntime(execute=docker).inspect_image(IMAGE)
+    assert image is not None
+    assert image.labels == {}
+
+
+def test_image_labels_must_be_strings() -> None:
+    labeled = {"Id": IMAGE_ID, "RepoDigests": [IMAGE], "Config": {"Labels": {"a.b": 1}}}
+    docker = ScriptedDocker({"image inspect": [ok(json.dumps([labeled]).encode())]})
+    with pytest.raises(ContainerRuntimeError, match=re.escape("'image.Config.Labels.a.b'")):
+        DockerRuntime(execute=docker).inspect_image(IMAGE)
 
 
 # --------------------------------------------------------------------------

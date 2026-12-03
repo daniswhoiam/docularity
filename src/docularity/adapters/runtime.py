@@ -65,6 +65,8 @@ class ImageInfo:
     """The runtime's ID for the image (``sha256:...``)."""
     repo_digests: tuple[str, ...]
     """Every ``repo@sha256:...`` name the runtime knows the image by."""
+    labels: Mapping[str, str] = field(default_factory=dict[str, str])
+    """The labels of the image config (empty if it has none)."""
 
 
 @dataclass(frozen=True)
