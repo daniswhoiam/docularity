@@ -567,6 +567,9 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
   - L5 is widened in version 4.3: a lone "(1) Tax included." is both a body unit and the typed
     note; when the body unit is lost, the note is taken for it (1, –, 0 where the policy gives
     4/7, –, 1).
+  - L10, added in version 4.6 (2026-12-03): a footnote whose whole text is a marker-shaped
+    element (a superscript digit), written inline at its reference, is not found (1, –, 0 where
+    the policy gives 1, –, 1). Written with its label at the end it is found.
 - **Candidates:**
   - A dropped header whose words are written scrambled elsewhere is credited, when the body's
     own text holds a similar stretch (the partial-credit rule picks a stretch by position but
