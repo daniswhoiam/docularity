@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -82,8 +82,33 @@ class LoadedRunSpec(BaseModel):
         return (self.path.parent / self.spec.corpus.manifest).resolve()
 
 
+def _sequences_as_tuples(value: object) -> object:
+    """The YAML document with every sequence turned into a tuple, and nothing else changed.
+
+    Strict validation takes a tuple field only from a tuple, and a YAML sequence
+    is how a run spec writes one, so sequences are converted before validation.
+    A set (YAML's ``!!set``) stays a set and is refused: it has no order, and
+    the order of engines and metrics is the order of the report.
+    """
+    if isinstance(value, dict):
+        mapping = cast("dict[object, object]", value)
+        return {key: _sequences_as_tuples(item) for key, item in mapping.items()}
+    if isinstance(value, list):
+        return tuple(_sequences_as_tuples(item) for item in cast("list[object]", value))
+    return value
+
+
 def parse_run_spec(raw: bytes, path: Path) -> LoadedRunSpec:
     """The run spec in ``raw``, which was read from ``path``.
+
+    The run spec is read strictly (SPEC 3.4; ADR 0022, decision C5, which
+    settles question Q35): a value of the wrong type is an error, never
+    converted. The string ``"1"`` is not the integer 1, ``true`` is neither a
+    number nor a count, and bytes are not a name. A whole number is a number,
+    so ``timeout_s: 60`` stays valid. A mapping that repeats a key is refused
+    as well (decision record 0029): with lenient reading, two files that differ
+    in bytes, and so in their pinned hash, could describe the same run, and a
+    reader of the file could take a value for the one in force that is not.
 
     A refusal names the place and the reason and never renders the offending
     value: a run spec is also read from run directories under verification,
@@ -91,11 +116,14 @@ def parse_run_spec(raw: bytes, path: Path) -> LoadedRunSpec:
     than reading it did.
     """
     try:
-        spec = RunSpec.model_validate(parse_yaml(raw))
+        document = _sequences_as_tuples(parse_yaml(raw, unique_keys=True))
+        spec = RunSpec.model_validate(document, strict=True)
     except YamlError as exc:
         raise RunSpecError(f"{path} is not a valid run spec: {exc}") from exc
     except ValidationError as exc:
         raise RunSpecError(f"{path} is not a valid run spec: {validation_problem(exc)}") from exc
+    except RecursionError as exc:
+        raise RunSpecError(f"{path} is not a valid run spec: nested too deeply") from exc
     return LoadedRunSpec(spec=spec, path=path.resolve(), raw=raw, sha256=sha256_bytes(raw))
 
 
