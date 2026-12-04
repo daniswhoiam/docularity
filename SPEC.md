@@ -166,7 +166,7 @@ The oracle row (§3.9) must score at least 0.99 on every metric that applies. A 
 | V8 | Isolation: a fresh container and a fresh output directory for every attempt, and no shared writable volumes between attempts. |
 | V9 | The receipt is complete. The report regenerates byte-identically from receipt + attempts + scores. |
 | V10 | GT provenance: every GT entry names a registered producer. No GT file equals or derives from any engine output. At minimum, check that no GT hash equals any `output_sha256`, and that producers are on an allowlist. The manifest is exactly what the generator writes for one seed, one size and its producers. |
-| V11 | Determinism: for adapters declared deterministic, a sampled re-run yields identical `output_sha256`. The revision label of each image equals the hash of its adapter's build inputs in the verifying checkout. |
+| V11 | Determinism: for adapters declared deterministic, a sampled re-run yields identical `output_sha256`. The revision label of each image equals the hash of its adapter's build inputs in the verifying checkout. An image that cannot be resolved fails the check. |
 | V12 | Neutrality lint: core packages contain no engine names or engine-specific branches. Engine names may appear only under `adapters/`. |
 
 **Mutation tests:** for each check, a test constructs a broken run (for example a dropped failure attempt, an unpinned image, a scorer modified to be lenient, a GT file copied from engine output, network enabled, an engine-specific branch in core) and asserts that `verify` fails with that check's ID.
