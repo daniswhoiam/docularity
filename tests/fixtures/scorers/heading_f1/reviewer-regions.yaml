@@ -174,7 +174,7 @@ cases:
       heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
       text_f1: {value: [1.0, 1.0]}
 
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: header-text-altered-in-heading
     kind: known-bad
     policy: "2"

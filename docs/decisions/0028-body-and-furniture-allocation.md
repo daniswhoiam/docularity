@@ -1978,6 +1978,14 @@ footer or note line).
 - **Faithful outputs. Inherent as far as known**, as L11: a line or unit is read without its
   marker-shaped content as another line, and in (b) the line's marker-shaped content is read as
   a reference.
+- **Also outside P3 here** (added by the orchestrator from the implementer's report on
+  `c6456c2`, 2026-12-04): inside L16, deleting a whole block of the reference rendering can
+  raise a recall. L15's smallest tree goes from `text_f1` recall 1/4 to 1 when the header is
+  dropped, which is clause 1 of §3.7 (a complete copy of a header is removed). Over 4,500 trees
+  of the older tests' hostile strategy, 112 fail that property, all of them inside L16. The
+  test `test_dropping_a_block…` therefore excludes L16 by name, and nothing else.
+- **How the predicates read "with that link left out"** (L11 and L15): where a line or unit
+  holds several marker-shaped links, all of them are left out together.
 
 **L17** (the second residue family: one text split differently, written in the last split).
 

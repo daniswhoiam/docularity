@@ -17,7 +17,8 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
-from support.overlap_trees import in_a_rendering_limit
+from support.forms import Form
+from support.overlap_trees import in_a_p1_limit, in_limit_l16
 from support.tables import document, paragraph, pipe_table, table
 from support.trees import doc_trees
 
@@ -161,9 +162,9 @@ _COUNTEREXAMPLES = [
 @example(_COUNTEREXAMPLES[2])
 @example(_COUNTEREXAMPLES[3])
 def test_a_trees_own_reference_rendering_scores_one_on_every_metric(tree: DocTree) -> None:
-    """ADR 0028 P1 on the reference rendering, outside the named limits of section 8 and the
-    open findings (:func:`support.overlap_trees.in_a_rendering_limit`)."""
-    if in_a_rendering_limit(tree) is not None:
+    """ADR 0028 P1 on the reference rendering, outside exactly the named limits of section
+    8 (version 4.8, Q118), through :func:`support.overlap_trees.in_a_p1_limit`."""
+    if in_a_p1_limit(tree, Form()) is not None:
         return
     markdown = render_reference_markdown(tree)
     for name, result in scores(tree, markdown).items():
@@ -206,7 +207,14 @@ def test_scores_stay_in_the_unit_interval_whatever_the_output(tree: DocTree) -> 
 def test_dropping_a_block_never_raises_recall_and_lowers_its_own_metric(
     tree: DocTree, data: st.DataObject
 ) -> None:
-    """Deleting content never increases recall (SPEC 3.6), here for whole blocks."""
+    """Deleting content never increases recall (SPEC 3.6), here for whole blocks.
+
+    Outside the named limit L16 of ADR 0028 section 8.1 (Q118), which holds L10, L11, L14
+    and L15: there a line or unit is read without its marker-shaped content as another line,
+    so dropping that other line can raise recall. L15's smallest tree, body "0[1](#anchor)"
+    beside header "0", raises text_f1 recall from 1/4 to 1 when the header is dropped."""
+    if in_limit_l16(tree, Form()):
+        return
     rendering = render_reference_markdown(tree)
     full = scores(tree, rendering)
     chunks = rendering.strip("\n").split("\n\n")

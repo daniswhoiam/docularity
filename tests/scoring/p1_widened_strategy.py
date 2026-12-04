@@ -1,10 +1,11 @@
 """ADR 0028 P1 over the widened overlap strategy (slow, run by hand).
 
 The suite runs :func:`support.overlap_trees.overlap_trees` without the shapes of versions 4.5
-to 4.7 (the coordinator's decision of 2026-12-03, pending Q118). This script draws trees from
-the widened strategy, renders each in a sample of the accepted forms, and lists every
-(tree, form) pair that scores below 1.0 on a metric that applies outside the named limits and
-open findings (:func:`support.overlap_trees.in_a_p1_limit`). Each such pair is minimised
+to 4.7: under Q118 (b), P1 is guaranteed for the suite's fixed property test, and everything
+else is a named limit of ADR 0028 section 8. This script draws trees from the widened
+strategy, renders each in a sample of the accepted forms, counts the pairs under each named
+limit, and lists every (tree, form) pair that scores below 1.0 on a metric that applies
+outside every named limit (:func:`support.overlap_trees.in_a_p1_limit`). Each such pair is minimised
 (blocks, regions, notes and words are deleted while the pair still fails the same way) and
 printed with its smallest tree.
 
@@ -14,8 +15,8 @@ Run from the repository root::
         [--restricted]
 
 The run is repeatable: Hypothesis draws derandomized (``derandomize=True``, no database), and
-the forms are sampled with ``random.Random(7)``. Exit status 1 while any pair fails outside a
-named limit or finding.
+the forms are sampled with ``random.Random(7)``. Exit status 1 while any pair fails outside every
+named limit.
 """
 
 from __future__ import annotations
@@ -175,7 +176,8 @@ def main() -> int:
                 )
     print(f"{len(trees)} trees, {pairs} (tree, form) pairs")
     print("excluded by name: " + ", ".join(f"{k} {v}" for k, v in sorted(excluded.items())))
-    print(f"failing outside the named limits and findings: {len(failures)}")
+    print(f"under a named limit: {sum(excluded.values())}")
+    print(f"failing outside every named limit: {len(failures)}")
     smallest: dict[str, tuple[int, str, Json]] = {}
     for form_name, form, low, payload in failures:
         signature = tuple(sorted(low))
