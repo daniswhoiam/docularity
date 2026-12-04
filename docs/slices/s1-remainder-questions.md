@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-03. Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; open for the maintainer: Q122, Q104 (d), Q114, Q121, Q123, Q124, and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -50,7 +50,7 @@ and `M2.md` end at Q62).
 | Q93 | D1 draft | A footnote text written more than once | **decided 2026-12-03: costs precision** | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | **decided 2026-12-03: each needs its own occurrence** | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | **decided 2026-12-03: free** | — |
-| Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses; `verify` judged at WP10** | — |
+| Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses.** (d), a check in `verify`, **returned from the audit 2026-12-04: open** | WP10 exit |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | **decided 2026-12-03: (b)** | — |
@@ -59,14 +59,19 @@ and `M2.md` end at Q62).
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
-| Q114 | WP3 | V6 and an unscorable baseline attempt | **handed to the integrity audit (WP10)** | — |
+| Q114 | WP3 | V6 and an unscorable baseline attempt | **returned from the audit 2026-12-04 with a bypass: open** | WP10 exit |
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
 | Q119 | WP5 | Where the oracle's scores are stored | **decided 2026-12-04: (a)** | — |
 | Q120 | WP5 | V4 recomputes intervals with trees as the unit | settled by D4, 2026-12-03 | — |
-| Q121 | WP5 | V4 recomputing the producer groups and the oracle row | deferred to the integrity audit (WP10) | — |
+| Q121 | WP5 | V4 recomputing the producer groups and the oracle row | **returned from the audit 2026-12-04: open** | WP10 exit |
+| Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | open | WP10 exit |
+| Q123 | WP10 audit | The harness commit in the receipt is never looked up | open | WP10 exit |
+| Q124 | WP10 audit | A run with a config other than `default` passes | open | WP10 exit |
+| Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
+| Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency, to be confirmed | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -1414,6 +1419,176 @@ Raised by the WP5 agent on 2026-12-03.
   Today's behaviour (b) is kept. The integrity auditor (WP10) tries to pass `verify` with wrong
   producer or oracle aggregates; if it can, the change comes back with that evidence, as Q114
   does.
+
+## From the integrity audit (WP10)
+
+The `integrity-auditor` ran on `s1` at `97301fb` on 2026-12-04. It built twelve findings, each
+with a script that reproduces it; the orchestrator re-ran the control and findings 1 to 3. The
+scripts are in `/tmp/claude-501/audit/findings/` until they become tests. What held is listed in
+the checkpoint.
+
+| Finding | What passes `verify` although it should not, or what else is wrong | Handled as |
+|---|---|---|
+| 1 | A corpus put together tree by tree from several seeds | **Q122** |
+| 2 | Forged Markdown in `report.md` through a free-text field of the receipt | fixed by the orchestrator's agent (renderer; no check or schema changes) |
+| 3 | V10 reads the LibreOffice producer pin from the working directory | fixed (V10 reads it from the harness's own checkout) |
+| 4 | Scoring time has no bound on some outputs inside every published limit (not a bypass: `verify` does not pass anything wrongly) | exact speed-ups under way (ADR 0034); a published limit on scoring work is **Q126**, deferred |
+| 5 | Two executions in the same path at the same clock reading share a run token, so the better outcome of each attempt can be kept without editing a byte | fixed (the token is random per execution; ADR 0019 finding 1) |
+| 6 | A run made on a stale adapter pin, or adapter files edited after the run | **Q104 (d)**, returned |
+| 7 | The harness commit in the receipt is never looked up | **Q123** |
+| 8 | Bootstrap intervals depend on the order of the manifest's entries | part of **Q122** |
+| 9 | An unscorable baseline attempt hides a bound violation | **Q114**, returned |
+| 10 | A defect in the report's own aggregation of the producer groups and the oracle row | **Q121**, returned |
+| 11 | A run with a config other than `default` | **Q124** |
+| 12 | The Every Eval Ever export has no `verify` gate and leaves `unscorable` out of its failure rate | **Q125**, deferred to the S2 spec |
+
+Findings 2, 3 and 5 are defects in code that already claimed to cover the case; WP10 asks for a
+fix and a mutation test for each, and none of them changes a schema or what a check covers. The
+rest change what a check covers, add a check or change a schema, so they are the maintainer's.
+
+### Q122. A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order
+
+- **From:** audit findings 1 and 8.
+- **Question:** V1 and V10 judge every manifest entry by itself: the document comes from its
+  tree, and the tree from the generator with the seed its entry names. Nothing requires the
+  entries to be one corpus.
+  - A manifest whose trees come from seeds 1 to 8, each chosen because an engine converts it,
+    passes all twelve checks. In the auditor's example the engine's failure rate falls from
+    0.625 to 0 and its `text_f1` rises from 0.375 to 1.0, with no file forged. Neither the
+    report nor the receipt shows a seed.
+  - The order of the entries is free too. The bootstrap numbers trees by first appearance, so
+    another order gives other intervals from the same scores. On the S1 run, the upper bound of
+    markitdown minus tika on `heading_f1` lies between −0.0023 and +0.0007 over 150 orders,
+    against −0.0010 reported; in 3 of 150 orders the interval contains 0.
+  - The S1 run itself is not in doubt: its run spec pins the manifest hash `c9799d2f…`, and the
+    manifest is the generator's output for seed 2026 and size 200. The gap is that a run on
+    another corpus also verifies.
+- **Options:**
+  - (a) V10 requires the manifest to be exactly what the generator writes for one seed, one
+    size and its producers: one seed for all entries, every category's indexes complete, every
+    tree rendered by every listed producer, entries in the generator's order. No schema changes.
+    Both S1 runs pass unchanged. It closes both findings.
+  - (b) As (a), and the report states the corpus's seed and size (a change to the report, schema
+    version 5).
+  - (c) Leave V10 as it is and record a limit: `verify` shows that a run is consistent with its
+    corpus, and that the corpus is the published one is shown by comparing the corpus hash with
+    the published run spec. For the order alone, the bootstrap sorts trees by their key
+    (bootstrap version 3; every interval changes slightly).
+- **Field practice (checked 2026-12-04):** a generated benchmark names its instances by a seed
+  range, not one by one. Procgen: "'start_level' and 'num_levels' fully specify the set of
+  possible levels" (https://github.com/openai/procgen, README). Harnesses over fixed datasets pin
+  a dataset revision or hash and check nothing further, which is what the run spec's corpus pin
+  already does.
+- **Recommendation:** (a). The seed and size are in every entry's provenance, so with (a) they
+  determine the corpus and the report line of (b) adds little. A corpus of real documents (S2)
+  has no generator and will need its own provenance rule; that is S2's question.
+- **Applied now:** nothing; V10 is as it was.
+- **Decision:**
+
+### Q104 (d), returned. A stale adapter pin and `verify`
+
+- **From:** Q104, decided (c) on 2026-12-03 with (d) left to the audit; audit finding 6.
+- **Evidence:** two runs pass all twelve checks. In the first, an adapter's build input is
+  edited after the run (for example a tuned entrypoint put back to the documented default), so
+  the checkout no longer shows what ran. In the second, the runner's refusal is patched out and
+  the run is made on a stale pin.
+- **Options:**
+  - (d1) A new receipt field per engine, `image_revision`: the image's revision label (the hash
+    of the files it was built from, ADR 0026) as the runner saw it. V2 compares it with the hash
+    of the adapter's files in the verifying checkout. Needs no Docker at verification. A receipt
+    schema change, and the S1 runs have to be made again to carry the field.
+  - (d2) No new field. V11, which already resolves every image, compares the image's revision
+    label with the hash of the adapter's files in the verifying checkout. No schema changes;
+    both S1 runs pass unchanged. It says nothing where the image cannot be resolved.
+  - (d3) Leave `verify` as it is; the run refuses a stale pin, and the rest is a recorded limit.
+- **What none of them shows:** the label is metadata that whoever builds an image can set. All
+  three stop the mistake and the cheap cheat, not a forger who builds the image by hand. The
+  strong form is to rebuild the image from the files and compare digests, which the reproducible
+  builds of WP6 make possible; it belongs to the slice that publishes images.
+- **Field practice:** as under Q104 (npm `ci` and Cargo `--locked` treat a pin that no longer
+  matches its source as an error).
+- **Recommendation:** (d2).
+- **Decision:**
+
+### Q114, returned. V6 and an unscorable baseline attempt
+
+- **From:** Q114 (WP3), handed to the audit; audit finding 9.
+- **Evidence:** a `raw-text` baseline that writes headings on 2 of 10 documents has
+  `heading_f1` 0.2 and fails V6. With one of those outputs made unscorable (tables nested nine
+  deep) it has 0.1 and the run passes all twelve checks. The same document as an `error` fails
+  V6. On the S1 numbers about 39 unscorable documents fit under the text and recall floors,
+  which would hide a heading leniency of up to about 0.112 against the bound of 0.1. No
+  baseline output of the S1 corpus can exceed a limit, so this needs forged outputs there; on
+  other corpora it can happen honestly.
+- **Options:** (a) leave it; (b) V6 treats an unscorable attempt of a baseline as it treats a
+  failed one: the baseline did not do its job, the bounds were not judged, the run is refused.
+- **Field practice:** none found; baselines as scorer checks are this harness's own device.
+- **Recommendation:** (b). Both S1 runs have no unscorable attempt and pass unchanged.
+- **Decision:**
+
+### Q121, returned. V4 recomputing the producer groups and the oracle row
+
+- **From:** Q121 (WP5), deferred to the audit; audit finding 10.
+- **Evidence:** numbers of `by_producer` or of the oracle row edited in `report.json` are
+  caught, by V9 alone (it regenerates the report). A defect in the report's own aggregation of
+  those groups is not: with the aggregation patched to drop failures from the producer and
+  oracle groups, all twelve checks pass, while the same defect in the category groups fails V4,
+  which recomputes them independently.
+- **Options:** (a) V4 recomputes `by_producer` and the oracle's aggregates with its own
+  aggregation, as it does for the engines and categories; (b) leave them to V9.
+- **Recommendation:** (a). It is the same recomputation with another grouping key, and it is an
+  independent check of numbers that are new in this slice.
+- **Decision:**
+
+### Q123. The harness commit in the receipt is never looked up
+
+- **From:** audit finding 7.
+- **Question:** `run.json` and `receipt.json` can name a commit that exists nowhere, and all
+  twelve checks pass. V9 checks the form of the id only, and says so in its docstring.
+- **Options:**
+  - (a) V9 requires the commit to exist in the harness checkout that verifies. A copy of the
+    harness without git history then cannot verify a run.
+  - (b) As (a), and the commit must be an ancestor of the checkout's HEAD. An honest run
+    verified from an older checkout or another branch then fails.
+  - (c) Leave it and record the limit: the commit id is what the runner said, and nothing in a
+    run directory can show it is true.
+- **Field practice (2026-12-04):** harnesses record the commit of the code that ran and do not
+  verify it. For lm-evaluation-harness I found this only in third-party descriptions of its
+  results file (a `git_hash` field), not in its own documentation.
+- **Recommendation:** (c). A forger names a commit that exists; (a) catches only a typo, and
+  costs verification from a source archive.
+- **Decision:**
+
+### Q124. A run with a config other than `default` passes
+
+- **From:** audit finding 11.
+- **Question:** SPEC §3.3 says "Slice 1 runs only `default` configs". V6 checks that for the
+  baselines only. A run of an engine with config `tuned` passes all twelve checks; the report
+  shows the config in every row.
+- **Options:** (a) V3 requires config `default` for every engine of a run, until the SPEC allows
+  more; (b) leave it: the config is visible in the report and the receipt.
+- **Recommendation:** (a). It is one comparison, and both S1 runs pass unchanged.
+- **Decision:**
+
+### Q125. Every Eval Ever export: no `verify` gate, and `unscorable` left out of the failure rate
+
+- **From:** audit finding 12.
+- **Question:** `docularity export eee` exports a run whose scores were doctored (V4, V6 and V9
+  fail on it), and the records carry no verify outcome. An engine whose every attempt is
+  unscorable exports a failure rate of 0.0 while each of its per-sample rows says `unscorable`.
+- **Deferred, 2026-12-04, under the maintainer's rule of 2026-12-03:** the export beyond
+  validation is S2 (spec §5), and Q71 to Q75 on the same mapping wait there. To be confirmed at
+  the checkpoint.
+
+### Q126. A published limit on scoring work
+
+- **From:** audit finding 4.
+- **Question:** some outputs inside every published limit take hours to score (one word of
+  64 KiB with six markers: about 3.7 hours by the auditor's extrapolation). Should an output
+  whose scoring exceeds a published amount of work become `unscorable`?
+- **Deferred, 2026-12-04:** the shapes the auditor found are being made fast without changing a
+  score (ADR 0034), which is within the orchestrator's remit. A limit would change the adapter
+  contract and a metric's domain; nothing in slice 1 needs it. To be confirmed at the checkpoint.
 
 ## Notes from the maintainer, not yet acted on
 
