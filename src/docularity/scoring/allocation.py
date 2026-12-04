@@ -413,7 +413,14 @@ def _from(
 ) -> list[_Candidate]:
     """Every complete occurrence that begins at atom ``start`` (or at the reading cut
     ``head``). A1 takes the one that ends first, then uses the fewest pieces holding an
-    element, then sets apart the fewest elements, then keeps earlier elements."""
+    element, then sets apart the fewest elements, then keeps earlier elements.
+
+    Later words are read only while a partial occurrence can still continue (ADR 0034). A
+    state enters ``frontier`` only through ``offer``: before the loop over later words at the
+    word after the first, and inside it, while the states at word ``current`` are extended, at
+    ``current + 1``. So once no state lies at or past ``current``, every later word has no
+    states, its turn of the loop does nothing, and ``complete`` is final. Stopping there
+    returns the same list as reading every word to the end of the block."""
     complete: list[_Candidate] = []
     # states at a word start: (word, matched) -> best (cost, readings, kept, only)
     frontier: dict[
@@ -421,6 +428,7 @@ def _from(
         tuple[tuple[int, int, tuple[int, ...]], dict[int, tuple[bool, ...]], int, bool],
     ] = {}
     size = len(line)
+    reach = -1  # the furthest word at which a state stands
 
     def offer(
         key: tuple[int, int],
@@ -429,9 +437,11 @@ def _from(
         kept: int,
         only: bool,
     ) -> None:
+        nonlocal reach
         known = frontier.get(key)
         if known is None or cost < known[0]:
             frontier[key] = (cost, readings, kept, only)
+        reach = max(reach, key[0])
 
     def add(
         cost: tuple[int, int, tuple[int, ...]], pieces: int, apart: int, keeps: tuple[int, ...]
@@ -491,6 +501,8 @@ def _from(
 
     # Later words: whole words, or a cut piece that ends the occurrence.
     for current in range(word_index + 1, len(block.words) + 1):
+        if current > reach:
+            break  # no state at or past this word, so none can arise (ADR 0034)
         layer = {key: value for key, value in frontier.items() if key[0] == current}
         if not layer:
             continue
