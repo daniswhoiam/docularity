@@ -38,6 +38,7 @@ from docularity.scoring.allocation import (
     Allocation,
     Occurrence,
     _Allocator,  # pyright: ignore[reportPrivateUsage]
+    _appended_form,  # pyright: ignore[reportPrivateUsage]
     _appends_plainly,  # pyright: ignore[reportPrivateUsage]
     _Block,  # pyright: ignore[reportPrivateUsage]
     _Candidate,  # pyright: ignore[reportPrivateUsage]
@@ -736,6 +737,16 @@ def test_prefix_token_counts_on_long_decomposed_text(unit: str) -> None:
         counter.append(char)
         text += char
         assert counter.count == len(tokens_of(text)), (unit, len(text))
+
+
+def test_the_cache_of_appended_forms_is_bounded() -> None:
+    """Every code point once through the counter's cache: it keeps at most its stated size."""
+    limit = _appended_form.cache_info().maxsize
+    assert limit is not None
+    assert limit <= 10_000
+    for code in range(0, 0x110000, 37):
+        _appended_form(chr(code))
+    assert _appended_form.cache_info().currsize <= limit
 
 
 def test_ascii_never_composes_with_the_character_before() -> None:

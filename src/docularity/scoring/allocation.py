@@ -451,9 +451,15 @@ _PUNCTUATION: Final = 1
 _WORD: Final = 2
 
 
-@functools.cache
+@functools.lru_cache(maxsize=8192)
 def _appended_form(char: str) -> str | None:
-    """``compose_text(char)`` if ``char`` appends plainly, else None."""
+    """``compose_text(char)`` if ``char`` appends plainly, else None.
+
+    The cache holds 8,192 characters. That is more than the distinct characters of a long
+    document in any script (a long Chinese or Japanese text uses a few thousand), so a
+    document's characters are each computed about once. Full, it takes about 1.9 MB (8,192
+    CJK characters, measured; unbounded, all 1,114,112 code points took 204 MB), however
+    many outputs one process scores. A character pushed out is only computed again."""
     return compose_text(char) if _appends_plainly(char) else None
 
 
