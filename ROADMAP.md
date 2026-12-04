@@ -49,6 +49,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
   - The status `unscorable` is added, and the no-retry policy is stated.
   - The run spec is read strictly.
   - Builds are made reproducible now; images are published at launch.
+  - Left for launch (question Q104, 2026-12-04): `verify` rebuilds each adapter image from its files and compares digests. Slice 1 compares the image's revision label with the files, which stops a mistake but not an image built by hand.
 
 ### S1.5 — Field-standard metrics for native benchmarks *(small)*
 - **Goal:** make native results comparable with published work.

@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a) on 2026-12-04; open for the maintainer: Q104 (d), Q114, Q121, Q123, Q124, Q127 (from WP9), and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a) and Q104 decided (d2) on 2026-12-04; open for the maintainer: Q114, Q121, Q123, Q124, Q127 (from WP9), and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -50,7 +50,7 @@ and `M2.md` end at Q62).
 | Q93 | D1 draft | A footnote text written more than once | **decided 2026-12-03: costs precision** | — |
 | Q94 | D1 draft | One line required by several headers, footers or footnotes | **decided 2026-12-03: each needs its own occurrence** | — |
 | Q95 | D1 draft | Markers inside a found header, footer or footnote and the marker budget | **decided 2026-12-03: free** | — |
-| Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses.** (d), a check in `verify`, **returned from the audit 2026-12-04: open** | WP10 exit |
+| Q104 | Q63 | A check that a pinned image still matches its adapter's files | **decided 2026-12-03: the run refuses; 2026-12-04: (d2)**, V11 compares the image's revision label with the adapter's files; the rebuild-and-compare form is left to a later slice | — |
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | **decided 2026-12-03: (b)** | — |
@@ -1513,7 +1513,10 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Field practice:** as under Q104 (npm `ci` and Cargo `--locked` treat a pin that no longer
   matches its source as an error).
 - **Recommendation:** (d2).
-- **Decision:**
+- **Decision:** (d2), 2026-12-04, "with the stronger form delayed to a later slice": V11 compares
+  each image's revision label with the adapter's files in the verifying checkout. Rebuilding
+  the image from its files and comparing digests is not built now; it is noted in the ROADMAP
+  where images are published (launch).
 
 ### Q114, returned. V6 and an unscorable baseline attempt
 
