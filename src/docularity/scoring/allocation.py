@@ -1779,25 +1779,13 @@ class _Allocator:
                 for order, (block, tokens) in enumerate(runs)
                 if not (requirement.kind == "region" and self.blocks[block].in_cell)
             ]
-            lowest: Fraction | None = None
-            tied: list[tuple[int, int, int, list[str]]] = []
-            for order, tokens in usable:
-                for start in range(len(tokens)):
-                    for length in range(1, min(2 * len(line) - 1, len(tokens) - start) + 1):
-                        stretch = tokens[start : start + length]
-                        distance = Fraction(
-                            _levenshtein(stretch, line), max(len(stretch), len(line))
-                        )
-                        if lowest is None or distance < lowest:
-                            lowest, tied = distance, []
-                        if distance == lowest:
-                            tied.append((length, order, start, stretch))
-            if lowest is None or lowest >= Fraction(1, 2):
+            closest = _closest_stretches(usable, line)
+            if closest is None:
                 partial[number] = None
                 continue
             # the best stretch: the lowest NL, then the higher capped weight, then the
             # shorter, then the earlier (version 4.3, first reviewer R5)
-            distance = lowest
+            distance, tied = closest
             choice: tuple[Fraction, int, int, int, list[str], tuple[int, ...]] | None = None
             for length, order, start, stretch in tied:
                 available = _available(stretch, pool)
@@ -1907,14 +1895,79 @@ def _is_backlink(tokens: tuple[str, ...]) -> bool:
     return _BACKREF_TEXT.match(normalize_text("".join(tokens))) is not None
 
 
-def _levenshtein(one: Sequence[str], other: Sequence[str]) -> int:
-    previous = list(range(len(other) + 1))
-    for i, a in enumerate(one, 1):
-        current = [i] + [0] * len(other)
-        for j, b in enumerate(other, 1):
-            current[j] = min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (a != b))
-        previous = current
-    return previous[-1]
+def _closest_stretches(
+    usable: Sequence[tuple[int, Sequence[str]]], line: Sequence[str]
+) -> tuple[Fraction, list[tuple[int, int, int, list[str]]]] | None:
+    """C2: the stretches closest to ``line``, or ``None`` if none is closer than 0.5.
+
+    The definition: over every run of ``usable`` (its order, its tokens), every start in it
+    and every length from 1 to ``2n - 1`` (``n`` the line's length), take the normalized
+    distance ``NL = Levenshtein(stretch, line) / max(len(stretch), n)``. The answer is the
+    lowest ``NL`` and every stretch that has it, as ``(length, order, start, tokens)`` in the
+    order of the runs, then of the starts, then of the lengths; and ``None`` if the lowest
+    ``NL`` is not below 0.5.
+
+    The search gives exactly that answer without computing every distance. Three things make
+    it short, and each leaves out only stretches whose ``NL`` is 0.5 or more, which the
+    answer never holds:
+
+    * One table per start. The distances of the stretches of every length from one start are
+      the last column of a single Levenshtein table, one row per token of the stretch.
+    * A start is skipped when its longest stretch holds too few of the line's tokens. An
+      alignment matches at most as many tokens as the stretch holds of the line's token
+      types, so ``Levenshtein >= max(len(stretch), n) - hits``; ``NL < 0.5`` therefore needs
+      ``hits > max(len(stretch), n) / 2 >= n / 2``, for the longest stretch all the more.
+    * A start is left when the lowest value of a row, doubled, reaches the largest
+      normalizer still to come. The lowest value of a row never falls from one row to the
+      next, and the last column is one of its values.
+
+    ``tests/scoring/test_allocation_stretch_search.py`` holds the search to the definition.
+    """
+    n = len(line)
+    longest = 2 * n - 1
+    if longest < 1:
+        return None
+    types = frozenset(line)
+    #: the lowest NL so far as (distance, normalizer); fractions are compared by cross products
+    lowest: tuple[int, int] | None = None
+    tied: list[tuple[int, int, int, list[str]]] = []
+    first_row = list(range(n + 1))
+    for order, tokens in usable:
+        size = len(tokens)
+        #: hits[i]: how many of the first i tokens are of a type the line holds
+        hits = [0] * (size + 1)
+        for index, token in enumerate(tokens):
+            hits[index + 1] = hits[index] + (token in types)
+        for start in range(size):
+            reach = min(longest, size - start)
+            if 2 * (hits[start + reach] - hits[start]) <= n:
+                continue
+            ceiling = max(reach, n)
+            previous = first_row
+            for length in range(1, reach + 1):
+                token = tokens[start + length - 1]
+                left = length
+                diagonal = previous[0]
+                current = [left]
+                for j in range(1, n + 1):
+                    above = previous[j]
+                    replaced = diagonal if token == line[j - 1] else diagonal + 1
+                    stepped = (above if above < left else left) + 1
+                    left = replaced if replaced < stepped else stepped
+                    current.append(left)
+                    diagonal = above
+                normalizer = length if length > n else n
+                if 2 * left < normalizer:
+                    if lowest is None or left * lowest[1] < lowest[0] * normalizer:
+                        lowest, tied = (left, normalizer), []
+                    if left * lowest[1] == lowest[0] * normalizer:
+                        tied.append((length, order, start, list(tokens[start : start + length])))
+                if 2 * min(current) >= ceiling:
+                    break
+                previous = current
+    if lowest is None:
+        return None
+    return Fraction(lowest[0], lowest[1]), tied
 
 
 def _available(stretch: Sequence[str], pool: Counter[str]) -> list[bool]:
