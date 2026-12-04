@@ -13,6 +13,8 @@ from __future__ import annotations
 import hashlib
 import itertools
 import os
+import threading
+import time
 from collections import Counter
 from collections.abc import Callable, Collection, Sequence
 from pathlib import Path
@@ -24,6 +26,7 @@ from docularity.adapters.build import build_inputs_revision
 from docularity.adapters.contract import ADAPTER_FILENAME
 from docularity.adapters.reproducible import REVISION_LABEL
 from docularity.adapters.runtime import (
+    ContainerOutcome,
     ContainerRequest,
     ContainerRuntimeError,
     ImageInfo,
@@ -41,6 +44,7 @@ from docularity.scoring.aggregate import EngineKey
 from docularity.scoring.run import score_run
 from docularity.verify.checks.v11_determinism import (
     RERUN_NAME_PREFIX,
+    RERUN_PARALLELISM,
     SAMPLE_MINIMUM,
     SAMPLE_STREAM,
     check,
@@ -1185,3 +1189,73 @@ def test_the_check_says_which_seed_drew_the_sample(run: ScoredRun) -> None:
     assert default.status == seeded.status == "pass"
     assert default.checked.endswith("sample drawn from the run alone")
     assert seeded.checked.endswith("sample drawn with the verifier's seed 20261130")
+
+
+# ---------------------------------------------------------------------------
+# Several re-runs at once (ADR 0036)
+# ---------------------------------------------------------------------------
+
+
+class _Crowded(FakeRuntime):
+    """A runtime that takes a moment per container and notes how many it ran at once."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        self.running = 0
+        self.peak = 0
+        self.gate = threading.Lock()
+
+    def run(self, request: ContainerRequest) -> ContainerOutcome:
+        with self.gate:
+            self.running += 1
+            self.peak = max(self.peak, self.running)
+        try:
+            time.sleep(0.05)
+            return super().run(request)
+        finally:
+            with self.gate:
+                self.running -= 1
+
+
+def test_one_job_reruns_one_attempt_after_the_other(run: ScoredRun) -> None:
+    runtime = _Crowded(run.behavior)
+    assert_passes(run.verify(runtime=runtime), "V11")
+    assert runtime.peak == 1
+
+
+def test_several_jobs_rerun_at_most_four_attempts_at_once(run: ScoredRun) -> None:
+    """More would start more engines at once than the run may have, and a re-run that hits
+    the timeout for that reason would be reported as a difference."""
+    runtime = _Crowded(run.behavior)
+    assert_passes(run.verify(runtime=runtime, jobs=16), "V11")
+    assert 1 < runtime.peak <= RERUN_PARALLELISM == 4
+    one_by_one = FakeRuntime(run.behavior)
+    run.verify(runtime=one_by_one)
+    assert sorted(rerun_keys(runtime)) == sorted(rerun_keys(one_by_one))
+
+
+@pytest.mark.parametrize("jobs", [2, 4, 16])
+def test_the_findings_do_not_depend_on_the_number_of_jobs(run: ScoredRun, jobs: int) -> None:
+    """A run in which a re-run differs, one cannot be made and one has no record to compare
+    with: the same findings in the same order, however many re-runs are made at once."""
+    steady = sample_of(run, "steady")
+    shaky = sample_of(run, "shaky")
+    edit_jsonl(
+        run.layout.attempts,
+        lambda records: [r for r in records if not is_attempt(r, "steady", steady[-1])],
+    )
+
+    def behavior(request: ContainerRequest) -> FakeBehavior:
+        if engine_of(request) == "shaky" and doc_of(request) == shaky[0]:
+            return FakeBehavior(raises=lambda: ContainerRuntimeError("the daemon went away"))
+        return other_output_for("steady", steady[:2])(request)
+
+    one = v11(run.verify(runtime=FakeRuntime(behavior), jobs=1))
+    several = v11(run.verify(runtime=_Crowded(behavior), jobs=jobs))
+    assert one.status == "fail"
+    assert several.findings == one.findings
+    assert several.checked == one.checked
+    text = " ".join(one.findings)
+    assert "whose re-run differs from the attempt record" in text
+    assert "that could not be re-run" in text
+    assert "no attempt record to compare with" in text

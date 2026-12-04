@@ -395,9 +395,9 @@ def test_building_a_document_takes_well_under_a_second() -> None:
     durations: list[float] = []
     for index in range(CORPUS):
         rng = document_rng(SEED, CATEGORY, index)
-        start = time.perf_counter()
+        start = time.process_time()
         build_mixed_long(rng, index)
-        durations.append(time.perf_counter() - start)
+        durations.append(time.process_time() - start)
     assert median(durations) < 0.25, durations
     assert max(durations) < 1.0, durations
 

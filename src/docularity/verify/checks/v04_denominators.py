@@ -146,7 +146,7 @@ def check(context: VerifyContext) -> Outcome:
         )
         return outcome
 
-    _check_scores(run, stored, outcome)
+    _check_scores(run, stored, outcome, context.jobs)
     _check_report(
         report=report,
         docs=run.docs,
@@ -368,10 +368,13 @@ def _check_statements(run: RunContext, report: Report, outcome: Outcome) -> None
         )
 
 
-def _check_scores(run: RunContext, stored: list[ScoreRecord], outcome: Outcome) -> None:
-    """Link 2: the stored outputs re-score to the stored records."""
+def _check_scores(run: RunContext, stored: list[ScoreRecord], outcome: Outcome, jobs: int) -> None:
+    """Link 2: the stored outputs re-score to the stored records.
+
+    ``jobs`` processes may score; the records they give do not depend on the number.
+    """
     try:
-        recomputed = compute_scores(run)
+        recomputed = compute_scores(run, jobs=jobs)
     except ScoreError as exc:
         outcome.findings.append(f"scores cannot be recomputed: {exc}")
         return

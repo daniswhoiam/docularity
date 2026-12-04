@@ -17,7 +17,7 @@ from docularity.jsonl import JsonlError
 from docularity.report.build import ReportError
 from docularity.runner.attempts import read_attempts
 from docularity.runner.layout import RunLayout
-from docularity.scoring import oracle as oracle_module
+from docularity.scoring import pool
 from docularity.scoring.aggregate import DocRef
 from docularity.scoring.oracle import (
     ORACLE,
@@ -147,13 +147,13 @@ def test_a_metric_that_does_not_apply_stays_null() -> None:
 
 def test_renderings_of_one_tree_are_scored_once(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[str] = []
-    original = oracle_module.project_markdown
+    original = pool.project_markdown
 
     def counting(content: str) -> object:
         calls.append(content)
         return original(content)
 
-    monkeypatch.setattr(oracle_module, "project_markdown", counting)
+    monkeypatch.setattr(pool, "project_markdown", counting)
     docs = (
         DocRef("t-000-a", "prose", "a", "t-000"),
         DocRef("t-000-b", "prose", "b", "t-000"),
@@ -170,9 +170,9 @@ def test_a_reference_rendering_past_an_output_limit_is_unscorable_and_kept(
     """Kept at 0, so that V6's bound fails rather than the row going missing."""
 
     def too_deep(_content: str) -> object:
-        raise oracle_module.ProjectionError("tables are nested more than 8 deep")
+        raise pool.ProjectionError("tables are nested more than 8 deep")
 
-    monkeypatch.setattr(oracle_module, "project_markdown", too_deep)
+    monkeypatch.setattr(pool, "project_markdown", too_deep)
     docs = (DocRef("plain", "prose", "p"),)
     (record,) = compute_oracle("run", docs, {"plain": doc_tree("plain")}, ("text_f1",))
     assert record.status == "unscorable"

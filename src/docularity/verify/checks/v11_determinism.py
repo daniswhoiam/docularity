@@ -69,6 +69,7 @@ from __future__ import annotations
 import os
 import tempfile
 from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Final
 
@@ -104,6 +105,13 @@ SAMPLE_STREAM: Final = "docularity.verify.v11.sample"
 #: Prefix of the name of a container that re-runs an attempt. The rest of the name
 #: is that of the run's container for the attempt, so the two never collide.
 RERUN_NAME_PREFIX: Final = "docularity.verify."
+
+#: At most this many sampled attempts are converted again at once, however many jobs
+#: ``verify`` is given (ADR 0036). Each re-run is a container of its own with a work
+#: directory of its own, so what it gives does not depend on the number; but each is held to
+#: the run's timeout, and an engine that hits it only because too many others ran beside it
+#: would be reported as a difference. Four is what the LibreOffice producer runs at once.
+RERUN_PARALLELISM: Final = 4
 
 #: Stands for the temporary work directory in a finding, whose path differs per verify.
 _WORK_DIRECTORY: Final = "<work directory>"
@@ -188,7 +196,16 @@ def check(context: VerifyContext) -> Outcome:
             outcome.findings.append(f"cannot re-run the sampled attempts: {no_runtime}")
         else:
             rerun = _check_reruns(
-                state, spec, manifest, attempts, declared, pinned, samples, runtime, outcome
+                state,
+                spec,
+                manifest,
+                attempts,
+                declared,
+                pinned,
+                samples,
+                runtime,
+                outcome,
+                min(context.jobs, RERUN_PARALLELISM),
             )
 
     unknown = len(engines) - len(declared)
@@ -469,15 +486,20 @@ def _check_reruns(
     samples: Sequence[tuple[EngineKey, list[ManifestEntry]]],
     runtime: ContainerRuntime,
     outcome: Outcome,
+    at_once: int,
 ) -> int:
-    """Re-run every sampled attempt and compare it with its record; returns how many ran."""
+    """Re-run every sampled attempt and compare it with its record; returns how many ran.
+
+    Up to ``at_once`` attempts are converted at the same time. The findings are made
+    afterwards, from the results in the order of the samples, so they read the same for any
+    ``at_once``.
+    """
     records: dict[AttemptKey, list[AttemptRecord]] = {}
     for attempt in attempts:
         records.setdefault(attempt.key, []).append(attempt)
 
-    differing: list[str] = []
-    blocked: list[str] = []
-    rerun = 0
+    #: In sample order: the attempt, and its one record or why there is nothing to compare.
+    planned: list[tuple[AttemptKey, EngineKey, ManifestEntry, AttemptRecord | str]] = []
     for engine, documents in samples:
         image = pinned.get(engine)
         if image is None:
@@ -491,25 +513,42 @@ def _check_reruns(
         for entry in documents:
             key = AttemptKey(engine.engine, engine.config, entry.id, 0)
             recorded = records.get(key, [])
-            if len(recorded) != 1:
+            if len(recorded) == 1:
+                planned.append((key, engine, entry, recorded[0]))
+            else:
                 count = "no attempt record" if not recorded else f"{len(recorded)} attempt records"
-                blocked.append(f"{describe(key)} ({count} to compare with)")
-                continue
-            try:
-                status, output_sha256 = _rerun(
-                    state,
-                    key,
-                    declared[engine].image,
-                    manifest,
-                    entry,
-                    spec.spec.timeout_s,
-                    runtime,
-                )
-            except _RerunError as exc:
-                blocked.append(f"{describe(key)} ({exc})")
-                continue
+                planned.append((key, engine, entry, f"{count} to compare with"))
+
+    def convert(
+        plan: tuple[AttemptKey, EngineKey, ManifestEntry, AttemptRecord | str],
+    ) -> tuple[AttemptStatus, str | None] | _RerunError | None:
+        key, engine, entry, record = plan
+        if isinstance(record, str):
+            return None
+        try:
+            return _rerun(
+                state, key, declared[engine].image, manifest, entry, spec.spec.timeout_s, runtime
+            )
+        except _RerunError as exc:
+            return exc
+
+    if at_once > 1 and len(planned) > 1:
+        with ThreadPoolExecutor(max_workers=at_once, thread_name_prefix="docularity-rerun") as pool:
+            results = list(pool.map(convert, planned))
+    else:
+        results = [convert(plan) for plan in planned]
+
+    differing: list[str] = []
+    blocked: list[str] = []
+    rerun = 0
+    for (key, _engine, _entry, record), result in zip(planned, results, strict=True):
+        if isinstance(record, str):
+            blocked.append(f"{describe(key)} ({record})")
+        elif isinstance(result, _RerunError):
+            blocked.append(f"{describe(key)} ({result})")
+        elif result is not None:
             rerun += 1
-            record = recorded[0]
+            status, output_sha256 = result
             if (status, output_sha256) != (record.status, record.output_sha256):
                 shown = status if status != record.status else f"{status} with another output"
                 differing.append(f"{describe(key)} (attempt log: {record.status}, re-run: {shown})")

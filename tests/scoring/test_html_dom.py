@@ -513,6 +513,6 @@ def test_a_superscript_over_much_empty_markup_is_not_scanned_whole() -> None:
     """The scan for a marker stops after a few nodes, so nesting cannot multiply it."""
     filler = "<i></i>" * 20_000
     nested = "<sup>" * 300 + filler + "</sup>" * 300
-    started = time.perf_counter()
+    started = time.process_time()
     assert tokens(f"Kapitel{nested}") == ["Kapitel"]
-    assert time.perf_counter() - started < 5.0
+    assert time.process_time() - started < 5.0

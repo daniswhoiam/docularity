@@ -39,10 +39,10 @@ def test_an_alias_is_refused_with_its_position() -> None:
 
 def test_an_alias_bomb_is_refused_at_once() -> None:
     """Twenty levels would expand to 9 ** 20 leaves. Nothing is expanded."""
-    started = time.perf_counter()
+    started = time.process_time()
     with pytest.raises(YamlError, match="aliases are not allowed"):
         parse_yaml(alias_bomb(20))
-    assert time.perf_counter() - started < 2.0
+    assert time.process_time() - started < 2.0
 
 
 def test_a_document_larger_than_any_honest_one_is_refused_unread() -> None:

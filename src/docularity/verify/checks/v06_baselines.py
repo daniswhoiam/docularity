@@ -224,7 +224,9 @@ def _judge_oracle(
     # Rule 8: the records are what the installed scorers give the reference renderings.
     try:
         # Only metrics with a scorer: one without cannot have been scored (V5 says so).
-        fresh = compute_oracle_scores(context.run(), [m for m in metrics if m in SCORERS])
+        fresh = compute_oracle_scores(
+            context.run(), [m for m in metrics if m in SCORERS], jobs=context.jobs
+        )
     except (UnavailableError, ScoreError) as exc:
         judgement.findings.append(f"the oracle row cannot be computed again: {exc}")
     else:

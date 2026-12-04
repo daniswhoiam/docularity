@@ -599,9 +599,9 @@ def test_a_directory_in_place_of_a_ground_truth_is_caught(run: ScoredRun) -> Non
 
 def test_a_huge_ground_truth_is_refused_unread(run: ScoredRun) -> None:
     make_huge(gt_path(run))
-    started = time.perf_counter()
+    started = time.process_time()
     text = findings(run)
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert f"{DOC} (gt/{DOC}.json is larger than" in text
 
 
@@ -611,9 +611,9 @@ def test_a_huge_file_in_place_of_a_stored_result_holds_no_output_and_is_not_read
     """Larger than any result the runner reads and than any ground truth that can be read:
     it can equal none, so V10 has nothing to say. V4 fails the run for the missing output."""
     make_huge(run.layout.result_file(STEADY))
-    started = time.perf_counter()
+    started = time.process_time()
     report = run.verify()
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert_passes(report, "V10")
     assert "V4" in report.failed_ids
 

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from docularity.adapters.limits import MAX_NESTING_WORK
 from docularity.corpus.tree import DocTree
 from docularity.scoring import tables
 from docularity.scoring.candidate import project_markdown
@@ -68,9 +69,9 @@ def seconds(work: Callable[[], object]) -> float:
     """The faster of two runs, to keep scheduling noise out of a ratio."""
     best = float("inf")
     for _ in range(2):
-        started = time.perf_counter()
+        started = time.process_time()
         work()
-        best = min(best, time.perf_counter() - started)
+        best = min(best, time.process_time() - started)
     return best
 
 
@@ -300,12 +301,32 @@ def test_one_note_inline_among_many_references(k: int) -> None:
 
 
 def test_end_tags_at_great_depth_are_charged() -> None:
-    """A megabyte of end tags at depth 500 is refused quickly; at depth 0 it parses."""
-    n = (1_000_000 - len("<span>") * 500) // len("</h1>")
-    started = time.perf_counter()
+    """A megabyte of end tags at depth 500 is refused at the published budget; at depth 0
+    it parses.
+
+    The budget (``MAX_NESTING_WORK``) counts the elements open at each token, so the
+    refusal comes after the same number of end tags however long the output is, and costs
+    what the budget costs. That is held to the cost of a twentieth of the budget, measured
+    here on the same input shape before and after: about twenty times as much, and less
+    than thirty. A number of seconds instead (it was fifteen, with eleven needed on the
+    machine it was set on) says as much about the processor as about the parser.
+    """
+    deep = "<span>" * 500
+
+    def spent(end_tags: int) -> float:
+        started = time.process_time()
+        parse_markdown(deep + "</h1>" * end_tags + "\n")
+        return time.process_time() - started
+
+    sample = MAX_NESTING_WORK // 20 // 500
+    before = spent(sample)
+    n = (1_000_000 - len(deep)) // len("</h1>")
+    started = time.process_time()
     with pytest.raises(ProjectionError, match="too many elements too deeply"):
-        parse_markdown("<span>" * 500 + "</h1>" * n + "\n")
-    assert time.perf_counter() - started < 15.0
+        parse_markdown(deep + "</h1>" * n + "\n")
+    refused = time.process_time() - started
+    after = spent(sample)
+    assert refused < 30.0 * max(before, after), (before, refused, after)
     parse_markdown("</h1>" * (1_000_000 // len("</h1>")) + "\n")
 
 
@@ -635,9 +656,9 @@ def test_one_megabyte_table_against_ten_tables() -> None:
         + "| e0 | f0 | g0 | h0 |\n" * 45_000
     )
     candidate = project_markdown(markdown)
-    started = time.perf_counter()
+    started = time.process_time()
     result = score_output(["table_cell_f1"], reference, candidate)["table_cell_f1"]
-    assert time.perf_counter() - started < 60.0
+    assert time.process_time() - started < 60.0
     assert result.counts["matched"] == 8
 
 

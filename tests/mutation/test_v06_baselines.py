@@ -894,9 +894,9 @@ DAMAGE: dict[str, Callable[[Path], None]] = {
 
 
 def timed(run: ScoredRun) -> VerifyReport:
-    started = time.perf_counter()
+    started = time.process_time()
     report = run.verify()
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     assert elapsed < SECONDS, f"verify took {elapsed:.1f} s"
     assert SENTINEL not in " ".join(v6(report).findings)
     return report

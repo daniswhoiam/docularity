@@ -100,6 +100,9 @@ class VerifyContext:
     sample_seed: int | None = None
     """A seed of the verifier's own for the sample of attempts that are converted
     again. Without one the sample follows from the run alone."""
+    jobs: int = 1
+    """How many processes may score the outputs again (V4, V6). It changes how long the
+    checks take and nothing they find (:mod:`docularity.scoring.pool`)."""
     _cache: dict[str, object] = field(default_factory=dict[str, object], repr=False)
 
     @property

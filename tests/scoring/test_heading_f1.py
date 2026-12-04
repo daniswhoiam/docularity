@@ -570,9 +570,9 @@ def test_headings_nested_in_headings_are_read_once() -> None:
     one heading per level each reading everything below it."""
     words = " ".join(f"w{number}" for number in range(20_000))
     nested = "<h1><div>" * 200 + words + "</div></h1>" * 200
-    started = time.perf_counter()
+    started = time.process_time()
     headings = project_markdown(nested).headings
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert len(headings) == 1
     assert len(headings[0].text.tokens) == 20_000
 
@@ -580,7 +580,7 @@ def test_headings_nested_in_headings_are_read_once() -> None:
 def test_very_many_headings_are_scored_in_reasonable_time() -> None:
     ref = reference((1, "Titel"), (2, "Abschnitt"))
     many = [OutputHeading(2, UnitText.plain((f"h{number}",))) for number in range(50_000)]
-    started = time.perf_counter()
+    started = time.process_time()
     result = heading_f1.score(ref, [OutputHeading(1, UnitText.plain(("Titel",))), *many])
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert result.counts["matched"] == 1

@@ -48,6 +48,7 @@ from docularity.paths import RepoRootError, harness_checkout, repo_root
 from docularity.report.build import ReportError, report_run
 from docularity.runner.attempts import AttemptRecord
 from docularity.runner.execute import RunError, execute_run
+from docularity.scoring.pool import default_jobs
 from docularity.scoring.run import ScoreError, score_run
 from docularity.verify.run import render_text, verify_run, write_verify_report
 
@@ -340,14 +341,31 @@ CorpusManifest = Annotated[
 ]
 
 
+#: The option of score and verify that says how many processes may score.
+Jobs = Annotated[
+    int | None,
+    typer.Option(
+        min=1,
+        help="Processes that score at the same time. Default: one per processor. "
+        "The scores do not depend on it.",
+    ),
+]
+
+
 @app.command("score")
 def score(
     run_dir: Annotated[Path, typer.Argument(help="A completed run directory.")],
     corpus_manifest: CorpusManifest = None,
+    jobs: Jobs = None,
 ) -> None:
     """Score every attempt of a run against the ground truth."""
     try:
-        outcome = score_run(run_dir, corpus_manifest=corpus_manifest, repo=_harness())
+        outcome = score_run(
+            run_dir,
+            corpus_manifest=corpus_manifest,
+            repo=_harness(),
+            jobs=default_jobs() if jobs is None else jobs,
+        )
     except ScoreError as exc:
         _fail(str(exc))
     except OSError as exc:
@@ -414,6 +432,7 @@ def verify(
             "run can know it.",
         ),
     ] = None,
+    jobs: Jobs = None,
 ) -> None:
     """Run the integrity checks V1 to V12 on a run."""
     if not run_dir.is_dir():
@@ -425,6 +444,7 @@ def verify(
         adapters_dir=adapters_dir,
         runtime=DockerRuntime(),
         sample_seed=sample_seed,
+        jobs=default_jobs() if jobs is None else jobs,
         write=False,
         contain_crashes=True,
     )

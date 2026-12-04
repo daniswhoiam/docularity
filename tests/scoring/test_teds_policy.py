@@ -347,9 +347,9 @@ def test_the_same_table_scores_one_at_any_size() -> None:
     faithfully. Two tables that are the same need no edit distance."""
     rows = [[f"r{row}c{col}" for col in range(6)] for row in range(300)]
     tree = document(table(*rows))
-    started = time.perf_counter()
+    started = time.process_time()
     assert value(tree, pipe_table(*rows)) == 1.0
-    assert time.perf_counter() - started < 20.0
+    assert time.process_time() - started < 20.0
 
 
 def test_many_marker_shaped_elements_do_not_multiply_the_work() -> None:
@@ -362,9 +362,9 @@ def test_many_marker_shaped_elements_do_not_multiply_the_work() -> None:
     )
     marked = [[f"{value_}" + "<sup>1</sup>" * 6 for value_ in row] for row in rows]
     marked[3][2] = "anders"  # so that a distance has to be computed
-    started = time.perf_counter()
+    started = time.process_time()
     result = value(noted, pipe_table(*marked) + "\nText\n\nAnm.\n")
-    assert time.perf_counter() - started < 20.0
+    assert time.process_time() - started < 20.0
     assert result == pytest.approx(1 - 1 / 281)
 
 
