@@ -7,12 +7,13 @@ docularity runs document converters in isolated containers against a corpus
 with exact ground truth, scores what they return, and checks its own results
 for integrity before you rely on them.
 
-**Status:** v0.1, slice 1 (DOCX input, Markdown output), in progress. Built:
+**Status:** v0.2, slice 1 (DOCX input, Markdown output), in progress. Built:
 the harness, adapters for four engines and two baselines, a generator for all
-eight corpus categories, four metrics and the twelve integrity checks. Not
-done: the corpus of 200 documents is not frozen and nothing has been run on
-it, and `run.yaml` is still the run spec of milestone M1 (two engines and the
-two baselines on 25 prose documents). `docs/checkpoints/` says where each
+eight corpus categories with two producers, six metrics and the twelve
+integrity checks. `run.yaml` is the run spec of slice 1: the four engines and
+the two baselines on the frozen corpus of 400 documents. Not done: the
+slice's run, its golden copy and the integrity audit.
+`docs/checkpoints/` says where each
 milestone stands. `SPEC.md` is the specification;
 `docs/representation-policy.md` defines what a faithful output is. This
 repository publishes no results: a report is something you produce, with a
@@ -45,16 +46,17 @@ Desktop), so that locally built images have a digest.
 ```sh
 uv sync
 
-# 1. Generate the corpus that run.yaml pins: 25 prose documents. The same seed
-#    always gives the same bytes.
-uv run docularity corpus generate --seed 2026 --size 25 --categories prose --out corpus
+# 1. Generate the corpus that run.yaml pins: 200 trees, each rendered by two
+#    producers, 400 documents. The same seed always gives the same bytes on the
+#    same architecture; the pinned hash is the arm64 one.
+uv run docularity corpus generate --seed 2026 --size 200 --out corpus
 uv run docularity corpus validate corpus
 
 # 2. Build the adapter images that run.yaml names. Each build pins
 #    adapters/<name>/adapter.yaml to the digest of the image it just built.
 #    Commit the pins: a run records the commit of the harness, and verify
 #    refuses a run made from changed files.
-for name in markitdown docling empty raw-text; do
+for name in markitdown docling tika xberg empty raw-text; do
   uv run docularity adapter build "$name"
   uv run docularity adapter test "$name"
 done
@@ -67,9 +69,9 @@ uv run docularity verify runs/<run id>
 ```
 
 `run.yaml` pins the corpus by the hash of its manifest and refuses to start on
-any other corpus. Without `--categories`, `corpus generate --size 200` writes
-the full corpus of slice 1, 25 documents of each category; the adapters
-`tika` and `xberg` build and test the same way. The run directory then holds:
+any other corpus. The corpus has 25 trees of each of the eight categories. The
+second producer converts each tree with LibreOffice in a pinned container, so
+generating the corpus needs Docker too. The run directory then holds:
 
 | File | Content |
 |---|---|
@@ -79,6 +81,7 @@ the full corpus of slice 1, 25 documents of each category; the adapters
 | `inputs/`, `outputs/` | the documents as the engines were given them, and each attempt's `result.json` as its adapter wrote it |
 | `receipt.json` | everything the result is pinned to |
 | `scores.jsonl` | one score record per attempt; failures score 0 |
+| `oracle.jsonl` | the scores of each ground truth's own rendering, the `oracle` row of the report |
 | `report.md`, `report.json` | the report |
 | `verify.json` | the outcome of the integrity checks |
 

@@ -6,8 +6,9 @@ means bumping it in the same commit.
 
 from typing import Final
 
-#: Version of SPEC.md this harness implements.
-SPEC_VERSION: Final = "0.1"
+#: Version of SPEC.md this harness implements. A test asserts this equals the status line
+#: of SPEC.md. 0.2: implemented with the S1 remainder (WP1 to WP7), before the S1 run.
+SPEC_VERSION: Final = "0.2"
 
 #: Version of docs/representation-policy.md the scorers implement. A test
 #: asserts this equals the version line in the policy document. 0.2: implemented in

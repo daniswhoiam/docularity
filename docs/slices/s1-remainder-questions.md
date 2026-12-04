@@ -942,6 +942,12 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
 - **Decision:** (a), 2026-12-03, for slice 1. The manifest hash `12f95fd9…56d3` is the arm64
   one; the report discloses that a slice-1 run cannot be reproduced byte for byte on amd64.
   (b) or (c) is settled when images are published.
+  **The pinned hash changed on 2026-12-04, the corpus did not:** each manifest entry records
+  the policy version its ground truth was written under, and that went from 0.1 to 0.2 with
+  WP2. Regenerated with the same generator and seed, all 400 entries equal the frozen ones in
+  every other field (document hash, ground-truth hash, tags, producer versions), and
+  `corpus validate` passes. The S1 run spec pins the new manifest hash `c9799d2f…18fb`
+  (arm64).
 
 ### Q70. LibreOffice headings carry outline numbering
 

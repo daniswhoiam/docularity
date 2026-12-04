@@ -225,7 +225,7 @@ def write_run_spec(
     """
     relative = Path(os.path.relpath(manifest.path, path.parent.resolve())).as_posix()
     lines = [
-        'spec_version: "0.1"',
+        'spec_version: "0.2"',
         "corpus:",
         f"  manifest: {json.dumps(relative)}",
         f"  sha256: {json.dumps(corpus_sha256 if corpus_sha256 is not None else manifest.sha256)}",

@@ -368,8 +368,8 @@ def test_a_receipt_in_another_layout_is_caught_for_its_form_alone(run: ScoredRun
         ),
         (
             "spec_version",
-            "0.2",
-            "receipt.json records another spec version than run.yaml, which has 0.1",
+            "0.1",
+            "receipt.json records another spec version than run.yaml, which has 0.2",
         ),
     ],
     ids=["run-id", "run-spec", "corpus-manifest", "spec-version"],

@@ -1,26 +1,35 @@
-# docularity run spec for milestone M1, "contract proven": two engines and the
-# two baseline adapters, all four metrics of slice 1.
+# docularity run spec for slice 1 (S1): four engines and the two baseline
+# adapters on the frozen corpus of 400 documents, all six metrics.
 #
 # The corpus is not committed; it is reproduced from the generator and its seed:
 #
-#   docularity corpus generate --seed 2026 --size 25 --categories prose --out corpus
+#   docularity corpus generate --seed 2026 --size 200 --out corpus
 #
-# The hash below pins the manifest that command writes. The run refuses to start
-# if the corpus on disk is any other.
+# That writes 200 trees in the eight categories, each rendered by both producers
+# (python-docx and LibreOffice in its pinned container): 400 documents. The hash
+# below pins the manifest that command writes with generator 0.3.0 under
+# policy 0.2 (each manifest entry records the policy version its ground truth
+# was written under). The run refuses to start if the corpus on disk is any
+# other.
 #
-# The prose category has headings but no tables, so the two table metrics apply
-# to no document of this corpus and are reported as not applicable. They are
-# exercised by the scorer fixtures. The generator builds all eight categories
-# by now; a run spec for the full corpus of 200 documents comes with M2, once
-# that corpus is frozen (docs/decisions/0021).
-spec_version: "0.1"
+# The hash is the one an arm64 machine gets. The LibreOffice container writes
+# different bytes on amd64, so a slice-1 run cannot be reproduced byte for byte
+# there (docs/slices/s1-remainder-questions.md, Q69).
+#
+# The oracle row is no engine and is not listed here: `docularity score`
+# computes it from the ground truth (docs/decisions/0031).
+spec_version: "0.2"
 corpus:
   manifest: corpus/corpus.json
-  sha256: "2750335bed16e695d8ef2471b9e063b6fe9a48279c2c33c93dd7c8af8fe32898"
+  sha256: "c9799d2f236bff069cbb911d417dd6c1bc0f633f78fe2aec9aeebafdb66b18fb"
 engines:
   - adapter: markitdown
     config: default
   - adapter: docling
+    config: default
+  - adapter: tika
+    config: default
+  - adapter: xberg
     config: default
   - adapter: empty
     config: default
