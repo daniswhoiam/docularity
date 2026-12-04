@@ -30,7 +30,7 @@ from docularity.corpus.manifest import (
 )
 from docularity.corpus.tree import DocTree
 from docularity.runner.attempts import AttemptKey, AttemptRecord
-from docularity.runner.execute import Progress, RunOutcome, execute_run
+from docularity.runner.execute import Progress, RunOutcome, execute_run, new_run_token
 from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
 from support.fake_runtime import FAKE_BUILD_INPUTS
 
@@ -273,8 +273,14 @@ class RunEnv:
         now: Callable[[], datetime] | None = None,
         progress: Progress | None = None,
         repo: Path | None = None,
+        token: Callable[[], str] | None = None,
     ) -> RunOutcome:
-        """Execute the run. ``repo`` is the checkout the receipt pins the harness to."""
+        """Execute the run. ``repo`` is the checkout the receipt pins the harness to.
+
+        The clock is fixed unless ``now`` is given. The run token is drawn as the
+        runner draws it, at random, unless ``token`` gives it: a test that names
+        containers passes one, and two executions never share one by accident.
+        """
         return execute_run(
             self.spec_path,
             adapters_dir=self.adapters_dir,
@@ -283,6 +289,7 @@ class RunEnv:
             runs_root=self.runs_root,
             jobs=jobs,
             now=now if now is not None else fixed_clock(),
+            token=token if token is not None else new_run_token,
             progress=progress,
             repo=repo,
         )

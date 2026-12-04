@@ -28,7 +28,13 @@ V10 checks:
    the pin resolves to and every container that converts must be that very
    image (``producer-image-mismatch``); and a producer that cannot run here,
    with no runtime, no image or no pin, has shown nothing
-   (``rerender-unavailable``).
+   (``rerender-unavailable``). The pin is the harness's own: the one in the
+   producers directory of the checkout the running harness was imported from
+   (:meth:`VerifyContext.producers`), never one the working directory or
+   ``DOCULARITY_ROOT`` leads to, where a planted pin would choose the image the
+   documents have to come from (WP10 audit, finding F03). A harness that runs
+   from no checkout and is given no producers directory cannot show the
+   provenance, which fails the check.
 3. **No ground truth is an engine output.** No hash of the ground truth (every
    ``gt_sha256`` of the manifest, and the SHA-256 of every ground-truth file as
    it is on disk) equals a hash of an engine's output (every ``output_sha256``
@@ -79,7 +85,11 @@ from docularity.adapters.runtime import (
 )
 from docularity.canonical import sha256_bytes, sha256_text
 from docularity.corpus.manifest import LoadedManifest, ManifestEntry
-from docularity.corpus.producers import REGISTERED_PRODUCERS, ProducerUnavailableError
+from docularity.corpus.producers import (
+    REGISTERED_PRODUCERS,
+    ProducerUnavailableError,
+    get_producer,
+)
 from docularity.corpus.validate import CorpusProblem, validate_corpus
 from docularity.jsonl import (
     MAX_DOCUMENT_BYTES,
@@ -177,11 +187,22 @@ def check(context: VerifyContext) -> Outcome:
 
     runtime: ContainerRuntime = context.runtime if context.runtime is not None else _NoRuntime()
     try:
-        problems = validate_corpus(corpus.path, rerender=True, regenerate=True, runtime=runtime)
-    except Exception as exc:
-        outcome.findings.append(_stopped(exc))
+        producers = context.producers()
+    except UnavailableError as exc:
+        outcome.findings.append(f"cannot show the provenance of the ground truth: {exc}")
     else:
-        outcome.findings.extend(_derivation_findings(corpus, problems))
+        try:
+            problems = validate_corpus(
+                corpus.path,
+                rerender=True,
+                regenerate=True,
+                runtime=runtime,
+                producers_dir=producers,
+            )
+        except Exception as exc:
+            outcome.findings.append(_stopped(exc))
+        else:
+            outcome.findings.extend(_derivation_findings(corpus, problems, producers))
     ground, unread_ground = _ground_truth_hashes(corpus)
     if unread_ground:
         outcome.findings.append(
@@ -266,7 +287,9 @@ def _shown(value: str) -> str:
     return repr(value[:_SHOWN_CHARACTERS]) + "..."
 
 
-def _derivation_findings(corpus: LoadedManifest, problems: Sequence[CorpusProblem]) -> list[str]:
+def _derivation_findings(
+    corpus: LoadedManifest, problems: Sequence[CorpusProblem], producers: Path
+) -> list[str]:
     """Points 1 and 2, from the problems ``validate_corpus`` found.
 
     Its messages are not passed on, because some of them quote what a file
@@ -286,7 +309,7 @@ def _derivation_findings(corpus: LoadedManifest, problems: Sequence[CorpusProble
         group = "not-a-tree" if problem.code in _NOT_A_TREE else problem.code
         if group not in _DERIVATION or problem.doc_id is None:
             continue
-        item = problem.doc_id + _detail(problem.code, entries.get(problem.doc_id))
+        item = problem.doc_id + _detail(problem.code, entries.get(problem.doc_id), producers)
         items = grouped.setdefault(group, [])
         if item not in items:
             items.append(item)
@@ -296,8 +319,12 @@ def _derivation_findings(corpus: LoadedManifest, problems: Sequence[CorpusProble
     return findings
 
 
-def _detail(code: str, entry: ManifestEntry | None) -> str:
-    """What a finding adds about one document: the producer or versions its provenance names."""
+def _detail(code: str, entry: ManifestEntry | None, producers: Path) -> str:
+    """What a finding adds about one document: the producer or versions its provenance names.
+
+    The installed version is the one of the producer images ``producers`` pins, the
+    harness's, as ``validate_corpus`` was given them.
+    """
     if entry is None:
         return ""
     provenance = entry.provenance
@@ -305,9 +332,12 @@ def _detail(code: str, entry: ManifestEntry | None) -> str:
         known = ", ".join(sorted(REGISTERED_PRODUCERS))
         return f" (names {_shown(provenance.producer)}; registered: {known})"
     if code == "rerender-skipped":
-        producer = REGISTERED_PRODUCERS.get(provenance.producer)
         try:
-            installed = f", installed is {producer.version()!r}" if producer is not None else ""
+            if provenance.producer in REGISTERED_PRODUCERS:
+                producer = get_producer(provenance.producer, producers=producers)
+                installed = f", installed is {producer.version()!r}"
+            else:
+                installed = ""
         except ProducerUnavailableError:
             installed = ""
         made = f"{_shown(provenance.producer)} {_shown(provenance.producer_version)}"

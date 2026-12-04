@@ -20,7 +20,7 @@ from pydantic import BaseModel
 from docularity.adapters.runtime import ContainerRuntime
 from docularity.corpus.manifest import LoadedManifest
 from docularity.jsonl import describe_error, read_records
-from docularity.paths import adapters_of, core_package, scorer_fixtures_of
+from docularity.paths import adapters_of, core_package, producers_of, scorer_fixtures_of
 from docularity.report.model import Report
 from docularity.runner.attempts import (
     AttemptKey,
@@ -91,6 +91,8 @@ class VerifyContext:
     """The adapters of the harness. Default: the ``adapters`` directory of ``repo``."""
     fixtures_dir: Path | None = None
     """The declared scorer fixtures. Default: those of ``repo``."""
+    producers_dir: Path | None = None
+    """The producers of the harness, whose images it pins. Default: those of ``repo``."""
     core_dir: Path | None = None
     """The source of the core package. Default: the package that is running."""
     runtime: ContainerRuntime | None = None
@@ -214,6 +216,22 @@ class VerifyContext:
         raise UnavailableError(
             "the scorer fixtures are unknown: the harness does not run from a checkout "
             "and no fixtures directory was given"
+        )
+
+    def producers(self) -> Path:
+        """The directory that pins the producer images of the harness (``producers``).
+
+        Never the checkout the working directory is in or ``DOCULARITY_ROOT`` names:
+        whoever can plant a directory there would choose the image a document has to
+        come from (WP10 audit, finding F03).
+        """
+        if self.producers_dir is not None:
+            return self.producers_dir
+        if self.repo is not None:
+            return producers_of(self.repo)
+        raise UnavailableError(
+            "the producer images of the harness are unknown: it does not run from a "
+            "checkout and no producers directory was given"
         )
 
     def core(self) -> Path:

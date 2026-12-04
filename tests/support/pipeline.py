@@ -145,6 +145,9 @@ def structured_baseline_behavior(request: ContainerRequest) -> FakeBehavior:
 #: The declared scorer fixtures of this checkout (SPEC 3.6).
 SCORER_FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
 
+#: The producers of this checkout, whose images it pins (``producers/``).
+PRODUCERS = Path(__file__).resolve().parents[2] / "producers"
+
 
 @dataclass(frozen=True)
 class ScoredRun:
@@ -162,14 +165,16 @@ class ScoredRun:
     def verify(self, **overrides: Any) -> VerifyReport:
         """``verify`` as the command line runs it, with the fake harness around the run.
 
-        The checks get the run's own adapters, the real scorer fixtures and a
-        runtime whose containers behave as they did during the run. Any
-        argument of :func:`verify_run` can be overridden.
+        The checks get the run's own adapters, the real scorer fixtures, the
+        producer pins of this checkout and a runtime whose containers behave as
+        they did during the run. Any argument of :func:`verify_run` can be
+        overridden.
         """
         arguments: dict[str, Any] = {
             "repo": self.repo,
             "adapters_dir": self.env.adapters_dir,
             "fixtures_dir": SCORER_FIXTURES,
+            "producers_dir": PRODUCERS,
             "runtime": FakeRuntime(self.behavior),
             "write": False,
         }

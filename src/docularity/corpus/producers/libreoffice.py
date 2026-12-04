@@ -208,6 +208,10 @@ class LibreOfficeProducer:
     def using(self, runtime: ContainerRuntime) -> LibreOfficeProducer:
         return LibreOfficeProducer(runtime, self._directory, description=self._description)
 
+    def pinned_in(self, producers: Path) -> LibreOfficeProducer:
+        """This producer, its image described in ``producers/libreoffice``, not the default."""
+        return LibreOfficeProducer(self._runtime, producers / NAME, description=self._description)
+
     def pinned(self) -> _Pinned:
         description = self._description or load_description(self._directory or default_directory())
         digest = description.digest

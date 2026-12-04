@@ -410,7 +410,12 @@ def test_a_validation_that_stops_quotes_nothing_and_the_outputs_are_still_compar
     run: ScoredRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def validate(
-        manifest_path: Path, *, rerender: bool, regenerate: bool, runtime: object
+        manifest_path: Path,
+        *,
+        rerender: bool,
+        regenerate: bool,
+        runtime: object,
+        producers_dir: Path | None,
     ) -> list[CorpusProblem]:
         raise RuntimeError(SENTINEL)
 
@@ -427,7 +432,12 @@ def test_an_invalid_manifest_is_caught(run: ScoredRun, monkeypatch: pytest.Monke
     """The pinned manifest parses, so only a manifest that fails its JSON Schema gets here."""
 
     def validate(
-        manifest_path: Path, *, rerender: bool, regenerate: bool, runtime: object
+        manifest_path: Path,
+        *,
+        rerender: bool,
+        regenerate: bool,
+        runtime: object,
+        producers_dir: Path | None,
     ) -> list[CorpusProblem]:
         return [CorpusProblem(None, "manifest-invalid", "error", SENTINEL)]
 
@@ -439,7 +449,12 @@ def test_problems_that_are_not_about_provenance_are_left_to_v1(
     run: ScoredRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def validate(
-        manifest_path: Path, *, rerender: bool, regenerate: bool, runtime: object
+        manifest_path: Path,
+        *,
+        rerender: bool,
+        regenerate: bool,
+        runtime: object,
+        producers_dir: Path | None,
     ) -> list[CorpusProblem]:
         return [
             CorpusProblem(DOC, code, "error", SENTINEL)

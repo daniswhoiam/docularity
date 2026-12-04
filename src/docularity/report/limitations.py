@@ -3,6 +3,10 @@
 Limitations that follow from the run itself are derived from its data, so they
 disappear when they stop being true. The rest describe what this version of the
 harness does not do yet.
+
+Each limitation is a line of Markdown, written into ``report.md`` as it stands. A
+name taken from the run (a producer, a category, an adapter or a config) goes in
+through :func:`~docularity.report.markdown.escape_text`, so it adds no structure.
 """
 
 from __future__ import annotations
@@ -12,6 +16,7 @@ from collections.abc import Mapping, Sequence
 from docularity.adapters.contract import DEFAULT_CONFIG
 from docularity.baselines import BASELINE_ADAPTERS
 from docularity.corpus.producers import PRODUCER_ARCHITECTURE_NOTES
+from docularity.report.markdown import escape_text
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
 from docularity.scoring.metrics import table_cell_f1, teds_policy
@@ -66,9 +71,9 @@ def known_limitations(
     if len(corpus.producers) == 1:
         (producer,) = corpus.producers
         derived.append(
-            f"Every document was written by a single producer ({producer}). Engines can "
-            "behave differently on DOCX files written by other software; that is not "
-            "covered by this run."
+            f"Every document was written by a single producer ({escape_text(producer)}). "
+            "Engines can behave differently on DOCX files written by other software; that is "
+            "not covered by this run."
         )
     # Question Q69: the bytes of some producers' documents depend on the machine's architecture.
     derived.extend(
@@ -79,7 +84,8 @@ def known_limitations(
     if len(corpus.categories) == 1:
         (category,) = corpus.categories
         derived.append(
-            f"The corpus has a single category ({category}, {corpus.n_documents} documents)."
+            f"The corpus has a single category ({escape_text(category)}, "
+            f"{corpus.n_documents} documents)."
         )
     if receipt.harness.dirty or (receipt.scoring is not None and receipt.scoring.harness.dirty):
         derived.append(
@@ -142,7 +148,7 @@ def _metric_notes(metrics: Sequence[str]) -> list[str]:
 def _configurations(receipt: Receipt) -> str:
     """Whether every engine ran its documented defaults, from the configs the receipt records."""
     tuned = [
-        f"{engine.adapter} ran config {engine.config!r}"
+        f"{escape_text(engine.adapter)} ran config {escape_text(repr(engine.config))}"
         for engine in receipt.engines
         if engine.config != DEFAULT_CONFIG
     ]

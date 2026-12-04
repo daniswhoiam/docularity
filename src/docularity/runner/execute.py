@@ -32,6 +32,7 @@ from __future__ import annotations
 import errno
 import fcntl
 import os
+import secrets
 import shutil
 import stat
 import threading
@@ -144,17 +145,24 @@ def new_run_id(moment: datetime, run_spec_sha256: str) -> str:
     return f"{moment.astimezone(UTC):%Y%m%dT%H%M%SZ}-{run_spec_sha256[:8]}"
 
 
-def run_token(run_dir: Path, created_at: str) -> str:
-    """A short token that differs between executions: from where and when a run started.
+#: Random bytes in a run token: eight hexadecimal characters, the form ``run.json`` gives it.
+RUN_TOKEN_BYTES = 4
 
-    Two executions of one spec started within the same second share a run id.
-    They cannot share a run directory, so the token keeps their container names
-    apart: neither can remove the other's containers, and a record of one is
-    recognizable in the other (verify check V3). It is computed once, when the
-    run starts, and stored in ``run.json``, so a run directory that is moved
-    keeps it.
+
+def new_run_token() -> str:
+    """A token that tells one execution from every other: random, drawn when a run starts.
+
+    Two executions of one spec started within the same second share a run id,
+    and two started in the same directory at the same clock reading (a fake
+    clock, a virtual machine's) share where and when they started too. The
+    token keeps their container names apart: neither can remove the other's
+    containers, and a record of one is recognizable in the other (verify check
+    V3). It used to be derived from the run directory and the start time, which
+    whoever executes a run controls (WP10 audit, finding F14). It is drawn once,
+    stored in ``run.json``, and kept on resume and when the directory moves.
+    Nothing a run computes depends on it.
     """
-    return sha256_text(f"{run_dir.resolve()}\n{created_at}")[:8]
+    return secrets.token_hex(RUN_TOKEN_BYTES)
 
 
 def attempt_labels(run_id: str, key: AttemptKey) -> dict[str, str]:
@@ -196,6 +204,7 @@ def execute_run(
     jobs: int = 1,
     repo: Path | None = None,
     now: Callable[[], datetime] = utc_now,
+    token: Callable[[], str] = new_run_token,
     progress: Progress | None = None,
 ) -> RunOutcome:
     """Execute (or resume) the run described by ``spec_path``.
@@ -203,7 +212,9 @@ def execute_run(
     Without ``run_dir`` a new run directory is created under ``runs_root``
     (default: ``runs/`` next to the spec). With ``run_dir``, an existing run is
     resumed, or a new run is started there if the directory is new or empty.
-    ``repo`` is the harness checkout whose commit the receipt records.
+    ``repo`` is the harness checkout whose commit the receipt records. ``now``
+    is the clock and ``token`` draws the run token of a run that starts (see
+    :func:`new_run_token`); tests give their own.
     """
     if jobs < 1:
         raise RunError(f"jobs must be at least 1, got {jobs}")
@@ -223,7 +234,7 @@ def execute_run(
     layout = RunLayout(root)
 
     with _exclusive_lock(layout):
-        state = _open_run(layout, plan, started, harness)
+        state = _open_run(layout, plan, started, harness, token)
         recorded, adopted = _reconcile(layout, plan, state.run_id)
         pending = [key for key in plan.expected if key not in recorded]
         attempts = _Attempts(layout, plan, state, runtime)
@@ -426,9 +437,17 @@ def _exclusive_lock(layout: RunLayout) -> Generator[None]:
 
 
 def _open_run(
-    layout: RunLayout, plan: _Plan, started: datetime, harness: HarnessVersion
+    layout: RunLayout,
+    plan: _Plan,
+    started: datetime,
+    harness: HarnessVersion,
+    token: Callable[[], str],
 ) -> RunState:
-    """Start a new run in ``layout`` or read the identity of the run already there."""
+    """Start a new run in ``layout`` or read the identity of the run already there.
+
+    ``token`` is asked for the run token only when a new run starts; a run that is
+    resumed keeps the one its ``run.json`` holds.
+    """
     if layout.state.exists():
         if not layout.spec.is_file() or layout.spec.read_bytes() != plan.loaded.raw:
             raise RunError(
@@ -463,7 +482,7 @@ def _open_run(
     created_at = format_timestamp(started)
     state = RunState(
         run_id=new_run_id(started, plan.loaded.sha256),
-        token=run_token(layout.root, created_at),
+        token=token(),
         corpus_manifest=layout.relative(plan.corpus.path),
         adapters_dir=layout.relative(plan.adapters_dir),
         created_at=created_at,

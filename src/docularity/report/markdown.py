@@ -3,10 +3,20 @@
 A pure function of the report model: no clock, no environment, fixed number
 formats. Engines appear in run-spec order and nothing is ranked or bolded as a
 winner.
+
+Every value that comes from a run's files or from an adapter description (host
+facts, versions, engine names and licences, the run id, producer and category
+names) is written through :func:`escape_text`, or :func:`code_span` where the
+report shows it as code, so that it adds no structure to the document: the
+receipt is whatever its writer made it, and V9 only checks that the report
+regenerates from it (WP10 audit, finding F08). Text the code itself supplies is
+written as it is.
 """
 
 from __future__ import annotations
 
+import re
+import unicodedata
 from collections.abc import Sequence
 
 from docularity.adapters.contract import SCORE_STATUSES
@@ -59,7 +69,110 @@ def format_bytes(count: int) -> str:
     return f"{count / 1024**3:.1f} GiB" if count else "unknown"
 
 
+#: Unicode categories that break a line or control the terminal: C0 and C1 controls (tab,
+#: line feed, carriage return, vertical tab, form feed, the file separators, NEL), the line
+#: separator and the paragraph separator. CommonMark ends a line at LF and CR (section 2.1),
+#: other readers and Python's ``str.splitlines`` at the rest.
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
+
+#: The bidirectional controls of Unicode (UAX #9, property Bidi_Control): each reorders how
+#: the text after it is displayed, so a value could make the numbers beside it read otherwise.
+_BIDI_CONTROLS = frozenset(
+    "\u061c\u200e\u200f\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+)
+
+#: What :func:`escape_text` writes with a backslash in front, wherever it stands. CommonMark
+#: 0.31.2 section 2.4: any ASCII punctuation character may be backslash-escaped and is then
+#: literal text; GFM 0.29 keeps that rule. Each of these starts a construct inside a line:
+#:
+#: - ``\\`` itself, so that a value cannot escape what follows it or undo an escape;
+#: - the backtick, which opens a code span (CommonMark 6.1) that swallows everything up to a
+#:   matching run of backticks;
+#: - ``*`` emphasis (6.2), ``~`` strikethrough (GFM 6.5);
+#: - ``[`` and ``]`` links and images (6.3, 6.4) and GitHub's footnotes, ``!`` images;
+#: - ``<`` autolinks (6.5) and raw HTML (6.6): tags, comments, processing instructions,
+#:   declarations and CDATA sections all begin with it;
+#: - ``&`` entity and numeric character references (2.5), which show another character;
+#: - ``$`` math, which GitHub renders between dollar signs.
+#:
+#: The pipe is escaped where a value stands in a table cell (:func:`_cell`, GFM 4.10); in a
+#: line of text it starts nothing, since a table needs a delimiter row on the next line.
+#: Characters that start a block (``#``, ``>``, ``-``, ``+``, ``=``, digits, indentation)
+#: do so only at the start of a line, and a value never stands there: no value contains a
+#: line break once :func:`_one_line` has run, and the report writes text before every value
+#: or puts it in a table cell, where no block starts.
+_ALWAYS_ESCAPED = "\\`*~[]!<&$"
+
+#: What :func:`escape_text` escapes: the characters above, and a run of ``_`` unless it
+#: stands between two letters or digits of the value. Such a run is left- and right-flanking
+#: and is preceded and followed by neither whitespace nor punctuation, so by rules 2 and 4
+#: (and 6 and 8) of CommonMark 6.2 it can neither open nor close emphasis, and honest values
+#: such as ``x86_64`` keep their bytes.
+_ESCAPED = re.compile("[" + re.escape(_ALWAYS_ESCAPED) + "]|_+")
+
+
+def _one_line(value: str) -> str:
+    """``value`` with every line break and control character turned into a space."""
+    return "".join(
+        " " if unicodedata.category(char) in _LINE_BREAKING or char in _BIDI_CONTROLS else char
+        for char in value
+    )
+
+
+def escape_text(value: str) -> str:
+    """``value`` as Markdown that shows exactly its characters, on one line.
+
+    The one way a value from a run's files or an adapter description is written as text:
+    line breaks and control characters become a space, and every character that could
+    start Markdown or HTML structure there is backslash-escaped (see :data:`_ESCAPED`).
+    What a reader sees is the value; nothing in it is a heading, table row, list, quote,
+    HTML, image, code span, emphasis or math, nor a link with a text of its own, and nothing
+    in it reaches the text the report writes after it.
+
+    One thing is left to the reader's renderer: some link a URL or an e-mail address that
+    stands in text without any brackets, GitHub among them (GFM 0.29 section 6.9, extended
+    autolinks: ``www.``, ``http://``, ``https://``, ``mailto:``, ``xmpp:`` and addresses).
+    Such a link shows exactly its own target and ends at the next space or ``<``, before
+    the report's own punctuation, so it adds no structure and swallows nothing. A backslash
+    escape does not stop GitHub's (its Markdown API links ``https\\://``, ``www\\.`` and
+    ``a\\@b.c`` alike), and only HTML or invisible characters would, so none is attempted.
+    """
+    text = _one_line(value)
+
+    def escaped(match: re.Match[str]) -> str:
+        found = match.group()
+        if found.startswith("_"):
+            before = text[match.start() - 1] if match.start() > 0 else ""
+            after = text[match.end()] if match.end() < len(text) else ""
+            if before.isalnum() and after.isalnum():
+                return found
+        return "".join(f"\\{char}" for char in found)
+
+    return _ESCAPED.sub(escaped, text)
+
+
+def code_span(value: str) -> str:
+    """``value`` as one code span on one line (CommonMark 0.31.2, section 6.1).
+
+    Backslash escapes do not work inside a code span, so it is fenced with a run of
+    backticks longer than any run in the value: only that run ends it. A value that begins
+    or ends with a backtick, or begins and ends with a space, is padded with one space on
+    each side, which the reader removes again. Line breaks and control characters become a
+    space, as in :func:`escape_text`. Inside a code span nothing else is structure; in a
+    table cell :func:`_cell` escapes its pipes, which GFM 4.10 allows inside code spans.
+    """
+    text = _one_line(value) or " "
+    longest = max((len(run) for run in re.findall("`+", text)), default=0)
+    fence = "`" * (longest + 1)
+    padded = text.startswith("`") or text.endswith("`")
+    padded |= text.startswith(" ") and text.endswith(" ") and text.strip(" ") != ""
+    if padded:
+        text = f" {text} "
+    return f"{fence}{text}{fence}"
+
+
 def _cell(text: str) -> str:
+    """A cell of a table: its pipes escaped, which GFM 4.10 allows in any inline span."""
     return text.replace("|", "\\|").replace("\n", " ")
 
 
@@ -70,8 +183,16 @@ def table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
     return lines
 
 
+def _label(adapter: str, config: str) -> str:
+    return f"{escape_text(adapter)} ({escape_text(config)})"
+
+
 def _engine_label(engine: EngineReport) -> str:
-    return f"{engine.adapter} ({engine.config})"
+    return _label(engine.adapter, engine.config)
+
+
+def _metric_names(report: Report) -> list[str]:
+    return [escape_text(metric) for metric in report.metrics]
 
 
 def _metric_cells(group: GroupAggregate, metrics: Sequence[str]) -> list[str]:
@@ -106,12 +227,12 @@ def _engines_section(report: Report) -> list[str]:
         "Adapter (config)",
         "Failure rate",
         "Unscorable rate",
-        *report.metrics,
+        *_metric_names(report),
     ]
     rows = [
         [
-            engine.engine,
-            engine.engine_version,
+            escape_text(engine.engine),
+            escape_text(engine.engine_version),
             _engine_label(engine),
             *_rate_cells(engine.overall),
             *_metric_cells(engine.overall, report.metrics),
@@ -138,7 +259,7 @@ def _engines_section(report: Report) -> list[str]:
 
 def _category_section(report: Report) -> list[str]:
     lines = ["## By category"]
-    header = ["Engine", "Failure rate", "Unscorable rate", *report.metrics]
+    header = ["Engine", "Failure rate", "Unscorable rate", *_metric_names(report)]
     for category, n_documents in report.corpus.categories.items():
         rows = [
             [
@@ -148,7 +269,8 @@ def _category_section(report: Report) -> list[str]:
             ]
             for engine in report.engines
         ]
-        lines += ["", f"### {category} ({n_documents} documents)", "", *table(header, rows)]
+        heading = f"### {escape_text(category)} ({n_documents} documents)"
+        lines += ["", heading, "", *table(header, rows)]
     return lines
 
 
@@ -161,7 +283,7 @@ def _producer_section(report: Report) -> list[str]:
         "rendering of each tree, and two groups differ only in the software that wrote the "
         "DOCX file.",
     ]
-    header = ["Engine", "Failure rate", "Unscorable rate", *report.metrics]
+    header = ["Engine", "Failure rate", "Unscorable rate", *_metric_names(report)]
     for producer, n_documents in report.corpus.producers.items():
         rows = [
             [
@@ -171,7 +293,7 @@ def _producer_section(report: Report) -> list[str]:
             ]
             for engine in report.engines
         ]
-        lines += ["", f"### {producer} ({n_documents} documents)", ""]
+        lines += ["", f"### {escape_text(producer)} ({n_documents} documents)", ""]
         note = PRODUCER_NOTES.get(producer)
         if note is not None:
             lines += [note, ""]
@@ -183,10 +305,10 @@ def _pairwise_section(report: Report) -> list[str]:
     lines = ["## Pairwise differences", ""]
     if not report.pairwise:
         return [*lines, "The run has a single engine, so there is nothing to compare."]
-    header = ["First - second", *report.metrics]
+    header = ["First - second", *_metric_names(report)]
     rows = [
         [
-            f"{pair.engine} ({pair.config}) - {pair.other_engine} ({pair.other_config})",
+            f"{_label(pair.engine, pair.config)} - {_label(pair.other_engine, pair.other_config)}",
             *(format_difference(pair.metrics[metric]) for metric in report.metrics),
         ]
         for pair in report.pairwise
@@ -227,8 +349,8 @@ def _baselines_section(report: Report) -> list[str]:
     missing = [name for name in BASELINE_ADAPTERS if name not in present]
     rows = [
         [
-            f"{baseline.adapter} ({baseline.config})",
-            check.metric,
+            _label(baseline.adapter, baseline.config),
+            escape_text(check.metric),
             _bound(check),
             format_score(check.observed),
             _within(check),
@@ -238,7 +360,13 @@ def _baselines_section(report: Report) -> list[str]:
     ]
     # Decision D3: the oracle row stands next to the baselines, a ceiling beside the floors.
     rows += [
-        [ORACLE_LABEL, check.metric, _bound(check), format_score(check.observed), _within(check)]
+        [
+            ORACLE_LABEL,
+            escape_text(check.metric),
+            _bound(check),
+            format_score(check.observed),
+            _within(check),
+        ]
         for check in report.oracle.checks
     ]
     lines += table(["Baseline or oracle", "Metric", "Bound", "Observed", "Within bounds"], rows)
@@ -251,7 +379,7 @@ def _baselines_section(report: Report) -> list[str]:
         for adapter, overall in failed.items():
             lines += [
                 "",
-                f"`{adapter}` failed on {overall.n_failed} of its {overall.n_attempts} "
+                f"{code_span(adapter)} failed on {overall.n_failed} of its {overall.n_attempts} "
                 "attempts. A failed attempt scores 0 without any scorer running, so the row"
                 f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
                 "scorers.",
@@ -264,7 +392,8 @@ def _baselines_section(report: Report) -> list[str]:
         for adapter, overall in unscorable.items():
             lines += [
                 "",
-                f"`{adapter}` wrote {overall.n_unscorable} of its {overall.n_attempts} outputs "
+                f"{code_span(adapter)} wrote {overall.n_unscorable} of its {overall.n_attempts} "
+                "outputs "
                 "beyond a published output limit. An unscorable attempt scores 0 without being "
                 "compared, so the row"
                 f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
@@ -285,8 +414,8 @@ def _oracle_section(report: Report) -> list[str]:
     oracle = report.oracle
     groups = [
         ("all documents", oracle.overall),
-        *((f"category {name}", group) for name, group in oracle.by_category.items()),
-        *((f"producer {name}", group) for name, group in oracle.by_producer.items()),
+        *((f"category {escape_text(name)}", group) for name, group in oracle.by_category.items()),
+        *((f"producer {escape_text(name)}", group) for name, group in oracle.by_producer.items()),
     ]
     rows = [
         [label, str(group.n_docs), *_metric_cells(group, report.metrics)] for label, group in groups
@@ -300,7 +429,7 @@ def _oracle_section(report: Report) -> list[str]:
         f"{ORACLE_MINIMUM:g} on every metric that applies (expected: 1.0); if it does not, the "
         "scorers are suspect. Its bounds are in the table of the baselines.",
         "",
-        *table(["Oracle", "Documents", *report.metrics], rows),
+        *table(["Oracle", "Documents", *_metric_names(report)], rows),
     ]
 
 
@@ -330,19 +459,25 @@ def _outcomes_section(report: Report) -> list[str]:
 def _receipt_section(report: Report) -> list[str]:
     receipt = report.receipt
     host = receipt.host
+    text = escape_text
 
     def harness_line(label: str, version: str, sha: str | None, dirty: bool | None) -> str:
-        commit = sha or "unknown commit"
+        commit = text(sha) if sha else "unknown commit"
         state = {True: ", uncommitted changes", False: "", None: ", state unknown"}[dirty]
-        return f"- {label}: docularity {version}, {commit}{state}"
+        return f"- {label}: docularity {text(version)}, {commit}{state}"
+
+    def versions(pairs: Sequence[tuple[str, str]]) -> str:
+        return ", ".join(f"{text(name)} {text(version)}" for name, version in pairs)
 
     lines = [
         "## Receipt",
         "",
-        f"- Run: `{receipt.run_id}`, started {receipt.started_at}, finished {receipt.finished_at}",
-        f"- Run spec SHA-256: `{receipt.run_spec_sha256}`",
-        f"- Corpus manifest SHA-256: `{receipt.corpus_manifest_sha256}`",
-        f"- Spec version {receipt.spec_version}, policy version {report.policy_version}",
+        f"- Run: {code_span(receipt.run_id)}, started {text(receipt.started_at)}, "
+        f"finished {text(receipt.finished_at)}",
+        f"- Run spec SHA-256: {code_span(receipt.run_spec_sha256)}",
+        f"- Corpus manifest SHA-256: {code_span(receipt.corpus_manifest_sha256)}",
+        f"- Spec version {text(receipt.spec_version)}, "
+        f"policy version {text(report.policy_version)}",
         f"- Repetitions: {report.repetitions}, timeout: {report.timeout_s:g} s per document",
         harness_line(
             "Harness (run)",
@@ -361,38 +496,36 @@ def _receipt_section(report: Report) -> list[str]:
                 scoring.harness.dirty,
             )
         )
-        scorers = ", ".join(
-            f"{name} {version}" for name, version in scoring.scorer_versions.items()
+        lines.append(f"- Scorers: {versions(list(scoring.scorer_versions.items()))}")
+        lines.append(
+            f"- Scoring components: {versions(sorted(scoring.component_versions.items()))}"
         )
-        components = ", ".join(
-            f"{name} {version}" for name, version in sorted(scoring.component_versions.items())
-        )
-        lines.append(f"- Scorers: {scorers}")
-        lines.append(f"- Scoring components: {components}")
     bootstrap = report.bootstrap
     lines.append(
         f"- Confidence intervals: percentile bootstrap, {bootstrap.resamples} resamples of "
         f"trees, seed {bootstrap.seed}, {_confidence(report)} "
-        f"(bootstrap version {bootstrap.version})"
+        f"(bootstrap version {text(bootstrap.version)})"
     )
     lines += [
-        f"- Host: {host.os}, {host.cpu} ({host.cpu_count} logical CPUs), "
-        f"{format_bytes(host.ram_bytes)} RAM, Python {host.python}, Unicode {host.unicode_data}",
-        f"- Container runtime: {host.container_runtime} {host.container_server_version} "
-        f"(client {host.container_client_version}), {host.container_os}, "
-        f"{host.container_arch}, {host.container_cpus} CPUs, "
+        f"- Host: {text(host.os)}, {text(host.cpu)} ({host.cpu_count} logical CPUs), "
+        f"{format_bytes(host.ram_bytes)} RAM, Python {text(host.python)}, "
+        f"Unicode {text(host.unicode_data)}",
+        f"- Container runtime: {text(host.container_runtime)} "
+        f"{text(host.container_server_version)} "
+        f"(client {text(host.container_client_version)}), {text(host.container_os)}, "
+        f"{text(host.container_arch)}, {host.container_cpus} CPUs, "
         f"{format_bytes(host.container_mem_bytes)}",
         "",
         *table(
             ["Adapter (config)", "Engine", "Version", "License", "Deterministic", "Image digest"],
             [
                 [
-                    f"{engine.adapter} ({engine.config})",
-                    engine.engine,
-                    engine.engine_version,
-                    engine.license,
+                    _label(engine.adapter, engine.config),
+                    text(engine.engine),
+                    text(engine.engine_version),
+                    text(engine.license),
                     "no" if engine.nondeterministic else "yes",
-                    f"`{engine.image_digest}`" if engine.image_digest else "not pinned",
+                    code_span(engine.image_digest) if engine.image_digest else "not pinned",
                 ]
                 for engine in receipt.engines
             ],
@@ -402,10 +535,16 @@ def _receipt_section(report: Report) -> list[str]:
 
 
 def render_markdown(report: Report) -> str:
+    """``report`` as Markdown.
+
+    The known limitations are written as they stand in the report: they are Markdown the
+    report step writes (:mod:`docularity.report.limitations`), which escapes the names from
+    the run that it puts into them, and V9 rebuilds them from the run.
+    """
     corpus = report.corpus
     n_engines = len(report.engines)
     intro = (
-        f"Run `{report.run_id}`: {n_engines} engine{'s' if n_engines != 1 else ''}, "
+        f"Run {code_span(report.run_id)}: {n_engines} engine{'s' if n_engines != 1 else ''}, "
         f"{corpus.n_documents} documents in {len(corpus.categories)} "
         f"categor{'ies' if len(corpus.categories) != 1 else 'y'}, "
         f"{report.repetitions} repetition{'s' if report.repetitions != 1 else ''}."
