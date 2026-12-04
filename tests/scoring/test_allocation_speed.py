@@ -26,6 +26,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
+import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
@@ -681,6 +682,62 @@ def test_prefix_token_counts_are_the_tokens_of_each_prefix(chars: list[str]) -> 
         assert counter.count == len(tokens_of(text)), text
 
 
+#: Characters that append plainly (ADR 0034), and characters that do not: combining marks
+#: of different classes (so that canonical reordering acts), Hangul vowels and trailing
+#: consonants, a Tamil vowel sign that composes with the one before, default-ignorables, and
+#: a combining overlay that composes with "<".
+_PLAIN = st.sampled_from(
+    ["a", "e", "<", ",", " ", "\u00e9", "\uac00", "\u1100", "\u4e00", "\u0bc6", "\u0915"]
+)
+_NOT_PLAIN = st.sampled_from(
+    [
+        "\u0301",
+        "\u0316",
+        "\u0334",
+        "\u05b0",
+        "\u0338",
+        "\u1161",
+        "\u11a8",
+        "\u0bbe",
+        "\u093c",
+        "\u00ad",
+        "\u200d",
+        "\u3099",
+    ]
+)
+
+
+@settings(max_examples=600, deadline=None)
+@given(
+    segments=st.lists(st.tuples(_PLAIN, st.lists(_NOT_PLAIN, max_size=5)), min_size=1, max_size=12)
+)
+def test_prefix_token_counts_after_runs_that_do_not_append_plainly(
+    segments: list[tuple[str, list[str]]],
+) -> None:
+    """Each character that appends plainly is followed by a run of characters that do not:
+    the count after each of them is recomposed from the last plain character on."""
+    counter = _PrefixTokens()
+    text = ""
+    for plain, run in segments:
+        for char in (plain, *run):
+            counter.append(char)
+            text += char
+            assert counter.count == len(tokens_of(text)), ascii(text)
+
+
+@pytest.mark.parametrize(
+    "unit",
+    ["e\u0301", "\u1100\u1161", "\u1100\u1161\u11a8", "a\u0316\u0301", "\u0bc6\u0bbe,", "x\u00ad"],
+)
+def test_prefix_token_counts_on_long_decomposed_text(unit: str) -> None:
+    text = ""
+    counter = _PrefixTokens()
+    for char in unit * 120 + "\u0301" * 40 + unit * 20:
+        counter.append(char)
+        text += char
+        assert counter.count == len(tokens_of(text)), (unit, len(text))
+
+
 def test_ascii_never_composes_with_the_character_before() -> None:
     """The fast path for ASCII rests on this: no canonical decomposition in the interpreter's
     Unicode database has an ASCII character after its first, and ASCII has no decomposition,
@@ -837,6 +894,27 @@ def test_a_long_word_that_begins_with_a_line_ending_is_scored_quickly() -> None:
     word = _six_marker_word(4_000, head=last + ",")
     ((_, marker),) = _marker_words(word)
     assert marker.apart[0] == last  # a cut after it can end an occurrence of that line
+    markdown = render_reference_markdown(tree) + "\n\n" + word + "\n"
+    assert _scoring_seconds(tree, markdown) < 5
+
+
+@pytest.mark.parametrize("pairs", [("e\u0301", "o\u0301"), ("\u1100\u1161", "\u1102\u1161")])
+def test_a_long_decomposed_word_that_begins_with_a_line_ending_is_scored_quickly(
+    pairs: tuple[str, str],
+) -> None:
+    """The same word written decomposed (an accent after each letter, or Hangul syllables as
+    leading consonant and vowel), as PDF extraction and macOS write text: 4,000 characters
+    took about 40 seconds before the counter recomposed only from the last character that
+    appends plainly."""
+    tree, _ = build_tree(2026, "footnotes", 0)
+    reference = build_reference(tree).furniture
+    assert reference is not None
+    last = next(line.tokens[-1] for line in reference.lines if line.tokens)
+    one, other = pairs
+    part = 4_000 // 7 // 2
+    word = last + "," + one * part + "".join(f"<sup>{n + 1}</sup>" + other * part for n in range(6))
+    ((_, marker),) = _marker_words(word)
+    assert marker.apart[0] == last
     markdown = render_reference_markdown(tree) + "\n\n" + word + "\n"
     assert _scoring_seconds(tree, markdown) < 5
 

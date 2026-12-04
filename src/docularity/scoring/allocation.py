@@ -405,23 +405,35 @@ class _PrefixTokens:
     """``len(tokens_of(text))`` of a text that grows by one character at a time (ADR 0034).
 
     The tokens of a text depend on it only through ``compose_text``, and then only on which
-    characters are whitespace or punctuation (the tokenizer). A character that appends
-    plainly (:func:`_appends_plainly`) adds its own composed form at the end of the composed
-    text and changes nothing before it, so the count follows from the class of the last
-    composed character. After any other character the count is taken again from the whole
-    text."""
+    characters are whitespace or punctuation (the tokenizer): the count is a left-to-right
+    reading of the composed text, which keeps the count and the class of the last composed
+    character. A text splits at a character ``c`` that appends plainly
+    (:func:`_appends_plainly`): ``compose_text(x + c + z) == compose_text(x) +
+    compose_text(c + z)`` for every ``x`` and ``z``. So the counter keeps a mark, the state
+    of the reading just before the last such character and that character's place. A
+    character that appends plainly moves the mark to itself, and its composed form is read
+    on. After any other character, only the text from the mark on is composed again and
+    read on from the mark's state. Text in which characters that append plainly keep
+    coming (decomposed accents and Hangul jamo after their letters) costs linear time; only
+    a long run with none of them is composed again at each of its characters."""
 
     def __init__(self) -> None:
         self._text: list[str] = []
         self.count = 0
         self._last = _SPACE
+        self._mark = (0, _SPACE, 0)
+        """(count, class of the last composed character, place in the text) just before the
+        last character that appended plainly; the start of the text before there is one."""
 
     def append(self, char: str) -> None:
-        self._text.append(char)
         form = _appended_form(char)
         if form is None:
-            self.count, self._last = 0, _SPACE
-            form = compose_text("".join(self._text))
+            self._text.append(char)
+            self.count, self._last, start = self._mark
+            form = compose_text("".join(self._text[start:]))
+        else:
+            self._mark = (self.count, self._last, len(self._text))
+            self._text.append(char)
         for composed in form:
             if composed.isspace():
                 self._last = _SPACE
@@ -446,19 +458,26 @@ def _appended_form(char: str) -> str | None:
 
 
 def _appends_plainly(char: str) -> bool:
-    """True if ``compose_text(text + char) == compose_text(text) + compose_text(char)`` for
-    every text. ASCII does (``tests/scoring/test_allocation_speed.py`` checks the Unicode
-    database for it); any other character is decided by :func:`_plainly_by_data`."""
+    """True if ``compose_text(x + char + z) == compose_text(x) + compose_text(char + z)`` for
+    every ``x`` and ``z``. ASCII does (``tests/scoring/test_allocation_speed.py`` checks the
+    Unicode database for it); any other character is decided by :func:`_plainly_by_data`."""
     return char.isascii() or _plainly_by_data(char)
 
 
 def _plainly_by_data(char: str) -> bool:
     """The sufficient condition of ADR 0034 for appending plainly, from the Unicode database:
     ``char`` is not default-ignorable (removal is per character), NFC leaves it as it is, and
-    its canonical decomposition begins with a starter that is never the second character of
-    a canonical decomposition. Canonical composition joins a character only to the last
-    starter before it, as the second of a pair, so it never joins that starter to the text
-    before, and the rest of the decomposition composes onto it as in ``char`` alone; the
+    the first character ``s`` of its full canonical decomposition is a starter that is never
+    the second character of a canonical decomposition mapping.
+
+    Why that splits ``compose_text(x + char + z)`` at ``char``: decomposition is per
+    character. Canonical reordering only swaps adjacent non-starters, so it never moves
+    anything across the starter ``s``. Canonical composition joins a character only to the
+    last starter before it, as the second character of a primary composite, and the pairs of
+    primary composites are single-level canonical decomposition mappings of two characters
+    (and the Hangul rules), which is where :func:`_second_characters` takes its set from. So
+    ``s`` is never joined to the text before it, every character after ``s`` finds its last
+    starter at ``s`` or later, and the text from ``s`` on composes as it does alone. The
     character map is per character."""
     if is_default_ignorable(char) or unicodedata.normalize("NFC", char) != char:
         return False
