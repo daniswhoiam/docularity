@@ -185,6 +185,13 @@ exactly what is not offered here.
   manifest that differs from its pin.
 - **Not changed:** `verify`, every verify check, and the receipt, run and score schemas (Q104
   leaves `verify` to the integrity audit, WP10).
+- **`verify`, added 2026-12-04** (question Q104, decided (d2) after audit finding 6): V11 calls
+  `stale_pin_problem` for the image of every engine of the run it resolves, deterministic or
+  not, against the adapter's files in the adapters directory of the harness, without the
+  rebuild advice (`advise_rebuild=False`: a rebuilt image is not the one the run used). A
+  mismatch, a missing or empty label, or an image that cannot be resolved is a finding of V11.
+  No receipt field and no schema change; the label is metadata whoever builds an image can set,
+  so rebuilding and comparing digests is left to launch (ROADMAP). See ADR 0020, V11.
 - **The six adapters of the checkout** all pass: each pinned image carries the revision of its
   adapter's current files (checked on 2026-12-03 with the local images).
 - **Test images.** The fake images of the tests carry the revision of one fake build input that

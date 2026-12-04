@@ -17,34 +17,51 @@ check. The check then confirms, in this order:
 2. **Within the run.** For every engine declared deterministic and every
    document, all recorded repetitions ended with the same status and the same
    output hash. This needs no container.
-3. **The sample.** For every engine declared deterministic,
+3. **The image.** For every engine of the run, deterministic or not, the image
+   the receipt pins must be the one its adapter description declares, and must
+   still resolve to the image ID the receipt recorded. An image that only the
+   run directory names is never resolved or run: re-running it would say
+   nothing about the adapter, and a receipt re-pinned to an image that
+   reproduces edited attempt records would otherwise vouch for them.
+4. **The image's origin** (question Q104, decided (d2) on 2026-12-04). For
+   every engine of the run, deterministic or not, the ``revision`` label of
+   that image must equal the revision of its adapter's build inputs in the
+   adapters directory of the harness: the comparison ``docularity run`` makes
+   before it starts (:func:`docularity.adapters.build.stale_pin_problem`, ADR
+   0029 section 6), called here, not repeated. It catches adapter files edited
+   after the run, which no longer show what ran, and a run made on a stale pin
+   by a runner whose refusal was taken out. An image without the label, or with
+   an empty one, cannot be shown to come from the files and is a finding too.
+5. **The sample.** For every engine declared deterministic,
    :func:`sample_documents` chooses the documents to re-run, from a seed derived
    from the run id and the engine: one document of every category, and at least
    :data:`SAMPLE_MINIMUM` documents in all when the corpus has that many. A
    verifier may add a seed of their own, which whoever made the run could not
    have known; the check says which seed it used.
-4. **The re-run.** The image the receipt pins for the engine must be the one
-   its adapter description declares, and must still resolve to the image ID the
-   receipt recorded. An image that only the run directory names is never
-   resolved or run: re-running it would say nothing about the adapter, and a
-   receipt re-pinned to an image that reproduces edited attempt records would
-   otherwise vouch for them. Repetition 0 of every sampled document is then
-   converted once more (:func:`docularity.runner.execute.rerun_attempt`): the
-   same request the runner made, the corpus document checked against its
+6. **The re-run.** Repetition 0 of every sampled document is converted once
+   more on the image of point 3 (:func:`docularity.runner.execute.rerun_attempt`):
+   the same request the runner made, the corpus document checked against its
    manifest hash, the run spec's timeout, a fresh work directory outside the run
    directory, and a container name of its own. The status and output hash it
    gives must equal those of the attempt record.
 
-Whatever keeps a sampled attempt from being re-run is a finding, never a pass:
-no container runtime, a runtime that fails or refuses the request, a pinned
-image that is not the declared one, is missing or is another image here, a
-corpus document that no longer has its manifest hash, a sampled attempt without
-exactly one attempt record. Nothing is written into the run directory, and no
-attempt or evidence record is added: a re-run is not an attempt of the run.
+Whatever keeps a sampled attempt from being re-run, or an image from being
+compared with its adapter's files, is a finding, never a pass: no container
+runtime, a runtime that fails or refuses the request, a pinned image that is
+not the declared one, is missing or is another image here, adapter files whose
+revision cannot be computed, a corpus document that no longer has its manifest
+hash, a sampled attempt without exactly one attempt record. Nothing is written
+into the run directory, and no attempt or evidence record is added: a re-run is
+not an attempt of the run.
 
 Not checked here: whether every container of the run ran on the pinned image
 (V2), and documents outside the sample, which are compared across their
-repetitions only.
+repetitions only. The ``revision`` label is metadata that whoever builds an
+image can set: point 4 stops a mistake (files edited without a rebuild) and a
+cheap change (a runner whose refusal was patched out), not an image built by
+hand with a label copied from the files. Rebuilding the image from the files
+and comparing digests would show that; it is left to the slice that publishes
+images (question Q104, the ROADMAP).
 """
 
 from __future__ import annotations
@@ -55,6 +72,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Final
 
+from docularity.adapters.build import stale_pin_problem
 from docularity.adapters.contract import (
     ADAPTER_FILENAME,
     AdapterError,
@@ -62,7 +80,7 @@ from docularity.adapters.contract import (
     AttemptStatus,
 )
 from docularity.adapters.registry import get_adapter
-from docularity.adapters.runtime import ContainerRuntime, ContainerRuntimeError
+from docularity.adapters.runtime import ContainerRuntime, ContainerRuntimeError, ImageInfo
 from docularity.corpus.manifest import LoadedManifest, ManifestEntry
 from docularity.jsonl import FileReadError, describe_error, read_regular_file, sha256_regular_file
 from docularity.rng import Rng
@@ -89,6 +107,9 @@ RERUN_NAME_PREFIX: Final = "docularity.verify."
 
 #: Stands for the temporary work directory in a finding, whose path differs per verify.
 _WORK_DIRECTORY: Final = "<work directory>"
+
+#: What an engine's pinned image is here: the image, or why it cannot be used.
+type _Pinned = ImageInfo | str
 
 
 class _RerunError(Exception):
@@ -129,6 +150,22 @@ def check(context: VerifyContext) -> Outcome:
     if attempts is not None:
         compared = _check_repetitions(attempts, deterministic, outcome)
 
+    runtime: ContainerRuntime | None = None
+    no_runtime = ""
+    pinned: dict[EngineKey, _Pinned] = {}
+    origins = 0
+    if receipt is not None and declared:
+        try:
+            runtime = context.container_runtime()
+        except UnavailableError as exc:
+            no_runtime = str(exc)
+            outcome.findings.append(
+                f"cannot compare the engines' images with their adapters' files: {exc}"
+            )
+        else:
+            pinned = _pinned_images(runtime, receipt, engines, declared)
+            origins = _check_origins(adapters_dir, pinned, outcome)
+
     sampled = rerun = 0
     if (
         deterministic
@@ -147,13 +184,11 @@ def check(context: VerifyContext) -> Outcome:
             for engine in deterministic
         ]
         sampled = sum(len(documents) for _, documents in samples)
-        try:
-            runtime = context.container_runtime()
-        except UnavailableError as exc:
-            outcome.findings.append(f"cannot re-run the sampled attempts: {exc}")
+        if runtime is None:
+            outcome.findings.append(f"cannot re-run the sampled attempts: {no_runtime}")
         else:
             rerun = _check_reruns(
-                state, spec, receipt, manifest, attempts, declared, samples, runtime, outcome
+                state, spec, manifest, attempts, declared, pinned, samples, runtime, outcome
             )
 
     unknown = len(engines) - len(declared)
@@ -163,6 +198,7 @@ def check(context: VerifyContext) -> Outcome:
         f"nondeterministic, not re-run"
         + (f"; {unknown} engine(s) whose declaration cannot be read" if unknown else "")
         + f"; {compared} attempt record(s) compared across repetitions"
+        + f"; {origins} of {len(engines)} engine image(s) compared with their adapter's files"
         + (
             "; sample drawn from the run alone"
             if context.sample_seed is None
@@ -335,67 +371,27 @@ def sample_documents(
     return [entry for entry in documents if entry.id in chosen]
 
 
-def _check_reruns(
-    state: RunState,
-    spec: LoadedRunSpec,
-    receipt: Receipt,
-    manifest: LoadedManifest,
-    attempts: Sequence[AttemptRecord],
-    declared: dict[EngineKey, AdapterSpec],
-    samples: Sequence[tuple[EngineKey, list[ManifestEntry]]],
+def _pinned_images(
     runtime: ContainerRuntime,
-    outcome: Outcome,
-) -> int:
-    """Re-run every sampled attempt and compare it with its record; returns how many ran."""
-    records: dict[AttemptKey, list[AttemptRecord]] = {}
-    for attempt in attempts:
-        records.setdefault(attempt.key, []).append(attempt)
+    receipt: Receipt,
+    engines: Sequence[EngineKey],
+    declared: dict[EngineKey, AdapterSpec],
+) -> dict[EngineKey, _Pinned]:
+    """The image each engine ran on, as the runtime knows it here, or why it cannot be used.
 
-    differing: list[str] = []
-    blocked: list[str] = []
-    rerun = 0
-    for engine, documents in samples:
+    Every engine with a readable declaration that the receipt lists once, in
+    the run spec's order; the others are findings of their own already.
+    """
+    pinned: dict[EngineKey, _Pinned] = {}
+    for engine in engines:
         entries = _pinned(receipt, engine)
-        if len(entries) != 1:
-            continue
-        pinned = entries[0]
-        problem = _image_problem(runtime, pinned, declared[engine].image)
-        if problem is not None:
-            outcome.findings.append(
-                f"engine {engine.engine}/{engine.config} cannot be re-run, so its determinism "
-                f"cannot be checked: {problem}"
-            )
-            continue
-        for entry in documents:
-            key = AttemptKey(engine.engine, engine.config, entry.id, 0)
-            recorded = records.get(key, [])
-            if len(recorded) != 1:
-                count = "no attempt record" if not recorded else f"{len(recorded)} attempt records"
-                blocked.append(f"{describe(key)} ({count} to compare with)")
-                continue
-            try:
-                status, output_sha256 = _rerun(
-                    state, key, pinned.image_declared, manifest, entry, spec.spec.timeout_s, runtime
-                )
-            except _RerunError as exc:
-                blocked.append(f"{describe(key)} ({exc})")
-                continue
-            rerun += 1
-            record = recorded[0]
-            if (status, output_sha256) != (record.status, record.output_sha256):
-                shown = status if status != record.status else f"{status} with another output"
-                differing.append(f"{describe(key)} (attempt log: {record.status}, re-run: {shown})")
-    if differing:
-        outcome.findings.append(
-            summarize("sampled attempt(s) whose re-run differs from the attempt record", differing)
-        )
-    if blocked:
-        outcome.findings.append(summarize("sampled attempt(s) that could not be re-run", blocked))
-    return rerun
+        if engine in declared and len(entries) == 1:
+            pinned[engine] = _pinned_image(runtime, entries[0], declared[engine].image)
+    return pinned
 
 
-def _image_problem(runtime: ContainerRuntime, pinned: EngineReceipt, declared: str) -> str | None:
-    """Why the image the receipt pins cannot be used here, or None if it can.
+def _pinned_image(runtime: ContainerRuntime, pinned: EngineReceipt, declared: str) -> _Pinned:
+    """The image the receipt pins, or why it cannot be used here.
 
     Only the image the adapter description declares is ever resolved: a
     reference that the run directory alone names may lead to any image, and the
@@ -418,7 +414,112 @@ def _image_problem(runtime: ContainerRuntime, pinned: EngineReceipt, declared: s
             f"its pinned image resolves to {image.image_id} here, not to the image ID "
             "receipt.json records for the run"
         )
-    return None
+    return image
+
+
+def _check_origins(adapters_dir: Path, pinned: dict[EngineKey, _Pinned], outcome: Outcome) -> int:
+    """Each engine's image carries the revision of its adapter's files; returns how many were
+    compared."""
+    compared = 0
+    for engine, image in pinned.items():
+        where = f"{engine.engine}/{engine.config}"
+        if isinstance(image, str):
+            outcome.findings.append(
+                f"the image of engine {where} cannot be compared with its adapter's files: {image}"
+            )
+            continue
+        compared += 1
+        problem = _origin_problem(adapters_dir / engine.engine, engine.engine, image)
+        if problem is not None:
+            outcome.findings.append(
+                f"engine {where}: the image it ran on is not shown to be built from its "
+                f"adapter's files here: {problem}"
+            )
+    return compared
+
+
+def _origin_problem(adapter_dir: Path, name: str, image: ImageInfo) -> str | None:
+    """What :func:`stale_pin_problem` says of ``image`` and the adapter's files, on one line.
+
+    The adapter's directory is named by the adapter's name, so that the same
+    run gives the same findings wherever the harness lies.
+    """
+    try:
+        problem = stale_pin_problem(name, adapter_dir, image, advise_rebuild=False)
+    except OSError as exc:
+        problem = f"adapter {name!r}: its files cannot be read: {describe_error(exc)}"
+    if problem is None:
+        return None
+    try:
+        locations = (str(adapter_dir.resolve()), str(adapter_dir))
+    except (OSError, RuntimeError):
+        locations = (str(adapter_dir),)
+    for location in dict.fromkeys(locations):
+        problem = problem.replace(location, name)
+    return _one_line(problem)
+
+
+def _check_reruns(
+    state: RunState,
+    spec: LoadedRunSpec,
+    manifest: LoadedManifest,
+    attempts: Sequence[AttemptRecord],
+    declared: dict[EngineKey, AdapterSpec],
+    pinned: dict[EngineKey, _Pinned],
+    samples: Sequence[tuple[EngineKey, list[ManifestEntry]]],
+    runtime: ContainerRuntime,
+    outcome: Outcome,
+) -> int:
+    """Re-run every sampled attempt and compare it with its record; returns how many ran."""
+    records: dict[AttemptKey, list[AttemptRecord]] = {}
+    for attempt in attempts:
+        records.setdefault(attempt.key, []).append(attempt)
+
+    differing: list[str] = []
+    blocked: list[str] = []
+    rerun = 0
+    for engine, documents in samples:
+        image = pinned.get(engine)
+        if image is None:
+            continue
+        if isinstance(image, str):
+            outcome.findings.append(
+                f"engine {engine.engine}/{engine.config} cannot be re-run, so its determinism "
+                f"cannot be checked: {image}"
+            )
+            continue
+        for entry in documents:
+            key = AttemptKey(engine.engine, engine.config, entry.id, 0)
+            recorded = records.get(key, [])
+            if len(recorded) != 1:
+                count = "no attempt record" if not recorded else f"{len(recorded)} attempt records"
+                blocked.append(f"{describe(key)} ({count} to compare with)")
+                continue
+            try:
+                status, output_sha256 = _rerun(
+                    state,
+                    key,
+                    declared[engine].image,
+                    manifest,
+                    entry,
+                    spec.spec.timeout_s,
+                    runtime,
+                )
+            except _RerunError as exc:
+                blocked.append(f"{describe(key)} ({exc})")
+                continue
+            rerun += 1
+            record = recorded[0]
+            if (status, output_sha256) != (record.status, record.output_sha256):
+                shown = status if status != record.status else f"{status} with another output"
+                differing.append(f"{describe(key)} (attempt log: {record.status}, re-run: {shown})")
+    if differing:
+        outcome.findings.append(
+            summarize("sampled attempt(s) whose re-run differs from the attempt record", differing)
+        )
+    if blocked:
+        outcome.findings.append(summarize("sampled attempt(s) that could not be re-run", blocked))
+    return rerun
 
 
 def _rerun(
