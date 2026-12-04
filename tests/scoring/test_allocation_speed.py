@@ -1,15 +1,18 @@
-"""An exact speed-up of the allocation (ADR 0034): the fast code finds what the old one did.
+"""Exact speed-ups of the allocation (ADR 0034): the fast code finds what the old one did.
 
 ADR 0028 defines the allocation by its rules, and ``allocation.py`` computes them. ADR 0034
 makes parts of that computation faster without changing any result:
 
 1. A1 (``_from``) stops reading later words once no partial occurrence can continue there.
+3. The occurrences are indexed once (labels, held occurrences by start) instead of being
+   scanned once per block, per visible piece or per label.
 
-The code the change replaced is kept here, word for word as it stood on ``s1`` at 97301fb, as
-the definition: ``_from_by_definition`` (and ``_reading_cuts_by_definition``, which the tests
-of A1 use to make reading cuts). The tests compare the new code with it directly, on random
-and adversarial inputs, and compare whole allocations made with the new code against
-allocations made with the definition patched in. The shape that was slow has a time budget.
+The code each change replaced is kept here, word for word as it stood on ``s1`` at 97301fb,
+as the definition: ``_from_by_definition`` and the three scans (and
+``_reading_cuts_by_definition``, which the tests of A1 use to make reading cuts). The tests
+compare the new code with it directly, on random and adversarial inputs, and compare whole
+allocations made with the new code against allocations made with the definitions patched in.
+Each shape that was slow has a time budget.
 """
 
 from __future__ import annotations
@@ -30,6 +33,7 @@ from docularity.scoring import allocation
 from docularity.scoring import fixtures as fx
 from docularity.scoring.allocation import (
     Allocation,
+    Occurrence,
     _Allocator,  # pyright: ignore[reportPrivateUsage]
     _Block,  # pyright: ignore[reportPrivateUsage]
     _Candidate,  # pyright: ignore[reportPrivateUsage]
@@ -315,11 +319,48 @@ def _from_by_definition(
     return complete
 
 
+def _label_atoms_by_definition(self: _Allocator) -> set[tuple[int, int]]:
+    """``_stream``'s label atoms as it found them: every block against every occurrence."""
+    return {
+        (b.number, atom)
+        for b in self.blocks
+        for o in self.occurrences
+        if o.block == b.number and o.label is not None
+        for atom in b.word_range(o.label)
+    }
+
+
+def _held_owners_by_definition(
+    self: _Allocator, where: list[tuple[int, int, int]], visible: set[int]
+) -> dict[int, Occurrence]:
+    """``_partial``'s owner of each visible piece as it found it: every occurrence per piece,
+    the last that matches wins."""
+    owner_of_visible: dict[int, Occurrence] = {}
+    for index in visible:
+        block, low, _ = where[index]
+        for occurrence in self.occurrences:
+            if occurrence.block == block and occurrence.start == low and occurrence.role == "held":
+                owner_of_visible[index] = occurrence
+    return owner_of_visible
+
+
+def _labelled_by_definition(self: _Allocator) -> set[tuple[int, int]]:
+    """``run``'s test of each label taken by A2 as it made it: every occurrence per label."""
+    return {
+        (block, word)
+        for block, word in self.labels
+        if any(o.block == block and o.label == word for o in self.occurrences)
+    }
+
+
 @contextmanager
 def _definitions() -> Generator[None]:
     """The allocator with every part ADR 0034 changed put back as it was."""
     with (
         mock.patch.object(allocation, "_from", _from_by_definition),
+        mock.patch.object(_Allocator, "_label_atoms", _label_atoms_by_definition),
+        mock.patch.object(_Allocator, "_held_owners", _held_owners_by_definition),
+        mock.patch.object(_Allocator, "_labelled", _labelled_by_definition),
     ):
         yield
 
@@ -511,6 +552,21 @@ def test_a1_on_one_long_block_matches_the_definition() -> None:
 # ---------------------------------------------------------------------------
 
 
+@settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+@given(case=_outputs())
+def test_the_indexes_give_what_the_scans_gave(case: tuple[DocTree, str]) -> None:
+    allocator = _allocator(*case)
+    allocator.run()
+    assert allocator._label_atoms() == _label_atoms_by_definition(allocator)  # pyright: ignore[reportPrivateUsage]
+    labelled = allocator._labelled()  # pyright: ignore[reportPrivateUsage]
+    assert {key for key in allocator.labels if key in labelled} == _labelled_by_definition(
+        allocator
+    )
+    _, where, visible, _ = allocator._stream(include={"claimed-a", "claimed-b"})  # pyright: ignore[reportPrivateUsage]
+    expected = _held_owners_by_definition(allocator, where, visible)
+    assert allocator._held_owners(where, visible) == expected  # pyright: ignore[reportPrivateUsage]
+
+
 # ---------------------------------------------------------------------------
 # All three together: the same allocation as the definitions give
 # ---------------------------------------------------------------------------
@@ -586,3 +642,13 @@ def test_one_long_paragraph_beside_footnotes_is_scored_quickly() -> None:
     tree, _ = build_tree(2026, "footnotes", 0)
     filler = " ".join(f"zz{k % 997}" for k in range(10_000))
     assert _scoring_seconds(tree, render_reference_markdown(tree) + "\n\n" + filler + "\n") < 5
+
+
+def test_many_header_copies_are_scored_quickly() -> None:
+    """ADR 0034, finding 3: 16,000 paragraphs, each a header line written again."""
+    tree, _ = build_tree(2026, "mixed-long", 0)
+    reference = build_reference(tree).furniture
+    assert reference is not None
+    lines = [" ".join(line.tokens) for line in reference.lines]
+    copies = "\n\n".join(lines[k % len(lines)] for k in range(16_000))
+    assert _scoring_seconds(tree, render_reference_markdown(tree) + "\n\n" + copies + "\n") < 8

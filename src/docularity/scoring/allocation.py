@@ -1013,6 +1013,41 @@ class _Allocator:
     def _owner(self) -> dict[tuple[int, int], Occurrence]:
         return {(o.block, atom): o for o in self.occurrences for atom in o.atoms()}
 
+    # The occurrences indexed once (ADR 0034). Each occurrence names its block, and
+    # ``self.blocks[n]`` is block ``n`` (``__init__``), so one pass over the occurrences finds
+    # what a scan of every occurrence for every block, piece or label found.
+
+    def _label_atoms(self) -> set[tuple[int, int]]:
+        """(block, atom) of every atom of a label that an occurrence has (A2)."""
+        return {
+            (o.block, atom)
+            for o in self.occurrences
+            if (label := o.label) is not None
+            for atom in self.blocks[o.block].word_range(label)
+        }
+
+    def _labelled(self) -> set[tuple[int, int]]:
+        """(block, word) of every label that an occurrence has (A2)."""
+        return {(o.block, label) for o in self.occurrences if (label := o.label) is not None}
+
+    def _held_owners(
+        self, where: list[tuple[int, int, int]], visible: set[int]
+    ) -> dict[int, Occurrence]:
+        """For each visible piece, the held occurrence that begins where the piece begins; of
+        several, the last in ``self.occurrences``, as the scan this replaces kept the last
+        match."""
+        held: dict[tuple[int, int], Occurrence] = {}
+        for occurrence in self.occurrences:
+            if occurrence.role == "held":
+                held[occurrence.block, occurrence.start] = occurrence
+        owners: dict[int, Occurrence] = {}
+        for index in visible:
+            block, low, _ = where[index]
+            owner = held.get((block, low))
+            if owner is not None:
+                owners[index] = owner
+        return owners
+
     def _stream(
         self, include: set[str]
     ) -> tuple[
@@ -1024,13 +1059,7 @@ class _Allocator:
         (T-ii). Returns the pieces, for each its (block, first atom, end atom), and the
         indexes of the visible ones."""
         owner = self._owner()
-        label_atoms = {
-            (b.number, atom)
-            for b in self.blocks
-            for o in self.occurrences
-            if o.block == b.number and o.label is not None
-            for atom in b.word_range(o.label)
-        }
+        label_atoms = self._label_atoms()
         pieces: list[TextPiece] = []
         where: list[tuple[int, int, int]] = []
         visible: set[int] = set()
@@ -1368,8 +1397,9 @@ class _Allocator:
             if occurrence.role == "credited":
                 credited_tokens.update(self.lines[occurrence.line])
         label_tokens: Counter[str] = Counter()
+        labelled = self._labelled()
         for (block, word), released in self.labels.items():
-            if not released and any(o.block == block and o.label == word for o in self.occurrences):
+            if not released and (block, word) in labelled:
                 label = self.blocks[block].words[word]
                 if not label.marker:
                     label_tokens.update(label.apart)
@@ -1724,16 +1754,7 @@ class _Allocator:
             if o.role.startswith("claimed")
             for a in o.atoms()
         }
-        owner_of_visible: dict[int, Occurrence] = {}
-        for index in visible:
-            block, low, _ = where[index]
-            for occurrence in self.occurrences:
-                if (
-                    occurrence.block == block
-                    and occurrence.start == low
-                    and occurrence.role == "held"
-                ):
-                    owner_of_visible[index] = occurrence
+        owner_of_visible = self._held_owners(where, visible)
 
         def stretches_for(text: int | None) -> list[tuple[int, list[str]]]:
             """Runs of stretch material: body-stream pieces outside claimed occurrences and,
