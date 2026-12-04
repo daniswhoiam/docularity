@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import threading
 import time
@@ -24,7 +25,7 @@ from docularity.runner.execute import (
     execute_run,
     format_timestamp,
     new_run_id,
-    run_token,
+    new_run_token,
 )
 from docularity.runner.host import harness_version
 from docularity.runner.layout import RunLayout, RunState
@@ -75,7 +76,7 @@ def test_run_id_is_start_time_plus_spec_hash_prefix() -> None:
 
 def test_new_run_directory_holds_the_spec_and_the_run_state(tmp_path: Path) -> None:
     env = make_run_env(tmp_path)
-    outcome = env.execute(FakeRuntime(ok_by_doc))
+    outcome = env.execute(FakeRuntime(ok_by_doc), token=lambda: "0123abcd")
     spec_bytes = env.spec_path.read_bytes()
     run_id = f"20261130T120000Z-{sha256_bytes(spec_bytes)[:8]}"
 
@@ -87,12 +88,64 @@ def test_new_run_directory_holds_the_spec_and_the_run_state(tmp_path: Path) -> N
     state = RunState.model_validate_json(layout.state.read_bytes())
     assert state == RunState(
         run_id=run_id,
-        token=run_token(outcome.run_dir, "2026-11-30T12:00:00.000Z"),
+        token="0123abcd",
         corpus_manifest="../../corpus/corpus.json",
         adapters_dir="../../adapters",
         created_at="2026-11-30T12:00:00.000Z",
         harness=harness_version(None),
     )
+
+
+def test_a_token_is_eight_random_hex_characters() -> None:
+    tokens = {new_run_token() for _ in range(64)}
+    assert all(re.fullmatch("[0-9a-f]{8}", token) for token in tokens)
+    assert len(tokens) == 64
+
+
+def test_two_executions_in_one_place_at_one_moment_get_different_tokens(tmp_path: Path) -> None:
+    """WP10 audit, finding F14: where and when a run started do not tell two executions apart.
+
+    Both executions run the same spec in the same directory with the same clock, so they
+    share their run id and their start; only the token, drawn when each starts, differs.
+    """
+    env = make_run_env(tmp_path, docs=1)
+    place, aside = tmp_path / "runs" / "the-run", tmp_path / "runs" / "aside"
+    first = env.execute(FakeRuntime(ok_by_doc), run_dir=place)
+    place.rename(aside)
+    second = env.execute(FakeRuntime(ok_by_doc), run_dir=place)
+    assert first.run_dir == second.run_dir
+    states = [
+        RunState.model_validate_json((root / "run.json").read_bytes()) for root in (aside, place)
+    ]
+    assert states[0].run_id == states[1].run_id
+    assert states[0].created_at == states[1].created_at
+    assert states[0].token != states[1].token
+
+
+def test_the_token_is_drawn_once_when_the_run_starts_and_kept_on_resume(tmp_path: Path) -> None:
+    env = make_run_env(tmp_path, docs=2, engines=("alpha",))
+    drawn: list[str] = []
+
+    def token() -> str:
+        drawn.append(f"{len(drawn) + 1:08x}")
+        return drawn[-1]
+
+    seen = 0
+
+    def interrupted(request: ContainerRequest) -> FakeBehavior:
+        nonlocal seen
+        seen += 1
+        return runtime_failure() if seen == 2 else ok_by_doc(request)
+
+    with pytest.raises(RunError):
+        env.execute(FakeRuntime(interrupted), run_dir=tmp_path / "run", token=token)
+    runtime = FakeRuntime(ok_by_doc)
+    outcome = env.execute(runtime, run_dir=tmp_path / "run", token=token)
+    assert outcome.complete
+    assert drawn == ["00000001"]
+    state = RunState.model_validate_json(RunLayout(outcome.run_dir).state.read_bytes())
+    assert state.token == "00000001"
+    assert [request.name.split(".")[2] for request in runtime.requests] == ["00000001"]
 
 
 def test_default_runs_root_is_next_to_the_spec(tmp_path: Path) -> None:
@@ -128,7 +181,6 @@ def test_container_requests(tmp_path: Path) -> None:
     assert first.args == ("--config", "default", "/in/input.docx", "/out/result.json")
     assert first.timeout_s == 7.5
     token = RunState.model_validate_json(layout.state.read_bytes()).token
-    assert token == run_token(outcome.run_dir, "2026-11-30T12:00:00.000Z")
     assert first.name == f"docularity.{outcome.run_id}.{token}.alpha.default.doc-000.r0"
     assert first.name == container_name(
         outcome.run_id, token, read_attempts(layout.attempts)[0].key

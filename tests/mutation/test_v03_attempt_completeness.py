@@ -514,6 +514,55 @@ def test_records_copied_in_from_a_sibling_execution_are_caught(tmp_path: Path) -
     assert "shaky/default/beta-doc-0#0, shaky/default/beta-doc-1#0" in text
 
 
+def test_records_of_an_execution_in_the_same_place_at_the_same_moment_are_caught(
+    tmp_path: Path,
+) -> None:
+    """Best of two executions with nothing edited (WP10 audit, finding F14).
+
+    The token used to come from where and when a run started. An execution
+    started again in the same directory at the same clock reading (a fake clock,
+    a virtual machine's, two machines started together) got the same run id and
+    the same token, and whole records of one could be copied into the other.
+    The token is random now, so the copied records name containers this
+    execution never created.
+    """
+    env = make_run_env(tmp_path, docs=DOCS, engines=ENGINES)
+    place, aside = tmp_path / "runs" / "the-run", tmp_path / "runs" / "first-execution"
+    env.execute(FakeRuntime(converting_everything), run_dir=place)
+    place.rename(aside)
+    env.execute(FakeRuntime(crashing_on_two), run_dir=place)
+    first, second = RunLayout(aside), RunLayout(place)
+    states = [RunState.model_validate_json(layout.state.read_bytes()) for layout in (first, second)]
+    assert states[0].run_id == states[1].run_id
+    assert states[0].created_at == states[1].created_at
+    assert states[0].token != states[1].token
+
+    def copied(record: Json) -> bool:
+        return record["engine"] == "shaky" and record["doc_id"] in FLAKY_DOCS
+
+    for log in ("attempts.jsonl", "evidence.jsonl"):
+        better = {
+            (record["engine"], record["doc_id"]): record for record in read_jsonl(first.root / log)
+        }
+        edit_jsonl(
+            second.root / log,
+            lambda ours, better=better: [
+                better[record["engine"], record["doc_id"]] if copied(record) else record
+                for record in ours
+            ],
+        )
+    for doc_id in FLAKY_DOCS:
+        key = AttemptKey("shaky", "default", doc_id, 0)
+        shutil.rmtree(second.output_dir(key))
+        shutil.copytree(first.output_dir(key), second.output_dir(key))
+    score_run(second.root)
+    report_run(second.root)
+
+    text = v3_findings(second.root)
+    assert f"2 evidence record(s) {FOREIGN}" in text
+    assert "shaky/default/beta-doc-0#0, shaky/default/beta-doc-1#0" in text
+
+
 def test_an_evidence_record_naming_another_container_is_caught(run: ScoredRun) -> None:
     record = next(
         item

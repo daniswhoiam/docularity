@@ -22,8 +22,10 @@ checks what anchors them to the run that actually executed:
    gave that attempt: the name is built from the run id, the token ``run.json``
    fixed when the run started, and the attempt. No container stands behind two
    attempts. A run id only says when a run started and with which spec, so two
-   executions started within the same second share one; the token does not, and
-   a record copied in from such a sibling execution is found by it.
+   executions started within the same second share one; the token does not: it
+   is drawn at random when a run starts, so it differs even between executions
+   started in the same directory at the same clock reading, and a record copied
+   in from such a sibling execution is found by it.
 
 Completeness is judged without enumerating the expected set, so its cost
 depends on the attempt log, not on a repetition count written in a file.
