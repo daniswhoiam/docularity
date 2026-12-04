@@ -82,12 +82,13 @@ def outcome_adapters(work: Path) -> Path:
     return write_adapters(work / "adapters")
 
 
-GOLDENS: dict[str, Golden] = {}
+GOLDENS: dict[str, Golden] = {
+    "outcomes": Golden(GOLDEN / "outcomes", outcome_adapters, archive_always=True),
+}
 
 #: Golden runs that are not frozen yet. ``golden/s1`` is frozen from the final S1 run (ADR
 #: 0033), in the commit that moves it from here into :data:`GOLDENS`.
 NOT_YET_FROZEN: dict[str, Golden] = {
-    "outcomes": Golden(GOLDEN / "outcomes", outcome_adapters, archive_always=True),
     "s1": Golden(GOLDEN / "s1", repository_adapters, archive_always=False),
 }
 

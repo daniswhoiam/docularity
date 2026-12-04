@@ -1,0 +1,180 @@
+{
+  "corpus_manifest_sha256": "9508709ec728310565387e71b6bf747374ff323902668394c5d03f7c728e54d5",
+  "engines": [
+    {
+      "adapter": "steady",
+      "config": "default",
+      "engine": "steady-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/steady@sha256:729ae4f9f8287f835fed19ddeab3b00e42e02b75ebbbf2b3a5970144e0646967",
+      "image_digest": "sha256:729ae4f9f8287f835fed19ddeab3b00e42e02b75ebbbf2b3a5970144e0646967",
+      "image_id": "sha256:d63da6320fb33b57b90598f801df22fb1bb8eea75354f8cd4b306977ee00ef4f",
+      "image_repo_digests": [
+        "docularity-test/steady@sha256:729ae4f9f8287f835fed19ddeab3b00e42e02b75ebbbf2b3a5970144e0646967"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "erring",
+      "config": "default",
+      "engine": "erring-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/erring@sha256:6b1f916e3e43722841844c621e4903ee442879d61fc4ca6922aa6970ef5c2451",
+      "image_digest": "sha256:6b1f916e3e43722841844c621e4903ee442879d61fc4ca6922aa6970ef5c2451",
+      "image_id": "sha256:2e53fe9c140babbeaa5481dfd9a02bb149c060bb4256e4803730fb079a802e3d",
+      "image_repo_digests": [
+        "docularity-test/erring@sha256:6b1f916e3e43722841844c621e4903ee442879d61fc4ca6922aa6970ef5c2451"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "stalling",
+      "config": "default",
+      "engine": "stalling-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/stalling@sha256:5bf3972adc1951c95d3fc0c8dd72a129a2ffaf6f6609348ffbc4c8e533b2fe6d",
+      "image_digest": "sha256:5bf3972adc1951c95d3fc0c8dd72a129a2ffaf6f6609348ffbc4c8e533b2fe6d",
+      "image_id": "sha256:c2b34d157329321734d4e7a699609c316479f0cb33da4211653c56f4a2eb2a5d",
+      "image_repo_digests": [
+        "docularity-test/stalling@sha256:5bf3972adc1951c95d3fc0c8dd72a129a2ffaf6f6609348ffbc4c8e533b2fe6d"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "garbling",
+      "config": "default",
+      "engine": "garbling-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/garbling@sha256:1a3e67004d72a61828c555eb6bad3832c10d8d0fa00b73e160167bb9a5a9f360",
+      "image_digest": "sha256:1a3e67004d72a61828c555eb6bad3832c10d8d0fa00b73e160167bb9a5a9f360",
+      "image_id": "sha256:e0a2cbf908d797030bec68dfb0d1f721cc36086035a5a72ae909f60fb56deff8",
+      "image_repo_digests": [
+        "docularity-test/garbling@sha256:1a3e67004d72a61828c555eb6bad3832c10d8d0fa00b73e160167bb9a5a9f360"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "declining",
+      "config": "default",
+      "engine": "declining-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/declining@sha256:1e4668c02e4f74b15ababcd258dd688d92b6c31301c474a37d1123d050e4c4a6",
+      "image_digest": "sha256:1e4668c02e4f74b15ababcd258dd688d92b6c31301c474a37d1123d050e4c4a6",
+      "image_id": "sha256:7130f0cea5e7f55dc42bf49f91d31771248ae9bd6b2c06169c1932b04b32dd0c",
+      "image_repo_digests": [
+        "docularity-test/declining@sha256:1e4668c02e4f74b15ababcd258dd688d92b6c31301c474a37d1123d050e4c4a6"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "sprawling",
+      "config": "default",
+      "engine": "sprawling-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/sprawling@sha256:3f9bfb5efc16f5abdcbbfc0c7181fed7945befcd5715ebc1344db75fd33f2e9d",
+      "image_digest": "sha256:3f9bfb5efc16f5abdcbbfc0c7181fed7945befcd5715ebc1344db75fd33f2e9d",
+      "image_id": "sha256:00a804c180aaa171a96b4768d896cd66e6edbdf4aefe018abb3b3935f589f3c0",
+      "image_repo_digests": [
+        "docularity-test/sprawling@sha256:3f9bfb5efc16f5abdcbbfc0c7181fed7945befcd5715ebc1344db75fd33f2e9d"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "empty",
+      "config": "default",
+      "engine": "empty-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/empty@sha256:fdd45ed1148a01b504402b2ce36e45eeee7fa05697d55963fd565cea7912ac04",
+      "image_digest": "sha256:fdd45ed1148a01b504402b2ce36e45eeee7fa05697d55963fd565cea7912ac04",
+      "image_id": "sha256:603c69d72b69b6171c2c58660e2cf8ad7f21d0e722f424e011c1129c23f20cb2",
+      "image_repo_digests": [
+        "docularity-test/empty@sha256:fdd45ed1148a01b504402b2ce36e45eeee7fa05697d55963fd565cea7912ac04"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "raw-text",
+      "config": "default",
+      "engine": "raw-text-engine",
+      "engine_version": "1.0",
+      "image_declared": "docularity-test/raw-text@sha256:3918028cd1373e8009b3ece8df8e44b58ce6f6af749b3e0147776151d0f4dff9",
+      "image_digest": "sha256:3918028cd1373e8009b3ece8df8e44b58ce6f6af749b3e0147776151d0f4dff9",
+      "image_id": "sha256:106f2a2e461161cf39c14db01074d91c1d1657c8ac78cac4c75ac8a3fb91c6dc",
+      "image_repo_digests": [
+        "docularity-test/raw-text@sha256:3918028cd1373e8009b3ece8df8e44b58ce6f6af749b3e0147776151d0f4dff9"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    }
+  ],
+  "finished_at": "2026-12-04T12:00:00.000Z",
+  "harness": {
+    "dirty": false,
+    "git_sha": "cef86c2d756a3b8a6608eee2c4dfafa0e9d61800",
+    "version": "0.1.0"
+  },
+  "host": {
+    "container_arch": "fake64",
+    "container_client_version": "0.0.0-fake",
+    "container_cpus": 4,
+    "container_mem_bytes": 8589934592,
+    "container_os": "FakeOS",
+    "container_runtime": "fake",
+    "container_server_version": "0.0.0-fake",
+    "cpu": "arm",
+    "cpu_count": 10,
+    "machine": "arm64",
+    "os": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.12",
+    "ram_bytes": 34359738368,
+    "unicode_data": "15.0.0"
+  },
+  "policy_version": "0.2",
+  "run_id": "20261204T120000Z-b19eb37b",
+  "run_spec_sha256": "b19eb37bcc85afe1363a6b2260ea30e81352b006fe116d92c2c0b73ee78b3d57",
+  "schema_version": "1",
+  "scoring": {
+    "component_versions": {
+      "bootstrap": "2",
+      "list_labels": "1",
+      "markdown_projection": "5",
+      "normalizer": "2",
+      "output_limits": "1",
+      "reference_projection": "6",
+      "table_projection": "3",
+      "tokenizer": "2"
+    },
+    "environment": {
+      "packages": {
+        "html5lib": "1.1",
+        "markdown-it-py": "4.3.0",
+        "mdit-py-plugins": "0.7.0"
+      },
+      "python": "3.12.12",
+      "unicode_data": "15.0.0"
+    },
+    "harness": {
+      "dirty": false,
+      "git_sha": "cef86c2d756a3b8a6608eee2c4dfafa0e9d61800",
+      "version": "0.1.0"
+    },
+    "policy_version": "0.2",
+    "scorer_versions": {
+      "footnote_recall": "1.0.0",
+      "heading_f1": "1.2.0",
+      "region_recall": "1.0.0",
+      "table_cell_f1": "1.3.0",
+      "teds_policy": "1.3.0",
+      "text_f1": "2.0.0"
+    }
+  },
+  "spec_version": "0.2",
+  "started_at": "2026-12-04T12:00:00.000Z"
+}
