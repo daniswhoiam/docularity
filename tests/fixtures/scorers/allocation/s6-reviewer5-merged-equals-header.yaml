@@ -1,0 +1,123 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer5-merged-equals-header
+  (tree and outputs copied unchanged; values from the ADR''s table). A merged cell (rowspan 2) ''Total''
+  with a footnote reference, and a header whose text is also ''Total''. Reference: 9 tokens = ''Totals
+  below .'' (3) + ''Total 10 12'' (3) + ''Rounded .'' (2) + header ''Total'' (1). ''Total'' 2. The header
+  rule lets ''Total'' repeat any number of times. One footnote.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Totals below.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Total
+        - type: footnote_ref
+          id: f
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: '12'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Total
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Rounded.
+cases:
+- id: dup-header-thrice-label
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-merged-equals-header/dup-header-thrice-label
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: Header three times, merged
+    value duplicated with its marker in both cells, labelled note: 3 marker elements; every further ''Total''
+    is a sanctioned copy. 9/9.'
+  output: 'Total
+
+
+    Totals below.
+
+
+    | Total¹ | 10 |
+
+    |---|---|
+
+    | Total¹ | 12 |
+
+
+    Total
+
+
+    ¹ Rounded.
+
+
+    Total
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: header-missing
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer5-merged-equals-header/header-missing under
+    version 4.1. The reviewer expected one combined value for text_f1 ([0.941176, 0.941177]); the ADR
+    derives text_f1, region_recall, footnote_recall separately. Original description: No header: one ''Total''
+    short. 8/8, R = 8/9, F1 = 16/17.'
+  output: 'Totals below.
+
+
+    | Total¹ | 10 |
+
+    |---|---|
+
+    |  | 12 |
+
+
+    Rounded.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

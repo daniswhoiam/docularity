@@ -1,0 +1,84 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.6, section 3, P3 counterexample V6 (clause 1, breaks a note and so its
+  label). Body 'Chapter 1 ends.' with a reference after 'ends'; note 'Note.'. B = Chapter, 1, ends, .
+  (4). Version 4.6 writes the note with a typed label and no body reference; with the body's reference
+  written, B5's benefit of the doubt already reads it as the lost '1', and the tree is no counterexample.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends
+    - type: footnote_ref
+      id: n
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: '`Chapter ends.` | `1 Note.`: the typed ''1'' labels the note (A2), which is credited;
+    the label is never content. The body lost ''1'': matched 3, P 1, R 3/4, F1 6/7. footnote_recall 1.'
+  output: 'Chapter ends.
+
+
+    1 Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8571
+      - 0.8572
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: after-deleting-note
+  kind: known-bad
+  policy: '2.1'
+  description: '''Note'' deleted: `Chapter ends.` | `1 .` (a lone `1.` would be an empty Markdown list
+    item). No note occurrence, so no label: ''1'' is body text and matches the lost ''1''; the second
+    ''.'' is extra. matched 4 of 5: P 4/5, R 1 (3/4 before), F1 8/9. The note: the stretch ''.'' has NL
+    1/2, no credit: footnote_recall 0.'
+  output: 'Chapter ends.
+
+
+    1 .
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8888
+      - 0.8889
+      precision:
+      - 0.8
+      - 0.8
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

@@ -1,0 +1,71 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E16. Cell 'Draft Report' + reference, rowspan 2, beside 'walnut' /
+  'yellow'; header 'Draft'; note 'Note.'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Draft Report
+        - type: footnote_ref
+          id: n
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+cases:
+- id: duplicated-with-markers
+  kind: equivalence
+  policy: '2.1'
+  description: 'Cell 2''s held ''Draft'' is a region line and stays visible (T-ii); the copy is found
+    and absorbed; its ''¹'' is free (Q65 (b)): 1, 1, 1.'
+  output: 'Draft
+
+
+    | Draft Report<sup>1</sup> | walnut |
+
+    |---|---|
+
+    | Draft Report<sup>1</sup> | yellow |
+
+
+    <sup>1</sup> Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

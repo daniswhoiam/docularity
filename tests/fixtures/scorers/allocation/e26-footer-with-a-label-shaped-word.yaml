@@ -1,0 +1,199 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 version 4.2, E26. Table cell ''Wages'' + reference to the table note t ''Noted.'';
+  footer ''1 Noted.''. B = Wages, n = 1, A = 3. The footer block and the table-note block are two-way
+  (A3): the footer line alone, or the note''s first line with its label.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Wages
+        - type: footnote_ref
+          id: t
+  footnotes:
+  - type: footnote
+    id: t
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 1 Noted.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'B3 takes the note first; no occurrence outside a two-way block exists, so it takes the
+    earlier; the footer takes the other. Same tokens either way: 1, 1, 1.'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Noted.
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-label-typed
+  kind: equivalence
+  policy: '2.1'
+  description: '`1 Noted.` twice, both two-way: 1, 1, 1.'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    1 Noted.
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline-in-the-cell
+  kind: equivalence
+  policy: '2.1'
+  description: 'The cell is no furniture block, so its note occurrence is not two-way; B3 preference 1
+    gives it to the note, the footer takes its block: 1, 1, 1.'
+  output: '| Wages Noted. |
+
+    |---|
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice
+  kind: equivalence
+  policy: '2.1'
+  description: 'The third block is taken by neither: B4 holds it as the footer line, C4 makes it neutral
+    (P4): 1, 1, 1.'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Noted.
+
+
+    1 Noted.
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-missing-footer-once
+  kind: known-bad
+  policy: '2.1'
+  description: 'Unchanged from version 4.1: a single `1 Noted.` with the note missing elsewhere is read
+    as the note; the loss shows in region_recall: 1, 0, 1 (the policy gives 1, 1, 0).'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-missing-note-typed
+  kind: known-bad
+  policy: '2.1'
+  description: 'The footer missing and the note written with a typed label: 1, 0, 1.'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    1 Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

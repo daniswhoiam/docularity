@@ -1,0 +1,69 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, section 3, P3b counterexample W1 (clause 1, creates). Body 'zinc',
+  header 'amber bronze'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: zinc
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `amber`: ''amber'' has NL 1/2, fails, and is extra: P 1/2, F1 2/3; region_recall
+    0.'
+  output: 'zinc
+
+
+    amber
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: after-adding-bronze
+  kind: equivalence
+  policy: '2.1'
+  description: '`zinc` | `amber bronze`: the header, credited: text_f1 1, region_recall 1.'
+  output: 'zinc
+
+
+    amber bronze
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

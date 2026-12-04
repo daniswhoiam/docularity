@@ -1,0 +1,137 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer3-footer-repeat (tree
+  and outputs copied unchanged; values from the ADR''s table). A report whose running header equals its
+  title and whose footer ''Page 2 of 5'' holds the number as a link into the document. No footnotes, so
+  a marker-shaped element set apart always counts. Reference: 19 tokens = title ''Annual Report'' (2)
+  + ''Revenue grew in 2024 .'' (5) + ''See page 2 for details .'' (6) + header ''Annual Report'' (2) +
+  footer ''Page 2 of 5'' (4). Multiset: Annual 2, Report 2, ''2'' 2, ''.'' 2, every other token 1. Repeatables:
+  ''Page 2 of 5'' (in the reference once) and ''Annual Report'' (in the reference twice), any number of
+  extra times.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Revenue grew in 2024.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See page 2 for details.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+      - type: text
+        text: ' of 5'
+cases:
+- id: footer-thrice-link
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-footer-repeat/footer-thrice-link under
+    version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1,
+    region_recall, footnote_recall separately. Original description: Footer written three times with its
+    link, header twice (Q59). Each distinct header/footer text counts once: 2 footer copies and 1 header
+    copy absorbed. 19/19.'
+  output: 'Annual Report
+
+
+    # Annual Report
+
+
+    Revenue grew in 2024.
+
+
+    Page [2](#p2) of 5
+
+
+    Annual Report
+
+
+    See page 2 for details.
+
+
+    Page [2](#p2) of 5
+
+
+    Page [2](#p2) of 5
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: footer-thrice-drops-body-number
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-footer-repeat/footer-thrice-drops-body-number
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.926829, 0.92683]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: The body lost
+    its ''2''; the footer is written three times. As a multiset: the reference with the footer twice,
+    plus a stray ''Page of 5'' (recall 1: deleting the stray tokens would give 1.0, SPEC 3.6). Output
+    26, matched 19; excess {Page 2, 2 1, of 2, 5 2} holds one whole copy (4 absorbed): 22. P = 19/22,
+    F1 = 38/41. The scorer also absorbs the fragment ''Page of 5'' of the copy whose ''2'' it matched
+    to the body. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of
+    the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of
+    it), at most as many as the output''s surplus occurrences.'
+  output: 'Annual Report
+
+
+    # Annual Report
+
+
+    Revenue grew in 2024.
+
+
+    Page [2](#p2) of 5
+
+
+    See page for details.
+
+
+    Page [2](#p2) of 5
+
+
+    Page [2](#p2) of 5
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.96
+      - 0.96
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

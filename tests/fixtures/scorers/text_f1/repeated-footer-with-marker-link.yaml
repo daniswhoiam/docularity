@@ -1,17 +1,19 @@
 schema_version: 1
 author: implementer
 description: >
-  A document whose only text is a footer "1, 2" (3 reference tokens: 1 , 2) and
-  no footnotes. An engine may repeat a footer text as often as it likes (policy
-  2: it "counts once, even if the engine repeats it"), also when it writes the
-  text as a link into the document, which is marker-shaped (Q59, ADR 0022 B5).
-  Before 1.2.0 was finished, two such copies scored text_f1 0.667.
+  A document with the paragraph "Text." (2 body tokens) and a footer "1, 2" (3 tokens: 1 , 2)
+  and no footnotes. An engine may repeat a footer text as often as it likes (policy 2: it
+  "counts once, even if the engine repeats it"), also when it writes the text as a link into
+  the document, which is marker-shaped (Q59, ADR 0022 B5). Before 1.2.0 was finished, two such
+  copies scored text_f1 0.667. Policy 0.2 (ADR 0028 D1): text_f1 reads the body alone and
+  region_recall the footer. Version 1.2.0 of this file had no body (the paragraph was blank);
+  under D1 text_f1 would not apply, so the body paragraph was added.
 tree:
   schema_version: "1"
   blocks:
     - type: paragraph
       inlines:
-        - {type: text, text: " "}
+        - {type: text, text: "Text."}
   regions:
     - type: region
       kind: footer
@@ -23,11 +25,14 @@ cases:
   - id: reference-rendering
     kind: perfect
     policy: "2"
-    description: The footer once, as plain text.
+    description: The body, then the footer once, as plain text.
     output: |
+      Text.
+
       1, 2
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
       heading_f1: {applicable: false}
       table_cell_f1: {applicable: false}
       teds_policy: {applicable: false}
@@ -35,19 +40,27 @@ cases:
   - id: repeated-as-a-link
     kind: equivalence
     policy: "2"
-    description: The footer written twice as a link into the document.
+    description: >
+      The footer written twice as a link into the document. Each link's words are kept as
+      content (A1 on the kept reading; the occurrence fills its block, Q102): the first copy
+      is credited, the second held and absorbed (C4).
     output: |
+      Text.
+
       [1, 2](#x)
 
       [1, 2](#x)
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
 
   - id: repeated-on-four-pages
     kind: equivalence
     policy: "2"
     description: The footer written four times, once plain and three times as a link.
     output: |
+      Text.
+
       1, 2
 
       [1, 2](#p2)
@@ -57,6 +70,7 @@ cases:
       [1, 2](#p4)
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
 
   - id: link-without-the-space
     kind: equivalence
@@ -65,26 +79,33 @@ cases:
       A copy written as one word, "1,2": it has the tokens 1 , 2 of the footer
       text (punctuation is a token of its own wherever it stands, policy 5).
     output: |
+      Text.
+
       1, 2
 
       [1,2](#x)
     expect:
       text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
 
   - id: half-a-copy
     kind: known-bad
     policy: "2"
     description: >
-      The footer once and then only "2" as a link: a fragment of a repeatable
-      text is not a repetition. The link's "2" is set apart (the reference has no
-      token left for it) and, without footnotes, counts as added content: 3
-      matched of 4 counted, recall 3/3, F1 = 6/7.
+      The footer once and then only "2" as a link: a fragment of a repeatable text is not a
+      repetition. The link is no occurrence of the footer (it does not spell "1 , 2"), so it
+      stays in the body stream, set apart (the body has no "2"); without footnotes A = 0, so
+      it counts its one token (C5): body 2 matched of 3 counted, P = 2/3, R = 1, F1 = 4/5.
+      The footer is credited from its plain copy: region_recall 1.
     output: |
+      Text.
+
       1, 2
 
       [2](#x)
     expect:
       text_f1:
-        value: [0.857142, 0.857143]
-        precision: [0.75, 0.75]
+        value: [0.8, 0.8]
+        precision: [0.6666, 0.6667]
         recall: [1.0, 1.0]
+      region_recall: {value: [1.0, 1.0]}

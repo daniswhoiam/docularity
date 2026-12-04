@@ -119,13 +119,20 @@ def full_marks(*_args: object) -> MetricScore:
 
 def lenient(module: ModuleType) -> Callable[[Any, Any], MetricScore]:
     """A scorer that still decides where its metric applies, and gives full marks there."""
+    applies = module.applies_to_body if module is text_f1 else module.applies
 
     def score(reference: Any, _output: Any) -> MetricScore:
-        if not module.applies(reference):
+        if not applies(reference):
             return MetricScore(value=None)
         return full_marks()
 
     return score
+
+
+def entry_point(module: ModuleType) -> str:
+    """The function the registry calls: ``text_f1`` scores the body from the allocation of
+    ADR 0028 (``score_body``); the others score as before."""
+    return "score_body" if module is text_f1 else "score"
 
 
 @pytest.mark.parametrize("metric", sorted(METRIC_MODULES))
@@ -134,7 +141,7 @@ def test_a_scorer_made_lenient_without_a_new_version_fails_the_fixtures(
 ) -> None:
     """The receipt's versions are the installed ones; only the scorer's behaviour changed."""
     module = METRIC_MODULES[metric]
-    monkeypatch.setattr(module, "score", lenient(module))
+    monkeypatch.setattr(module, entry_point(module), lenient(module))
     text = findings(run)
     assert "fixture expectation(s) that the installed scorers do not meet" in text
     assert f"[{metric}] (value = 1.0 is outside" in text
@@ -144,12 +151,13 @@ def test_a_scorer_made_lenient_without_a_new_version_fails_the_fixtures(
 def test_a_scorer_that_gives_empty_output_full_marks_fails_the_fixtures(
     run: ScoredRun, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    original = text_f1.score
+    original = text_f1.score_body
 
-    def lenient_on_nothing(reference: Any, pieces: Sequence[Any]) -> MetricScore:
-        return full_marks() if not pieces else original(reference, pieces)
+    def lenient_on_nothing(reference: Any, allocation: Any) -> MetricScore:
+        nothing = not sum(allocation.running.values())
+        return full_marks() if nothing else original(reference, allocation)
 
-    monkeypatch.setattr(text_f1, "score", lenient_on_nothing)
+    monkeypatch.setattr(text_f1, "score_body", lenient_on_nothing)
     assert "empty-output[text_f1] (value = 1.0 is outside [0.0, 0.0])" in findings(run)
 
 
@@ -346,7 +354,9 @@ def test_a_metric_of_the_run_without_any_fixture_is_caught(tmp_path: Path) -> No
     only_text = copied_fixtures(tmp_path / "fixtures")
     text = findings(full, fixtures_dir=only_text)
     assert "gap(s) in the fixtures of the run's metrics, which leave them unvalidated: " in text
-    assert "heading_f1: no perfect fixture" in text
+    # the first metric listed (run-spec order) is region_recall, which these fixtures leave
+    # without any fixture; the finding names the rest after it
+    assert "region_recall: no perfect fixture" in text
     assert "text_f1: no" not in text
 
 
@@ -515,7 +525,10 @@ def test_a_run_with_every_metric_and_the_baselines_passes(tmp_path: Path) -> Non
     report = full.verify()
     assert_passes(report, "V5")
     checked = v5(report).checked
-    assert "metrics of the run: text_f1, heading_f1, table_cell_f1, teds_policy" in checked
+    assert (
+        "metrics of the run: text_f1, region_recall, footnote_recall, heading_f1, "
+        "table_cell_f1, teds_policy"
+    ) in checked
 
 
 def test_a_run_with_failed_attempts_passes(run: ScoredRun) -> None:

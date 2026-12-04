@@ -1,0 +1,96 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 version 4.1, E20, G2, and limit L5 (X11). Cell ''xenon'' + reference t; table note
+  t ''Checked twice.''; paragraph: reference g + '' Checked twice.''; note g ''Other.''. B = xenon, Checked,
+  twice, . (4); footnote tokens 3 + 2.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: xenon
+        - type: footnote_ref
+          id: t
+  - type: paragraph
+    inlines:
+    - type: footnote_ref
+      id: g
+    - type: text
+      text: ' Checked twice.'
+  footnotes:
+  - type: footnote
+    id: t
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+  - type: footnote
+    id: g
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Other.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'R7 (iii): l = 1 for (''Checked twice .'', marker-only). A2'' releases the first marker-only
+    label in output order, the table note''s; B2 (b) claims that occurrence; the paragraph''s labelled
+    occurrence credits t: 1, -, 1.'
+  output: '| xenon<sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Checked twice.
+
+
+    [^g] Checked twice.
+
+
+    [^g]: Other.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: paragraph-lost-limit-l5
+  kind: known-bad
+  policy: '2.1'
+  description: 'Limit L5 (X11, Q110): the paragraph lost, the table note kept. The release hits the kept
+    note, the body claims it, and t is uncredited: 1, -, 2/5 where the policy gives 2/5, -, 1.'
+  output: '| xenon<sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Checked twice.
+
+
+    Other.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.4
+      - 0.4

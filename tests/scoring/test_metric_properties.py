@@ -17,6 +17,8 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
+from support.forms import Form
+from support.overlap_trees import in_a_p1_limit, in_limit_l16
 from support.tables import document, paragraph, pipe_table, table
 from support.trees import doc_trees
 
@@ -29,8 +31,16 @@ def scores(tree: DocTree, markdown: str) -> dict[str, MetricScore]:
     return {name: scorer.score(reference, candidate) for name, scorer in SCORERS.items()}
 
 
-def test_all_four_metrics_of_slice_1_are_registered() -> None:
-    assert METRICS == ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
+def test_all_six_metrics_of_slice_1_are_registered() -> None:
+    """SPEC 3.5's four, and the two recall metrics of policy 0.2 section 2.1 (ADR 0028)."""
+    assert METRICS == (
+        "text_f1",
+        "region_recall",
+        "footnote_recall",
+        "heading_f1",
+        "table_cell_f1",
+        "teds_policy",
+    )
 
 
 def _tree(payload: dict[str, object]) -> DocTree:
@@ -152,6 +162,10 @@ _COUNTEREXAMPLES = [
 @example(_COUNTEREXAMPLES[2])
 @example(_COUNTEREXAMPLES[3])
 def test_a_trees_own_reference_rendering_scores_one_on_every_metric(tree: DocTree) -> None:
+    """ADR 0028 P1 on the reference rendering, outside exactly the named limits of section
+    8 (version 4.8, Q118), through :func:`support.overlap_trees.in_a_p1_limit`."""
+    if in_a_p1_limit(tree, Form()) is not None:
+        return
     markdown = render_reference_markdown(tree)
     for name, result in scores(tree, markdown).items():
         if result.value is None:
@@ -193,7 +207,14 @@ def test_scores_stay_in_the_unit_interval_whatever_the_output(tree: DocTree) -> 
 def test_dropping_a_block_never_raises_recall_and_lowers_its_own_metric(
     tree: DocTree, data: st.DataObject
 ) -> None:
-    """Deleting content never increases recall (SPEC 3.6), here for whole blocks."""
+    """Deleting content never increases recall (SPEC 3.6), here for whole blocks.
+
+    Outside the named limit L16 of ADR 0028 section 8.1 (Q118), which holds L10, L11, L14
+    and L15: there a line or unit is read without its marker-shaped content as another line,
+    so dropping that other line can raise recall. L15's smallest tree, body "0[1](#anchor)"
+    beside header "0", raises text_f1 recall from 1/4 to 1 when the header is dropped."""
+    if in_limit_l16(tree, Form()):
+        return
     rendering = render_reference_markdown(tree)
     full = scores(tree, rendering)
     chunks = rendering.strip("\n").split("\n\n")
@@ -221,13 +242,24 @@ def test_appending_foreign_content_never_raises_precision_and_keeps_recall(tree:
     assume("zzqx" not in reference.text.tokens)
     foreign = "\n\n# zzqx zzqx\n\n" + pipe_table(["zzqx", "zzqx"], ["zzqx", "zzqx"]) + "\nzzqx\n"
     faithful = render_reference_markdown(tree)
+    before = scores(tree, faithful)
     for name, result in scores(tree, faithful + foreign).items():
         if result.value is None:
             continue
+        if name in ("region_recall", "footnote_recall"):
+            # recall-only metrics of policy 0.2 (ADR 0028): foreign content keeps the recall
+            # (the faithful value, which a limit of ADR 0028 section 8 may hold below 1.0)
+            assert result.value == before[name].value, name
+            continue
+        # compared with the faithful output's own scores, which a limit of ADR 0028 section 8
+        # may hold below 1.0 (P1); elsewhere they are 1.0
+        was = before[name]
+        assert was.value is not None
         if result.precision is not None:
-            assert result.precision < 1.0, name
-            assert result.recall == 1.0, name
-        assert result.value < 1.0, name
+            assert was.precision is not None
+            assert result.precision < was.precision or was.precision == 0.0, name
+            assert result.recall == was.recall, name
+        assert result.value < was.value or was.value == 0.0, name
 
 
 @settings(max_examples=150, deadline=None)

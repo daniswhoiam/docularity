@@ -373,6 +373,62 @@ def text_pieces(segments: Iterable[Segment]) -> tuple[TextPiece, ...]:
     return tuple(pieces)
 
 
+@dataclass(frozen=True)
+class OutputBlock:
+    """A block of the output (ADR 0028 O1): a maximal stretch of text not interrupted by the
+    start or end of a block element other than ``br``, as its words."""
+
+    words: tuple[TextPiece, ...]
+    """Each whitespace-delimited word as a piece of its own: a plain word, a word with
+    marker-shaped elements, or a typed list label (:attr:`TextPiece.label`)."""
+    in_cell: bool
+    """True if the block stands in a table cell."""
+
+
+def _word_pieces(segments: Iterable[Segment]) -> list[TextPiece]:
+    words = list(_words(segments))
+    pieces: list[TextPiece] = []
+    for position, (word, _, _) in enumerate(words):
+        label = _label(words, position)
+        if label is not None:
+            pieces.append(TextPiece(tokens=(), parts=(Segment(label, marker=False, label=True),)))
+        elif not any(part.marker for part in word):
+            tokens = _tokens("".join(part.text for part in word))
+            if tokens:
+                pieces.append(TextPiece(tokens=tokens, sizes=(len(tokens),)))
+        else:
+            pieces.append(
+                TextPiece(
+                    tokens=_tokens("".join(part.text for part in word if not part.marker)),
+                    parts=tuple(word),
+                )
+            )
+    return pieces
+
+
+def output_blocks(segments: Iterable[Segment]) -> tuple[OutputBlock, ...]:
+    """The output's blocks in output order (ADR 0028 O1). A back-link of a Markdown footnote
+    stands in a block of its own, as the renderer writes it."""
+    blocks: list[OutputBlock] = []
+    current: list[Segment] = []
+    in_cell = False
+
+    def flush() -> None:
+        words = _word_pieces(current)
+        if words:
+            blocks.append(OutputBlock(words=tuple(words), in_cell=in_cell))
+
+    for segment in segments:
+        if segment.boundary and not segment.br:
+            flush()
+            current = [segment]
+            in_cell = segment.in_cell
+            continue
+        current.append(segment)
+    flush()
+    return tuple(blocks)
+
+
 def _common(one: Path, other: Path) -> Path:
     size = 0
     while size < min(len(one), len(other)) and one[size] == other[size]:

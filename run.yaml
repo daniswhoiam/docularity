@@ -30,6 +30,8 @@ timeout_s: 60
 repetitions: 1
 metrics:
   - text_f1
+  - region_recall
+  - footnote_recall
   - heading_f1
   - table_cell_f1
   - teds_policy

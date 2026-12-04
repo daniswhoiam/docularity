@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
 
 import pytest
 
 from docularity.scoring import fixtures as fx
+from docularity.scoring.allocation import Allocation
+from docularity.scoring.allocation_reference import AllocationReference
 from docularity.scoring.metrics import text_f1
 from docularity.scoring.records import MetricScore
-from docularity.scoring.reference import TextReference
 
 FIXTURE_ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
 
@@ -146,24 +146,23 @@ def test_a_scorer_that_always_returns_one_fails(monkeypatch: pytest.MonkeyPatch)
     def lenient(*_args: object, **_kwargs: object) -> MetricScore:
         return MetricScore(value=1.0, precision=1.0, recall=1.0)
 
-    monkeypatch.setattr(text_f1, "score", lenient)
+    monkeypatch.setattr(text_f1, "score_body", lenient)  # the entry point since ADR 0028
     failed = _failures()
     assert any("empty-output" in label for label in failed)
     assert any("duplicated-content" in label for label in failed)
 
 
 def test_a_scorer_that_ignores_added_content_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    original = text_f1.score_tokens
+    original = text_f1.score_body
 
-    def recall_only(
-        reference: TextReference, output_tokens: Sequence[str], marker_tokens: Sequence[str] = ()
-    ) -> MetricScore:
-        result = original(reference, output_tokens, marker_tokens)
+    def recall_only(reference: AllocationReference, allocation: Allocation) -> MetricScore:
+        result = original(reference, allocation)
         if result.value is None:
             return result
         return MetricScore(value=result.recall, precision=1.0, recall=result.recall)
 
-    monkeypatch.setattr(text_f1, "score_tokens", recall_only)
+    # the entry point since ADR 0028 (text_f1 on the body alone)
+    monkeypatch.setattr(text_f1, "score_body", recall_only)
     failed = _failures()
     assert any("duplicated-content" in label for label in failed)
     assert any("url-leaked-into-text" in label for label in failed)

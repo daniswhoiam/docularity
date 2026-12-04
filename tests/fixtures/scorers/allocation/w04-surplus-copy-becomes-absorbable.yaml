@@ -1,0 +1,151 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.6, section 3, P3b counterexample W4 (clause 3). Merged 'amber bronze'
+  (rowspan 2; a second column keeps the rows apart) and a paragraph 'amber'. B = amber x2, bronze, walnut,
+  yellow (5). Version 4.6 writes the copy outside any table; the ADR's own tree (one column) gives P 3/4
+  to 1, this one 5/6 to 1. In a table cell A4 settles the copy and the tree is no counterexample (the
+  in-table cases below).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: amber bronze
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  - type: paragraph
+    inlines:
+    - type: text
+      text: amber
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: 'The table with spans and the copy ''amber bronze'' outside it, the paragraph missing.
+    matched 5 (the copy''s ''amber'' is the body''s second), P = {bronze}; C3 cannot absorb the copy (no
+    ''amber'' left in P): P 5/6, R 1, F1 10/11.'
+  output: '| amber bronze | walnut |
+
+    |---|---|
+
+    |  | yellow |
+
+
+    amber bronze
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 0.8333
+      - 0.8334
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: after-adding-the-paragraph
+  kind: equivalence
+  policy: '2.1'
+  description: 'The paragraph added: P = {amber, bronze}; C3 counts one occurrence outside tables beyond
+    own^out 0 and absorbs the copy: 1.0.'
+  output: '| amber bronze | walnut |
+
+    |---|---|
+
+    |  | yellow |
+
+
+    amber bronze
+
+
+    amber
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: in-table-before
+  kind: known-bad
+  policy: '2.1'
+  description: 'Both copies in the table (the version 4.1 tree), the paragraph missing. A4: the covered
+    cell is a surplus copy, neutral; the body''s second ''amber'' is lost: matched 4 of 5, P = 1, R =
+    4/5, F1 = 8/9. Precision is already 1: no counterexample.'
+  output: '| amber bronze | walnut |
+
+    |---|---|
+
+    | amber bronze | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8888
+      - 0.8889
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8
+      - 0.8
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: in-table-after-adding-the-paragraph
+  kind: equivalence
+  policy: '2.1'
+  description: 'The paragraph added: the duplicated form, 1.0.'
+  output: '| amber bronze | walnut |
+
+    |---|---|
+
+    | amber bronze | yellow |
+
+
+
+    amber
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false

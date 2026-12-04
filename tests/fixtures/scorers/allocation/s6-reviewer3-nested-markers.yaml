@@ -1,0 +1,215 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer3-nested-markers
+  (tree and outputs copied unchanged; values from the ADR''s table). Links into the document whose text
+  is a number with a footnote reference inside, in body text, a list item, a merged table cell (rowspan
+  2) and a heading; plus content that looks like markers: ''m²'', ''Version 21'', ''[3]''. Reference:
+  47 tokens = Methods (1) + ''As shown in section 2 , the error is small .'' (11) + ''Item 3'' (2) + ''Area
+  in m²'' (3) + ''Step 4 done late'' (4) + ''Part 5'' (2) + ''Version 21 was cited in [ 3 ] and dated
+  1999 .'' (12) + four notes ''X note .'' (12). Multiset: in 3, ''.'' 6, ''3'' 2, note 4, every other
+  token 1. Repeatable: ''Step 4'', 1 extra. Four footnotes: 12 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Methods
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'As shown in section '
+    - type: link
+      href: '#s2'
+      inlines:
+      - type: text
+        text: '2'
+      - type: footnote_ref
+        id: a
+    - type: text
+      text: ', the error is small.'
+  - type: list
+    ordered: false
+    items:
+    - inlines:
+      - type: text
+        text: 'Item '
+      - type: link
+        href: '#t3'
+        inlines:
+        - type: text
+          text: '3'
+        - type: footnote_ref
+          id: b
+    - inlines:
+      - type: text
+        text: Area in m²
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Step '
+        - type: link
+          href: '#s4'
+          inlines:
+          - type: text
+            text: '4'
+          - type: footnote_ref
+            id: c
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: done
+    - cells:
+      - inlines:
+        - type: text
+          text: late
+  - type: heading
+    level: 2
+    inlines:
+    - type: text
+      text: 'Part '
+    - type: link
+      href: '#p5'
+      inlines:
+      - type: text
+        text: '5'
+      - type: footnote_ref
+        id: d
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Version 21 was cited in [3] and dated 1999.
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+  - type: footnote
+    id: c
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Third note.
+  - type: footnote
+    id: d
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Fourth note.
+cases:
+- id: perfect
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-nested-markers/perfect under version 4.1.
+    The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1, region_recall,
+    footnote_recall separately. Original description: Each linked number holds its footnote marker as
+    a superscript (Q58): the word reads ''2,'' with the inner marker set apart; labels in front of the
+    notes. At most 8 marker elements. 47/47.'
+  output: '# Methods
+
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+
+    - Area in m²
+
+
+    <table>
+
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+
+    <tr><td>late</td></tr>
+
+    </table>
+
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+
+    Version 21 was cited in [3] and dated 1999.
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+
+    <sup>3</sup> Third note.
+
+
+    <sup>4</sup> Fourth note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: notes-dropped
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-nested-markers/notes-dropped under version
+    4.1. The reviewer expected one combined value for text_f1 ([0.853658, 0.853659]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: All four notes missing (labels
+    too): 35 tokens, all matched, markers within the cap. R = 35/47, F1 = 70/82.'
+  output: '# Methods
+
+
+    As shown in section <a href="#s2">2<sup>1</sup></a>, the error is small.
+
+
+    - Item <a href="#t3">3<sup>2</sup></a>
+
+    - Area in m²
+
+
+    <table>
+
+    <tr><td rowspan="2">Step <a href="#s4">4<sup>3</sup></a></td><td>done</td></tr>
+
+    <tr><td>late</td></tr>
+
+    </table>
+
+
+    ## Part <a href="#p5">5<sup>4</sup></a>
+
+
+    Version 21 was cited in [3] and dated 1999.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

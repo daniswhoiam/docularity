@@ -1,0 +1,77 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer4-q4-neighbours (tree
+  and outputs copied unchanged; values from the ADR''s table). ''Chapter 1 ends.'' with one footnote.
+  Reference: 6 tokens = ''Chapter 1 ends .'' (4) + ''Note .'' (2). One footnote: 3 marker elements ignored.
+  Cases write the number as a link holding a marker.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+cases:
+- id: linked-number
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-q4-neighbours/linked-number under version
+    4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1, region_recall,
+    footnote_recall separately. Original description: The number as a fragment link: kept, it is the word
+    ''1''. 1.0.'
+  output: 'Chapter <a href="#c1">1</a> ends<sup>1</sup>.
+
+
+    Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: q4-repro-9-dash-1
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-q4-neighbours/q4-repro-9-dash-1 under
+    version 4.1. The reviewer expected one combined value for text_f1 ([0.857142, 0.857143]); the ADR
+    derives text_f1, region_recall, footnote_recall separately. Original description: The Q4 repro <a>9-<sup>1</sup></a>.
+    Q58 readings ''9-1'', ''9-'', nothing; no reference word, so step (d): ''9-1'' matches 1 token (''1''),
+    the others 0 -> ''9-1'' (most matches comes before fewest tokens). Running ''Chapter 9 - 1 ends .
+    Note .'': n = 8, matched 6. F1 = 12/14 (setting the whole element apart would give 10/11, but step
+    (d) does not rank by F1).'
+  output: 'Chapter <a href="#c">9-<sup>1</sup></a> ends.
+
+
+    Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

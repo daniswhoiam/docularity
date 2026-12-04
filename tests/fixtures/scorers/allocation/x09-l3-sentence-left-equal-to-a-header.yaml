@@ -1,0 +1,55 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, X9, limit L3 (Q110). Paragraph 'See the Annual Report' + reference;
+  note '2024'; header 'Annual Report 2024'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See the Annual Report
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: '2024'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+cases:
+- id: first-words-lost-note-inline
+  kind: known-bad
+  policy: '2.1'
+  description: '`Annual Report 2024` twice: both blocks are covers of the header line, the note''s occurrences
+    are dropped. Nothing is claimed; the body stream is empty: 0, 1, 0 where the policy gives 2/3, 1,
+    1.'
+  output: 'Annual Report 2024
+
+
+    Annual Report 2024
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

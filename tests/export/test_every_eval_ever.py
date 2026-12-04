@@ -466,8 +466,11 @@ def test_a_metric_that_applies_to_some_documents_has_rows_for_those_only(
     tables_run: ScoredRun, generated_run: ScoredRun, tmp_path: Path
 ) -> None:
     files = export_tree(tables_run, tmp_path / "tables")
+    # the corpus of this run has no header, footer or footnote: the two recall metrics of
+    # policy 0.2 apply to no document and have no result
+    applying = [m for m in ALL_METRICS if m not in ("region_recall", "footnote_recall")]
     for record in aggregates_of(files).values():
-        assert results_of(record) == list(ALL_METRICS)
+        assert results_of(record) == applying
     categories = {
         metric: {
             row["metadata"]["category"] for row in all_rows(files) if row_key(row)[4] == metric

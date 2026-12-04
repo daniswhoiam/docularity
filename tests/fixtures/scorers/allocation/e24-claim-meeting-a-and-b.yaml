@@ -1,0 +1,75 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E24 (round 3, R1-2). Heading 'Report ' + link '1' (#r1); paragraph
+  'Text.'; header and footer 'Report [1](#r1)'. No footnotes, A = 0.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: 'Report '
+    - type: link
+      href: '#r1'
+      inlines:
+      - type: text
+        text: '1'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Text.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Report '
+      - type: link
+        href: '#r1'
+        inlines:
+        - type: text
+          text: '1'
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Report '
+      - type: link
+        href: '#r1'
+        inlines:
+        - type: text
+          text: '1'
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'B2 tests (b) first on block 1 and claims it; B3 credits block 2; block 4 is held and neutral
+    (K = 0): 1, 1.'
+  output: 'Report [1](#r1)
+
+
+    # Report [1](#r1)
+
+
+    Text.
+
+
+    Report [1](#r1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

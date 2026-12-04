@@ -124,18 +124,21 @@ cases:
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body's 14 tokens are all written, text_f1 1; both notes are missing, footnote_recall 0. Policy 0.1 (combined text view):
       Footnotes must appear. Only the body is here: 14 of 22 tokens, F1 = 28/36.
     output: |
       Water boils at 100 °C at sea level.
 
       The value is approximate.
     expect:
-      text_f1: {value: [0.777, 0.778], precision: [1.0, 1.0], recall: [0.636, 0.637]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      footnote_recall: {value: [0.0, 0.0]}
 
   - id: markers-kept-notes-dropped
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body's 14 tokens are all written and its markers are within A = 6, text_f1 1; both notes are missing, footnote_recall 0. Policy 0.1 (combined text view):
       Markers are not rewarded: keeping them while dropping the notes scores
       exactly like dropping both.
     output: |
@@ -143,12 +146,14 @@ cases:
 
       The value is approximate<sup>2</sup>.
     expect:
-      text_f1: {value: [0.777, 0.778], precision: [1.0, 1.0], recall: [0.636, 0.637]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      footnote_recall: {value: [0.0, 0.0]}
 
   - id: bare-text-markers
     kind: known-bad
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 14. The typed '1' and '2' before the notes are their labels; '°C1' and 'approximate2' are unmatched and '°C' and 'approximate' missed: 12 matched of 14 written, P = R = F1 = 6/7. Policy 0.1 (combined text view):
       Markers typed as plain text with nothing that marks them as markers.
       Bare text is never guessed to be a marker, so the four numbers glued to
       or standing next to words are added content, and two of them corrupt the
@@ -162,7 +167,7 @@ cases:
 
       2 See the appendix.
     expect:
-      text_f1: {value: [0.869, 0.87], precision: [0.833, 0.834], recall: [0.909, 0.91]}
+      text_f1: {value: [0.8571, 0.8572], precision: [0.8571, 0.8572], recall: [0.8571, 0.8572]}
 
   - id: definitions-without-references
     kind: equivalence
@@ -196,9 +201,10 @@ cases:
       text_f1: {value: [1.0, 1.0]}
 
   - id: more-markers-than-footnotes-allow
-    kind: known-bad
+    kind: equivalence
     policy: "2"
     description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the six body markers are within A = 6 (two footnotes), and the two labels never count toward A (Q95): nothing is counted, 1.0, an equivalence. The case with more body markers than A allows is allocation/c5-body-markers-beyond-the-allowance. Policy 0.1 (combined text view):
       Two footnotes allow six marker elements (reference, label and link back
       for each). This output has eight superscript numbers; the last two count
       as added content. Precision 22/24, F1 = 44/46.
@@ -211,4 +217,4 @@ cases:
 
       <sup>2</sup> See the appendix.
     expect:
-      text_f1: {value: [0.956, 0.957], precision: [0.916, 0.917], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

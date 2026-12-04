@@ -20,10 +20,19 @@ from docularity.scoring.html_dom import (
     shown_children,
     tag_of,
 )
-from docularity.scoring.pieces import Reading, TextPiece, UnitText, text_pieces, unit_text
+from docularity.scoring.pieces import (
+    OutputBlock,
+    Reading,
+    TextPiece,
+    UnitText,
+    output_blocks,
+    text_pieces,
+    unit_text,
+)
 
 __all__ = [
     "Candidate",
+    "OutputBlock",
     "OutputHeading",
     "Reading",
     "TextPiece",
@@ -55,6 +64,10 @@ class Candidate:
 
     tables: tuple[Layout, ...] = ()
     """Table view: every table that holds text, in output order."""
+
+    blocks: tuple[OutputBlock, ...] = ()
+    """The text view as blocks of words (ADR 0028 O1), for the allocation of body and
+    furniture."""
 
     @property
     def text_tokens(self) -> tuple[str, ...]:
@@ -95,8 +108,10 @@ def output_headings(body: Element) -> tuple[OutputHeading, ...]:
 def project_markdown(markdown: str) -> Candidate:
     """Project engine output. Raises ``ProjectionError`` if it cannot be interpreted."""
     body = parse_markdown(markdown)
+    segments = extract_segments(body)
     return Candidate(
-        text=text_pieces(extract_segments(body)),
+        text=text_pieces(segments),
         headings=output_headings(body),
         tables=output_layouts(body),
+        blocks=output_blocks(segments),
     )

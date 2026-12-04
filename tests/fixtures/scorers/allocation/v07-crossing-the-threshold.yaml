@@ -1,0 +1,72 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, section 3, P3 counterexample V7 (clause 4). Body 'zinc', note 'amber
+  bronze copper denim'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: zinc
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze copper denim
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `amber bronze xenon xenon copper`: the best stretch has NL 1/2 (''amber bronze''),
+    which fails: footnote_recall 0. All five tokens are extra: P 1/6, R 1, F1 2/7.'
+  output: 'zinc
+
+
+    amber bronze xenon xenon copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.2857
+      - 0.2858
+      precision:
+      - 0.1666
+      - 0.1667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+- id: after-deleting-xenon-xenon
+  kind: known-bad
+  policy: '2.1'
+  description: '`amber bronze copper`: NL 1/4, three available, weight min(3, 3) = 3: footnote_recall
+    3/4; the three leave P: text_f1 1.'
+  output: 'zinc
+
+
+    amber bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.75
+      - 0.75

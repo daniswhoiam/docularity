@@ -1,0 +1,145 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E25 (R7 (ii)). A table with cells 'Cost' and '12' + reference f; note
+  f 'Estimated.'. B = Cost, 12; n = 1, A = 3.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Cost
+      - inlines:
+        - type: text
+          text: '12'
+        - type: footnote_ref
+          id: f
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: reference-as-a-marker
+  kind: perfect
+  policy: '2.1'
+  description: '''12¹'' is one word: no second word, no label: 1, -, 1.'
+  output: '| Cost | 12<sup>1</sup> |
+
+    |---|---|
+
+
+    <sup>1</sup> Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-separated
+  kind: equivalence
+  policy: '2.1'
+  description: 'No occurrence begins at the second word ''¹'': 1, -, 1.'
+  output: '| Cost | 12 <sup>1</sup> |
+
+    |---|---|
+
+
+    <sup>1</sup> Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline
+  kind: equivalence
+  policy: '2.1'
+  description: 'A2 labels the inline occurrence with ''12''; R7 (ii) gives l(cell) = 1 and A2'' releases
+    it (pass 1, inside a cell); ''12'' is content and the occurrence credits the note: 1, -, 1.'
+  output: '| Cost | 12 Estimated. |
+
+    |---|---|
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline-in-parentheses
+  kind: known-bad
+  policy: '2.1'
+  description: 'The occurrence begins inside ''(Estimated.'', not at the second word: no label; ''(''
+    and '')'' are body text (Q79 (a)): P 1/2, R 1, F1 2/3; footnote_recall 1.'
+  output: '| Cost | 12 (Estimated.) |
+
+    |---|---|
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-after-the-table-typed-label-12
+  kind: equivalence
+  policy: '2.1'
+  description: 'The note lies in no table cell, so pass 1 does not release its typed label, and l(other)
+    = 0: 1, -, 1.'
+  output: '| Cost | 12<sup>1</sup> |
+
+    |---|---|
+
+
+    12 Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

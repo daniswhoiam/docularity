@@ -1,0 +1,92 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.2, E27 (Q94 kept). Header ['Acme', 'Berlin'] and footer ['Acme', 'Hamburg']
+  are two texts; each needs its own 'Acme', and copy lines serve only their own text.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Orders shipped on time.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Acme
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Berlin
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Acme
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Hamburg
+cases:
+- id: acme-once
+  kind: known-bad
+  policy: '2.1'
+  description: '''Acme'' written once: region_recall 3/4.'
+  output: 'Acme
+
+
+    Berlin
+
+
+    Orders shipped on time.
+
+
+    Hamburg
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.75
+      - 0.75
+    footnote_recall:
+      applicable: false
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 1, 1.
+  output: 'Acme
+
+
+    Berlin
+
+
+    Orders shipped on time.
+
+
+    Acme
+
+
+    Hamburg
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

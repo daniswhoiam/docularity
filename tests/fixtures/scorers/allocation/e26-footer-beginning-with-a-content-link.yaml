@@ -1,0 +1,65 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 version 4.2, E26, the footer beginning with a content link: footer ''[1](#p1) Noted.''.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Wages
+        - type: footnote_ref
+          id: t
+  footnotes:
+  - type: footnote
+    id: t
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+      - type: text
+        text: ' Noted.'
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'In version 4.1 the note''s cover kept no element and won on criterion 2; now the block
+    is two-way: 1, 1, 1.'
+  output: '| Wages<sup>1</sup> |
+
+    |---|
+
+
+    <sup>1</sup> Noted.
+
+
+    [1](#p1) Noted.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
