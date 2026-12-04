@@ -8,8 +8,10 @@ Tests marked ``processes`` start worker processes (ADR 0036). Some sandboxes for
 the semaphores a process pool needs; there these tests are skipped the same way.
 
 The suite can run on several workers (``pytest -n 8``, pytest-xdist; ADR 0036). Every
-test keeps to its own ``tmp_path``, so the workers share nothing but the Docker daemon,
-and the Docker tests are kept on one worker.
+test keeps to its own ``tmp_path``, so the workers share nothing but the Docker daemon.
+The Docker tests build images under fixed names and hold containers to time limits, so
+they run in one process only: on a worker they are skipped, with the command that runs
+them as the reason (``pytest -m docker``).
 
 Property tests run under a derandomized hypothesis profile by default.
 """
@@ -71,19 +73,31 @@ def processes_available() -> bool:
     return True
 
 
+#: Why a Docker test is skipped on a worker of ``pytest -n``.
+ON_A_WORKER = "Docker tests run in one process, not on a worker of pytest -n: pytest -m docker"
+
+
+def on_a_worker() -> bool:
+    """Whether this process is a worker of ``pytest -n`` (pytest-xdist sets the variable)."""
+    return "PYTEST_XDIST_WORKER" in os.environ
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    # On several workers (pytest -n 8) the Docker tests stay together on one of them: they
-    # build images once per session and hold their containers to time limits, and neither
-    # goes well with a copy of the same tests on the worker next door.
-    for item in items:
-        if "docker" in item.keywords:
-            item.add_marker(pytest.mark.xdist_group("docker"))
     needs = {
         "docker": (docker_available, "no reachable Docker daemon"),
         "processes": (processes_available, "worker processes cannot be started here"),
     }
     for marker, (available, reason) in needs.items():
         marked = [item for item in items if marker in item.keywords]
-        if marked and not available():
+        if not marked:
+            continue
+        if marker == "docker" and on_a_worker():
+            # Two workers building one image name at the same time each get the other's
+            # image. pytest-xdist's own way to keep tests together (--dist loadgroup) does
+            # nothing under pytest 9.2, so nothing is left to it.
+            why: str | None = ON_A_WORKER
+        else:
+            why = None if available() else reason
+        if why is not None:
             for item in marked:
-                item.add_marker(pytest.mark.skip(reason=reason))
+                item.add_marker(pytest.mark.skip(reason=why))
