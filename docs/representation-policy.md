@@ -15,16 +15,16 @@ This policy defines what a *faithful* output is. Many outputs can be faithful to
 | Element | Must appear? | Placement | Notes |
 |---|---|---|---|
 | Body text | yes | in order | |
-| Headers / footers | yes | anywhere (top, bottom, or a marked block) | Each distinct header/footer text counts once, even if the engine repeats it. Not part of the heading sequence. A header or footer text that equals a body text (for example a running title) counts separately from it. Scored on its own (§2.1). |
+| Headers / footers | yes | anywhere (top, bottom, or a marked block) | Each distinct header/footer text counts once, even if the engine repeats it. Not part of the heading sequence. A header or footer text that equals a body text (for example a running title) counts separately from it. A header and a footer with the same words are the same text, however the words are split into paragraphs. Scored on its own (§2.1). |
 | Footnotes / endnotes | yes | at the end of the document or as a separate block | The reference marker in the body is optional and neither rewarded nor penalized. Inline placement of the footnote text is also accepted. Scored on its own (§2.1). |
 | Tables | yes | in order | See §4. |
 | Lists | yes | in order | Markers (`-`, `*`, `1.`) are free, and so is a label an engine types at the start of an item's text (a bullet, a number, a letter, a roman numeral, or a multi-level number such as `1.1.`; the exact label shape is versioned in code). Nesting is not scored in slice 1. |
+| Images | not in slice 1 | n/a | Alt text comes in a later version. |
+| Comments / tracked changes | not in slice 1 | n/a | The generator does not produce them. |
 
 ### 2.1 Body and furniture are scored apart
 
 Headers, footers and footnotes must appear, but they are scored by their own metrics, not inside the body text metric. Field benchmarks treat them inconsistently: some exclude them, others penalize their presence. Scoring them apart keeps the body score comparable with the field and still shows what each engine drops. Output text that accounts for a header, footer or footnote is neither rewarded nor penalized in the body text metric.
-| Images | not in slice 1 | n/a | Alt text comes in a later version. |
-| Comments / tracked changes | not in slice 1 | n/a | The generator does not produce them. |
 
 ## 3. Headings
 
@@ -58,7 +58,7 @@ A covered cell containing a *different* value is an error.
 1. Strip Markdown and HTML syntax (markers, pipes, tags, link URLs). Link text is kept.
 2. Unescape Markdown escapes and HTML entities.
 3. Apply Unicode NFC.
-4. Remove Unicode default-ignorable code points (for example the soft hyphen and the zero-width space). They are invisible, so their presence or absence cannot be an error.
+4. Remove Unicode default-ignorable code points (for example the soft hyphen and the zero-width space). They are invisible, so their presence or absence cannot be an error. NFC is then applied once more, so that a letter and a combining mark that such a character separated compose.
 5. Map typographic quotes and apostrophes to ASCII. Map every hyphen and dash variant (U+2010 to U+2015) and the minus sign (U+2212) to `-`. Map non-breaking and other Unicode spaces to a regular space.
 6. Collapse whitespace.
 7. Keep case: comparisons are case-sensitive.
@@ -68,6 +68,10 @@ Formatting such as emphasis and strong is not scored in slice 1.
 
 ## 6. Changelog
 
+- 0.2, clarified 2026-12-04 (question Q107; no rule and no score changes):
+  - §2: a header and a footer with the same words are the same text, however the words are split into paragraphs.
+  - §2: the rows "Images" and "Comments / tracked changes" stand in the table again; no word changed.
+  - §5: NFC is applied once more after the invisible characters are removed.
 - 0.2 (2026-12-01, ADR 0022):
   - §3 and §4.1 are confirmed.
   - Headers, footers and footnotes are scored apart from the body (§2.1).

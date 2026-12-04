@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); open: Q130, Q131, and Q115 again. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -54,7 +54,7 @@ and `M2.md` end at Q62).
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | **decided 2026-12-03: (b)** | — |
-| Q107 | Q63, Q98 | Sentences owed to the SPEC and the policy | open, at the checkpoint; fifteen items of wording proposed 2026-12-04, versions to stay 0.2 | — |
+| Q107 | Q63, Q98 | Sentences owed to the SPEC and the policy | **decided 2026-12-04**, at the checkpoint review: all fifteen applied as worded; SPEC and policy stay 0.2 (a) | this commit |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
@@ -686,7 +686,13 @@ at the checkpoint with options (S1.md, section 8b); nothing was changed.
   the contents of that version MUST NOT be modified", https://semver.org, item 3). Nothing of
   docularity is released yet (no remote, no published run), which is why (a) is open at all;
   after the first published run the same change would be a new version.
-- **Decision:**
+- **Decision (maintainer, 2026-12-04, at the review of the S1 checkpoint):** all fifteen
+  sentences are approved as worded, with (a): SPEC and policy stay 0.2. Applied to `SPEC.md`
+  (items 1 to 12, and a dated note in its status line) and to
+  `docs/representation-policy.md` (items 13 to 15, and a dated entry in its changelog). No
+  code, test, corpus or run changed. Items 9 and 11 state what was decided; the two places
+  where the code is stricter (V4 without `oracle.jsonl`, V11 on an image it cannot resolve)
+  are put for confirmation later in the same review, and a clause is added if confirmed.
 
 ### Q108. How to go on with ADR 0028 after version 3 failed on paper
 

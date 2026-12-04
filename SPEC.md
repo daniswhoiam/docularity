@@ -3,7 +3,7 @@
 **docularity** — benchmark any document-processing engine on your documents or on any benchmark, with built-in quality assurance and standardization.
 
 - License: MIT
-- Status: v0.2, covering **slice 1** (v0.2, 2026-12-01: the open questions settled in ADR 0022)
+- Status: v0.2, covering **slice 1** (v0.2, 2026-12-01: the open questions settled in ADR 0022; clarified 2026-12-04 at the S1 checkpoint with sentences that state decisions already taken and change no behaviour, question Q107)
 - Companion documents:
   - `docs/representation-policy.md` (owned by the maintainer, not by agents)
   - `CLAUDE.md` (the working agreement for agents)
@@ -70,6 +70,8 @@
   - `Dockerfile`, which bakes in every model and weight. The image must run fully offline.
   - `adapter.yaml`, with these fields: `name`, `engine`, `engine_version`, `image` (with digest), `configs` (named; `default` is required), `supports` (formats), `nondeterministic` (bool), `license`, `maintainers`.
   - The entrypoint script.
+
+  The image is built from the files of the adapter's directory without `adapter.yaml`, `README.md` and `tests/`.
 - **Invocation by the harness:**
   ```
   docker run --rm --network none --read-only --tmpfs /tmp \
@@ -91,14 +93,15 @@
 - **Outcome rules:**
   - Hitting the timeout (default 60 s per document) means `status = timeout`, assigned by the harness.
   - A missing or invalid result.json means `status = malformed`, assigned by the harness.
-  - **Output limits** (result size, nesting depth, table size) are published as part of this contract. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores 0 and is reported with its own rate (ADR 0022).
-  - **No retries.** docularity never retries an attempt. An infrastructure failure is fixed and the attempt is re-run.
+  - **Output limits** (result size, nesting depth, table size) are published as part of this contract. They are defined in `src/docularity/adapters/limits.py` and published in `docs/adapter-contract.md`; their version is recorded in every scoring receipt. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores 0 and is reported with its own rate (ADR 0022).
+  - **No retries.** docularity never retries an attempt. An infrastructure failure is fixed and the attempt is re-run. The runner runs each attempt identity once; only running the same run spec again on the run directory, after an infrastructure failure, executes an attempt that has no record.
+  - **Stale pins.** `docularity run` refuses to start when an adapter's pinned image does not carry the revision of the adapter's current build inputs.
 - **Configs:** reports always show the config used. Slice 1 runs only `default` configs, meaning the engine's documented defaults with no tuning.
 - **Conformance suite:** `docularity adapter test <name>` checks the contract, schema validity, unsupported-format handling, timeout behavior, offline operation and determinism (when the adapter declares itself deterministic).
 
 ### 3.4 Run spec, runner and receipts
 
-- **Run spec** (`run.yaml`): spec version, corpus manifest hash, engines (adapter plus config), timeout, repetitions (default 1), and the metric set. It is read strictly: a value of the wrong type is an error, never coerced.
+- **Run spec** (`run.yaml`): spec version, corpus manifest hash, engines (adapter plus config), timeout, repetitions (default 1), and the metric set. It is read strictly: a value of the wrong type is an error, never coerced. A mapping that repeats a key is an error.
 - **Runner:**
   - Executes every engine × document × repetition, each in a fresh container with a fresh output directory.
   - Appends one **attempt record** per execution to `attempts.jsonl` with these fields: `run_id`, `engine`, `config`, `doc_id`, `repetition`, `status`, `output_sha256`, `wall_ms`, `exit_code`, `stderr_tail`, `started_at`, `finished_at`.
@@ -121,7 +124,7 @@
 - **Failed attempts** score 0 on all metrics.
 - **Aggregation:**
   - Per document, then per category, then overall, as the mean over documents.
-  - Pairwise engine differences come with paired bootstrap 95% CIs: resample documents, 10,000 resamples, fixed seed.
+  - Pairwise engine differences come with paired bootstrap 95% CIs: resample trees (a tree brings every document rendered from it), 10,000 resamples, fixed seed.
   - The failure rate is reported per engine and per category.
 - **Versioning:** every scorer carries a version string. A change to scorer logic bumps the version.
 
@@ -143,9 +146,11 @@
 | Adapter | Expected behavior | Bounds (checked by `verify`) |
 |---|---|---|
 | `empty` | outputs nothing | all metrics ≤ 0.01 |
-| `raw-text` | plain text dump, no structure | `text_f1` ≥ 0.9; `heading_f1` ≤ 0.1; `table_cell_f1` ≤ the value the policy implies for flattened text (define it in fixtures) |
+| `raw-text` | plain text dump, no structure | `text_f1` ≥ 0.9; `region_recall` ≥ 0.9; `footnote_recall` ≥ 0.9; `heading_f1` ≤ 0.1; `table_cell_f1` ≤ the value the policy implies for flattened text (define it in fixtures) |
 
 If a baseline leaves its bounds, the scorers are suspect and `verify` fails.
+
+The oracle row (§3.9) must score at least 0.99 on every metric that applies. A baseline attempt that failed or is unscorable fails the check as well: the bounds were not judged.
 
 ### 3.8 `docularity verify` — integrity checks
 
@@ -154,14 +159,14 @@ If a baseline leaves its bounds, the scorers are suspect and `verify` fails.
 | V1 | Every manifest file hash matches. Every GT file validates against the schema and matches its hash. |
 | V2 | Every adapter image is referenced by digest, and the pulled digest equals the declared one. |
 | V3 | Attempt completeness: exactly engines × docs × repetitions attempt records, no duplicates, none missing. |
-| V4 | Denominator integrity: recomputing aggregates from `attempts.jsonl` plus scores reproduces the report, failures included. |
+| V4 | Denominator integrity: recomputing aggregates from `attempts.jsonl` plus scores reproduces the report, failures included, for every group the report shows: engines, categories, producers and the oracle row. |
 | V5 | Scorer fixtures pass for the scorer versions recorded in the receipt. |
 | V6 | Baselines are within their bounds. |
 | V7 | Adapters ran with networking disabled. |
 | V8 | Isolation: a fresh container and a fresh output directory for every attempt, and no shared writable volumes between attempts. |
 | V9 | The receipt is complete. The report regenerates byte-identically from receipt + attempts + scores. |
-| V10 | GT provenance: every GT entry names a registered producer. No GT file equals or derives from any engine output. At minimum, check that no GT hash equals any `output_sha256`, and that producers are on an allowlist. |
-| V11 | Determinism: for adapters declared deterministic, a sampled re-run yields identical `output_sha256`. |
+| V10 | GT provenance: every GT entry names a registered producer. No GT file equals or derives from any engine output. At minimum, check that no GT hash equals any `output_sha256`, and that producers are on an allowlist. The manifest is exactly what the generator writes for one seed, one size and its producers. |
+| V11 | Determinism: for adapters declared deterministic, a sampled re-run yields identical `output_sha256`. The revision label of each image equals the hash of its adapter's build inputs in the verifying checkout. |
 | V12 | Neutrality lint: core packages contain no engine names or engine-specific branches. Engine names may appear only under `adapters/`. |
 
 **Mutation tests:** for each check, a test constructs a broken run (for example a dropped failure attempt, an unpinned image, a scorer modified to be lenient, a GT file copied from engine output, network enabled, an engine-specific branch in core) and asserts that `verify` fails with that check's ID.
@@ -170,7 +175,7 @@ If a baseline leaves its bounds, the scorers are suspect and `verify` fails.
 
 - **Format:** Markdown plus JSON, generated deterministically from the receipt, attempts and scores.
 - **Contents:**
-  - Per-engine table: all metrics with CIs, failure rate, config and version.
+  - Per-engine table: all metrics with CIs, failure rate and unscorable rate, config and version.
   - Per-category breakdown.
   - Pairwise difference table with CIs.
   - Baseline rows, and an oracle row: the reference rendering of every ground truth, which must score 1.0 on every applicable metric.
