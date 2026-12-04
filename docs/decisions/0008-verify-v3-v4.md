@@ -70,7 +70,10 @@ the designs below.
       document and category counts, attempt and failure counts, failure rates, means and their
       confidence intervals, the pairwise differences with their paired intervals (every pair
       once, in run-spec order), each baseline's bounds, observed means and verdicts, and the
-      parameters the intervals were computed with (added in M1, ADR 0018);
+      parameters the intervals were computed with (added in M1, ADR 0018). *Added 2026-12-04
+      (question Q121, decided (a)):* also each engine's groups by producer, and the oracle row's
+      groups (overall, by category, by producer) and bound verdicts, from `oracle.jsonl`; see
+      ADR 0031, section 5;
    4. what `report.json` says those numbers mean follows from the run: run id, spec version,
       policy version (of the scoring receipt), repetitions, timeout, the corpus summary (manifest
       hash, document count, documents per category, documents per producer), each engine's

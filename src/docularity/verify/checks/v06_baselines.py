@@ -19,8 +19,15 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
 3. **The baselines ran cleanly.** Every attempt of every engine whose adapter
    is a baseline (in any config) is recorded once and succeeded: a failed
    attempt scores 0 without any scorer running, so it says nothing about the
-   scorers. Every attempt of ``empty`` output the empty string, which is what
-   "outputs nothing" means.
+   scorers. An ``unscorable`` attempt, an ``ok`` output beyond a published
+   output limit, is treated as a failed one, with a finding of the same form
+   (question Q114, decided (b) on 2026-12-04, audit finding 9): it too scores 0
+   without its output being compared with the ground truth, and its zeros
+   could otherwise pull a mean back under an "at most" bound. V6 learns it from
+   the attempt's score record
+   (its ``status`` in ``scores.jsonl``); the attempt log knows only ``ok``.
+   Every attempt of ``empty`` output the empty string, which is what "outputs
+   nothing" means.
 4. **Every attempt is scored**, by exactly one score record that has a score
    for every bounded metric.
 5. **The bounds hold.** Each bound is judged on the baseline's overall mean,
@@ -52,10 +59,12 @@ about them. Only bounds on registered metrics are judged; a metric without a
 scorer cannot have been scored (V5).
 
 Not checked here: whether the stored scores of the baselines are right. V6
-judges them as stored, so a score edited back under its bound passes here; V4
-scores the stored outputs again and recomputes the report's baseline rows. The
-oracle's records have no attempt behind them for V4 to re-score, so rule 8
-re-scores them here. Nor whether the adapters that ran under the names
+judges them as stored, so a score edited back under its bound passes here, and
+so does a score record whose ``unscorable`` status was edited to ``ok``; V4
+scores the stored outputs again (its link 2: the fresh records, status
+included, must equal the stored ones) and recomputes the report's baseline
+rows. The oracle's records have no attempt behind them for V4 to re-score, so
+rule 8 re-scores them here. Nor whether the adapters that ran under the names
 ``empty`` and ``raw-text`` are the harness's own baselines (ADR 0009): which
 images ran is V2's question.
 """
@@ -68,7 +77,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
 
-from docularity.adapters.contract import DEFAULT_CONFIG, OK_STATUS
+from docularity.adapters.contract import DEFAULT_CONFIG, OK_STATUS, UNSCORABLE_STATUS
 from docularity.baselines import (
     BASELINE_ADAPTERS,
     EMPTY,
@@ -446,6 +455,7 @@ def _cleanliness(
     unrecorded: list[str] = []
     repeated: list[str] = []
     failed: list[str] = []
+    unscorable: list[str] = []
     not_empty: list[str] = []
     unscored: list[str] = []
     rescored: list[str] = []
@@ -459,8 +469,11 @@ def _cleanliness(
             repeated.append(describe(key))
         elif recorded[0].status != OK_STATUS:
             failed.append(f"{describe(key)} ({recorded[0].status})")
-        elif engine.engine == EMPTY and recorded[0].output_sha256 != EMPTY_OUTPUT_SHA256:
-            not_empty.append(describe(key))
+        else:
+            if len(scored) == 1 and scored[0].status == UNSCORABLE_STATUS:
+                unscorable.append(describe(key))
+            if engine.engine == EMPTY and recorded[0].output_sha256 != EMPTY_OUTPUT_SHA256:
+                not_empty.append(describe(key))
         if not scored:
             unscored.append(describe(key))
         elif len(scored) > 1:
@@ -482,6 +495,12 @@ def _cleanliness(
             summarize(f"failed attempt(s) of the baseline {where}", failed)
             + ": failed attempts score 0 without any scorer running, so its bounds say nothing "
             "about the scorers"
+        )
+    if unscorable:
+        findings.append(
+            summarize(f"unscorable attempt(s) of the baseline {where}", unscorable)
+            + ": unscorable attempts score 0 without their output being compared, so its "
+            "bounds say nothing about the scorers"
         )
     if not_empty:
         findings.append(
