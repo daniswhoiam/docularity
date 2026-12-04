@@ -13,10 +13,10 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 
 | # | Claim | Evidence required | Slice | Status |
 |---|---|---|---|---|
-| C1 | Any engine can be added without touching the core | Conformance suite; neutrality lint (V12); ≥4 adapters built only under `adapters/` | S1 | evidence complete, awaiting review (`docs/checkpoints/S1.md`) |
+| C1 | Any engine can be added without touching the core | Conformance suite; neutrality lint (V12); ≥4 adapters built only under `adapters/` | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
 | C2 | Runs are complete and failures are counted | V3/V4 checks with mutation tests | S1 | done (M1) |
-| C3 | Results are reproducible from receipts | Byte-identical re-report (V9); deterministic re-run (V11) | S1 | evidence complete, awaiting review (`docs/checkpoints/S1.md`) |
-| C4 | Scorers are validated, not trusted | Fixtures written by an independent reviewer; property tests; baseline bounds (V5/V6) | S1 | evidence complete, awaiting review (`docs/checkpoints/S1.md`) |
+| C3 | Results are reproducible from receipts | Byte-identical re-report (V9); deterministic re-run (V11) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
+| C4 | Scorers are validated, not trusted | Fixtures written by an independent reviewer; property tests; baseline bounds (V5/V6) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
 | C5 | Native results are comparable to the field | NED, TEDS, TEDS-S, GriTS reported alongside docularity metrics; deviations documented | S1.5 | planned |
 | C6 | Any benchmark: external benchmarks are run faithfully | Official evaluator as a pinned scorer adapter; published parity experiment within declared tolerance | S2 | planned |
 | C7 | Official numbers are never blended with docularity's own views | Report schema separates them; a verify check enforces it | S2 | planned |
@@ -32,7 +32,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 
 ## 2. Slices
 
-### S1 — Generated DOCX, native metrics *(built; awaiting review at the S1 checkpoint)*
+### S1 — Generated DOCX, native metrics *(built; checkpoint reviewed 2026-12-04)*
 - **Goal:** prove the core: adapter contract, runner, receipts, scorers and verify.
 - **Scope:** DOCX → Markdown. Engines: MarkItDown, Docling, Tika, Xberg. Baselines: `empty`, `raw-text`. Generated corpus of 200 trees across 8 categories, each rendered by python-docx and LibreOffice (400 docs).
 - **Exit:**

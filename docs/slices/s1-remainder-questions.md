@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; Q131 decided (b), measured on real documents; Q115 decided (a) again, with the run's evidence, and returns in S1.5; no question open; the confirmations of the checkpoint's section 8b follow, in their own table near the end of this log. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; Q131 decided (b), measured on real documents; Q115 decided (a) again, with the run's evidence, and returns in S1.5; no question open; the confirmations of the checkpoint's section 8b are settled, in their own table near the end of this log. **The S1 checkpoint is reviewed.** Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -70,11 +70,11 @@ and `M2.md` end at Q62).
 | Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | **decided 2026-12-04: (a)**, built (`cfb8b83`) | — |
 | Q123 | WP10 audit | The harness commit in the receipt is never looked up | **decided 2026-12-04: (c)**, left as it is and recorded as a limit | — |
 | Q124 | WP10 audit | A run with a config other than `default` passes | **decided 2026-12-04: (b)**, left as it is; the config shows in the report and the receipt | — |
-| Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
-| Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency, to be confirmed | — |
+| Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec; confirmed at the checkpoint review | — |
+| Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency; confirmed at the checkpoint review | — |
 | Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | **decided 2026-12-04: (b)**, the frozen run is made from a clone at a neutral path | — |
-| Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
-| Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b), to be confirmed | — |
+| Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c); confirmed at the checkpoint review | — |
+| Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b); confirmed at the checkpoint review | — |
 | Q130 | maintainer's note | One place that lists every rule with its decision, its code and its check | **decided 2026-12-04**, at the checkpoint review: (a), a hand-kept `docs/rules.yaml` checked by a test, with the index of decision records generated from it; built as a parallel package at the start of S1.5 | S1.5 |
 | Q131 | Q118, Q110, Q82 | When to revisit the design of the body and furniture allocation | **decided 2026-12-04**, at the checkpoint review: (b), measure on real documents first (S2, or a sample of real DOCX files before it) | S2 |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
@@ -1844,6 +1844,30 @@ Q75 need no answer: their deferral to the S2 spec was confirmed on 2026-12-03.
 | # | Item | Answer | What changed |
 |---|---|---|---|
 | 1 | Q104 (d2) as built: V11 reports an image it cannot resolve, for every engine | **(a), keep the stricter form.** Field practice: GNU `sha256sum --check` fails on a file it cannot read unless `--ignore-missing` is given ("don't fail or report status for missing files", coreutils manual) | SPEC §3.8, V11: "An image that cannot be resolved fails the check." No code |
+| 2 | Q121 (a) as built: V4 fails when `oracle.jsonl` is missing | **Kept**, by the rule confirmed in row 1 | SPEC §3.8, V4: "A group whose records are missing fails the check." No code |
+| 3 | Q77: a table of references only, written with the notes inline | Decided (a) on 2026-12-03; **built in S1.5**; the reviewer's two cases stay listed as not met until then | Goes into the S1.5 plan |
+| 4 | Q78: a row or column that holds only markers | **Kept** (a): structure | — |
+| 5 | Q79: a note written inline in parentheses or away from its reference | **Kept** (a); the shape occurs in no output of the S1 run | — |
+| 6 | Q80: markers on headings and cells that have no reference | **Kept** (a); the shape occurs in no output | — |
+| 7 | Q81: a wrong value in a merged area written anchor-only | **Kept** (a); no engine writes the compared form | — |
+| 8 | Q82: `teds_policy`, text distance when markers are nested | **Kept** (a); comes back with the limits (Q131) | — |
+| 9 | Q84: a copy of a merged value outside its table | **Kept** (a); the shape occurs in no output | — |
+| 10 | Q86: which reading a nested marker-only word gets | **Kept** (a); the shape occurs in no output | — |
+| 11 | Q110: the allocation's limits L1 to L18 and X3 | **Accepted** as the limits of slice 1; revisited as Q131 (b) says | — |
+| 12 | Q111: record which limit made an attempt `unscorable` | **Kept**: not recorded; a schema change for later | — |
+| 13 | Q112: `unscorable` for the whole attempt or per metric | **Kept**: the whole attempt; looked at again with the standard TEDS in S1.5 | Goes into the S1.5 plan |
+| 14 | Q113: repeated keys in `adapter.yaml` and the producer description | **Kept** for slice 1 | — |
+| 15 | Q125 and Q126: the export's `verify` gate and failure rate; a published limit on scoring work | **Deferred**, Q125 to the S2 spec with Q71 to Q75, Q126 until something needs it | — |
+| 16 | Q128 and Q129: how "the golden run changes only with a version bump" is held; V9 and control characters in the receipt | **Kept**: Q128 (c), a review rule, with a CI check once CI exists; Q129 (b), with (a) at the next change to V9 | — |
+| 17 | ADR 0033, the points the orchestrator decided for the golden run | **Kept as built**: V5 runs at the freeze and not in the golden test; V1, V10 and V11 do not run on a golden directory; V4 has a public entry point for the golden code; `golden/outcomes` commits its small archive, the one exception to the letter of D7 | — |
+
+Rows 2 to 17 were not walked one by one. The maintainer's answer of 2026-12-04: "I think we
+don't need to go through the confirmations one by one, if I already approved it somewhere else
+then just apply things in line with these approvals". Each row follows a decision recorded in
+this log, the deferral rule of 2026-12-03, or the rule of row 1. Four items had been handled by
+the orchestrator under the deferral rule without the maintainer seeing them one by one (Q125,
+Q126, Q128, Q129), and row 17 was decided by the orchestrator within its remit; they were named
+to the maintainer as such in the same answer.
 
 ## Notes from the maintainer, not yet acted on
 

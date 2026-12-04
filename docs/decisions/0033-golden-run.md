@@ -2,8 +2,8 @@
 
 - **Status:** accepted for S1 (WP9), amended after the integrity audit of the golden run
   (findings G1 to G7, ADR 0035) and the orchestrator's decisions of 2026-12-04 (listed under
-  "Decided"). Both golden runs are frozen. Open for the maintainer: question Q128 only
-  (section 9).
+  "Decided"). Both golden runs are frozen. Confirmed at the review of the S1 checkpoint
+  (2026-12-04): Q128 (c), and the points under "Decided" as built.
 - **Date:** 2026-12-04
 - **Spec:** `docs/slices/s1-remainder.md`, WP9, decision D7 and exit criterion 6; ADR 0022,
   row C4; ADR 0031, section 1 (`oracle.jsonl`, question Q119); ADR 0032 (scoring time); ADR
@@ -515,8 +515,10 @@ By the orchestrator, 2026-12-04, within the orchestrator's remit:
 Question Q127 was decided (b) on 2026-12-04 (questions log): the final S1 run is made from a
 clone at a neutral path, `/Users/Shared/docularity`.
 
-Open for the maintainer: **question Q128** (section 9), how "changes only with a version bump"
-is to be enforced.
+Question Q128 (section 9), how "changes only with a version bump" is to be enforced, was
+confirmed as (c) at the review of the S1 checkpoint on 2026-12-04: a review rule for slice 1,
+and a CI check once CI exists. The points decided by the orchestrator above were confirmed as
+built in the same review.
 
 After the merge, copy the S1 archive to `golden/s1/outputs.tar` in the main checkout and check
 it there with `shasum -a 256 -c outputs.tar.sha256`; it is not committed (D7). When a remote

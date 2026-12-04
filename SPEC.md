@@ -159,7 +159,7 @@ The oracle row (§3.9) must score at least 0.99 on every metric that applies. A 
 | V1 | Every manifest file hash matches. Every GT file validates against the schema and matches its hash. |
 | V2 | Every adapter image is referenced by digest, and the pulled digest equals the declared one. |
 | V3 | Attempt completeness: exactly engines × docs × repetitions attempt records, no duplicates, none missing. |
-| V4 | Denominator integrity: recomputing aggregates from `attempts.jsonl` plus scores reproduces the report, failures included, for every group the report shows: engines, categories, producers and the oracle row. |
+| V4 | Denominator integrity: recomputing aggregates from `attempts.jsonl` plus scores reproduces the report, failures included, for every group the report shows: engines, categories, producers and the oracle row. A group whose records are missing fails the check. |
 | V5 | Scorer fixtures pass for the scorer versions recorded in the receipt. |
 | V6 | Baselines are within their bounds. |
 | V7 | Adapters ran with networking disabled. |
