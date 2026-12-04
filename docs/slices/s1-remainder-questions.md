@@ -73,6 +73,7 @@ and `M2.md` end at Q62).
 | Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
 | Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency, to be confirmed | — |
 | Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | open | merging WP9 |
+| Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -1617,6 +1618,44 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Recommendation:** (b), together with the final run that the audit's fixes need anyway.
 - **Applied now:** the branch `s1-wp9` is built and tested but not merged, so nothing with these
   paths is in `s1` yet. The freeze is made again from the final run.
+- **Decision:**
+
+### The audit of the golden run (WP9), 2026-12-04
+
+The auditor went over the unmerged branch `s1-wp9`. The archive reader held (twelve crafted
+archives and 4,000 random byte flips refused or accepted only in the exact form). Seven
+findings, scripts `g*.py` beside the others:
+
+| Finding | What is wrong | Handled as |
+|---|---|---|
+| G1 | A success relabelled as a failure in the golden directory, with scores and report re-derived, passes the golden test with the real archive in place | being fixed: the test runs `verify`'s Docker-free checks on the rebuilt run directory |
+| G2 | The freeze trusts `verify.json`: a run edited after `verify` is accepted, and without the archive nothing notices | being fixed: the freeze runs the same checks; the archive-free test rebuilds the report from the committed scores; a switch makes an absent archive a failure |
+| G3 | The S1 golden run has no failed or unscorable attempt and one repetition, so a regression in how failures count passes it | being fixed: a second, small golden run with every outcome and two repetitions, archive committed |
+| G4 | Baseline and oracle bounds and the wording of `report.md` have no version, and a re-freeze under equal versions is accepted | **Q128** |
+| G5 | An archive swapped together with its hash, the attempt records and everything derived passes | recorded as a limit in ADR 0033: the same class as `verify`'s known limit; the anchor is the git history |
+| G6 | The archive reader needs five times the archive in memory | being fixed (a lower size limit) |
+| G7 | A dangling symbolic link at the archive's path counts as "absent" | being fixed |
+
+### Q128. "The golden run changes only with a version bump" is a review rule, not a check
+
+- **From:** the audit of the golden run, finding G4.
+- **Question:** WP9 says the golden files "may change only with a scorer, policy or contract
+  version bump". The golden test fails when the harness's behaviour differs from the frozen
+  files, and it reports a stale golden run when a recorded version differs. Two things have no
+  version: the baseline and oracle bounds, and the wording of `report.md` (limitations, notes).
+  The freeze also accepts a new freeze under equal versions. So someone can change a bound,
+  freeze again, and the test passes; only the diff of the golden files shows it.
+- **Options:**
+  - (a) Give the bounds and the report's wording a version (or count them under the report
+    schema version), so that the receipt records them and a change without a bump is refused.
+  - (b) A check in CI that fails when files under `golden/` change while every recorded version
+    is equal. There is no CI and no remote yet.
+  - (c) Keep it a review rule: a change to `golden/` is visible in the diff, and a change to a
+    bound is ask-first already.
+- **Field practice:** not checked; this is about this repository's own test.
+- **Recommendation:** (c) for slice 1, and (b) when CI exists.
+- **Applied now:** (c), which is what the code does. No slice-1 dependency; to be confirmed at
+  the checkpoint.
 - **Decision:**
 
 ## Notes from the maintainer, not yet acted on
