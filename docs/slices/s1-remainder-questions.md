@@ -59,15 +59,15 @@ and `M2.md` end at Q62).
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
-| Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; being built | — |
+| Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; built (`f80b867`) | — |
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
 | Q119 | WP5 | Where the oracle's scores are stored | **decided 2026-12-04: (a)** | — |
 | Q120 | WP5 | V4 recomputes intervals with trees as the unit | settled by D4, 2026-12-03 | — |
-| Q121 | WP5 | V4 recomputing the producer groups and the oracle row | **decided 2026-12-04: (a)**, being built | — |
-| Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | **decided 2026-12-04: (a)**, being built | — |
+| Q121 | WP5 | V4 recomputing the producer groups and the oracle row | **decided 2026-12-04: (a)**, built (`ac48bc3`) | — |
+| Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | **decided 2026-12-04: (a)**, built (`cfb8b83`) | — |
 | Q123 | WP10 audit | The harness commit in the receipt is never looked up | **decided 2026-12-04: (c)**, left as it is and recorded as a limit | — |
 | Q124 | WP10 audit | A run with a config other than `default` passes | **decided 2026-12-04: (b)**, left as it is; the config shows in the report and the receipt | — |
 | Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
@@ -1520,8 +1520,9 @@ rest change what a check covers, add a check or change a schema, so they are the
   has no generator and will need its own provenance rule; that is S2's question.
 - **Applied now:** nothing; V10 is as it was.
 - **Decision:** (a), 2026-12-04. V10 requires the manifest to be exactly what the generator
-  writes for one seed, one size and its producers, entries in the generator's order. Being
-  built with mutation tests from the auditor's scripts for findings 1 and 8.
+  writes for one seed, one size and its producers, entries in the generator's order. Built
+  with mutation tests from the auditor's scripts for findings 1 and 8 (`cfb8b83`, merged
+  `532fa4d`).
 
 ### Q104 (d), returned. A stale adapter pin and `verify`
 
@@ -1549,7 +1550,10 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Decision:** (d2), 2026-12-04, "with the stronger form delayed to a later slice": V11 compares
   each image's revision label with the adapter's files in the verifying checkout. Rebuilding
   the image from its files and comparing digests is not built now; it is noted in the ROADMAP
-  where images are published (launch).
+  where images are published (launch). Built (`cbb541b`, merged `9feaf02`). As built, an image
+  that cannot be resolved is a finding for every engine, also one declared nondeterministic,
+  where the option's wording was that the check "says nothing" then; listed at the checkpoint
+  (ADR 0035, finding 6).
 
 ### Q114, returned. V6 and an unscorable baseline attempt
 
@@ -1566,7 +1570,8 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Field practice:** none found; baselines as scorer checks are this harness's own device.
 - **Recommendation:** (b). Both S1 runs have no unscorable attempt and pass unchanged.
 - **Decision:** (b), 2026-12-04. V6 treats an unscorable attempt of a baseline as it treats a
-  failed one. Being built with a mutation test from the auditor's script for finding 9.
+  failed one. Built with a mutation test from the auditor's script for finding 9 (`f80b867`,
+  merged `9feaf02`).
 
 ### Q121, returned. V4 recomputing the producer groups and the oracle row
 
@@ -1581,8 +1586,9 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Recommendation:** (a). It is the same recomputation with another grouping key, and it is an
   independent check of numbers that are new in this slice.
 - **Decision:** (a), 2026-12-04. V4 recomputes the producer groups and the oracle's aggregates
-  with its own aggregation. Being built with a mutation test from the auditor's script for
-  finding 10.
+  with its own aggregation. Built with a mutation test from the auditor's script for
+  finding 10 (`ac48bc3`, merged `9feaf02`). As built, V4 also fails when `oracle.jsonl` is
+  missing; listed at the checkpoint.
 
 ### Q123. The harness commit in the receipt is never looked up
 

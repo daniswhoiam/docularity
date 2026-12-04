@@ -1,7 +1,7 @@
 # 0026 — Reproducible image builds
 
-- **Status:** accepted for S1 (WP6); the points marked **for the maintainer** are applied and
-  wait for confirmation
+- **Status:** accepted for S1 (WP6). The points marked **for the maintainer** were decided on
+  2026-12-03, each as recommended: Q67 (`source`), Q63 (what a build sees), Q68 (no cache)
 - **Date:** 2026-12-01
 - **Code:** `src/docularity/adapters/reproducible.py` (new; `build_reproducibly`), `build.py`,
   `docker.py` (`build_argv`, `build_image`), `runtime.py` (`ImageInfo.labels`), `cli.py`
@@ -324,7 +324,9 @@ second or minute resolution; the checks above found no date of day resolution in
   minutes and about 1.5 GB of downloads for `docling`). Builds are rare; correctness was
   preferred. Option: a cached development build that is never pinned.
 
-## Open points for the maintainer
+## Points for the maintainer, decided 2026-12-03
+
+All three were decided (a): Q67, Q63 and Q68 in `docs/slices/s1-remainder-questions.md`.
 
 - **`source` until launch** (section 6). Options: (a) leave the label out until
   `[project.urls] Source` exists; (b) write an empty value now. Recommendation: (a). Neither
