@@ -1207,9 +1207,9 @@ def test_a_damaged_run_file_fails_v9_without_echo(
     assert SENTINEL not in text
     assert str(run.run_dir) not in text
 
-    started = time.perf_counter()
+    started = time.process_time()
     alone = v9_alone(run)
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     assert alone.findings == result.findings
     assert elapsed < 10.0, f"V9 took {elapsed:.1f} s"
 

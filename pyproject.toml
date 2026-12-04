@@ -30,6 +30,7 @@ dev = [
     "types-jsonschema",
     "types-html5lib",
     "lxml-stubs",
+    "pytest-xdist>=3.8.0",
 ]
 
 [build-system]
@@ -82,4 +83,5 @@ pythonpath = ["tests"]
 addopts = "-ra --strict-markers --import-mode=importlib"
 markers = [
     "docker: needs a running Docker daemon; skipped (and reported) when none is reachable",
+    "processes: starts worker processes; skipped (and reported) where a sandbox forbids them",
 ]

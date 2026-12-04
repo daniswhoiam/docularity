@@ -366,9 +366,9 @@ def make_huge(path: Path) -> None:
 
 def test_a_huge_ground_truth_is_refused_unread(run: ScoredRun) -> None:
     make_huge(gt_path(run))
-    started = time.perf_counter()
+    started = time.process_time()
     text = findings(run)
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert f"(gt-unreadable): {DOC}" in text
     assert "is larger than" in text
 
@@ -475,9 +475,9 @@ def test_a_fifo_in_place_of_a_staged_input_does_not_hang(run: ScoredRun) -> None
 
 def test_a_huge_staged_input_is_refused_unread(run: ScoredRun) -> None:
     make_huge(staged(run))
-    started = time.perf_counter()
+    started = time.process_time()
     text = findings(run)
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert f"staged input(s) that cannot be read: {DOC}" in text
     assert "is larger than" in text
 

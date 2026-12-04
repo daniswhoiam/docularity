@@ -4,14 +4,19 @@ Tests marked ``docker`` need a reachable Docker daemon. Without one they are
 skipped with an explicit reason, so a green run never silently claims coverage
 it did not have: the skip count is always visible in the summary (``-ra``).
 
+Tests marked ``processes`` start worker processes (ADR 0036). Some sandboxes forbid
+the semaphores a process pool needs; there these tests are skipped the same way.
+
 Property tests run under a derandomized hypothesis profile by default.
 """
 
 from __future__ import annotations
 
+import multiprocessing
 import os
 import shutil
 import subprocess
+from concurrent.futures import ProcessPoolExecutor
 from functools import cache
 
 import pytest
@@ -50,10 +55,25 @@ def docker_available() -> bool:
     return completed.returncode == 0 and bool(completed.stdout.strip())
 
 
+@cache
+def processes_available() -> bool:
+    """Whether this system lets a program start a pool of worker processes."""
+    try:
+        ProcessPoolExecutor(
+            max_workers=1, mp_context=multiprocessing.get_context("spawn")
+        ).shutdown()
+    except (OSError, NotImplementedError):
+        return False
+    return True
+
+
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    if docker_available():
-        return
-    skip = pytest.mark.skip(reason="no reachable Docker daemon")
-    for item in items:
-        if "docker" in item.keywords:
-            item.add_marker(skip)
+    needs = {
+        "docker": (docker_available, "no reachable Docker daemon"),
+        "processes": (processes_available, "worker processes cannot be started here"),
+    }
+    for marker, (available, reason) in needs.items():
+        marked = [item for item in items if marker in item.keywords]
+        if marked and not available():
+            for item in marked:
+                item.add_marker(pytest.mark.skip(reason=reason))

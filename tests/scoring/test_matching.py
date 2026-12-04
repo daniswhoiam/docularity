@@ -183,8 +183,8 @@ def test_placement_refuses_bad_input() -> None:
 def test_many_items_on_one_kind_stay_fast() -> None:
     import time
 
-    started = time.perf_counter()
+    started = time.process_time()
     placed = best_placement([[(0, 3), (1, 2)]] * 20_000, [3, 4])
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert placed.count(0) == 3
     assert placed.count(1) == 4

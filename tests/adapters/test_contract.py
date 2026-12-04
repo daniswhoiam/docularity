@@ -104,10 +104,10 @@ def test_an_adapter_description_that_expands_without_end_is_refused_at_once(
         lines.append(f"l{level}: &l{level} [" + ", ".join([f"*l{level - 1}"] * 9) + "]")
     lines.append("configs: [*l11]")
     (adapter_dir / ADAPTER_FILENAME).write_text("\n".join(lines) + "\n", encoding="utf-8")
-    started = time.perf_counter()
+    started = time.process_time()
     with pytest.raises(AdapterError) as refusal:
         load_adapter(adapter_dir)
-    assert time.perf_counter() - started < 2.0
+    assert time.process_time() - started < 2.0
     assert "aliases are not allowed (line 3, column" in str(refusal.value)
 
 

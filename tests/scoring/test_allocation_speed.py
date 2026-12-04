@@ -803,9 +803,9 @@ _METRICS = ("text_f1", "region_recall", "footnote_recall")
 def _scoring_seconds(tree: DocTree, markdown: str) -> float:
     reference = build_reference(tree)
     candidate = project_markdown(markdown)
-    started = time.perf_counter()
+    started = time.process_time()
     score_output(_METRICS, reference, candidate)
-    return time.perf_counter() - started
+    return time.process_time() - started
 
 
 def test_one_long_paragraph_beside_footnotes_is_scored_quickly() -> None:

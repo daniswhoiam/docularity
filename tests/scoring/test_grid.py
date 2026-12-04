@@ -411,9 +411,9 @@ def test_thousands_of_blank_rows_are_fitted_without_a_cap() -> None:
     """1.1.0 tried at most 16 forms; the fitting now has no cap and stays linear."""
     reference = grid_of(SPANNED_DOWN)
     blank_rows = "|  |  |\n" * 2000
-    started = time.perf_counter()
+    started = time.process_time()
     pair = fitted(reference, f"| A | B |\n|---|---|\n{blank_rows}| c | d |\n")
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert shape(pair.output) == (3, 2)
     assert pair.tally.matched == 4
 

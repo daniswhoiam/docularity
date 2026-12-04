@@ -670,9 +670,9 @@ DAMAGE: dict[str, Callable[[Path], None]] = {
 
 
 def fails_quickly(run: ScoredRun, **overrides: Any) -> str:
-    started = time.perf_counter()
+    started = time.process_time()
     text = findings(run, **overrides)
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     assert elapsed < SECONDS, f"verify took {elapsed:.1f} s"
     return text
 

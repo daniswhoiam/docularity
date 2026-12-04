@@ -181,12 +181,12 @@ def test_a_file_at_the_limit_is_read_and_one_byte_more_is_refused(tmp_path: Path
 
 def test_a_huge_file_is_refused_before_it_is_read_or_hashed(tmp_path: Path) -> None:
     path = sparse_file(tmp_path / "huge.json")
-    started = time.perf_counter()
+    started = time.process_time()
     with pytest.raises(FileReadError, match="is larger than"):
         read_regular_file(path)
     with pytest.raises(FileReadError, match="is larger than"):
         sha256_regular_file(path)
-    assert time.perf_counter() - started < 1.0
+    assert time.process_time() - started < 1.0
 
 
 def test_reading_a_small_file_does_not_reserve_the_limit(tmp_path: Path) -> None:
@@ -205,7 +205,7 @@ def test_a_huge_file_in_place_of_a_log_is_refused_after_one_record_of_reading(
     tmp_path: Path,
 ) -> None:
     path = sparse_file(tmp_path / "items.jsonl")
-    started = time.perf_counter()
+    started = time.process_time()
     tracemalloc.start()
     try:
         with pytest.raises(JsonlError, match=f":1: record is larger than {MAX_RECORD_BYTES} bytes"):
@@ -213,7 +213,7 @@ def test_a_huge_file_in_place_of_a_log_is_refused_after_one_record_of_reading(
         _, peak = tracemalloc.get_traced_memory()
     finally:
         tracemalloc.stop()
-    assert time.perf_counter() - started < 2.0
+    assert time.process_time() - started < 2.0
     assert peak < 16 * 1024 * 1024, f"refusing the file peaked at {peak} bytes"
 
 

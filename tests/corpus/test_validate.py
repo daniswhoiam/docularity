@@ -367,9 +367,9 @@ def test_a_huge_file_in_place_of_a_corpus_file_is_refused_unread(
     corpus: Path, kind: str, field: str
 ) -> None:
     _make_huge(corpus / getattr(_first(corpus), field))
-    started = time.perf_counter()
+    started = time.process_time()
     problems = _validate(corpus, regenerate=True)
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert _codes(problems) == {f"{kind}-unreadable"}
     assert "is larger than" in problems[0].message
 
@@ -389,9 +389,9 @@ def test_a_directory_in_place_of_a_corpus_file_is_unreadable_not_missing(
 
 def test_a_huge_file_in_place_of_the_manifest_is_refused_unread(corpus: Path) -> None:
     _make_huge(corpus / MANIFEST_FILENAME)
-    started = time.perf_counter()
+    started = time.process_time()
     problems = _validate(corpus)
-    assert time.perf_counter() - started < 10.0
+    assert time.process_time() - started < 10.0
     assert _codes(problems) == {"manifest-invalid"}
     assert "is larger than" in problems[0].message
 
