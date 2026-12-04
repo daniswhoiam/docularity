@@ -1,0 +1,3628 @@
+# The rule index (question Q130 (a), decided 2026-12-04; S1.5 work package WP0).
+#
+# One entry per rule. Kept by hand: every change to a rule also changes its entry here.
+# tests/rules/test_rules_index.py checks every pointer, and tests/rules/write_rules_index.py
+# writes docs/rules.md and docs/decisions/README.md from this file.
+#
+# Fields of a rule:
+#   id       stable and readable: lowercase words, digits, dots and hyphens.
+#   group    one of the groups below.
+#   rule     the rule in one plain sentence.
+#   decided  where it was decided, one or more of:
+#              spec: "<section>"         a section of SPEC.md
+#              policy: "<section>"       a section of docs/representation-policy.md
+#              adr: "<NNNN>[ <part>]"    a decision record, and a part it names (B2, L16, ...)
+#              question: Q<n>            a question of the checkpoint notes or questions logs
+#              slice: D<n>               a decision of docs/slices/s1-remainder.md, section 6
+#              doc: <path>[#<heading>]   any other document, and a heading in it
+#   code     where it is implemented: <path>::<function, Class or Class.method>, or a path
+#            for a file that is not Python. Or {none: <reason>} for a rule without code.
+#   held_by  what fails when the rule breaks, one or more of:
+#              test: <path>::<test>      fixture: <path>      check: V<n>
+#            Or {none: <reason>}.
+#   about    the check, metric or published output limit the rule is about, if any.
+#   note     a short remark: a scope, a known gap or a disagreement found while indexing.
+
+groups:
+  - id: policy
+    title: Representation policy
+    about: >-
+      What a faithful output is (docs/representation-policy.md, sections 2 to 5), and where
+      the scorers implement each rule.
+  - id: contract
+    title: Adapter contract and outcomes
+    about: >-
+      How an engine is packaged and invoked, the status every attempt ends with, and the rule
+      that nothing is retried (SPEC 3.3, docs/adapter-contract.md).
+  - id: limits
+    title: Published output limits
+    about: >-
+      The limits within which an output is read and scored (src/docularity/adapters/limits.py,
+      version 1).
+  - id: run
+    title: Run spec, runner and receipt
+    about: How a run is specified, executed, resumed and recorded (SPEC 3.4).
+  - id: metrics
+    title: Metrics and how they read an output
+    about: >-
+      The six metrics of slice 1, how tables are paired and how marker-shaped elements are
+      read (SPEC 3.5).
+  - id: aggregation
+    title: Aggregation, intervals and the report
+    about: >-
+      How scores become means, rates and intervals, and what the report shows (SPEC 3.5 and
+      3.9).
+  - id: validation
+    title: Scorer validation and properties
+    about: >-
+      The fixtures and the properties that show the scorers are right (SPEC 3.6; ADR 0028,
+      section 3).
+  - id: bounds
+    title: Baselines and the oracle
+    about: The floors and the ceiling that hold the scorers in place (SPEC 3.7).
+  - id: verify
+    title: Integrity checks of verify
+    about: The checks V1 to V12 of `docularity verify` (SPEC 3.8).
+  - id: allocation
+    title: Body and furniture allocation
+    about: >-
+      How output text is allocated to the body, a header or footer, or a footnote (decision
+      D1; ADR 0028, section 2). The letters are the rule names of the record.
+  - id: allocation-limits
+    title: Known limits of the allocation
+    about: >-
+      Shapes in which the allocation is known to give other values than the policy (ADR 0028,
+      sections 3 and 8). They were deferred under Q110 and Q118 and are counted on real
+      documents under Q131.
+  - id: corpus
+    title: Ground truth, corpus and producers
+    about: >-
+      The document tree, the deterministic generator and the two producers (SPEC 3.1 and
+      3.2).
+  - id: images
+    title: Adapters and reproducible images
+    about: The engine adapters and how their images are built and pinned.
+  - id: records
+    title: Golden run and export
+    about: The committed golden run and the Every Eval Ever export.
+  - id: process
+    title: Process rules
+    about: >-
+      Rules about how the work is done. Most have no code; each says what holds it, if
+      anything does.
+
+rules:
+  # ------------------------------------------------------------------ policy, section 2
+  - id: policy-2-body-text-required
+    group: policy
+    rule: >-
+      Body text must appear in the output: `text_f1` counts every body token the output
+      leaves out as lost recall.
+    decided:
+      - policy: "1"
+      - policy: "2"
+      - spec: "3.5"
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::score_body
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_t2_deleting_free_body_words_costs_exactly_them
+      - fixture: tests/fixtures/scorers/text_f1/prose.yaml
+    note: >-
+      Policy 2 also asks for body text in order. No slice-1 metric scores order: `text_f1`
+      compares token multisets, and reading-order metrics are out of scope (SPEC 2).
+  - id: policy-1-added-content-costs-precision
+    group: policy
+    rule: >-
+      Output text that the document does not have is an error: it costs `text_f1` precision
+      and nothing else.
+    decided:
+      - policy: "1"
+      - adr: "0028 P2"
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::score_body
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p2_added_text_costs_text_f1_precision_only
+      - test: tests/scoring/test_metric_properties.py::test_appending_foreign_content_never_raises_precision_and_keeps_recall
+  - id: policy-2-regions-required-once
+    group: policy
+    rule: >-
+      Every distinct header and footer text must appear, and it counts once however often the
+      output repeats it.
+    decided:
+      - policy: "2"
+      - adr: "0022 A5"
+      - adr: "0028 R2"
+      - adr: "0028 C4"
+    code:
+      - src/docularity/scoring/allocation_reference.py::build_allocation_reference
+      - src/docularity/scoring/allocation.py::_Allocator._header_copies
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p4_one_more_copy_of_a_header_line_changes_nothing
+      - fixture: tests/fixtures/scorers/text_f1/header-footer.yaml
+  - id: policy-2-regions-not-headings
+    group: policy
+    rule: >-
+      Header and footer text is not part of the heading sequence: written as a heading, it is
+      neither a heading of the document nor an added one.
+    decided:
+      - policy: "2"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::_Texts.optional
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_header_and_footer_text_is_not_part_of_the_heading_sequence
+      - test: tests/scoring/test_heading_f1.py::test_each_paragraph_of_a_header_and_the_header_as_a_whole_are_outside
+  - id: policy-2-running-title-counts-separately
+    group: policy
+    rule: >-
+      A header or footer text equal to a body text counts separately from it: the title in
+      `heading_f1` and `text_f1`, the header in `region_recall`, and one output occurrence
+      serves one of them only.
+    decided:
+      - policy: "2"
+      - adr: "0022 A6"
+      - question: Q53
+      - question: Q90
+      - adr: "0028 B2"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x01-x02-title-equal-to-the-running-header.yaml
+      - test: tests/scoring/test_heading_f1.py::test_a_header_that_repeats_a_heading_may_be_written_as_a_heading_too
+  - id: policy-2-one-text-however-split
+    group: policy
+    rule: >-
+      A header and a footer with the same words are one required text, however the words are
+      split into paragraphs; the other region's paragraphs are sanctioned copies.
+    decided:
+      - policy: "2"
+      - question: Q98
+      - question: Q107
+      - adr: "0028 B3b"
+    code:
+      - src/docularity/scoring/allocation_reference.py::CopyLine
+      - src/docularity/scoring/allocation.py::_Allocator._across_splits
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e27-lines-written-as-one-copy-line.yaml
+      - fixture: tests/fixtures/scorers/allocation/e27-one-line-written-as-several-copy-lines.yaml
+  - id: policy-2-footnote-placement-free
+    group: policy
+    rule: >-
+      A footnote may stand at the end of the document, in a block of its own, or inline at
+      its reference; each placement scores the same.
+    decided:
+      - policy: "2"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.identify
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e07-note-forms.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_corpus_trees_score_one_in_every_form
+  - id: policy-2-footnote-marker-free
+    group: policy
+    rule: >-
+      The footnote reference marker is neither rewarded nor penalized: marker elements cost
+      precision only beyond an allowance of three times the number of footnotes.
+    decided:
+      - policy: "2"
+      - adr: "0028 R5"
+      - adr: "0028 C5"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._markers
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/c5-body-markers-beyond-the-allowance.yaml
+      - test: tests/scoring/test_allocation_properties.py::test_p5_spelling_references_and_labels_differently_changes_no_score
+  - id: policy-2-tables-required
+    group: policy
+    rule: >-
+      Tables must appear: a reference table without a partner counts fully as missed, and an
+      output table without one fully as added.
+    decided:
+      - policy: "2"
+      - spec: "3.5"
+      - question: Q22
+    code:
+      - src/docularity/scoring/tables.py::align
+      - src/docularity/scoring/metrics/table_cell_f1.py::score
+    held_by:
+      - test: tests/scoring/test_table_cell_f1.py::test_a_missing_table_counts_fully_as_missed
+      - test: tests/scoring/test_table_cell_f1.py::test_an_unmatched_output_table_counts_fully_as_added
+    note: >-
+      Policy 2 also asks for tables in order. Tables are paired by content, not by position,
+      so their order is not scored (Q22).
+  - id: policy-2-list-markers-free
+    group: policy
+    rule: >-
+      List markers (`-`, `*`, `1.`) are Markdown syntax: the parser removes them before any
+      text is compared.
+    decided:
+      - policy: "2"
+      - policy: "5"
+    code:
+      - src/docularity/scoring/html_dom.py::extract_segments
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/lists.yaml
+  - id: policy-2-typed-list-labels-free
+    group: policy
+    rule: >-
+      A label an engine types at the start of a list item, or of a line in a table cell (a
+      bullet, a number, a letter, a roman numeral or a multi-level number), is free; its
+      shape is versioned as `list_labels`.
+    decided:
+      - policy: "2"
+      - adr: "0022 A4"
+      - question: Q17
+      - question: Q117
+      - adr: "0030"
+    code:
+      - src/docularity/scoring/labels.py::is_label
+      - src/docularity/scoring/labels.py::LIST_LABEL_VERSION
+      - src/docularity/scoring/metrics/text_f1.py::read_labels
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/typed-list-labels.yaml
+      - fixture: tests/fixtures/scorers/table_cell_f1/typed-labels-in-cells.yaml
+  - id: policy-2-typed-label-paragraph-is-text
+    group: policy
+    rule: >-
+      A paragraph outside a table cell is not a list item: a label typed in front of it (`·
+      item`) is text, not a free label.
+    decided:
+      - question: Q115
+      - adr: "0030"
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::read_labels
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/typed-list-labels.yaml
+    note: Kept for slice 1 (Q115 (a)); it returns in S1.5 with the normalized edit distance.
+  - id: policy-2-list-nesting-not-scored
+    group: policy
+    rule: List nesting is not scored in slice 1.
+    decided:
+      - policy: "2"
+      - spec: "2"
+    code:
+      none: no metric of slice 1 reads list structure; list items are read as text
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/lists.yaml
+  - id: policy-2-images-and-comments-out
+    group: policy
+    rule: >-
+      Images, comments and tracked changes are not part of slice 1: the tree has no node for
+      them, so the generator writes none.
+    decided:
+      - policy: "2"
+      - spec: "3.1"
+    code:
+      - src/docularity/corpus/tree.py::DocTree
+    held_by:
+      - test: tests/corpus/test_tree.py::test_unknown_node_type_is_rejected
+  - id: policy-2.1-text-f1-body-only
+    group: policy
+    rule: >-
+      `text_f1` scores the body only; header and footer text is scored by `region_recall` and
+      footnote text by `footnote_recall`.
+    decided:
+      - policy: "2.1"
+      - spec: "3.5"
+      - adr: "0022 A5"
+      - slice: D1
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::score_body
+      - src/docularity/scoring/registry.py::SCORERS
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/header-footer.yaml
+      - fixture: tests/fixtures/scorers/text_f1/footnotes.yaml
+  - id: policy-2.1-furniture-neutral-in-body
+    group: policy
+    rule: >-
+      Output text that accounts for a header, footer or footnote is neither rewarded nor
+      penalized in `text_f1`.
+    decided:
+      - policy: "2.1"
+      - slice: D1
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_corpus_trees_score_one_in_every_form
+      - test: tests/scoring/test_allocation_properties.py::test_p4_one_more_copy_of_a_header_line_changes_nothing
+
+  # ------------------------------------------------------------------ policy, section 3
+  - id: policy-3-heading-text-after-normalization
+    group: policy
+    rule: >-
+      A heading matches only if its text equals the reference heading's text after
+      normalization, token for token; formatting inside it is not scored.
+    decided:
+      - policy: "3"
+      - policy: "5"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::score
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_text_must_be_the_same_tokens
+      - test: tests/scoring/test_heading_f1.py::test_heading_text_is_normalized_and_formatting_is_not_scored
+  - id: policy-3-relative-levels
+    group: policy
+    rule: >-
+      Heading levels are scored relative to each other: the scorer takes the one global offset
+      from -5 to 5 that pairs the most headings, and compares levels after that shift.
+    decided:
+      - policy: "3"
+      - adr: "0022 A1"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::score
+      - src/docularity/scoring/metrics/heading_f1.py::OFFSETS
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_a_consistent_shift_is_not_penalized
+      - test: tests/scoring/test_heading_f1.py::test_an_inconsistent_shift_loses_the_headings_that_do_not_follow_it
+      - test: tests/scoring/test_metric_properties.py::test_shifting_every_heading_by_the_same_number_of_levels_changes_nothing
+  - id: policy-3-bold-paragraph-is-missing
+    group: policy
+    rule: >-
+      A heading written as a bold paragraph is a missing heading in `heading_f1`; its text
+      still counts in `text_f1`.
+    decided:
+      - policy: "3"
+    code:
+      - src/docularity/scoring/candidate.py::output_headings
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_a_heading_written_as_a_bold_paragraph_is_missing
+  - id: policy-3-heading-order-ignored
+    group: policy
+    rule: Heading order is not scored; headings are compared as a multiset.
+    decided:
+      - question: Q4
+      - adr: "0022"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::score
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_order_does_not_matter
+      - test: tests/scoring/test_heading_f1.py::test_headings_are_a_multiset
+
+  # ------------------------------------------------------------------ policy, section 4
+  - id: policy-4-pipe-and-html-tables
+    group: policy
+    rule: >-
+      GFM pipe tables and HTML `<table>` blocks in the Markdown are both read as tables, into
+      the same grid.
+    decided:
+      - policy: "4"
+      - spec: "3.5"
+    code:
+      - src/docularity/scoring/grid.py::output_layouts
+    held_by:
+      - test: tests/scoring/test_grid.py::test_an_html_table_gives_the_same_grid_and_header_cells_are_cells
+      - test: tests/scoring/test_table_cell_f1.py::test_an_html_table_scores_the_same_as_a_pipe_table
+  - id: policy-4-header-rows-not-scored
+    group: policy
+    rule: Header rows are not scored as such; a header cell is compared like any other cell.
+    decided:
+      - policy: "4"
+      - question: Q1
+    code:
+      - src/docularity/scoring/grid.py::output_layout
+      - src/docularity/scoring/metrics/teds_policy.py::table_tree
+    held_by:
+      - test: tests/scoring/test_grid.py::test_an_html_table_gives_the_same_grid_and_header_cells_are_cells
+      - test: tests/scoring/test_teds_policy.py::test_header_cells_and_row_groups_do_not_matter
+  - id: policy-4-cell-text
+    group: policy
+    rule: >-
+      Cell text is normalized as policy 5 says, and a line break inside a cell is
+      whitespace.
+    decided:
+      - policy: "4"
+    code:
+      - src/docularity/scoring/grid.py::output_layout
+      - src/docularity/scoring/normalize.py::normalize_text
+    held_by:
+      - test: tests/scoring/test_grid.py::test_cell_text_is_normalized_and_line_breaks_are_whitespace
+      - test: tests/scoring/test_table_cell_f1.py::test_cell_text_is_normalized
+  - id: policy-4-blank-lines-ignored
+    group: policy
+    rule: >-
+      Rows and columns that hold nothing are removed on both sides before tables are
+      compared.
+    decided:
+      - question: Q2
+      - adr: "0022"
+    code:
+      - src/docularity/scoring/grid.py::canonical
+    held_by:
+      - test: tests/scoring/test_grid.py::test_blank_rows_and_columns_are_removed_wherever_they_stand
+    note: >-
+      The standard `teds` of S1.5 must keep blank rows and columns (ADR 0022, section E);
+      this rule then holds for the slice-1 table metrics only.
+  - id: policy-4.1-three-merged-forms
+    group: policy
+    rule: >-
+      A merged cell may be written with HTML spans, anchor-only or duplicated in every covered
+      cell; each form, and any mix of them in one table, scores as correct.
+    decided:
+      - policy: "4.1"
+      - adr: "0022 A2"
+    code:
+      - src/docularity/scoring/tables.py::accepts
+      - src/docularity/scoring/metrics/teds_policy.py::with_reference_spans
+    held_by:
+      - test: tests/scoring/test_table_cell_f1.py::test_every_accepted_form_of_a_merged_cell_scores_one
+      - test: tests/scoring/test_teds_policy.py::test_every_accepted_form_of_a_merged_cell_scores_one
+      - fixture: tests/fixtures/scorers/table_cell_f1/merged-cells.yaml
+  - id: policy-4.1-anchor-holds-the-value
+    group: policy
+    rule: The anchor cell of a merged area must contain its value.
+    decided:
+      - policy: "4.1"
+    code:
+      - src/docularity/scoring/tables.py::judge_cells
+    held_by:
+      - test: tests/scoring/test_table_cell_f1.py::test_the_anchor_cell_must_contain_the_value
+      - test: tests/scoring/test_teds_policy.py::test_the_value_missing_from_the_anchor_keeps_the_area_as_written
+  - id: policy-4.1-covered-cell-other-value-is-error
+    group: policy
+    rule: >-
+      A covered cell holding a different value, or only part of the value, is an error.
+    decided:
+      - policy: "4.1"
+      - adr: "0022 A2"
+    code:
+      - src/docularity/scoring/tables.py::judge_cells
+    held_by:
+      - test: tests/scoring/test_table_cell_f1.py::test_a_covered_cell_with_a_different_value_is_an_error
+      - test: tests/scoring/test_table_cell_f1.py::test_part_of_the_value_in_a_covered_cell_is_a_different_value
+      - test: tests/scoring/test_text_f1.py::test_only_the_whole_value_may_be_repeated
+
+  # ------------------------------------------------------------------ policy, section 5
+  - id: policy-5-syntax-stripped
+    group: policy
+    rule: >-
+      Markdown and HTML syntax (markers, pipes, tags, link URLs) is removed by parsing the
+      output, link text is kept, and escapes and entities are resolved.
+    decided:
+      - policy: "5"
+    code:
+      - src/docularity/scoring/html_dom.py::parse_markdown
+      - src/docularity/scoring/html_dom.py::extract_segments
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/reviewer-markdown-syntax.yaml
+      - fixture: tests/fixtures/scorers/text_f1/reviewer-html.yaml
+  - id: policy-5-nfc
+    group: policy
+    rule: Text is put into Unicode NFC.
+    decided:
+      - policy: "5"
+    code:
+      - src/docularity/scoring/normalize.py::compose_text
+    held_by:
+      - test: tests/scoring/test_normalize.py::test_nfc_composes_decomposed_characters
+      - test: tests/scoring/test_normalize.py::test_result_is_nfc_with_single_inner_spaces
+  - id: policy-5-invisible-characters-removed
+    group: policy
+    rule: >-
+      Unicode default-ignorable code points (Unicode 15.0.0, 4,174 of them) are removed on
+      both sides before NFC, which equals NFC, removal, then NFC again.
+    decided:
+      - policy: "5"
+      - adr: "0022 A8"
+      - adr: "0030"
+      - question: Q116
+      - question: Q107
+    code:
+      - src/docularity/scoring/normalize.py::DEFAULT_IGNORABLE_RANGES
+      - src/docularity/scoring/normalize.py::compose_text
+    held_by:
+      - test: tests/scoring/test_normalize.py::test_policy_0_2_dashes_and_invisible_characters
+      - test: tests/scoring/test_normalize.py::test_default_ignorables_are_the_unicode_15_list
+  - id: policy-5-quotes-dashes-spaces
+    group: policy
+    rule: >-
+      Typographic quotes map to ASCII quotes, every dash from U+2010 to U+2015 and the minus
+      sign to `-`, and every Unicode space to a regular space; nothing else is mapped.
+    decided:
+      - policy: "5"
+      - adr: "0022 A7"
+    code:
+      - src/docularity/scoring/normalize.py::compose_text
+      - src/docularity/scoring/normalize.py::normalize_text
+    held_by:
+      - test: tests/scoring/test_normalize.py::test_character_mapping_and_whitespace
+      - test: tests/scoring/test_normalize.py::test_only_the_characters_the_policy_names_are_mapped
+  - id: policy-5-whitespace-collapsed
+    group: policy
+    rule: Runs of whitespace collapse to one space, and leading and trailing space is dropped.
+    decided:
+      - policy: "5"
+    code:
+      - src/docularity/scoring/normalize.py::normalize_text
+    held_by:
+      - test: tests/scoring/test_normalize.py::test_result_is_nfc_with_single_inner_spaces
+  - id: policy-5-case-kept
+    group: policy
+    rule: Comparisons are case-sensitive; nothing in normalization changes case.
+    decided:
+      - policy: "5"
+    code:
+      - src/docularity/scoring/normalize.py::normalize_text
+    held_by:
+      - test: tests/scoring/test_normalize.py::test_case_is_kept
+      - test: tests/scoring/test_fixtures.py::test_a_scorer_that_ignores_case_fails
+  - id: policy-5-tokenizer
+    group: policy
+    rule: >-
+      Text is cut into tokens at whitespace, and every Unicode punctuation character is a
+      token of its own; the tokenizer carries a version.
+    decided:
+      - policy: "5"
+      - adr: "0006"
+    code:
+      - src/docularity/scoring/tokens.py::tokenize
+      - src/docularity/scoring/tokens.py::TOKENIZER_VERSION
+    held_by:
+      - test: tests/scoring/test_tokens.py::test_punctuation_characters_are_tokens_of_their_own
+      - test: tests/scoring/test_tokens.py::test_tokenizer_version_is_pinned
+  - id: policy-5-formatting-not-scored
+    group: policy
+    rule: Emphasis, strong and other formatting are not scored in slice 1.
+    decided:
+      - policy: "5"
+      - spec: "3.1"
+    code:
+      - src/docularity/scoring/html_dom.py::extract_segments
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_heading_text_is_normalized_and_formatting_is_not_scored
+  - id: policy-version-keyed
+    group: policy
+    rule: >-
+      Every score is keyed to a policy version: the harness's policy version equals the
+      policy document's, and the receipt records it.
+    decided:
+      - doc: docs/representation-policy.md#Representation Policy
+      - spec: "1"
+    code:
+      - src/docularity/versions.py::POLICY_VERSION
+    held_by:
+      - test: tests/test_versions.py::test_policy_version_is_the_policy_documents_version
+      - check: V9
+
+  # ------------------------------------------------------------------ adapter contract
+  - id: contract-adapter-description
+    group: contract
+    rule: >-
+      Each adapter is a directory under `adapters/` with a Dockerfile, an entrypoint and an
+      `adapter.yaml` with the fields SPEC 3.3 lists, a `default` config among them; the
+      directory name is the adapter's name.
+    decided:
+      - spec: "3.3"
+      - adr: "0004"
+    code:
+      - src/docularity/adapters/contract.py::AdapterSpec
+      - src/docularity/adapters/contract.py::load_adapter
+    held_by:
+      - test: tests/adapters/test_contract.py::test_the_name_must_equal_the_directory_name
+      - test: tests/conformance/test_conformance.py::test_an_invalid_descriptor_fails_c1_and_blocks_everything_else
+  - id: contract-invocation
+    group: contract
+    rule: >-
+      Every attempt runs in its own container with networking disabled, a read-only root, a
+      tmpfs at `/tmp`, the input read-only at `/in`, a fresh output directory at `/out`, and
+      the arguments `--config <name> /in/<file> /out/result.json`.
+    decided:
+      - spec: "3.3"
+      - adr: "0004"
+    code:
+      - src/docularity/adapters/docker.py::create_argv
+      - src/docularity/adapters/runtime.py::adapter_args
+    held_by:
+      - test: tests/adapters/test_docker.py::test_run_issues_the_isolated_lifecycle
+      - test: tests/runner/test_execute_run.py::test_container_requests
+      - check: V7
+      - check: V8
+  - id: contract-result-json
+    group: contract
+    rule: >-
+      `result.json` follows `schemas/result.v1.json`: an adapter reports `ok`, `error` or
+      `unsupported`, and `ok` needs an output; any other status it claims makes the attempt
+      `malformed`.
+    decided:
+      - spec: "3.3"
+    code:
+      - src/docularity/adapters/contract.py::AdapterResult
+      - src/docularity/adapters/contract.py::parse_result
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_status_paths
+  - id: contract-timeout
+    group: contract
+    rule: >-
+      An attempt that runs past the run's timeout (60 s by default) ends `timeout`, assigned
+      by the harness, whatever its output directory holds.
+    decided:
+      - spec: "3.3"
+      - adr: "0004"
+    code:
+      - src/docularity/runner/execute.py::attempt_from_evidence
+      - src/docularity/runner/spec.py::DEFAULT_TIMEOUT_S
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_status_paths
+      - test: tests/runner/test_execute_resume.py::test_an_adopted_timeout_stays_a_timeout_even_with_a_valid_result_file
+  - id: contract-malformed
+    group: contract
+    rule: >-
+      A `result.json` that is missing, not a regular file, invalid or larger than
+      `MAX_RESULT_BYTES` makes the attempt `malformed`, assigned by the harness.
+    decided:
+      - spec: "3.3"
+      - adr: "0004"
+    code:
+      - src/docularity/runner/execute.py::classify_result
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_status_paths
+      - test: tests/runner/test_execute_statuses.py::test_result_that_is_not_a_regular_file_is_malformed
+  - id: contract-harness-measures
+    group: contract
+    rule: >-
+      The harness's own measurement is authoritative: it records wall time, the exit code and
+      the last 4 KiB of stderr; timings an adapter reports are informational only.
+    decided:
+      - spec: "3.3"
+    code:
+      - src/docularity/adapters/docker.py::stderr_tail
+      - src/docularity/adapters/contract.py::AdapterTimings
+    held_by:
+      - test: tests/adapters/test_docker.py::test_stderr_tail_is_the_last_4096_bytes
+      - test: tests/runner/test_execute_statuses.py::test_the_runtimes_measurements_are_recorded_verbatim
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_measurement_changed_in_the_attempt_log_is_caught
+  - id: contract-exit-code-is-not-a-status
+    group: contract
+    rule: The exit code is recorded and never changes the status of an attempt.
+    decided:
+      - question: Q9
+      - adr: "0004"
+    code:
+      - src/docularity/runner/execute.py::classify_result
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_exit_code_is_recorded_and_never_changes_the_status
+  - id: contract-every-document-to-every-engine
+    group: contract
+    rule: >-
+      Every document goes to every engine, whatever formats the adapter lists; only the engine
+      may answer `unsupported`.
+    decided:
+      - spec: "3.3"
+      - doc: docs/adapter-contract.md#Statuses
+    code:
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_documents_are_not_filtered_by_the_supports_list
+  - id: contract-unscorable
+    group: contract
+    rule: >-
+      A valid output that exceeds a published output limit other than the result size is
+      `unscorable`, assigned by `docularity score`; it scores 0 on every metric that applies
+      and stays in every denominator.
+    decided:
+      - spec: "3.3"
+      - adr: "0022 B4"
+      - question: Q24
+      - adr: "0029"
+    code:
+      - src/docularity/scoring/run.py::Unscorable
+      - src/docularity/scoring/run.py::compute_scores
+    held_by:
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+      - check: V4
+  - id: contract-unscorable-in-score-record-only
+    group: contract
+    rule: >-
+      `unscorable` is written only into the score record; the attempt record keeps the `ok`
+      the runner wrote.
+    decided:
+      - doc: docs/adapter-contract.md#Statuses
+      - adr: "0029"
+    code:
+      - src/docularity/scoring/records.py::ScoreRecord
+    held_by:
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_unscorable_claimed_for_another_attempt_is_caught
+  - id: contract-only-limits-make-unscorable
+    group: contract
+    rule: >-
+      Only a published limit makes an output `unscorable`; anything else the scorers raise is
+      a defect of docularity, and scoring stops and names the attempt.
+    decided:
+      - doc: docs/adapter-contract.md#Statuses
+      - adr: "0029"
+    code:
+      - src/docularity/scoring/pool.py::score_document
+      - src/docularity/scoring/pool.py::Defect
+    held_by:
+      - test: tests/scoring/test_unscorable.py::test_a_defect_of_the_scorers_still_stops_scoring
+      - test: tests/adapters/test_limits.py::test_the_scorers_refuse_an_output_only_at_a_published_limit
+  - id: contract-failures-score-zero
+    group: contract
+    rule: >-
+      Every status but `ok` scores 0 on every metric that applies to the document and stays
+      in every denominator.
+    decided:
+      - spec: "1"
+      - spec: "3.5"
+    code:
+      - src/docularity/scoring/registry.py::score_failure
+      - src/docularity/scoring/records.py::failed_metric_score
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_failed_attempts_score_zero_and_stay_in_the_mean
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_mean_computed_over_successful_attempts_only_is_caught
+      - check: V4
+  - id: contract-no-retries
+    group: contract
+    rule: >-
+      docularity never retries an attempt: each attempt identity runs once whatever its
+      outcome, and only running the same run spec again after an infrastructure failure runs
+      an attempt that has no record.
+    decided:
+      - spec: "3.3"
+      - adr: "0022 D2"
+      - adr: "0029"
+    code:
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_no_retries.py::test_every_attempt_identity_runs_exactly_once_whatever_its_outcome
+      - test: tests/runner/test_no_retries.py::test_an_infrastructure_failure_is_not_retried_and_only_an_explicit_rerun_runs_it
+      - check: V3
+  - id: contract-infrastructure-failure-stops
+    group: contract
+    rule: >-
+      An infrastructure failure is not an outcome of the engine: the runner records nothing
+      for that attempt and stops.
+    decided:
+      - adr: "0004"
+      - doc: docs/adapter-contract.md#No retries
+    code:
+      - src/docularity/adapters/runtime.py::ContainerRuntimeError
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_execute_resume.py::test_runtime_failure_records_nothing_for_that_attempt_and_is_resumable
+  - id: contract-stale-pin-refused
+    group: contract
+    rule: >-
+      `docularity run` refuses to start when a pinned image's revision label differs from the
+      revision of its adapter's current build inputs, or when the image has no such label.
+    decided:
+      - spec: "3.3"
+      - question: Q104
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/build.py::stale_pin_problem
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_stale_pin.py::test_an_adapter_file_changed_after_the_build_is_refused_and_nothing_runs
+      - test: tests/runner/test_stale_pin.py::test_an_image_without_the_revision_label_is_refused
+  - id: contract-default-configs
+    group: contract
+    rule: >-
+      Slice 1 runs only `default` configs. A run with another config is not refused; its
+      config shows in every row of the report and in the receipt.
+    decided:
+      - spec: "3.3"
+      - question: Q124
+    code:
+      - src/docularity/report/limitations.py::known_limitations
+    held_by:
+      - test: tests/report/test_report.py::test_a_non_default_configuration_is_named_and_nothing_claims_otherwise
+      - test: tests/report/test_report.py::test_default_configurations_are_stated_only_when_every_engine_ran_one
+  - id: contract-conformance-suite
+    group: contract
+    rule: >-
+      `docularity adapter test <name>` checks the contract, schema validity, unsupported
+      formats, timeouts, offline operation and, for an adapter declared deterministic,
+      determinism; a new engine must pass it before it is merged.
+    decided:
+      - spec: "3.3"
+      - adr: "0011"
+      - doc: CLAUDE.md#Subagents and parallel work
+    code:
+      - src/docularity/adapters/conformance.py::run_conformance
+    held_by:
+      - test: tests/conformance/test_conformance.py::test_a_conforming_adapter_passes_every_check
+      - test: tests/conformance/test_conformance.py::test_an_adapter_that_breaks_one_rule_fails_exactly_its_check
+
+  # ------------------------------------------------------------------ output limits
+  - id: limit-result-bytes
+    group: limits
+    rule: >-
+      A `result.json` larger than 67,108,864 bytes (64 MiB) is `malformed`; the runner
+      never reads past the limit.
+    decided:
+      - spec: "3.3"
+      - adr: "0022 B4"
+      - adr: "0004"
+    code:
+      - src/docularity/adapters/limits.py::MAX_RESULT_BYTES
+      - src/docularity/runner/execute.py::classify_result
+    held_by:
+      - test: tests/runner/test_execute_statuses.py::test_oversize_result_is_malformed_even_if_valid
+      - test: tests/runner/test_execute_statuses.py::test_the_limit_is_inclusive
+      - test: tests/adapters/test_limits.py::test_the_published_values_are_the_ones_the_harness_has_always_used
+    about:
+      - limit: MAX_RESULT_BYTES
+  - id: limit-block-nesting
+    group: limits
+    rule: >-
+      Markdown blocks (block quotes, list items, footnote definitions) nested deeper than 200
+      levels make the output `unscorable`, never truncated.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::MAX_BLOCK_NESTING
+      - src/docularity/scoring/html_dom.py::markdown_to_html
+    held_by:
+      - test: tests/scoring/test_html_dom.py::test_markdown_nested_past_the_parser_limit_is_refused_not_truncated
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+    about:
+      - limit: MAX_BLOCK_NESTING
+  - id: limit-html-nesting
+    group: limits
+    rule: Elements nested deeper than 512 levels in the parsed output make it `unscorable`.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::MAX_HTML_NESTING
+      - src/docularity/scoring/html_dom.py::_OpenElements
+    held_by:
+      - test: tests/scoring/test_html_dom.py::test_html_nested_past_the_limit_is_refused
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+    about:
+      - limit: MAX_HTML_NESTING
+  - id: limit-nesting-work
+    group: limits
+    rule: >-
+      Parsing work on depth above 20,000,000 (the sum, over every token parsed, of the
+      elements open at it) makes the output `unscorable`.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::MAX_NESTING_WORK
+      - src/docularity/scoring/html_dom.py::_OpenElements.charge
+    held_by:
+      - test: tests/scoring/test_html_dom.py::test_much_content_at_great_depth_is_refused
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+    about:
+      - limit: MAX_NESTING_WORK
+  - id: limit-table-nesting
+    group: limits
+    rule: Tables nested more than 8 levels inside other tables make the output `unscorable`.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::MAX_TABLE_NESTING
+      - src/docularity/scoring/grid.py::output_layouts
+    held_by:
+      - test: tests/scoring/test_grid.py::test_tables_nested_too_deeply_are_refused
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+    about:
+      - limit: MAX_TABLE_NESTING
+  - id: limit-grid-positions
+    group: limits
+    rule: A table of more than 200,000 grid positions after spans makes the output `unscorable`.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::MAX_GRID_POSITIONS
+      - src/docularity/scoring/grid.py::output_layout
+    held_by:
+      - test: tests/scoring/test_grid.py::test_a_table_declaring_too_many_positions_is_refused
+      - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+    about:
+      - limit: MAX_GRID_POSITIONS
+  - id: limit-table-node-pairs
+    group: limits
+    rule: >-
+      A pair of different tables whose tree sizes multiply to more than 4,000,000 makes the
+      output `unscorable`, only in a run that computes `teds_policy`; equal tables are
+      recognized at any size.
+    decided:
+      - spec: "3.3"
+      - adr: "0029"
+      - question: Q25
+    code:
+      - src/docularity/adapters/limits.py::MAX_TABLE_NODE_PAIRS
+      - src/docularity/scoring/metrics/teds_policy.py::table_similarity
+      - src/docularity/scoring/metrics/teds_policy.py::MAX_NODE_PAIRS
+    held_by:
+      - test: tests/scoring/test_teds_policy.py::test_a_pair_of_tables_too_large_to_compare_is_refused
+      - test: tests/scoring/test_unscorable.py::test_the_pair_limit_applies_only_to_a_run_that_computes_teds_policy
+      - test: tests/adapters/test_limits.py::test_the_harness_applies_the_published_limits
+    about:
+      - limit: MAX_TABLE_NODE_PAIRS
+    note: >-
+      The `teds_policy` scorer keeps a constant of its own, `MAX_NODE_PAIRS`, instead of
+      reading the published one, although `limits.py` says the scorers read the limits from
+      there. A test holds the two values equal.
+  - id: limits-published-and-versioned
+    group: limits
+    rule: >-
+      The output limits are defined once in `adapters/limits.py`, published unchanged in
+      `docs/adapter-contract.md` and versioned; a change bumps the version, which every
+      scoring receipt records.
+    decided:
+      - spec: "3.3"
+      - adr: "0022 B4"
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::OUTPUT_LIMITS_VERSION
+      - src/docularity/adapters/limits.py::limits_table
+      - src/docularity/scoring/registry.py::component_versions
+    held_by:
+      - test: tests/adapters/test_limits.py::test_the_adapter_documentation_publishes_exactly_these_limits
+      - test: tests/adapters/test_limits.py::test_every_receipt_records_the_version_of_the_limits
+      - test: tests/adapters/test_limits.py::test_only_the_result_size_is_judged_by_the_runner
+  - id: limits-span-caps
+    group: limits
+    rule: >-
+      A `colspan` above 1,000 or a `rowspan` above 65,534 is not refused: it is read as 1,000
+      or 65,534, as the HTML table model caps them.
+    decided:
+      - doc: docs/adapter-contract.md#Output limits
+    code:
+      - src/docularity/scoring/grid.py::_span
+    held_by:
+      - test: tests/scoring/test_grid.py::test_span_attributes_are_read_the_way_html_reads_them
+
+  # ------------------------------------------------------------------ run spec and runner
+  - id: run-spec-strict
+    group: run
+    rule: >-
+      The run spec is read strictly: a value of the wrong type is an error and never coerced,
+      and a mapping that repeats a key is an error.
+    decided:
+      - spec: "3.4"
+      - adr: "0022 C5"
+      - question: Q35
+      - adr: "0029"
+    code:
+      - src/docularity/runner/spec.py::parse_run_spec
+      - src/docularity/yamlio.py::parse_yaml
+    held_by:
+      - test: tests/runner/test_spec.py::test_a_quoted_number_for_an_integer_is_refused
+      - test: tests/runner/test_spec.py::test_a_repeated_key_is_refused_instead_of_the_last_one_winning
+  - id: run-fresh-container-per-attempt
+    group: run
+    rule: >-
+      The runner executes every engine × document × repetition, each in a fresh container
+      with a fresh output directory, and stages each document once.
+    decided:
+      - spec: "3.4"
+    code:
+      - src/docularity/runner/execute.py::execute_run
+      - src/docularity/runner/execute.py::container_name
+    held_by:
+      - test: tests/runner/test_execute_run.py::test_each_document_is_staged_once_and_each_attempt_gets_its_own_output
+      - check: V8
+  - id: run-attempt-record
+    group: run
+    rule: >-
+      Each execution appends one attempt record with the fields SPEC 3.4 lists, and one
+      evidence record of what the container runtime reported.
+    decided:
+      - spec: "3.4"
+      - adr: "0004"
+    code:
+      - src/docularity/runner/attempts.py::AttemptRecord
+      - src/docularity/runner/attempts.py::ContainerEvidence
+    held_by:
+      - test: tests/runner/test_execute_run.py::test_attempt_and_evidence_records
+  - id: run-resume-by-identity
+    group: run
+    rule: >-
+      A run resumes keyed by attempt identity: attempts with a record are skipped, a finished
+      container's attempt is adopted from its evidence, and nothing recorded is rewritten.
+    decided:
+      - spec: "3.4"
+      - adr: "0004"
+    code:
+      - src/docularity/runner/attempts.py::AttemptKey
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_execute_resume.py::test_resume_after_interruption_on_the_kth_attempt
+      - test: tests/runner/test_execute_resume.py::test_an_interruption_between_the_two_appends_is_adopted
+  - id: run-refuses-unpinned-inputs
+    group: run
+    rule: >-
+      `docularity run` refuses to start on a manifest that differs from its pin, an image not
+      pinned by digest or resolving to another image, or an adapter or config nobody
+      declared.
+    decided:
+      - spec: "1"
+      - spec: "3.4"
+      - adr: "0004"
+    code:
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_execute_refusals.py::test_refuses_a_manifest_that_differs_from_the_pin
+      - test: tests/runner/test_execute_refusals.py::test_refuses_an_unpinned_image
+      - test: tests/runner/test_execute_refusals.py::test_refuses_an_undeclared_config
+  - id: run-receipt
+    group: run
+    rule: >-
+      The receipt records the run spec hash, the corpus manifest hash, the image digests as
+      pulled, the harness version with its dirty flag, the scorer and component versions,
+      the policy version, the host and timestamps.
+    decided:
+      - spec: "3.4"
+      - adr: "0020"
+    code:
+      - src/docularity/runner/receipt.py::Receipt
+      - src/docularity/scoring/run.py::scoring_receipt
+    held_by:
+      - test: tests/runner/test_execute_run.py::test_receipt
+      - check: V9
+  - id: run-never-reads-ground-truth
+    group: run
+    rule: The runner never reads ground truth; only scoring does.
+    decided:
+      - spec: "1"
+    code:
+      - src/docularity/runner/execute.py::execute_run
+    held_by:
+      - test: tests/runner/test_execute_run.py::test_the_runner_never_needs_ground_truth
+
+  # ------------------------------------------------------------------ metrics
+  - id: metric-text-f1
+    group: metrics
+    rule: >-
+      `text_f1` compares the body stream with the body's token multiset: precision is the
+      matched tokens over matched, extra and counted marker tokens, recall the matched
+      tokens over the body's.
+    decided:
+      - spec: "3.5"
+      - adr: "0006"
+      - adr: "0028 C1"
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::score_body
+      - src/docularity/scoring/metrics/text_f1.py::applies_to_body
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1
+      - test: tests/scoring/test_metric_properties.py::test_all_six_metrics_of_slice_1_are_registered
+    about:
+      - metric: text_f1
+  - id: metric-region-recall
+    group: metrics
+    rule: >-
+      `region_recall` is recall over the tokens of every distinct header and footer text,
+      with partial credit for a text found nowhere whole; it applies when the document has a
+      header or footer token.
+    decided:
+      - spec: "3.5"
+      - policy: "2.1"
+      - adr: "0028 C2"
+    code:
+      - src/docularity/scoring/metrics/region_recall.py::score
+      - src/docularity/scoring/metrics/region_recall.py::applies
+    held_by:
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer
+      - fixture: tests/fixtures/scorers/text_f1/header-footer.yaml
+    about:
+      - metric: region_recall
+  - id: metric-footnote-recall
+    group: metrics
+    rule: >-
+      `footnote_recall` is recall over the tokens of every footnote text, with partial credit
+      for a note found nowhere whole; it applies when the document has a footnote token.
+    decided:
+      - spec: "3.5"
+      - policy: "2.1"
+      - adr: "0028 C2"
+    code:
+      - src/docularity/scoring/metrics/footnote_recall.py::score
+      - src/docularity/scoring/metrics/footnote_recall.py::applies
+    held_by:
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer
+      - fixture: tests/fixtures/scorers/text_f1/footnotes.yaml
+    about:
+      - metric: footnote_recall
+  - id: metric-heading-f1
+    group: metrics
+    rule: >-
+      `heading_f1` is the F1 over headings matched by normalized text and relative level,
+      with every heading paired at most once.
+    decided:
+      - spec: "3.5"
+      - policy: "3"
+      - adr: "0014"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::score
+      - src/docularity/scoring/matching.py::max_matching
+    held_by:
+      - fixture: tests/fixtures/scorers/heading_f1
+      - test: tests/scoring/test_heading_f1.py::test_the_same_headings_score_one
+    about:
+      - metric: heading_f1
+  - id: metric-table-cell-f1
+    group: metrics
+    rule: >-
+      `table_cell_f1` is the F1 over cells compared at fixed (row, column) positions of
+      paired tables, span-aware: the strict variant of SPEC 3.5, kept for slice 1.
+    decided:
+      - spec: "3.5"
+      - adr: "0015"
+      - adr: "0022 B2"
+    code:
+      - src/docularity/scoring/metrics/table_cell_f1.py::score
+      - src/docularity/scoring/tables.py::judge_cells
+    held_by:
+      - fixture: tests/fixtures/scorers/table_cell_f1
+      - test: tests/scoring/test_table_cell_f1.py::test_positions_are_compared_as_they_are
+    about:
+      - metric: table_cell_f1
+  - id: metric-teds-policy
+    group: metrics
+    rule: >-
+      `teds_policy` is a tree edit distance similarity of the table structure that accepts
+      the policy's merged-cell forms; it is secondary and shown beside the others, never
+      ranked by.
+    decided:
+      - spec: "3.5"
+      - adr: "0015"
+      - adr: "0022 B1"
+    code:
+      - src/docularity/scoring/metrics/teds_policy.py::score
+      - src/docularity/scoring/metrics/teds_policy.py::table_similarity
+      - src/docularity/scoring/tree_edit.py::tree_edit_distance
+    held_by:
+      - fixture: tests/fixtures/scorers/teds_policy
+      - test: tests/scoring/test_teds_policy.py::test_the_same_table_scores_one
+    about:
+      - metric: teds_policy
+    note: >-
+      The standard `teds` and `teds_s` arrive in S1.5 as the paper defines them; this one
+      keeps its name (ADR 0022 B1).
+  - id: metrics-teds-policy-document-mean
+    group: metrics
+    rule: >-
+      A document's `teds_policy` is the sum of TEDS over the paired tables divided by the
+      larger of the numbers of reference and output tables, so a table without a partner, on
+      either side, contributes 0.
+    decided:
+      - adr: "0015"
+      - adr: "0022 B1"
+      - question: Q6
+    code:
+      - src/docularity/scoring/metrics/teds_policy.py::score
+    held_by:
+      - test: tests/scoring/test_teds_policy.py::test_a_missing_table_contributes_zero
+      - test: tests/scoring/test_teds_policy.py::test_an_added_table_contributes_zero
+      - fixture: tests/fixtures/scorers/teds_policy/two-tables.yaml
+    note: >-
+      The standard `teds` of S1.5 reports the mean per reference table beside it (ADR 0022,
+      section E).
+  - id: metrics-applicability-from-ground-truth
+    group: metrics
+    rule: >-
+      Whether a metric applies to a document is decided by its ground truth alone, never by
+      the output, unscorable or not.
+    decided:
+      - adr: "0007"
+      - question: Q5
+    code:
+      - src/docularity/scoring/registry.py::Scorer
+    held_by:
+      - test: tests/scoring/test_metric_properties.py::test_whether_a_metric_applies_is_decided_by_the_ground_truth_alone
+      - test: tests/scoring/test_unscorable.py::test_a_metric_that_does_not_apply_stays_not_applicable
+  - id: metrics-empty-output-zero
+    group: metrics
+    rule: >-
+      An empty output scores 0 on every metric that applies: nothing expected and nothing
+      produced does not score 1.
+    decided:
+      - adr: "0007"
+      - spec: "3.7"
+    code:
+      - src/docularity/scoring/registry.py::score_output
+    held_by:
+      - test: tests/scoring/test_metric_properties.py::test_empty_output_scores_zero_on_every_metric_that_applies
+  - id: metrics-scorers-versioned
+    group: metrics
+    rule: >-
+      Every scorer and every shared component carries a version recorded in the receipt; a
+      change to scorer logic bumps the version.
+    decided:
+      - spec: "3.5"
+      - spec: "1"
+    code:
+      - src/docularity/scoring/registry.py::scorer_versions
+      - src/docularity/scoring/registry.py::component_versions
+    held_by:
+      - test: tests/mutation/test_v05_fixtures.py::test_a_scorer_made_lenient_without_a_new_version_fails_the_fixtures
+      - check: V5
+  - id: metrics-table-pairing
+    group: metrics
+    rule: >-
+      Reference and output tables are paired by an optimal assignment on content similarity:
+      matched cells first, then repeated cells, then the Dice coefficient of their token
+      multisets; both table metrics use the one pairing.
+    decided:
+      - spec: "3.5"
+      - adr: "0015"
+      - adr: "0013"
+    code:
+      - src/docularity/scoring/tables.py::align
+      - src/docularity/scoring/tables.py::compare_tables
+      - src/docularity/scoring/assignment.py::max_similarity_assignment
+    held_by:
+      - test: tests/scoring/test_table_cell_f1.py::test_tables_in_another_order_are_paired_by_their_cells
+      - test: tests/scoring/test_table_cell_f1.py::test_similarity_is_the_dice_coefficient_of_the_token_multisets
+  - id: metrics-tables-without-common-content-unpaired
+    group: metrics
+    rule: >-
+      Tables that share no content stay unpaired: the reference table counts as missed and
+      the output table as added, in both table metrics.
+    decided:
+      - adr: "0022 B3"
+      - question: Q23
+      - adr: "0030"
+    code:
+      - src/docularity/scoring/tables.py::align
+    held_by:
+      - test: tests/scoring/test_teds_policy.py::test_a_table_with_nothing_in_common_is_not_paired
+      - fixture: tests/fixtures/scorers/teds_policy/no-content-in-common.yaml
+  - id: metrics-marker-only-table-is-no-table
+    group: metrics
+    rule: >-
+      An output table whose cells hold nothing but markers is not counted as an added table.
+    decided:
+      - adr: "0022 B7"
+      - question: Q60
+    code:
+      - src/docularity/scoring/metrics/table_cell_f1.py::content_cells
+      - src/docularity/scoring/metrics/teds_policy.py::score
+    held_by:
+      - fixture: tests/fixtures/scorer-review/wp1/teds_policy/reviewer3-marker-cells.yaml
+  - id: metrics-visibility-as-html-renders
+    group: metrics
+    rule: >-
+      What a browser does not show (hidden elements, a closed `details` past its summary) is
+      not output text.
+    decided:
+      - adr: "0022 B7"
+      - question: Q61
+    code:
+      - src/docularity/scoring/html_dom.py::is_invisible
+      - src/docularity/scoring/html_dom.py::shown_children
+    held_by:
+      - test: tests/scoring/test_grid.py::test_what_a_browser_hides_is_not_in_the_grid
+      - test: tests/scoring/test_second_review.py::test_text_a_browser_does_not_show_scores_like_omitted_text
+  - id: metrics-markers-free-on-headings-and-cells
+    group: metrics
+    rule: >-
+      In a document with footnotes, a marker-shaped element is free on any heading and in any
+      table cell, also where the ground truth has no reference; `heading_f1` and the table
+      metrics have no marker allowance.
+    decided:
+      - question: Q80
+      - policy: "2"
+    code:
+      - src/docularity/scoring/metrics/heading_f1.py::score
+      - src/docularity/scoring/tables.py::judge_cells
+    held_by:
+      - test: tests/scoring/test_heading_f1.py::test_a_footnote_reference_in_a_heading_is_optional
+      - test: tests/scoring/test_table_cell_f1.py::test_a_footnote_marker_in_a_cell_is_optional
+    note: Kept for slice 1 (Q80 (a)) and reviewed against the slice-1 run.
+  - id: metrics-nested-marker-readings
+    group: metrics
+    rule: >-
+      A marker-shaped element inside another is set apart with it as a whole or, if the outer
+      one is kept, decided on its own.
+    decided:
+      - adr: "0022 B6"
+      - question: Q58
+    code:
+      - src/docularity/scoring/html_dom.py::_marker_node
+    held_by:
+      - test: tests/scoring/test_nested_markers.py::test_word_readings_with_nested_elements_agree_with_listing
+      - test: tests/scoring/test_nested_markers.py::test_an_inner_element_is_not_kept_while_its_outer_text_is_set_apart
+  - id: metrics-repeated-text-occurrences
+    group: metrics
+    rule: >-
+      Before the remaining words are read, whole occurrences of every repeatable text are
+      found on all readings of the output, and each surplus occurrence is read the way that
+      spells it.
+    decided:
+      - adr: "0022 B5"
+      - question: Q59
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::_repetitions
+    held_by:
+      - test: tests/scoring/test_repeated_texts.py::test_the_merged_value_duplicated_with_its_marker_in_both_cells
+      - test: tests/scoring/test_repeated_texts.py::test_a_footer_the_engine_repeats_as_a_marker_shaped_link
+
+  # ------------------------------------------------------------------ aggregation and report
+  - id: aggregation-mean-over-documents
+    group: aggregation
+    rule: >-
+      Scores are aggregated per document, then per category, then overall, each as the mean
+      over documents; the overall mean is not a mean of categories.
+    decided:
+      - spec: "3.5"
+      - adr: "0007"
+    code:
+      - src/docularity/scoring/aggregate.py::aggregate
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_overall_is_the_mean_over_documents_not_over_categories
+      - check: V4
+  - id: aggregation-repetitions-first
+    group: aggregation
+    rule: >-
+      Repetitions are averaged within a document first, so each document counts once whatever
+      the number of repetitions.
+    decided:
+      - adr: "0007"
+    code:
+      - src/docularity/scoring/aggregate.py::document_scores
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_repetitions_are_averaged_within_a_document_first
+      - test: tests/scoring/test_aggregate.py::test_the_interval_is_taken_over_documents_not_over_repetitions
+  - id: aggregation-not-applicable-leaves-the-mean
+    group: aggregation
+    rule: >-
+      A document a metric does not apply to leaves that metric's mean, and only that one; a
+      metric that applies to no document has no mean.
+    decided:
+      - adr: "0007"
+      - question: Q5
+    code:
+      - src/docularity/scoring/aggregate.py::aggregate
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_documents_a_metric_does_not_apply_to_leave_its_mean_only
+      - test: tests/scoring/test_aggregate.py::test_a_metric_that_applies_nowhere_has_no_mean
+  - id: aggregation-failure-rate
+    group: aggregation
+    rule: >-
+      The failure rate, the share of attempts the runner recorded with any status but `ok`,
+      is reported per engine and per category.
+    decided:
+      - spec: "3.5"
+      - spec: "1"
+    code:
+      - src/docularity/scoring/aggregate.py::GroupAggregate
+    held_by:
+      - test: tests/report/test_report.py::test_report_lists_every_engine_metric_and_failure
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_an_understated_failure_rate_is_caught
+  - id: aggregation-unscorable-rate
+    group: aggregation
+    rule: >-
+      `unscorable` has a rate of its own, next to the failure rate; both count as scored 0 in
+      every mean.
+    decided:
+      - slice: D8
+      - adr: "0029"
+    code:
+      - src/docularity/scoring/aggregate.py::GroupAggregate
+    held_by:
+      - test: tests/scoring/test_unscorable.py::test_the_report_counts_unscorable_in_its_own_rate_and_in_every_mean
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_an_unscorable_attempt_counted_as_a_failure_is_caught
+  - id: aggregation-bootstrap-intervals
+    group: aggregation
+    rule: >-
+      Every mean and every pairwise difference comes with a 95 % percentile bootstrap
+      interval from 10,000 resamples with a fixed seed.
+    decided:
+      - spec: "3.5"
+      - adr: "0012"
+      - adr: "0018"
+    code:
+      - src/docularity/scoring/bootstrap.py::percentile_interval
+      - src/docularity/scoring/bootstrap.py::mean_interval
+      - src/docularity/scoring/bootstrap.py::BOOTSTRAP_RESAMPLES
+      - src/docularity/scoring/bootstrap.py::BOOTSTRAP_SEED
+    held_by:
+      - test: tests/scoring/test_bootstrap.py::test_constants_are_the_spec_values
+      - test: tests/scoring/test_bootstrap.py::test_ten_thousand_samples_give_positions_250_and_9749
+      - test: tests/scoring/test_aggregate.py::test_every_mean_comes_with_the_bootstrap_interval_of_its_document_scores
+  - id: aggregation-bootstrap-over-trees
+    group: aggregation
+    rule: >-
+      The bootstrap resamples trees: each draw carries every document rendered from the tree,
+      so the means stay the same and the intervals widen honestly.
+    decided:
+      - slice: D4
+      - spec: "3.5"
+      - adr: "0031"
+      - question: Q120
+    code:
+      - src/docularity/scoring/bootstrap.py::resampled_tree_means
+      - src/docularity/scoring/aggregate.py::DocRef.tree_key
+    held_by:
+      - test: tests/scoring/test_bootstrap.py::test_tree_bootstrap_known_answer
+      - test: tests/scoring/test_aggregate.py::test_the_interval_resamples_trees_and_carries_both_renderings
+      - check: V4
+  - id: aggregation-bootstrap-own-generator
+    group: aggregation
+    rule: >-
+      The bootstrap draws from the project's own seeded generator, never from the standard
+      library's `random` or from numpy, so its numbers do not move with a Python version.
+    decided:
+      - adr: "0012"
+      - adr: "0001"
+    code:
+      - src/docularity/scoring/bootstrap.py::resample_indexes
+      - src/docularity/rng.py::Rng
+    held_by:
+      - test: tests/scoring/test_bootstrap.py::test_the_module_uses_the_project_generator_only
+      - test: tests/scoring/test_bootstrap.py::test_results_are_identical_across_processes_hash_seeds_and_call_order
+  - id: aggregation-pairwise-differences
+    group: aggregation
+    rule: >-
+      Pairwise differences list every pair of engines once, in run-spec order, as first
+      minus second over the same documents, with a paired interval.
+    decided:
+      - spec: "3.5"
+      - adr: "0018"
+    code:
+      - src/docularity/scoring/aggregate.py::pairwise_differences
+      - src/docularity/scoring/bootstrap.py::paired_difference
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_pairwise_differences_list_every_pair_once_in_run_spec_order
+      - test: tests/scoring/test_aggregate.py::test_a_pairwise_difference_resamples_the_same_trees_for_both_engines
+  - id: report-producer-breakdown
+    group: aggregation
+    rule: The report breaks every engine down by producer, next to the breakdown by category.
+    decided:
+      - adr: "0031"
+      - slice: D4
+    code:
+      - src/docularity/scoring/aggregate.py::aggregate
+      - src/docularity/report/build.py::build_report
+    held_by:
+      - test: tests/report/test_report.py::test_the_report_breaks_every_engine_down_by_producer
+      - test: tests/scoring/test_aggregate.py::test_the_producer_breakdown_groups_documents_by_producer
+  - id: report-no-composite-no-winner
+    group: aggregation
+    rule: >-
+      The report shows every engine, metric and failure, with no composite score and no
+      winner; engines appear in run-spec order, never sorted by score.
+    decided:
+      - spec: "1"
+      - spec: "3.9"
+    code:
+      - src/docularity/report/markdown.py::render_markdown
+    held_by:
+      - test: tests/report/test_report.py::test_report_has_no_composite_score_and_names_no_winner
+      - test: tests/report/test_report.py::test_engines_appear_in_run_spec_order_not_by_score
+  - id: report-deterministic
+    group: aggregation
+    rule: >-
+      The report is a pure function of receipt, attempts, scores and the oracle row: it
+      holds no host path or generation time, and a second report is byte-identical.
+    decided:
+      - spec: "3.9"
+      - spec: "1"
+    code:
+      - src/docularity/report/build.py::build_report
+      - src/docularity/report/build.py::report_files
+    held_by:
+      - test: tests/report/test_report.py::test_build_report_is_a_pure_function_of_its_inputs
+      - test: tests/report/test_report.py::test_report_contains_no_host_paths_or_generation_time
+      - test: tests/report/test_end_to_end.py::test_a_second_report_is_byte_identical
+      - check: V9
+  - id: report-baseline-and-oracle-rows
+    group: aggregation
+    rule: >-
+      Each baseline is shown next to its bounds, and the oracle row next to the baselines,
+      broken down by category and producer.
+    decided:
+      - spec: "3.9"
+      - adr: "0018"
+      - adr: "0031"
+    code:
+      - src/docularity/report/build.py::baseline_reports
+      - src/docularity/report/build.py::oracle_report
+    held_by:
+      - test: tests/report/test_report.py::test_baselines_are_shown_next_to_their_bounds
+      - test: tests/scoring/test_oracle.py::test_the_report_shows_the_oracle_row_next_to_the_baselines
+      - test: tests/scoring/test_oracle.py::test_the_oracle_row_is_broken_down_by_category_and_producer
+  - id: report-known-limitations
+    group: aggregation
+    rule: >-
+      The report states its known limitations: no field-standard metrics yet, local image
+      pins, one language pair, generated documents only, and the limits of the allocation.
+    decided:
+      - spec: "3.9"
+      - adr: "0031"
+      - question: Q118
+    code:
+      - src/docularity/report/limitations.py::known_limitations
+    held_by:
+      - test: tests/report/test_report.py::test_the_standing_limitations_of_slice_1_are_stated
+      - test: tests/report/test_report.py::test_known_limitations_follow_the_run
+  - id: report-libreoffice-architecture
+    group: aggregation
+    rule: >-
+      A report on LibreOffice documents states that their corpus hash is the arm64 one, so a
+      slice-1 run cannot be reproduced byte for byte on amd64.
+    decided:
+      - question: Q69
+      - adr: "0031"
+    code:
+      - src/docularity/corpus/producers/libreoffice.py::ARCHITECTURE_NOTE
+      - src/docularity/report/limitations.py::known_limitations
+    held_by:
+      - test: tests/report/test_report.py::test_a_corpus_with_libreoffice_documents_states_their_architecture
+      - test: tests/report/test_report.py::test_a_corpus_without_libreoffice_documents_says_nothing_of_it
+  - id: report-libreoffice-heading-numbering
+    group: aggregation
+    rule: >-
+      LibreOffice's outline numbering on headings is kept as LibreOffice writes it, and the
+      report names it in the breakdown by producer.
+    decided:
+      - question: Q70
+      - adr: "0031"
+    code:
+      - src/docularity/corpus/producers/libreoffice.py::REPORT_NOTE
+      - src/docularity/corpus/producers/__init__.py::PRODUCER_NOTES
+    held_by:
+      - test: tests/report/test_report.py::test_the_producer_breakdown_names_libreoffices_heading_numbering
+
+  # ------------------------------------------------------------------ scorer validation
+  - id: validation-fixtures-per-metric
+    group: validation
+    rule: >-
+      Every metric has fixtures: perfect output scores 1.0, every sanctioned alternative
+      scores 1.0, and known-bad outputs score inside their declared bounds.
+    decided:
+      - spec: "3.6"
+    code:
+      - src/docularity/scoring/fixtures.py::run_fixtures
+      - src/docularity/scoring/fixtures.py::coverage_gaps
+    held_by:
+      - test: tests/scoring/test_fixtures.py::test_current_scorers_pass_all_fixtures
+      - test: tests/scoring/test_fixtures.py::test_coverage_gaps_are_reported
+      - check: V5
+  - id: validation-reviewer-fixtures
+    group: validation
+    rule: >-
+      The agent that implements a scorer is never the only author of its fixtures: an
+      independent reviewer writes cases, and each reviewer set must be met except for the
+      cases listed with a reason.
+    decided:
+      - spec: "3.6"
+      - doc: CLAUDE.md#Subagents and parallel work
+    code:
+      none: a rule about who writes the fixtures; the reviewer sets are data
+    held_by:
+      - test: tests/scoring/test_reviewer_sets.py::test_a_reviewer_set_is_met_except_for_the_listed_cases
+      - test: tests/scoring/test_reviewer_sets.py::test_every_listed_case_belongs_to_a_set_that_is_run
+  - id: validation-p1-reference-rendering
+    group: validation
+    rule: >-
+      A tree's own reference rendering, in every accepted form, scores 1.0 on every metric
+      that applies, for every corpus tree, both reviewer sets, the fixtures and the property
+      tests, outside the limits that ADR 0028 names.
+    decided:
+      - spec: "3.6"
+      - adr: "0028 P1"
+      - question: Q118
+      - question: Q64
+    code:
+      - src/docularity/scoring/reference_markdown.py::render_reference_markdown
+      - tests/support/overlap_trees.py::in_a_p1_limit
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_corpus_trees_score_one_in_every_form
+      - test: tests/scoring/test_allocation_p1.py::test_overlapping_trees_score_one_in_every_form
+      - test: tests/scoring/test_metric_properties.py::test_a_trees_own_reference_rendering_scores_one_on_every_metric
+  - id: validation-p2-loss-where-it-happened
+    group: validation
+    rule: >-
+      A loss shows in the metric where it happened: a lost body word costs `text_f1` only, a
+      damaged header only `region_recall`, a footnote written again only `text_f1`
+      precision.
+    decided:
+      - adr: "0028 P2"
+      - question: Q93
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p2_added_text_costs_text_f1_precision_only
+      - test: tests/scoring/test_allocation_properties.py::test_p2_a_note_written_again_costs_text_f1_precision_only
+  - id: validation-whole-blocks
+    group: validation
+    rule: >-
+      Adding or deleting a whole block whose tokens no header, footer, footnote or
+      merged-cell text contains leaves both furniture recalls unchanged and changes `text_f1`
+      only as counting those tokens against the body does.
+    decided:
+      - spec: "3.6"
+      - adr: "0028 T4"
+      - question: Q106
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_t4_whole_foreign_blocks
+      - test: tests/scoring/test_allocation_properties.py::test_t1_free_types_are_matched_as_a_multiset
+  - id: validation-p3-deleting-and-adding
+    group: validation
+    rule: >-
+      With readings fixed, deleting output never raises a recall and adding tokens the body
+      does not lack never raises `text_f1` precision, unless the change creates, breaks or
+      exposes a complete copy, changes which copies the body takes, changes the sanctioned
+      repetitions or changes the best fragment of a text found nowhere whole.
+    decided:
+      - spec: "3.6"
+      - adr: "0028 P3"
+      - adr: "0028 P3b"
+      - question: Q89
+      - question: Q106
+    code:
+      - src/docularity/scoring/allocation.py::Allocation
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p3_deleting_a_word_where_the_allocation_is_kept_raises_no_recall
+      - test: tests/scoring/test_allocation_properties.py::test_p3b_adding_a_word_the_body_does_not_lack_raises_no_precision
+      - fixture: tests/fixtures/scorers/allocation/v01-word-cut-from-a-copy.yaml
+      - fixture: tests/fixtures/scorers/allocation/w00-any-multiset-match.yaml
+  - id: validation-plain-documents-monotone
+    group: validation
+    rule: >-
+      In a document without headers, footers, footnotes or merged cells, deleting output
+      never raises a recall and adding output the document lacks never raises precision.
+    decided:
+      - spec: "3.6"
+      - question: Q106
+    code:
+      - src/docularity/scoring/metrics/text_f1.py::score_tokens
+    held_by:
+      - test: tests/scoring/test_text_f1.py::test_deleting_content_never_increases_recall
+      - test: tests/scoring/test_text_f1.py::test_adding_content_the_document_lacks_never_increases_precision
+      - test: tests/scoring/test_metric_properties.py::test_appending_foreign_content_never_raises_precision_and_keeps_recall
+      - test: tests/scoring/test_metric_properties.py::test_emptying_a_cell_never_raises_recall
+  - id: validation-p4-header-written-again
+    group: validation
+    rule: Writing a header or footer line once more changes no score.
+    decided:
+      - adr: "0028 P4"
+      - policy: "2"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._header_copies
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p4_one_more_copy_of_a_header_line_changes_nothing
+  - id: validation-p5-markers-and-labels
+    group: validation
+    rule: >-
+      For an output that holds every body word, how a footnote's marker or label is written
+      or where it is glued never changes a score, outside limits L1 and L6.
+    decided:
+      - adr: "0028 P5"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._markers
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_p5_spelling_references_and_labels_differently_changes_no_score
+  - id: validation-t3-conservation
+    group: validation
+    rule: >-
+      Every running token of the output is matched, extra, neutral or credited, and the four
+      counts add up to all of them.
+    decided:
+      - adr: "0028 T3"
+    code:
+      - src/docularity/scoring/allocation.py::Allocation
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_t3_conservation
+
+  # ------------------------------------------------------------------ baselines and oracle
+  - id: bounds-empty
+    group: bounds
+    rule: The `empty` baseline scores at most 0.01 on every metric.
+    decided:
+      - spec: "3.7"
+      - adr: "0009"
+    code:
+      - src/docularity/baselines.py::EMPTY_MAXIMUM
+      - src/docularity/baselines.py::baseline_bounds
+    held_by:
+      - test: tests/test_baselines.py::test_empty_must_score_at_most_one_hundredth_on_every_metric
+      - test: tests/mutation/test_v06_baselines.py::test_a_lenient_scorer_lets_the_empty_baseline_leave_its_bound
+      - check: V6
+  - id: bounds-raw-text
+    group: bounds
+    rule: >-
+      The `raw-text` baseline scores `text_f1` at least 0.9, `heading_f1` at most 0.1 and
+      `table_cell_f1` at most 0, the value for flattened text that the fixtures define.
+    decided:
+      - spec: "3.7"
+      - adr: "0009"
+    code:
+      - src/docularity/baselines.py::baseline_bounds
+      - src/docularity/baselines.py::FLATTENED_TABLE_CELL_F1
+    held_by:
+      - test: tests/test_baselines.py::test_raw_text_bounds
+      - fixture: tests/fixtures/scorers/table_cell_f1/simple-table.yaml
+      - test: tests/mutation/test_v06_baselines.py::test_a_raw_text_baseline_that_writes_headings_leaves_its_bound
+      - check: V6
+  - id: bounds-raw-text-recalls
+    group: bounds
+    rule: The `raw-text` baseline scores at least 0.9 on `region_recall` and on `footnote_recall`.
+    decided:
+      - slice: D2
+      - adr: "0031"
+    code:
+      - src/docularity/baselines.py::RAW_TEXT_RECALL_MINIMUM
+    held_by:
+      - test: tests/mutation/test_v06_baselines.py::test_a_raw_text_baseline_that_drops_headers_footers_and_notes_leaves_its_bounds
+      - test: tests/mutation/test_v06_baselines.py::test_a_raw_text_dump_with_every_header_footer_and_note_keeps_its_recall_bounds
+      - check: V6
+  - id: bounds-oracle
+    group: bounds
+    rule: >-
+      The oracle row scores at least 0.99 on every metric that applies; 1.0 is expected.
+    decided:
+      - spec: "3.7"
+      - slice: D3
+      - adr: "0022 D1"
+      - adr: "0031"
+    code:
+      - src/docularity/baselines.py::ORACLE_MINIMUM
+      - src/docularity/baselines.py::oracle_bounds
+    held_by:
+      - test: tests/mutation/test_v06_baselines.py::test_an_oracle_row_at_0_98_fails_v6
+      - test: tests/scoring/test_oracle.py::test_the_oracle_scores_one_on_every_applicable_metric_of_the_run
+      - check: V6
+  - id: bounds-failed-baseline-attempt
+    group: bounds
+    rule: >-
+      A baseline attempt that failed or is unscorable fails V6 as a bound would: its bounds
+      were not judged.
+    decided:
+      - spec: "3.7"
+      - question: Q114
+      - adr: "0035"
+    code:
+      - src/docularity/verify/checks/v06_baselines.py::_cleanliness
+    held_by:
+      - test: tests/mutation/test_v06_baselines.py::test_an_empty_baseline_that_always_fails_is_caught_although_it_scores_zero
+      - test: tests/mutation/test_v06_baselines.py::test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught
+      - check: V6
+  - id: oracle-row-computed-by-score
+    group: bounds
+    rule: >-
+      The oracle is a row computed by `docularity score`: each tree's reference rendering is
+      wrapped in a `result.json`, read with the runner's parser, scored and stored in
+      `oracle.jsonl`; it never enters `attempts.jsonl` and never reaches a container.
+    decided:
+      - slice: D3
+      - question: Q119
+      - adr: "0031"
+    code:
+      - src/docularity/scoring/oracle.py::oracle_result
+      - src/docularity/scoring/oracle.py::read_oracle_output
+      - src/docularity/scoring/oracle.py::compute_oracle
+      - src/docularity/scoring/oracle.py::write_oracle
+    held_by:
+      - test: tests/scoring/test_oracle.py::test_the_runner_reads_the_oracle_result_like_an_attempts
+      - test: tests/scoring/test_oracle.py::test_the_oracle_never_enters_the_attempt_or_score_logs
+      - test: tests/scoring/test_oracle.py::test_a_reference_rendering_past_an_output_limit_is_unscorable_and_kept
+
+  # ------------------------------------------------------------------ verify
+  - id: verify-v01-corpus-hashes
+    group: verify
+    rule: >-
+      V1: every corpus file matches the hash its manifest pins, and every ground truth
+      validates against the tree schema and matches its hash.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v01_corpus.py::check
+      - src/docularity/corpus/validate.py::validate_corpus
+    held_by:
+      - test: tests/mutation/test_v01_corpus.py::test_a_document_changed_after_the_run_is_caught
+      - test: tests/mutation/test_v01_corpus.py::test_a_ground_truth_changed_with_its_hash_left_alone_is_caught
+    about:
+      - check: V1
+  - id: verify-v02-images-pinned
+    group: verify
+    rule: >-
+      V2: every adapter image is referenced by digest, and the digest pulled equals the one
+      declared.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v02_images.py::check
+    held_by:
+      - test: tests/mutation/test_v02_images.py::test_an_image_declared_by_tag_only_is_caught
+      - test: tests/mutation/test_v02_images.py::test_a_recorded_digest_other_than_the_declared_one_is_caught
+    about:
+      - check: V2
+  - id: verify-v03-attempt-completeness
+    group: verify
+    rule: >-
+      V3: the attempt log holds exactly engines × documents × repetitions records, none
+      missing and none twice.
+    decided:
+      - spec: "3.8"
+      - adr: "0008"
+    code:
+      - src/docularity/verify/checks/v03_attempts.py::check
+      - src/docularity/verify/checks/v03_attempts.py::completeness
+    held_by:
+      - test: tests/mutation/test_v03_attempt_completeness.py::test_a_dropped_failure_is_caught
+      - test: tests/mutation/test_v03_attempt_completeness.py::test_a_duplicated_attempt_is_caught
+    about:
+      - check: V3
+  - id: verify-v04-denominators
+    group: verify
+    rule: >-
+      V4: recomputing every aggregate from the attempts, the scores and the oracle row
+      reproduces the report, failures and `unscorable` included, for engines, categories,
+      producers and the oracle row.
+    decided:
+      - spec: "3.8"
+      - adr: "0008"
+      - adr: "0029"
+      - question: Q121
+    code:
+      - src/docularity/verify/checks/v04_denominators.py::check
+    held_by:
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_mean_computed_over_successful_attempts_only_is_caught
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_report_that_drops_failures_from_the_producer_groups_is_caught
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_an_edited_producer_or_oracle_number_fails_v4_and_v9
+    about:
+      - check: V4
+    note: As built, V4 also fails when `oracle.jsonl` is missing (Q121).
+  - id: verify-v05-fixtures
+    group: verify
+    rule: >-
+      V5: the scorer fixtures pass for the scorer and component versions the receipt
+      records, and those are the installed ones.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v05_fixtures.py::check
+    held_by:
+      - test: tests/mutation/test_v05_fixtures.py::test_a_scorer_made_lenient_without_a_new_version_fails_the_fixtures
+      - test: tests/mutation/test_v05_fixtures.py::test_a_component_version_that_differs_is_caught
+    about:
+      - check: V5
+  - id: verify-v06-bounds
+    group: verify
+    rule: >-
+      V6: both baselines are engines of the run in their default config and stay inside their
+      bounds, and the oracle row stays inside its bound, judged on the stored scores.
+    decided:
+      - spec: "3.8"
+      - spec: "3.7"
+      - adr: "0020"
+      - adr: "0031"
+    code:
+      - src/docularity/verify/checks/v06_baselines.py::check
+      - src/docularity/verify/checks/v06_baselines.py::_judge_oracle
+    held_by:
+      - test: tests/mutation/test_v06_baselines.py::test_a_lenient_scorer_lets_the_empty_baseline_leave_its_bound
+      - test: tests/mutation/test_v06_baselines.py::test_an_oracle_row_at_0_98_fails_v6
+    about:
+      - check: V6
+  - id: verify-v07-no-network
+    group: verify
+    rule: >-
+      V7: every attempt's container ran with network mode `none` and on no network.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v07_network.py::check
+    held_by:
+      - test: tests/mutation/test_v07_network.py::test_every_attempt_in_bridge_mode_is_caught
+      - test: tests/mutation/test_v07_network.py::test_a_look_alike_of_none_is_caught
+    about:
+      - check: V7
+  - id: verify-v08-isolation
+    group: verify
+    rule: >-
+      V8: every attempt had a fresh container, a fresh output directory of its own and
+      exactly the two binds of the contract, with no writable volume shared between
+      attempts.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v08_isolation.py::check
+    held_by:
+      - test: tests/mutation/test_v08_isolation.py::test_two_attempts_with_one_output_directory_are_caught
+      - test: tests/mutation/test_v08_isolation.py::test_an_output_directory_that_was_not_fresh_is_caught
+    about:
+      - check: V8
+  - id: verify-v09-receipt-and-report
+    group: verify
+    rule: >-
+      V9: the receipt is complete, and the report regenerates byte-identically from the
+      receipt, the attempts and the scores.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v09_receipt.py::check
+    held_by:
+      - test: tests/mutation/test_v09_receipt.py::test_report_md_edited_by_one_character_is_caught
+      - test: tests/mutation/test_v09_receipt.py::test_an_engine_without_image_digest_is_caught
+    about:
+      - check: V9
+  - id: verify-v09-dirty-harness
+    group: verify
+    rule: >-
+      A run made by a harness with uncommitted changes fails V9, and so does a receipt edited
+      to look clean.
+    decided:
+      - question: Q15
+      - adr: "0022"
+    code:
+      - src/docularity/verify/checks/v09_receipt.py::_commit_findings
+    held_by:
+      - test: tests/mutation/test_v09_receipt.py::test_a_receipt_edited_to_look_clean_is_caught
+  - id: verify-v10-provenance
+    group: verify
+    rule: >-
+      V10: every ground truth names a producer on the allowlist, no ground-truth hash equals
+      an output hash, and no ground truth equals any stored engine output.
+    decided:
+      - spec: "3.8"
+      - spec: "1"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/checks/v10_provenance.py::check
+    held_by:
+      - test: tests/mutation/test_v10_provenance.py::test_a_ground_truth_copied_from_an_engine_output_with_every_pin_updated_is_caught
+      - test: tests/mutation/test_v10_provenance.py::test_an_output_hash_in_the_attempt_log_equal_to_a_ground_truth_hash_is_caught
+      - test: tests/mutation/test_v10_provenance.py::test_a_producer_not_on_the_allowlist_is_caught
+    about:
+      - check: V10
+  - id: verify-v10-generated-manifest
+    group: verify
+    rule: >-
+      The manifest is exactly what the generator writes for one seed, one size and its
+      producers, entries in the generator's order; documents are re-rendered and compared.
+    decided:
+      - spec: "3.8"
+      - question: Q122
+      - adr: "0035"
+    code:
+      - src/docularity/corpus/validate.py::generated_corpus_problems
+    held_by:
+      - test: tests/mutation/test_v10_corpus.py::test_a_corpus_picked_tree_by_tree_from_several_seeds_is_caught
+      - test: tests/mutation/test_v10_corpus.py::test_entries_out_of_the_generators_order_are_caught
+      - test: tests/mutation/test_v10_provenance.py::test_a_consistent_forgery_of_the_ground_truth_is_caught_by_regeneration
+      - check: V10
+  - id: verify-v10-libreoffice-rerendered
+    group: verify
+    rule: >-
+      LibreOffice documents are re-rendered through the pinned producer container, whose
+      image digest must equal the one each document records.
+    decided:
+      - doc: docs/slices/s1-remainder.md#4. Changes to integrity checks
+      - slice: D6
+      - adr: "0025"
+    code:
+      - src/docularity/verify/checks/v10_provenance.py::check
+      - src/docularity/corpus/producers/libreoffice.py::LibreOfficeProducer.image
+    held_by:
+      - test: tests/mutation/test_v10_libreoffice.py::test_re_rendering_goes_through_the_producer_container
+      - test: tests/mutation/test_v10_libreoffice.py::test_a_recorded_image_digest_other_than_the_pinned_one_is_caught
+      - check: V10
+  - id: verify-v11-determinism
+    group: verify
+    rule: >-
+      V11: for each adapter declared deterministic, a seeded sample of its documents (at
+      least five where the corpus has that many) converted again gives the recorded
+      outcome and output hash.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+      - question: Q50
+    code:
+      - src/docularity/verify/checks/v11_determinism.py::check
+      - src/docularity/verify/checks/v11_determinism.py::sample_documents
+      - src/docularity/verify/checks/v11_determinism.py::SAMPLE_MINIMUM
+    held_by:
+      - test: tests/mutation/test_v11_determinism.py::test_another_output_for_a_sampled_document_is_caught
+      - test: tests/mutation/test_v11_determinism.py::test_an_engine_declared_nondeterministic_is_not_rerun
+    about:
+      - check: V11
+  - id: verify-v11-image-revision
+    group: verify
+    rule: >-
+      The revision label of each engine's image equals the hash of its adapter's build
+      inputs in the verifying checkout; an image that cannot be resolved fails the check,
+      also for an engine declared nondeterministic.
+    decided:
+      - spec: "3.8"
+      - question: Q104
+      - adr: "0035"
+    code:
+      - src/docularity/verify/checks/v11_determinism.py::_check_origins
+      - src/docularity/adapters/build.py::stale_pin_problem
+    held_by:
+      - test: tests/mutation/test_v11_determinism.py::test_an_adapter_edited_after_the_run_is_caught
+      - test: tests/mutation/test_v11_determinism.py::test_a_run_made_on_a_stale_pin_is_caught
+      - test: tests/mutation/test_v11_determinism.py::test_the_image_of_an_engine_declared_nondeterministic_must_be_found
+      - check: V11
+  - id: verify-v12-neutrality
+    group: verify
+    rule: >-
+      V12: the core package holds no engine name, written in any of the usual ways, and no
+      branch on an engine identity; engine names appear only under `adapters/`.
+    decided:
+      - spec: "3.8"
+      - spec: "1"
+      - adr: "0020"
+      - doc: CLAUDE.md#Ground rules
+    code:
+      - src/docularity/verify/checks/v12_neutrality.py::check
+      - src/docularity/verify/neutrality.py::lint_core
+    held_by:
+      - test: tests/mutation/test_v12_neutrality.py::test_an_engine_specific_branch_in_core_is_caught
+      - test: tests/mutation/test_v12_neutrality.py::test_an_engine_name_in_a_comment_is_caught
+    about:
+      - check: V12
+  - id: verify-missing-evidence-fails
+    group: verify
+    rule: >-
+      A check that cannot read what it needs fails with that as its finding; a check never
+      passes because its evidence is missing.
+    decided:
+      - adr: "0008"
+    code:
+      - src/docularity/verify/context.py::UnavailableError
+      - src/docularity/verify/run.py::run_check
+    held_by:
+      - test: tests/verify/test_damaged_runs.py::test_a_directory_in_place_of_a_run_file_fails_v3_and_v4
+      - test: tests/verify/test_damaged_runs.py::test_an_unreadable_run_file_fails_instead_of_crashing
+  - id: verify-healthy-run-passes-all
+    group: verify
+    rule: >-
+      A healthy run passes all twelve checks, each saying what it looked at, and verifying it
+      twice gives the same result.
+    decided:
+      - spec: "3.8"
+      - adr: "0020"
+    code:
+      - src/docularity/verify/run.py::verify_run
+      - src/docularity/verify/checks/__init__.py::all_checks
+    held_by:
+      - test: tests/verify/test_all_checks.py::test_every_check_is_implemented_and_passes
+      - test: tests/verify/test_all_checks.py::test_every_check_says_what_it_looked_at
+      - test: tests/verify/test_all_checks.py::test_the_same_run_verifies_the_same_way_twice
+
+  # ------------------------------------------------------------------ allocation (ADR 0028, section 2)
+  - id: allocation-d1-whole-texts-first
+    group: allocation
+    rule: >-
+      Whole occurrences of every header, footer and footnote text are found first and
+      credited to `region_recall` and `footnote_recall`; `text_f1` then reads what is left
+      against the body, the body's own needs claimed first and intact furniture shielded.
+    decided:
+      - slice: D1
+      - question: Q89
+      - adr: "0028"
+    code:
+      - src/docularity/scoring/allocation.py::allocate
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer
+  - id: allocation-r1-units
+    group: allocation
+    rule: >-
+      The body's units are headings, paragraphs, list items and whole table cells; the
+      document's own occurrences of a line text are counted inside single units, never across
+      two.
+    decided:
+      - adr: "0028 R1"
+      - question: Q87
+    code:
+      - src/docularity/scoring/allocation_reference.py::BodyUnit
+      - src/docularity/scoring/allocation_reference.py::_units
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x06-units-joined-across-a-header-line.yaml
+      - fixture: tests/fixtures/scorers/allocation/s6-reviewer5-accidental-body.yaml
+  - id: allocation-r2-requirements-by-paragraph
+    group: allocation
+    rule: >-
+      A header, footer or footnote with several paragraphs is matched paragraph by paragraph:
+      each paragraph of a distinct text is one requirement.
+    decided:
+      - adr: "0028 R2"
+      - question: Q92
+    code:
+      - src/docularity/scoring/allocation_reference.py::Requirement
+      - src/docularity/scoring/allocation_reference.py::_lines
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e27-lines-written-as-one-copy-line.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_overlapping_trees_score_one_in_every_form
+  - id: allocation-r3-own-occurrence-each
+    group: allocation
+    rule: >-
+      A line required by several headers, footers or footnotes needs one occurrence for each
+      requirement.
+    decided:
+      - adr: "0028 R3"
+      - question: Q94
+    code:
+      - src/docularity/scoring/allocation_reference.py::LineText
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e27-q94-two-texts-sharing-a-line.yaml
+  - id: allocation-r4-merged-values
+    group: allocation
+    rule: >-
+      Each merged cell's value may be repeated in the cells its span covers; the reference
+      records how many copies are allowed and how many cells the tree itself fills with that
+      value.
+    decided:
+      - adr: "0028 R4"
+      - policy: "4.1"
+    code:
+      - src/docularity/scoring/allocation_reference.py::MergedValue
+      - src/docularity/scoring/allocation_reference.py::_merged
+    held_by:
+      - test: tests/scoring/test_allocation_a4_table.py::test_a4_table_cell
+  - id: allocation-r6-own-count
+    group: allocation
+    rule: >-
+      The body's own count of a line text is found on plain tokens with nothing set apart, and
+      a unit's first word is content there, never a label.
+    decided:
+      - adr: "0028 R6"
+      - question: Q102
+    code:
+      - src/docularity/scoring/allocation_reference.py::plain_resolve
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e21-correction-needs-no-loss.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_overlapping_trees_score_one_in_every_form
+  - id: allocation-r7-label-shaped-body-text
+    group: allocation
+    rule: >-
+      The reference counts the body units whose first word has a label shape before a
+      footnote's first line or its reference, so that the same word in the output is released
+      as body text.
+    decided:
+      - adr: "0028 R7"
+    code:
+      - src/docularity/scoring/allocation_reference.py::_label_shaped_body_text
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e20-g1-typed-label-shaped-body-text.yaml
+      - fixture: tests/fixtures/scorers/allocation/e25-short-number-and-a-reference.yaml
+  - id: allocation-o1-blocks
+    group: allocation
+    rule: >-
+      An output block is a stretch of text between block element boundaries, a `br` being
+      whitespace; footnote back-links stand in a block of their own.
+    decided:
+      - adr: "0028 O1"
+    code:
+      - src/docularity/scoring/allocation.py::_Block
+      - src/docularity/scoring/html_dom.py::extract_segments
+    held_by:
+      - test: tests/scoring/test_candidate.py::test_block_boundaries_separate_words
+  - id: allocation-o2-superscript-runs
+    group: allocation
+    rule: >-
+      A run of more than three Unicode superscript digits is cut into marker-sized pieces of
+      at most three digits, each an element that may be set apart.
+    decided:
+      - adr: "0028 O2"
+      - question: Q76
+    code:
+      - src/docularity/scoring/html_dom.py::_split_runs
+    held_by:
+      - fixture: tests/fixtures/scorers/heading_f1/superscript-runs.yaml
+      - test: tests/scoring/test_html_dom.py::test_runs_of_superscript_digits_are_marker_shaped
+  - id: allocation-o3-pieces
+    group: allocation
+    rule: >-
+      A word may be cut at a token boundary where an occurrence begins or ends; a marker word
+      is cut on a reading that keeps an element only where the occurrence's piece keeps one.
+    decided:
+      - adr: "0028 O3"
+    code:
+      - src/docularity/scoring/allocation.py::_reading_cuts
+      - src/docularity/scoring/allocation.py::_ReadingCut
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e13-reference-glued-after-a-header-word.yaml
+      - test: tests/scoring/test_allocation_speed.py::test_reading_cuts_are_the_definitions_cuts_that_a1_can_use
+  - id: allocation-a1-occurrences
+    group: allocation
+    rule: >-
+      An occurrence is a run of consecutive pieces of one block whose running tokens, on one
+      reading, are exactly a line text, found left to right with fixed tie-breaks.
+    decided:
+      - adr: "0028 A1"
+    code:
+      - src/docularity/scoring/allocation.py::_find
+      - src/docularity/scoring/allocation.py::_from
+      - src/docularity/scoring/allocation.py::Occurrence
+    held_by:
+      - test: tests/scoring/test_allocation_speed.py::test_a1_finds_from_each_start_what_the_definition_finds
+      - fixture: tests/fixtures/scorers/allocation/e10-marker-word-spells-a-footer.yaml
+  - id: allocation-q102-marker-only-occurrence
+    group: allocation
+    rule: >-
+      An occurrence made only of kept marker-shaped elements, such as a footer "1" spelled by
+      a reference, counts only if it fills its block.
+    decided:
+      - adr: "0028 A1"
+      - question: Q102
+    code:
+      - src/docularity/scoring/allocation.py::_find
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/round1-d4-footer-one-from-a-reference.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_finding_6_a_note_written_in_superscript_digits_beside_its_label
+  - id: allocation-a2-labels
+    group: allocation
+    rule: >-
+      The first word of a block, if it has a label shape (a marker, or a typed number,
+      letter, roman numeral or symbol, with punctuation), is the label of a footnote's first
+      line that follows it; a label is never content and is free.
+    decided:
+      - adr: "0028 A2"
+      - question: Q85
+      - question: Q96
+      - question: Q97
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._label_kind
+      - src/docularity/scoring/allocation.py::_Allocator._label
+      - src/docularity/scoring/allocation_reference.py::label_shape
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/s6-reviewer5-label-shapes.yaml
+      - fixture: tests/fixtures/scorers/allocation/round1-review2-3iii-label-against-a-footer.yaml
+  - id: allocation-a2-release
+    group: allocation
+    rule: >-
+      A label the tree says is body text (R7's count) is released and read as an ordinary
+      word; a released word labels no other occurrence.
+    decided:
+      - adr: "0028 A2'"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._release
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e25-short-number-and-a-reference.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_finding_8_a_released_word_labels_no_other_note
+  - id: allocation-a3-overlaps-and-covers
+    group: allocation
+    rule: >-
+      Of overlapping occurrences, a block that line texts fill keeps the cover with the
+      fewest filler words, then the fewest kept elements, then the fewest occurrences; in
+      other blocks, occurrences are taken in the order of the line texts.
+    decided:
+      - adr: "0028 A3"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._overlaps
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e14-note-and-header-overlap-in-the-body.yaml
+  - id: allocation-a3-two-way-blocks
+    group: allocation
+    rule: >-
+      A block that is both a header or footer line and a label plus a footnote's first line
+      keeps both readings; the first to be claimed or credited takes the block.
+    decided:
+      - adr: "0028 A3"
+      - adr: "0028 B4"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._two_way
+      - src/docularity/scoring/allocation.py::_drop_alternative
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e26-footer-with-a-label-shaped-word.yaml
+      - fixture: tests/fixtures/scorers/allocation/e26-footer-beginning-with-a-content-link.yaml
+  - id: allocation-a4-surplus-copies
+    group: allocation
+    rule: >-
+      The surplus copies of a duplicated merged value are settled once, in table cells and in
+      output order: they are sanctioned non-body output, and a note written inline in a copy
+      is part of it.
+    decided:
+      - adr: "0028 A4"
+      - question: Q83
+      - question: Q109
+      - policy: "4.1"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._surplus_copies
+      - src/docularity/scoring/allocation.py::_Allocator._fill
+    held_by:
+      - test: tests/scoring/test_allocation_a4_table.py::test_a4_table_cell
+      - test: tests/scoring/test_allocation_p1.py::test_e28_f3_duplicated_merged_value_and_a_footer_equal_to_a_unit
+      - fixture: tests/fixtures/scorers/allocation/e23-note-inline-in-both-merged-copies.yaml
+  - id: allocation-b1-need
+    group: allocation
+    rule: >-
+      The body's need is its tokens less what the output supplies outside intact
+      occurrences, labels and surplus copies, read with every element set apart.
+    decided:
+      - adr: "0028 B1"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_e28_f3_duplicated_merged_value_and_a_footer_equal_to_a_unit
+  - id: allocation-b2-body-claims-first
+    group: allocation
+    rule: >-
+      The body claims an intact occurrence of a line when it needs all of its tokens: first
+      up to the body's own count of that line, then on another reading it needs in full; a
+      labelled occurrence and one in a surplus copy are never claimed.
+    decided:
+      - adr: "0028 B2"
+      - question: Q89
+      - question: Q90
+      - question: Q100
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+      - src/docularity/scoring/allocation.py::_Allocator._other_reading
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e24-claim-meeting-a-and-b.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_e28_f5_duplicated_copy_does_not_take_the_units_claim
+  - id: allocation-b3-credit
+    group: allocation
+    rule: >-
+      Each requirement takes one intact, unclaimed occurrence of its line, preferring a
+      furniture block; a header or footer requirement never takes a labelled occurrence or
+      one inside a table cell.
+    decided:
+      - adr: "0028 B3"
+      - question: Q100
+      - question: Q101
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/round1-d2-merged-cell-for-a-missing-header.yaml
+      - test: tests/scoring/test_allocation_p1.py::test_findings_7_and_7b_a_header_requirement_never_takes_a_labelled_occurrence
+    note: >-
+      Q101 holds on a condition: every header and footer of the corpus is plain paragraphs. A
+      corpus with tables in its regions reopens it.
+  - id: allocation-b3b-credit-across-splits
+    group: allocation
+    rule: >-
+      A header or footer text written in another region's split into paragraphs is credited
+      from the occurrences of those copy lines that together cover each requirement line.
+    decided:
+      - adr: "0028 B3b"
+      - question: Q98
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._across_splits
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e27-one-line-written-as-several-copy-lines.yaml
+      - fixture: tests/fixtures/scorers/allocation/e27-partly-written-in-the-other-split.yaml
+  - id: allocation-b4-held
+    group: allocation
+    rule: >-
+      Intact occurrences neither claimed nor credited are held: they stay out of the body;
+      in a two-way block the header or footer reading is held and the note's dropped.
+    decided:
+      - adr: "0028 B4"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e16-held-region-line-in-a-merged-copy.yaml
+  - id: allocation-b5-and-t-body-stream
+    group: allocation
+    rule: >-
+      The body stream, every piece outside credited and held occurrences, labels and surplus
+      copies, is read once more with scorer 1.2.0's steps, the holes skipped.
+    decided:
+      - adr: "0028 B5"
+      - adr: "0028 T-ii"
+      - adr: "0006"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._stream
+      - src/docularity/scoring/allocation.py::_Allocator._read
+      - src/docularity/scoring/metrics/text_f1.py::read_pieces
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e19-reference-glued-after-a-full-stop.yaml
+      - fixture: tests/fixtures/scorers/allocation/e12-inline-note-holds-a-header.yaml
+  - id: allocation-t1-merged-allowance
+    group: allocation
+    rule: >-
+      In the body stream, a merged value's allowance is its own count plus its copies less
+      the surplus copies A4 already settled.
+    decided:
+      - adr: "0028 T-i"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._body
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e17-merged-copy-before-partial-credit.yaml
+  - id: allocation-t5-typed-labels-in-body
+    group: allocation
+    rule: >-
+      Typed list labels are judged on body-stream words only; holes are not text.
+    decided:
+      - adr: "0028 T-v"
+      - adr: "0022 A4"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._read
+      - src/docularity/scoring/metrics/text_f1.py::read_labels
+    held_by:
+      - fixture: tests/fixtures/scorers/text_f1/typed-list-labels.yaml
+  - id: allocation-c1-tally
+    group: allocation
+    rule: >-
+      The body's matched tokens are the per-token minimum of the body stream and the body;
+      what the body stream holds beyond that, and held occurrences outside copies, form the
+      pool of extra tokens.
+    decided:
+      - adr: "0028 C1"
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_t3_conservation
+      - test: tests/scoring/test_allocation_properties.py::test_t1_free_types_are_matched_as_a_multiset
+  - id: allocation-c2-partial-credit
+    group: allocation
+    rule: >-
+      A requirement found nowhere whole is credited from its best single stretch of output
+      with 1 minus the normalized token edit distance, when that distance is below 0.5, and
+      gets nothing otherwise.
+    decided:
+      - adr: "0028 C2"
+      - question: Q99
+      - question: Q105
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._partial
+      - src/docularity/scoring/allocation.py::_closest_stretches
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e09-half-written-header.yaml
+      - fixture: tests/fixtures/scorers/allocation/x07-damaged-copy-is-extra.yaml
+      - test: tests/scoring/test_allocation_stretch_search.py::test_the_search_finds_what_the_definition_says
+  - id: allocation-c3-merged-copies-outside-tables
+    group: allocation
+    rule: >-
+      Whole copies of a merged value written outside any table are absorbed up to the
+      allowance A4 left; a fragment is never absorbed.
+    decided:
+      - adr: "0028 C3"
+      - question: Q83
+      - question: Q84
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._merged_copies
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/v04-copy-no-longer-absorbable.yaml
+      - fixture: tests/fixtures/scorers/allocation/w04-surplus-copy-becomes-absorbable.yaml
+    note: Q84 (a) is kept for slice 1 and reviewed against the slice-1 run.
+  - id: allocation-c4-repeated-header-lines
+    group: allocation
+    rule: >-
+      Held copies of a header or footer line are neutral, less a correction where the body's
+      own copy is missing and stray words stand in for it; a footnote written again costs
+      precision.
+    decided:
+      - adr: "0028 C4"
+      - question: Q93
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._header_copies
+      - src/docularity/scoring/allocation.py::_Allocator._own_writing
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e21-correction-stray-words.yaml
+      - fixture: tests/fixtures/scorers/allocation/e21-correction-damaged-paragraph.yaml
+      - test: tests/scoring/test_allocation_properties.py::test_p2_a_note_written_again_costs_text_f1_precision_only
+  - id: allocation-c5-markers
+    group: allocation
+    rule: >-
+      Elements set apart in the body stream are counted in output order, and the first 3n
+      are free, n being the number of footnotes; elements in found furniture, in absorbed
+      copies with their back-links, and every label are free.
+    decided:
+      - adr: "0028 C5"
+      - adr: "0028 R5"
+      - question: Q65
+      - question: Q95
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._markers
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/c5-body-markers-beyond-the-allowance.yaml
+  - id: allocation-report
+    group: allocation
+    rule: >-
+      Besides the metrics, the allocation reports each piece's role, each requirement's
+      credit, the counted and free elements and the per-token counts, deterministically.
+    decided:
+      - adr: "0028 §2.8"
+    code:
+      - src/docularity/scoring/allocation.py::Allocation
+      - src/docularity/scoring/allocation.py::allocation_of
+    held_by:
+      - test: tests/scoring/test_allocation_properties.py::test_t3_conservation
+  - id: allocation-speed-same-answers
+    group: allocation
+    rule: >-
+      The faster stretch search and the three speed-ups of the allocation give exactly the
+      answers of the plain definition; no score or version changes with them.
+    decided:
+      - adr: "0032"
+      - adr: "0034"
+    code:
+      - src/docularity/scoring/allocation.py::_closest_stretches
+      - src/docularity/scoring/allocation.py::_PrefixTokens
+    held_by:
+      - test: tests/scoring/test_allocation_stretch_search.py::test_the_search_finds_what_the_definition_says
+      - test: tests/scoring/test_allocation_speed.py::test_allocations_are_those_the_definitions_give
+      - test: tests/scoring/test_allocation_speed.py::test_fixture_allocations_are_those_the_definitions_give
+
+  # ------------------------------------------------------------------ known limits (ADR 0028)
+  - id: allocation-limit-l1
+    group: allocation-limits
+    rule: >-
+      L1: a reference standing apart after whitespace can be read as a cover filler, so a
+      line text that spells the preceding words plus the reference's number takes the block.
+    decided:
+      - adr: "0028 L1"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+      - tests/support/overlap_trees.py::in_limit_l1
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/l1-reference-standing-apart-as-a-filler.yaml
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l1.yaml
+  - id: allocation-limit-l2
+    group: allocation-limits
+    rule: >-
+      L2 (X8): a lost body word goes unnoticed when a footer written at least twice spells it
+      with a linked number.
+    decided:
+      - adr: "0028 L2"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._other_reading
+    held_by:
+      - test: tests/scoring/test_allocation_limits.py::test_a_limit_scores_one_although_the_output_is_defective
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l2-x3.yaml
+  - id: allocation-limit-l3
+    group: allocation-limits
+    rule: >-
+      L3 (X9): a body sentence that loses its first words and is left, with an inline note,
+      equal to a header line is read as that header, so the body and the note lose more
+      than the policy says.
+    decided:
+      - adr: "0028 L3"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x09-l3-sentence-left-equal-to-a-header.yaml
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l3.yaml
+  - id: allocation-limit-l4
+    group: allocation-limits
+    rule: >-
+      L4 (X10): scrambled header words can be credited through the body's own similar stretch,
+      since the body is matched as a multiset.
+    decided:
+      - adr: "0028 L4"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._partial
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x10-l4-scrambled-header-words.yaml
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l4.yaml
+  - id: allocation-limit-l5
+    group: allocation-limits
+    rule: >-
+      L5 (X11): a release can hit a kept note when a body unit that begins with a label-shaped
+      word or a separate reference before a note's first line is lost.
+    decided:
+      - adr: "0028 L5"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._release
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/e20-g2-reference-first-in-a-unit.yaml
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l5.yaml
+  - id: allocation-limit-l6
+    group: allocation-limits
+    rule: >-
+      L6 (X12): a paragraph, heading or list item made of a label-shaped word and a reference,
+      beside a note typed with a label of the same text, loses that word to the note.
+    decided:
+      - adr: "0028 L6"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._release
+      - tests/support/overlap_trees.py::in_limit_l6
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l6_a_typed_number_before_its_own_reference
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l6_a_typed_number_before_a_note_of_equal_text
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l6.yaml
+  - id: allocation-limit-l7
+    group: allocation-limits
+    rule: >-
+      L7: a label-shaped first word before words that, with a reference read as its number,
+      spell a footnote's first line is taken for that note's label.
+    decided:
+      - adr: "0028 L7"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation_reference.py::_label_shaped_body_text
+      - tests/support/overlap_trees.py::in_limit_l7
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/l7-label-shaped-word-before-a-spurious-occurrence.yaml
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l7.yaml
+  - id: allocation-limit-l8
+    group: allocation-limits
+    rule: >-
+      L8 (X13): a missing note goes unnoticed when a header or footer equal to a label plus
+      the note's first line is written at least twice.
+    decided:
+      - adr: "0028 L8"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._two_way
+    held_by:
+      - test: tests/scoring/test_allocation_limits.py::test_a_limit_scores_one_although_the_output_is_defective
+  - id: allocation-limit-l9
+    group: allocation-limits
+    rule: >-
+      L9: a damaged copy of a header, footer or footnote supplies the body in B1 and can hide
+      a need.
+    decided:
+      - adr: "0028 L9"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorer-review/wp2/recall-reviewer/4-limits/reviewer-limit-l9.yaml
+  - id: allocation-limit-l10
+    group: allocation-limits
+    rule: >-
+      L10: a note whose first line is only marker-shaped content is not found inline, since
+      such an occurrence counts only where it fills its block (Q102).
+    decided:
+      - adr: "0028 L10"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_find
+      - tests/support/overlap_trees.py::in_limit_l10
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l10_a_note_made_only_of_marker_shaped_content
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l10_a_note_made_only_of_a_marker_shaped_link
+  - id: allocation-limit-l11
+    group: allocation-limits
+    rule: >-
+      L11: a header or footer line with a marker-shaped link, read without the link, can be
+      taken for another line.
+    decided:
+      - adr: "0028 L11"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+      - tests/support/overlap_trees.py::in_limit_l11
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l11_a_linked_number_line_read_without_its_link
+  - id: allocation-limit-l12
+    group: allocation-limits
+    rule: >-
+      L12: notes written inline that run together with body text of the same words can be
+      cut into the wrong occurrences.
+    decided:
+      - adr: "0028 L12"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+      - tests/support/overlap_trees.py::in_limit_l12
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l12_inline_notes_running_together_with_body_text
+  - id: allocation-limit-l13
+    group: allocation-limits
+    rule: >-
+      L13: a header line written first takes the release a body unit with the same typed
+      number and note text needed.
+    decided:
+      - adr: "0028 L13"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._release
+      - tests/support/overlap_trees.py::in_limit_l13
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l13_a_header_block_takes_a_release_a_body_unit_needed
+  - id: allocation-limit-l14
+    group: allocation-limits
+    rule: >-
+      L14: a table cell made of one linked number loses its claim to a header or footer of
+      the same text written once.
+    decided:
+      - adr: "0028 L14"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+      - tests/support/overlap_trees.py::in_limit_l14
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l14_a_linked_number_cell_loses_the_claim_to_a_header
+  - id: allocation-limit-l15
+    group: allocation-limits
+    rule: >-
+      L15: a body unit with a marker-shaped link, read without the link, can be taken for a
+      header or footer line, and the body loses the link's text.
+    decided:
+      - adr: "0028 L15"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._cover
+      - src/docularity/scoring/allocation.py::_Allocator.run
+      - tests/support/overlap_trees.py::in_limit_l15
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l15_a_body_unit_read_without_its_link
+  - id: allocation-limit-l16
+    group: allocation-limits
+    rule: >-
+      L16: in a document with a header, footer or footnote, any marker-shaped content (a link
+      into the document whose text is a marker, or superscript digits) may make a faithful
+      output score below 1.0.
+    decided:
+      - adr: "0028 L16"
+      - question: Q118
+      - question: Q131
+    code:
+      - tests/support/overlap_trees.py::in_limit_l16
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l16_a_line_or_unit_read_without_its_marker_shaped_content
+      - test: tests/scoring/test_metric_properties.py::test_dropping_a_block_never_raises_recall_and_lowers_its_own_metric
+    note: >-
+      The widest limit: every limit shares the cause that a token cannot tell a reference from
+      content. Q131 (b) counts it on real documents before any redesign.
+  - id: allocation-limit-l17
+    group: allocation-limits
+    rule: >-
+      L17: one text split differently by two regions and written only in the last split can
+      lose credit for the first split's lines.
+    decided:
+      - adr: "0028 L17"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._across_splits
+      - tests/support/overlap_trees.py::in_limit_l17
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l17_one_text_split_differently_written_in_the_last_split
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l17_a_line_of_the_first_split_equal_to_a_footnotes_line
+  - id: allocation-limit-l18
+    group: allocation-limits
+    rule: >-
+      L18: with notes inline and merged cells duplicated, a cell equal to a merged value that
+      stands after the value's first copy is taken for a surplus copy.
+    decided:
+      - adr: "0028 L18"
+      - question: Q118
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._surplus_copies
+      - tests/support/overlap_trees.py::in_limit_l18
+    held_by:
+      - test: tests/scoring/test_allocation_p1.py::test_limit_l18_a_cell_equal_to_a_merged_value_after_its_first_copy
+  - id: allocation-limit-x1-x2
+    group: allocation-limits
+    rule: >-
+      X1 and X2: when a title equal to the running header is lost, the body takes a copy of
+      the header, so the loss shows in `region_recall` when the header is written once and
+      nowhere when it is written twice; `heading_f1` still reports a lost heading.
+    decided:
+      - adr: "0028 X1"
+      - adr: "0028 X2"
+      - question: Q90
+      - question: Q103
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator.run
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x01-x02-title-equal-to-the-running-header.yaml
+      - test: tests/scoring/test_allocation_limits.py::test_a_limit_scores_one_although_the_output_is_defective
+  - id: allocation-limit-x3
+    group: allocation-limits
+    rule: >-
+      X3: a lost body word "Page" beside a footer "Page [1](#p1)" written once costs the
+      footer, not the body.
+    decided:
+      - adr: "0028 X3"
+      - question: Q110
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._other_reading
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x03-l2-lost-word-hidden-by-a-linked-footer.yaml
+  - id: allocation-limit-x6
+    group: allocation-limits
+    rule: >-
+      X6: an output that joins two units into one block, so that a header line arises across
+      them, costs the body the line's tokens while the header is credited.
+    decided:
+      - adr: "0028 X6"
+      - question: Q87
+    code:
+      - src/docularity/scoring/allocation_reference.py::plain_resolve
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x06-units-joined-across-a-header-line.yaml
+  - id: allocation-limit-x7
+    group: allocation-limits
+    rule: >-
+      X7: a copy damaged to a normalized distance of 0.5 or more earns nothing, and its words
+      also count as extra in `text_f1`.
+    decided:
+      - adr: "0028 X7"
+      - question: Q105
+    code:
+      - src/docularity/scoring/allocation.py::_Allocator._partial
+    held_by:
+      - fixture: tests/fixtures/scorers/allocation/x07-damaged-copy-is-extra.yaml
+
+  # ------------------------------------------------------------------ run files and parallel work
+  - id: run-files-read-within-bounds
+    group: run
+    rule: >-
+      Every file of a run is read within a size bound and strictly: YAML aliases are
+      refused, and a refusal says where the file is wrong without quoting it.
+    decided:
+      - adr: "0019"
+    code:
+      - src/docularity/yamlio.py::parse_yaml
+      - src/docularity/jsonl.py::read_regular_file
+      - src/docularity/jsonl.py::read_records
+    held_by:
+      - test: tests/test_yamlio.py::test_an_alias_bomb_is_refused_at_once
+      - test: tests/test_jsonl.py::test_a_huge_file_is_refused_before_it_is_read_or_hashed
+      - test: tests/verify/test_damaged_runs.py::test_a_run_file_replaced_by_a_link_to_a_secret_is_not_quoted
+  - id: run-parallel-same-bytes
+    group: run
+    rule: >-
+      Running attempts, scoring and verifying on several processes or jobs gives exactly the
+      records, scores and findings of one.
+    decided:
+      - adr: "0036"
+    code:
+      - src/docularity/scoring/pool.py::score_documents
+      - src/docularity/verify/run.py::verify_run
+    held_by:
+      - test: tests/scoring/test_score_pool.py::test_several_processes_write_the_same_bytes_as_one
+      - test: tests/runner/test_execute_run.py::test_parallel_jobs_record_the_same_attempts_as_one_job
+      - test: tests/mutation/test_v11_determinism.py::test_the_findings_do_not_depend_on_the_number_of_jobs
+
+  # ------------------------------------------------------------------ corpus and producers
+  - id: corpus-tree-schema
+    group: corpus
+    rule: >-
+      Ground truth is a document tree validated by `schemas/doctree.v1.json` and by the rules
+      the schema cannot state: every footnote referenced exactly once, spans that fit the
+      grid, no characters a document cannot carry.
+    decided:
+      - spec: "3.1"
+      - adr: "0002"
+    code:
+      - src/docularity/corpus/tree.py::DocTree
+      - src/docularity/schemas.py::published_schemas
+    held_by:
+      - test: tests/corpus/test_tree.py::test_committed_schemas_match_the_models_byte_for_byte
+      - test: tests/corpus/test_tree.py::test_dangling_footnote_reference
+      - test: tests/corpus/test_tree.py::test_overlapping_spans
+  - id: corpus-deterministic
+    group: corpus
+    rule: >-
+      The generator is deterministic: one seed and size give byte-identical trees, documents
+      and manifest on any machine and in any process, and growing a corpus never changes the
+      documents it already had.
+    decided:
+      - spec: "3.2"
+      - adr: "0003"
+      - doc: CLAUDE.md#Ground rules
+    code:
+      - src/docularity/corpus/generator.py::generate_corpus
+      - src/docularity/corpus/generator.py::document_rng
+      - src/docularity/corpus/zipdet.py::repack
+    held_by:
+      - test: tests/corpus/test_generator.py::test_generating_twice_gives_identical_corpora
+      - test: tests/corpus/test_generator.py::test_growing_the_corpus_never_changes_existing_documents
+      - test: tests/corpus/test_document_caps.py::test_every_category_builds_the_same_trees_in_any_process
+      - test: tests/corpus/test_zipdet.py::test_repack_removes_every_host_and_time_dependent_field
+  - id: corpus-own-random-generator
+    group: corpus
+    rule: >-
+      The generator draws only from the project's own seeded SplitMix64 stream, never from
+      the standard library's `random`.
+    decided:
+      - adr: "0003"
+      - adr: "0001"
+    code:
+      - src/docularity/rng.py::Rng
+    held_by:
+      - test: tests/test_rng.py::test_generator_code_never_imports_stdlib_random
+      - test: tests/test_rng.py::test_known_answer_vectors_for_seed_zero
+  - id: corpus-categories-and-size
+    group: corpus
+    rule: >-
+      The slice-1 corpus is 200 trees, 25 in each of eight categories dealt round-robin, every
+      tree rendered by both producers: 400 documents.
+    decided:
+      - spec: "3.2"
+      - adr: "0021"
+      - adr: "0022 C1"
+    code:
+      - src/docularity/corpus/generator.py::plan_corpus
+      - src/docularity/corpus/generator.py::corpus_plan
+    held_by:
+      - test: tests/corpus/test_generator.py::test_round_robin_gives_equal_shares
+      - test: tests/mutation/test_v10_corpus.py::test_the_slice_1_corpus_is_what_the_generator_writes
+  - id: corpus-manifest-and-tags
+    group: corpus
+    rule: >-
+      Each manifest entry carries the fields and provenance SPEC 3.2 lists, and exactly the
+      tags its tree backs, plus its producer's.
+    decided:
+      - spec: "3.2"
+      - adr: "0021"
+    code:
+      - src/docularity/corpus/manifest.py::ManifestEntry
+      - src/docularity/corpus/manifest.py::Provenance
+      - src/docularity/corpus/generator.py::manifest_tags
+    held_by:
+      - test: tests/corpus/test_generator.py::test_manifest_entries
+      - test: tests/corpus/test_footnotes.py::test_tags_are_exactly_what_the_tree_backs
+      - test: tests/mutation/test_v10_provenance.py::test_tags_the_generator_does_not_derive_are_caught
+  - id: corpus-repetition-caps
+    group: corpus
+    rule: >-
+      Documents deal their texts from large pools, so no text and no sentence opening repeats
+      beyond a cap that grows with the document's length.
+    decided:
+      - adr: "0024"
+      - adr: "0021"
+    code:
+      - src/docularity/corpus/content/deal.py::Dealer
+      - src/docularity/corpus/content/deal.py::Decks
+    held_by:
+      - test: tests/corpus/test_document_caps.py::test_no_document_repeats_itself_beyond_the_caps
+      - test: tests/corpus/test_document_caps.py::test_the_repetition_check_fires
+  - id: corpus-references-after-digits
+    group: corpus
+    rule: >-
+      A footnote reference after a digit is kept as deliberate stress, at most one per
+      document, and exactly the documents that have one are tagged.
+    decided:
+      - adr: "0024"
+    code:
+      - src/docularity/corpus/categories/footnotes.py::MAX_REFERENCES_AFTER_DIGITS
+      - src/docularity/corpus/categories/base.py::references_after_digits
+    held_by:
+      - test: tests/corpus/test_document_caps.py::test_no_document_has_more_than_one_reference_after_a_digit_and_those_are_tagged
+  - id: corpus-refused-trees-named
+    group: corpus
+    rule: >-
+      A tree a producer cannot render faithfully is named with its reason and no corpus is
+      written: documents are never dropped silently.
+    decided:
+      - doc: CLAUDE.md#Ground rules
+      - adr: "0025"
+    code:
+      - src/docularity/corpus/generator.py::CorpusRefusedError
+      - src/docularity/corpus/generator.py::generate_corpus
+    held_by:
+      - test: tests/corpus/test_generator.py::test_refused_trees_are_all_listed_and_nothing_is_written
+      - test: tests/corpus/test_libreoffice.py::test_trees_libreoffice_cannot_render_faithfully_are_all_listed
+  - id: corpus-registered-producers
+    group: corpus
+    rule: >-
+      Ground truth comes from a registered generator, never from an engine; the producers are
+      python-docx and LibreOffice, in that order, and both render every tree from the same
+      ground truth.
+    decided:
+      - spec: "1"
+      - spec: "3.2"
+      - adr: "0022 C1"
+    code:
+      - src/docularity/corpus/producers/__init__.py::get_producer
+      - src/docularity/corpus/generator.py::render_all
+    held_by:
+      - test: tests/corpus/test_producer.py::test_registry_holds_exactly_python_docx_and_libreoffice
+      - test: tests/corpus/test_generator.py::test_every_producer_renders_every_tree_and_both_share_its_ground_truth
+      - check: V10
+  - id: corpus-python-docx-producer
+    group: corpus
+    rule: >-
+      python-docx renders each tree with its default template into a package with fixed
+      properties and timestamps, byte-identical for equal trees.
+    decided:
+      - spec: "3.2"
+      - adr: "0003"
+    code:
+      - src/docularity/corpus/producers/python_docx.py::PythonDocxProducer.render
+    held_by:
+      - test: tests/corpus/test_producer.py::test_rendering_twice_gives_identical_bytes
+      - test: tests/corpus/test_producer.py::test_package_entries_carry_the_fixed_timestamp
+  - id: corpus-libreoffice-producer
+    group: corpus
+    rule: >-
+      LibreOffice renders a tree by converting the ODT our own writer makes into DOCX in a
+      pinned container without network, and the package is repacked deterministically.
+    decided:
+      - slice: D5
+      - adr: "0025"
+    code:
+      - src/docularity/corpus/producers/odt.py::write_odt
+      - src/docularity/corpus/producers/libreoffice.py::LibreOfficeProducer.render
+      - src/docularity/corpus/producers/libreoffice.py::LibreOfficeProducer.convert
+    held_by:
+      - test: tests/corpus/test_libreoffice.py::test_the_input_is_the_odt_of_the_tree
+      - test: tests/corpus/test_libreoffice.py::test_a_conversion_is_repacked_and_checked
+      - test: tests/corpus/test_odt.py::test_equal_trees_give_equal_bytes_and_others_other_bytes
+  - id: corpus-producer-version
+    group: corpus
+    rule: >-
+      `producer_version` names what rendered a document: for LibreOffice its version, the ODT
+      writer's revision and the image digest; for python-docx the library and the renderer's
+      revision.
+    decided:
+      - slice: D6
+      - adr: "0025"
+    code:
+      - src/docularity/corpus/producers/libreoffice.py::LibreOfficeProducer.version
+      - src/docularity/corpus/producers/python_docx.py::PythonDocxProducer.version
+    held_by:
+      - test: tests/corpus/test_libreoffice.py::test_the_version_names_libreoffice_the_writer_and_the_image
+      - test: tests/corpus/test_producer.py::test_the_producer_version_names_the_library_and_the_renderer
+  - id: corpus-fidelity-check
+    group: corpus
+    rule: >-
+      Every LibreOffice document is read back with an independent reader and refused unless
+      it shows exactly its tree's content.
+    decided:
+      - adr: "0025"
+      - slice: D5
+    code:
+      - src/docularity/corpus/fidelity.py::check_fidelity
+    held_by:
+      - test: tests/corpus/test_fidelity.py::test_a_changed_character_is_refused
+      - test: tests/corpus/test_libreoffice.py::test_a_document_that_does_not_hold_its_tree_is_refused
+  - id: corpus-validate-regenerates
+    group: corpus
+    rule: >-
+      `corpus validate` checks every hash and schema and renders every document again, which
+      must give the same bytes.
+    decided:
+      - spec: "3.10"
+      - adr: "0003"
+    code:
+      - src/docularity/corpus/validate.py::validate_corpus
+    held_by:
+      - test: tests/corpus/test_validate.py::test_a_generated_corpus_has_no_problems
+      - test: tests/corpus/test_validate.py::test_rerender_mismatch
+  - id: corpus-libreoffice-heading-numbering-kept
+    group: corpus
+    rule: >-
+      The corpus is not shaped around what an engine can read: LibreOffice documents keep the
+      outline numbering LibreOffice writes on headings.
+    decided:
+      - question: Q70
+    code:
+      none: a decision to change nothing in the producer
+    held_by:
+      - test: tests/report/test_report.py::test_the_producer_breakdown_names_libreoffices_heading_numbering
+
+  # ------------------------------------------------------------------ adapters and images
+  - id: images-build-inputs
+    group: images
+    rule: >-
+      An image is built from its adapter's directory without `adapter.yaml`, `README.md`,
+      `tests/` and hidden files, and its revision label is the git tree name of exactly
+      those inputs.
+    decided:
+      - spec: "3.3"
+      - question: Q63
+      - adr: "0026"
+    code:
+      - src/docularity/adapters/reproducible.py::stage_build_inputs
+      - src/docularity/adapters/reproducible.py::git_tree_id
+      - src/docularity/adapters/build.py::build_inputs_revision
+    held_by:
+      - test: tests/adapters/test_reproducible.py::test_the_context_holds_exactly_the_inputs_with_fixed_modes_and_times
+      - test: tests/adapters/test_reproducible.py::test_the_revision_follows_the_inputs_and_nothing_else
+      - test: tests/adapters/test_reproducible.py::test_the_revision_is_the_tree_git_writes_for_the_same_files
+  - id: images-reproducible-builds
+    group: images
+    rule: >-
+      A build sets `SOURCE_DATE_EPOCH`, writes no timestamped attestation and labels the image
+      with its license, revision and base digest, so an unchanged adapter rebuilds to the
+      same digest.
+    decided:
+      - adr: "0026"
+      - adr: "0022 C3"
+    code:
+      - src/docularity/adapters/reproducible.py::build_reproducibly
+      - src/docularity/adapters/reproducible.py::image_labels
+      - src/docularity/adapters/docker.py::build_argv
+    held_by:
+      - test: tests/adapters/test_reproducible.py::test_a_reproducible_build_pins_time_drops_attestations_and_labels_the_image
+      - test: tests/adapters/test_build.py::test_rebuilding_the_same_image_changes_nothing
+  - id: images-no-layer-cache
+    group: images
+    rule: Every image is built without the layer cache; there is one build path.
+    decided:
+      - question: Q68
+      - adr: "0026"
+    code:
+      - src/docularity/adapters/docker.py::build_argv
+    held_by:
+      - test: tests/adapters/test_reproducible.py::test_no_cache_is_passed_on
+  - id: images-source-label
+    group: images
+    rule: >-
+      The `source` label is left out until `pyproject.toml` declares `[project.urls] Source`;
+      a value that is not a URL is refused.
+    decided:
+      - question: Q67
+      - adr: "0026"
+    code:
+      - src/docularity/adapters/build.py::project_source_url
+      - src/docularity/adapters/reproducible.py::check_source_url
+    held_by:
+      - test: tests/adapters/test_build.py::test_no_declared_source_url_means_none
+      - test: tests/adapters/test_build.py::test_a_source_url_that_is_not_a_url_is_refused
+  - id: images-pinned-bases-and-licenses
+    group: images
+    rule: >-
+      Every adapter pins its base images by digest, downloads nothing that floats, and
+      declares an SPDX license, recorded in `adapter.yaml` and on the image.
+    decided:
+      - adr: "0026"
+      - spec: "4"
+    code:
+      - src/docularity/adapters/reproducible.py::dockerfile_base
+      - src/docularity/adapters/reproducible.py::check_license_expression
+    held_by:
+      - test: tests/adapters/test_reproducible.py::test_every_adapter_of_the_checkout_pins_its_images
+      - test: tests/adapters/test_reproducible.py::test_every_adapter_of_the_checkout_declares_an_spdx_license
+      - test: tests/adapters/test_reproducible.py::test_floating_images_and_downloads_are_refused
+  - id: images-build-pins-digest
+    group: images
+    rule: >-
+      `docularity adapter build` builds reproducibly and pins `adapter.yaml` to the digest of
+      that build, changing only the image line.
+    decided:
+      - adr: "0026"
+    code:
+      - src/docularity/adapters/build.py::build_adapter
+      - src/docularity/adapters/registry.py::pin_image
+    held_by:
+      - test: tests/adapters/test_build.py::test_build_pins_the_digest_of_a_reproducible_build
+      - test: tests/adapters/test_registry.py::test_pin_image_rewrites_only_the_image_value
+  - id: images-local-pins-disclosed
+    group: images
+    rule: >-
+      Until images are published to a registry after a license review, image pins are local
+      builds and the report says so.
+    decided:
+      - adr: "0022 C3"
+      - adr: "0031"
+    code:
+      - src/docularity/report/limitations.py::known_limitations
+    held_by:
+      - test: tests/report/test_report.py::test_the_standing_limitations_of_slice_1_are_stated
+  - id: adapters-engine-defaults
+    group: images
+    rule: >-
+      Each engine adapter runs the engine's documented default conversion to Markdown,
+      passes its output on unmodified and refuses any config but `default` before the engine
+      runs.
+    decided:
+      - spec: "3.3"
+      - adr: "0005"
+      - adr: "0010"
+      - adr: "0016"
+      - adr: "0017"
+      - adr: "0022 C2"
+    code:
+      - adapters/markitdown/entrypoint.py::convert_default
+      - adapters/docling/entrypoint.py::convert_default
+      - adapters/tika/entrypoint.py::convert_default
+      - adapters/xberg/entrypoint.py::convert_default
+    held_by:
+      - test: adapters/markitdown/tests/test_entrypoint.py::test_ok_carries_the_engine_markdown_unmodified
+      - test: adapters/docling/tests/test_entrypoint.py::test_the_default_config_makes_exactly_the_documented_calls
+      - test: adapters/tika/tests/test_entrypoint.py::test_the_default_config_runs_the_documented_command_line
+      - test: adapters/xberg/tests/test_entrypoint.py::test_the_default_config_makes_exactly_the_documented_calls
+      - test: adapters/xberg/tests/test_entrypoint.py::test_an_unknown_config_is_an_error_and_never_reaches_the_engine
+  - id: adapters-baselines
+    group: images
+    rule: >-
+      The `empty` baseline returns an empty output without reading its input; `raw-text`
+      dumps the document's text, notes, headers and footers as plain paragraphs, with no
+      structure.
+    decided:
+      - spec: "3.7"
+      - adr: "0009"
+    code:
+      - adapters/empty/entrypoint.py::convert_default
+      - adapters/raw-text/entrypoint.py::dump
+    held_by:
+      - test: adapters/empty/tests/test_entrypoint.py::test_the_input_is_never_read
+      - test: adapters/raw-text/tests/test_dump.py::test_headings_are_plain_paragraphs
+      - test: adapters/raw-text/tests/test_dump.py::test_headers_then_footers_follow_and_each_distinct_text_appears_once
+
+  # ------------------------------------------------------------------ golden run and export
+  - id: golden-run-committed
+    group: records
+    rule: >-
+      The golden run's small files are committed under `golden/`; the engine outputs stay in
+      one deterministic archive whose SHA-256 is committed, and an archive with another hash
+      is refused before it is read.
+    decided:
+      - slice: D7
+      - adr: "0022 C4"
+      - adr: "0033"
+    code:
+      - tests/support/golden_archive.py::pack
+      - tests/support/golden_archive.py::read_archive
+      - tests/support/golden.py::load_golden
+    held_by:
+      - test: tests/golden/test_golden_run.py::test_the_committed_files_agree
+      - test: tests/golden/test_golden_run.py::test_a_tampered_copy_of_the_archive_is_refused
+      - test: tests/golden/test_archive.py::test_packing_twice_gives_the_same_bytes
+  - id: golden-run-reproduced
+    group: records
+    rule: >-
+      Re-scoring the archived outputs and reporting again reproduces the committed scores,
+      oracle row and report byte for byte.
+    decided:
+      - slice: D7
+      - adr: "0033"
+      - spec: "1"
+    code:
+      - tests/support/golden.py::reproduce_golden
+    held_by:
+      - test: tests/golden/test_golden_run.py::test_rescoring_reproduces_the_committed_files
+    note: The test is skipped, with its reason, where the archive is absent (decision D7).
+  - id: golden-run-changes-with-a-version
+    group: records
+    rule: >-
+      The golden run changes only together with a scorer, policy or contract version; this is
+      a review rule, and the test only says when the run no longer matches the installed
+      versions.
+    decided:
+      - question: Q128
+      - adr: "0033"
+    code:
+      - tests/support/golden.py::version_differences
+    held_by:
+      - test: tests/golden/test_golden_run.py::test_the_golden_run_is_current
+  - id: golden-run-neutral-path
+    group: records
+    rule: >-
+      The frozen golden run is made from a clone at a neutral path, so its evidence names no
+      path of a person's machine.
+    decided:
+      - question: Q127
+      - adr: "0033"
+    code:
+      none: a rule for making the run, carried out by hand with tests/golden/freeze_golden_run.py
+    held_by:
+      none: nothing checks the path a run was made from
+  - id: export-every-eval-ever
+    group: records
+    rule: >-
+      `docularity export eee` maps attempts and scores to Every Eval Ever's per-sample and
+      aggregate records, failures included, and validates them against the schema vendored
+      at version 0.3.0 before anything is written.
+    decided:
+      - slice: D10
+      - adr: "0027"
+      - adr: "0022 D3"
+    code:
+      - src/docularity/export/eee.py::build_export
+      - src/docularity/export/eee.py::check_export
+      - src/docularity/export/eee_schema.py::load_schemas
+    held_by:
+      - test: tests/export/test_every_eval_ever.py::test_exported_records_validate_against_the_pinned_schema
+      - test: tests/export/test_every_eval_ever.py::test_a_failed_attempt_is_present_and_scores_zero
+      - test: tests/export/test_eee_schema.py::test_the_vendored_files_are_the_pinned_ones
+    note: >-
+      Deferred to the S2 spec (Q125): the export has no `verify` gate, and its failure rate
+      leaves `unscorable` out.
+
+  # ------------------------------------------------------------------ process
+  - id: process-neutral-core
+    group: process
+    rule: >-
+      No engine name and no engine-specific branch appears in `src/docularity/`; engine
+      knowledge lives only in `adapters/<name>/`, and a new engine needs no core change.
+    decided:
+      - doc: CLAUDE.md#Ground rules
+      - spec: "1"
+    code:
+      - src/docularity/verify/neutrality.py::lint_core
+    held_by:
+      - check: V12
+      - test: tests/mutation/test_v12_neutrality.py::test_the_real_core_passes_against_the_adapters_of_the_run
+  - id: process-never-weaken-a-check
+    group: process
+    rule: >-
+      A failing check means the run or the code is wrong; a check is never weakened to pass,
+      and adding, removing or relaxing one is asked first.
+    decided:
+      - doc: CLAUDE.md#Ground rules
+      - doc: CLAUDE.md#Autonomy
+      - adr: "0008"
+    code:
+      none: a working rule
+    held_by:
+      none: review; the mutation tests of each check fail if it is weakened
+  - id: process-tests-first
+    group: process
+    rule: >-
+      Scorers and verify checks are written tests first, and every check has a mutation test
+      that builds a broken run and asserts that `verify` fails with the check's id.
+    decided:
+      - doc: CLAUDE.md#Ground rules
+      - spec: "3.8"
+      - spec: "1"
+    code:
+      none: a rule about how tests are written
+    held_by:
+      none: review; each check's rule in this index names its mutation tests
+  - id: process-first-principles
+    group: process
+    rule: >-
+      No code of another benchmark harness is read, ported or adapted; papers and official
+      documentation are read for definitions and cited in `docs/decisions/`.
+    decided:
+      - doc: CLAUDE.md#Ground rules
+      - adr: "0001"
+    code:
+      none: a working rule
+    held_by:
+      none: review
+  - id: process-field-practice
+    group: process
+    rule: >-
+      Every decision is checked against established practice in the field first, and every
+      deviation is documented.
+    decided:
+      - adr: "0022"
+      - doc: VISION.md
+    code:
+      none: a working rule
+    held_by:
+      none: review; each question records its field check
+  - id: process-ask-first
+    group: process
+    rule: >-
+      Changes to the policy, the tree schema, the result schema, the adapter contract, a
+      metric's definition, the aggregation, a check or a bound are asked first, with options
+      and a recommendation.
+    decided:
+      - doc: CLAUDE.md#Autonomy
+    code:
+      none: a working rule
+    held_by:
+      none: review
+  - id: process-decision-records
+    group: process
+    rule: >-
+      A notable choice is recorded as a decision record (context, decision, alternatives),
+      every record is listed in the index of records, and every question for the
+      maintainer goes into one numbered log as it arises.
+    decided:
+      - doc: CLAUDE.md#Autonomy
+      - doc: "docs/slices/s1-remainder-questions.md#S1 remainder: questions for the maintainer"
+    code:
+      none: a working rule
+    held_by:
+      - test: tests/rules/test_rules_index.py::test_every_decision_record_is_indexed
+  - id: process-rule-index
+    group: process
+    rule: >-
+      Every rule change also changes this index; a pointer that leads nowhere, an unindexed
+      check, metric, output limit or decision record, or a stale generated page fails the
+      suite.
+    decided:
+      - question: Q130
+      - doc: docs/slices/s1.5.md#WP0. The rule index (Q130)
+    code:
+      - tests/support/rules_index.py::pointer_problems
+      - tests/support/rules_index.py::coverage_problems
+      - tests/support/rules_index.py::stale_pages
+    held_by:
+      - test: tests/rules/test_rules_index.py::test_every_pointer_leads_somewhere
+      - test: tests/rules/test_rules_index.py::test_nothing_is_left_out
+      - test: tests/rules/test_rules_index.py::test_the_generated_pages_are_current
+  - id: process-permissive-dependencies
+    group: process
+    rule: >-
+      Core dependencies are MIT, BSD or Apache-2.0 compatible; a dependency with another
+      license is asked first. Engines inside adapter images may carry any license, recorded
+      in `adapter.yaml`.
+    decided:
+      - spec: "4"
+      - adr: "0001"
+      - doc: CLAUDE.md#Autonomy
+    code:
+      - pyproject.toml
+    held_by:
+      none: review when a dependency is added; no test reads the licenses of the dependencies
+  - id: process-generated-artifacts-ignored
+    group: process
+    rule: >-
+      Corpora and run outputs are not committed; the generator and its seeds are, and so are
+      the golden run's small files.
+    decided:
+      - doc: CLAUDE.md#Hygiene
+      - slice: D7
+    code:
+      - .gitignore
+    held_by:
+      none: git itself, through the ignore file
+  - id: process-green-on-every-commit
+    group: process
+    rule: >-
+      `ruff`, `pyright --strict` and `pytest` stay green on every commit, and commits are
+      small and conventional.
+    decided:
+      - doc: CLAUDE.md#Hygiene
+    code:
+      - pyproject.toml
+    held_by:
+      none: run before each commit; there is no CI
+  - id: process-branches
+    group: process
+    rule: >-
+      Work happens on a branch per milestone or slice and is merged into `main` with a merge
+      commit after the checkpoint review; nobody force-pushes to `main`.
+    decided:
+      - slice: D9
+      - doc: CLAUDE.md#Hygiene
+    code:
+      none: a working rule
+    held_by:
+      none: review
+  - id: process-checkpoints
+    group: process
+    rule: >-
+      Each milestone ends with a checkpoint that is reviewed before the next one starts; M1
+      and M2 closed together at the end of slice 1.
+    decided:
+      - doc: CLAUDE.md#Checkpoints
+      - slice: D11
+    code:
+      none: a working rule
+    held_by:
+      none: review
+  - id: process-integrity-red-team
+    group: process
+    rule: >-
+      At the end of a milestone an integrity auditor tries to pass `verify` with a run that
+      breaks a principle; every such run becomes a mutation test and a fix.
+    decided:
+      - doc: CLAUDE.md#Subagents and parallel work
+      - adr: "0019"
+      - adr: "0035"
+    code:
+      none: a working rule; its results are mutation tests
+    held_by:
+      - test: tests/mutation/test_v10_corpus.py::test_a_corpus_picked_tree_by_tree_from_several_seeds_is_caught
+      - test: tests/mutation/test_v06_baselines.py::test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught
+
+# ---------------------------------------------------------------------- decision records
+# One entry per record under docs/decisions/. The title is the record's own; the status is
+# how the record begins its status line; builds_on lists the records it names as its basis.
+records:
+  - number: "0001"
+    title: Tooling and dependencies
+    status: accepted (M0)
+  - number: "0002"
+    title: Document tree v1
+    status: accepted for M0; items marked for the maintainer need confirmation
+  - number: "0003"
+    title: Deterministic corpus generation
+    status: accepted (M0)
+  - number: "0004"
+    title: "Runner: container invocation, outcome rules and evidence"
+    status: accepted for M0; items marked for the maintainer touch the adapter contract
+  - number: "0005"
+    title: MarkItDown adapter
+    status: accepted for M0
+  - number: "0006"
+    title: "Text scoring: normalization, tokenizer, projection and `text_f1`"
+    status: accepted for M0, revised after the independent M0 review
+  - number: "0007"
+    title: Aggregation, repetitions and metrics that do not apply
+    status: "accepted for M0; for the maintainer: this fills gaps in SPEC §3.5 \"Aggregation\""
+  - number: "0008"
+    title: "`verify`: framework, V3 and V4"
+    status: accepted for M0; V3 and V4 hardened in M1 after the M0 review
+  - number: "0009"
+    title: "Baseline adapters: `empty` and `raw-text`"
+    status: accepted for M1
+  - number: "0010"
+    title: Docling adapter
+    status: accepted for M1
+    builds_on: ["0005"]
+  - number: "0011"
+    title: The adapter conformance suite
+    status: accepted for M1
+  - number: "0012"
+    title: Bootstrap confidence intervals
+    status: "accepted (M1); for the maintainer: points 1, 4 and 6 fill gaps in SPEC §3.5"
+  - number: "0013"
+    title: Optimal assignment and tree edit distance
+    status: accepted for M1
+  - number: "0014"
+    title: Heading view and `heading_f1`
+    status: accepted for M1, revised after the independent review of scorer 1.0.0 (1.1.0)
+  - number: "0015"
+    title: Table view, `table_cell_f1` and `teds`
+    status: accepted for M1, revised after the independent review of the 1.0.0 scorers
+    builds_on: ["0013"]
+  - number: "0016"
+    title: Apache Tika adapter
+    status: accepted for M2 as built, on release 4.2.0
+    builds_on: ["0005", "0010"]
+  - number: "0017"
+    title: Xberg adapter
+    status: accepted for M2
+    builds_on: ["0005", "0010"]
+  - number: "0018"
+    title: Confidence intervals, pairwise differences and baseline rows in the report
+    status: accepted for M1; items marked for the maintainer fill gaps in SPEC §3.5, §3.7 and §3.9
+    builds_on: ["0007", "0008", "0012"]
+  - number: "0019"
+    title: "The M1 integrity audit: findings and what changed"
+    status: accepted for M1; the three items marked for the maintainer are applied provisionally
+    builds_on: ["0004", "0008", "0018"]
+  - number: "0020"
+    title: "`verify`: V1, V2 and V5 to V12"
+    status: accepted for M2; the items marked for the maintainer go beyond what SPEC §3.8 says
+    builds_on: ["0004", "0008", "0009", "0019"]
+  - number: "0021"
+    title: The seven remaining corpus categories
+    status: accepted for M2. The corpus is not frozen
+    builds_on: ["0002"]
+  - number: "0022"
+    title: The open questions of M0 to M2, settled against field practice
+    status: accepted by the maintainer on 2026-12-01
+    replaces: the provisional answers in docs/checkpoints/M1.md §6 and M2.md §6
+  - number: "0024"
+    title: Repairing the corpus findings of ADR 0021
+    status: "accepted (WP4, first half, of the S1 remainder; `docs/slices/s1-remainder.md`)"
+    builds_on: ["0021"]
+  - number: "0025"
+    title: LibreOffice as the second producer
+    status: accepted for S1 (WP4, the producer half)
+    builds_on: ["0003", "0004", "0020", "0022"]
+  - number: "0026"
+    title: Reproducible image builds
+    status: accepted for S1 (WP6)
+    builds_on: ["0004", "0005", "0009", "0010", "0016", "0017", "0020", "0022"]
+  - number: "0027"
+    title: "Every Eval Ever: the pinned schema, the mapping and the exporter"
+    status: accepted for S1
+    builds_on: ["0022"]
+  - number: "0028"
+    title: "Body and furniture: how output text is allocated (decision D1)"
+    status: accepted, version 4.8, and implemented
+    builds_on: ["0006", "0022"]
+  - number: "0029"
+    title: "Contract, runner and statuses: output limits, `unscorable`, no retries, a strict run spec, a fresh pin"
+    status: accepted for S1
+    builds_on: ["0022"]
+  - number: "0030"
+    title: Policy 0.2 in the scorers, first part (WP2a)
+    status: accepted
+    builds_on: ["0022", "0028"]
+  - number: "0031"
+    title: The oracle row, the bootstrap over trees and the report of slice 1 (WP5)
+    status: accepted for S1
+  - number: "0032"
+    title: A faster stretch search for partial credit, with the same answers (WP8)
+    status: accepted. A change of speed only
+    builds_on: ["0028"]
+  - number: "0033"
+    title: The golden run (WP9)
+    status: accepted for S1 (WP9), amended after the integrity audit of the golden run
+    builds_on: ["0022", "0031", "0032", "0035", "0036"]
+  - number: "0034"
+    title: Three exact speed-ups of the allocation, with the same answers (WP10 audit)
+    status: accepted. A change of speed only
+    builds_on: ["0028", "0032"]
+  - number: "0035"
+    title: "The slice-1 integrity audit: findings and what changed (WP10)"
+    status: accepted for S1
+    builds_on: ["0019", "0020", "0026", "0029", "0031", "0033", "0034"]
+  - number: "0036"
+    title: "Work on several processors: the test suite, scoring and verify"
+    status: accepted (2026-12-04)
+
+gaps:
+  - number: "0023"
+    note: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
