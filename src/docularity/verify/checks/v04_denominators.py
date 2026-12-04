@@ -60,6 +60,10 @@ receipt, not from the report builder.
 
 Not checked here: ``known_limitations`` and ``report.md``. Both are covered by
 V9's byte-identical regeneration of the report (milestone M2).
+
+:func:`check_without_outputs` runs the same code without links 1 and 2, for a run
+whose stored outputs are not at hand (a golden run without its archive, ADR 0033).
+It is not V4's verdict on a run directory; ``verify`` runs :func:`check`.
 """
 
 from __future__ import annotations
@@ -109,6 +113,19 @@ _TIMEOUT = "timeout"
 
 
 def check(context: VerifyContext) -> Outcome:
+    return _check(context, stored_outputs=True)
+
+
+def check_without_outputs(context: VerifyContext) -> Outcome:
+    """V4 for a run whose stored outputs are not at hand, such as a golden run without its
+    archive (ADR 0033): links 3 to 5 and the scorer and component versions, as :func:`check`
+    runs them and words their findings. Links 1 and 2, which read the stored outputs, are left
+    out, so this passes runs that :func:`check` fails there; it is never V4's verdict on a run
+    directory, which ``verify`` gives with :func:`check`."""
+    return _check(context, stored_outputs=False)
+
+
+def _check(context: VerifyContext, *, stored_outputs: bool) -> Outcome:
     outcome = Outcome()
     try:
         run = context.run()
@@ -130,11 +147,13 @@ def check(context: VerifyContext) -> Outcome:
         f"{len(stored)} score records and the report against {len(run.attempts)} attempts "
         f"over {len(run.docs)} document(s)"
         + (f"; the oracle row from {len(oracle)} record(s)" if oracle is not None else "")
+        + ("" if stored_outputs else "; links 1 and 2 left out, the stored outputs not read")
     )
 
     _check_scorer_versions(run, outcome)
-    _check_outcomes(run, outcome)
-    _check_assigners(context, run, outcome)
+    if stored_outputs:
+        _check_outcomes(run, outcome)
+        _check_assigners(context, run, outcome)
     _check_form(context, report, outcome)
     _check_statements(run, report, outcome)
 
@@ -146,7 +165,8 @@ def check(context: VerifyContext) -> Outcome:
         )
         return outcome
 
-    _check_scores(run, stored, outcome, context.jobs)
+    if stored_outputs:
+        _check_scores(run, stored, outcome, context.jobs)
     _check_report(
         report=report,
         docs=run.docs,
