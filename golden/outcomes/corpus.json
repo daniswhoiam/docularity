@@ -1,0 +1,125 @@
+{
+  "documents": [
+    {
+      "category": "prose",
+      "format": "docx",
+      "gt_path": "gt/prose-000-python-docx.json",
+      "gt_sha256": "204ee62112b4998522854b34b67459f461be2c1814031e0656b7179ed38d4eef",
+      "id": "prose-000-python-docx",
+      "license": "MIT",
+      "path": "docs/prose-000-python-docx.docx",
+      "provenance": {
+        "generator_version": "0.3.0",
+        "policy_version": "0.2",
+        "producer": "python-docx",
+        "producer_version": "1.2.0+r2",
+        "seed": 2026
+      },
+      "sha256": "a0df3b4b45d53b4cd823a198b78edaf29564f8eab66197a5774a9a528de2c8b9",
+      "tags": [
+        "feature:emphasis",
+        "feature:markdown-chars",
+        "feature:strong",
+        "lang:en",
+        "length:short",
+        "producer:python-docx"
+      ]
+    },
+    {
+      "category": "tables-simple",
+      "format": "docx",
+      "gt_path": "gt/tables-simple-000-python-docx.json",
+      "gt_sha256": "f2b0ca53cb7fcb0c162ab3cb11b2be8f7d8b1e061c81a88bddcd708ab163e039",
+      "id": "tables-simple-000-python-docx",
+      "license": "MIT",
+      "path": "docs/tables-simple-000-python-docx.docx",
+      "provenance": {
+        "generator_version": "0.3.0",
+        "policy_version": "0.2",
+        "producer": "python-docx",
+        "producer_version": "1.2.0+r2",
+        "seed": 2026
+      },
+      "sha256": "0b957031cd10c406560e06c119cd676b5c88c19e12571fffd6ff2b93cc856d34",
+      "tags": [
+        "feature:emoji",
+        "feature:emphasis",
+        "feature:headings",
+        "feature:links",
+        "feature:markdown-chars",
+        "feature:nbsp",
+        "feature:strong",
+        "feature:tables",
+        "feature:title-style",
+        "feature:typographic-quotes",
+        "lang:de",
+        "length:short",
+        "producer:python-docx"
+      ]
+    },
+    {
+      "category": "footnotes",
+      "format": "docx",
+      "gt_path": "gt/footnotes-000-python-docx.json",
+      "gt_sha256": "8d18b6afc1f9cb23650697da2aeeb9e00a96f108ec42304aa92f8dea6b24de36",
+      "id": "footnotes-000-python-docx",
+      "license": "MIT",
+      "path": "docs/footnotes-000-python-docx.docx",
+      "provenance": {
+        "generator_version": "0.3.0",
+        "policy_version": "0.2",
+        "producer": "python-docx",
+        "producer_version": "1.2.0+r2",
+        "seed": 2026
+      },
+      "sha256": "cd06201d07cc94c106e045897bc2affabd45e89ccbdc1740ff7d69deb0eed5ed",
+      "tags": [
+        "feature:emoji",
+        "feature:emphasis",
+        "feature:footnotes",
+        "feature:headings",
+        "feature:links",
+        "feature:lists",
+        "feature:markdown-chars",
+        "feature:nbsp",
+        "feature:strong",
+        "feature:title-style",
+        "feature:typographic-quotes",
+        "lang:de",
+        "length:short",
+        "producer:python-docx"
+      ]
+    },
+    {
+      "category": "header-footer",
+      "format": "docx",
+      "gt_path": "gt/header-footer-000-python-docx.json",
+      "gt_sha256": "aaaa3283373d93bcba4b4e0e39bdccc5ef5cd818cdc46019e7100411ab00e260",
+      "id": "header-footer-000-python-docx",
+      "license": "MIT",
+      "path": "docs/header-footer-000-python-docx.docx",
+      "provenance": {
+        "generator_version": "0.3.0",
+        "policy_version": "0.2",
+        "producer": "python-docx",
+        "producer_version": "1.2.0+r2",
+        "seed": 2026
+      },
+      "sha256": "f669d0749c3a35a9d6d2f640bfc4722cd9d12e79c964432c0f5f7d18168812b3",
+      "tags": [
+        "feature:emphasis",
+        "feature:header",
+        "feature:headings",
+        "feature:markdown-chars",
+        "feature:nbsp",
+        "feature:strong",
+        "feature:title-style",
+        "feature:typographic-quotes",
+        "lang:en",
+        "length:short",
+        "producer:python-docx"
+      ]
+    }
+  ],
+  "schema_version": "1"
+}

@@ -1,0 +1,30 @@
+spec_version: "0.2"
+corpus:
+  manifest: "corpus/corpus.json"
+  sha256: "9508709ec728310565387e71b6bf747374ff323902668394c5d03f7c728e54d5"
+engines:
+  - adapter: steady
+    config: default
+  - adapter: erring
+    config: default
+  - adapter: stalling
+    config: default
+  - adapter: garbling
+    config: default
+  - adapter: declining
+    config: default
+  - adapter: sprawling
+    config: default
+  - adapter: empty
+    config: default
+  - adapter: raw-text
+    config: default
+timeout_s: 60
+repetitions: 2
+metrics:
+  - text_f1
+  - region_recall
+  - footnote_recall
+  - heading_f1
+  - table_cell_f1
+  - teds_policy

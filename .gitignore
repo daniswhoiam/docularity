@@ -14,6 +14,13 @@ build/
 /corpus/
 /runs/
 
+# The engine outputs of a golden run stay out of git until they become a release
+# asset; their SHA-256 is committed next to them (decision D7, ADR 0033). The small
+# run of every outcome is the exception: its archive is a few hundred kilobytes, and
+# the golden test requires it in every checkout.
+/golden/*/outputs.tar
+!/golden/outcomes/outputs.tar
+
 # OS, editors, agent harness scratch
 .DS_Store
 .claude/.cc-writes/
