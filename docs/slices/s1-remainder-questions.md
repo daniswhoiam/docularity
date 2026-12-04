@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; Q131 decided (b), measured on real documents; open: Q115 again. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; Q131 decided (b), measured on real documents; Q115 decided (a) again, with the run's evidence, and returns in S1.5; no question open; the confirmations of the checkpoint's section 8b follow. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -60,7 +60,7 @@ and `M2.md` end at Q62).
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; built (`f80b867`) | — |
-| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); back at the checkpoint | — |
+| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); **decided (a), keep, at the checkpoint review 2026-12-04**; returns in S1.5 with normalized edit distance | S1.5 |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
@@ -637,6 +637,16 @@ engine. Q115's shape is written by one engine in all 130 documents that have lis
 label-led paragraphs, against 10,166 list items in the ground truth; the labels are 14,564
 tokens that count as text under the rule kept today. Q115 therefore goes back to the maintainer
 at the checkpoint with options (S1.md, section 8b); nothing was changed.
+
+- **Q115, decision (maintainer, 2026-12-04, at the review of the S1 checkpoint, with the run's
+  evidence):** (a), keep. A typed label is free only where the output marks a list item; in a
+  plain paragraph it is text. The cost is known: one engine writes all 10,166 list items of
+  the corpus this way, and the labels are 14,564 tokens, up to 73% of its 20,054 extra tokens
+  in the 130 documents with lists. The question returns in S1.5 with what normalized edit
+  distance gives for the same outputs, and the report's known limitations state the effect
+  when S1.5 regenerates the report. Field practice checked for this answer: olmOCR-Bench,
+  "Markdown syntax is allowed, but ignored" (README of `olmocr/bench`, read 2026-12-04), which
+  says nothing about a label typed into a paragraph; no convention was found for (b).
 
 ### Q107. Two sentences owed to SPEC §3.3 and policy §2
 
