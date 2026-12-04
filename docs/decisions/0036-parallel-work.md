@@ -53,6 +53,11 @@ verified again, so these times are paid many times a day.
   `time.process_time()`, with the same bounds. What they guard against, work that grows with
   the input, is processor time. One test keeps the wall clock on purpose: the one that checks a
   subprocess is killed at its timeout.
+- **One bound is relative.** `test_end_tags_at_great_depth_are_charged` spends the whole
+  published nesting budget before the refusal, about eleven seconds of processor time on the
+  development machine against a bound of fifteen, and failed on a slower processor core. It
+  now holds the refusal to thirty times the cost of a twentieth of the budget, measured in
+  the same test (the expected factor is twenty). The published limit is unchanged.
 
 ### 2. Scoring runs on several processes, with the same bytes
 
