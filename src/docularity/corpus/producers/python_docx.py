@@ -31,6 +31,7 @@ import io
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from importlib.metadata import version as installed_version
+from pathlib import Path
 from typing import TYPE_CHECKING, Final, cast
 
 import docx
@@ -518,6 +519,10 @@ class PythonDocxProducer:
 
     def using(self, runtime: ContainerRuntime) -> PythonDocxProducer:
         """Itself: python-docx runs in this process, not in a container."""
+        return self
+
+    def pinned_in(self, producers: Path) -> PythonDocxProducer:
+        """Itself: python-docx runs from no image, so nothing of it is pinned there."""
         return self
 
     @property

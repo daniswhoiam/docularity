@@ -9,6 +9,7 @@ Every tree is rendered by each of them (decision D5), in this order.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from pathlib import Path
 from typing import Final
 
 from docularity.adapters.runtime import ContainerRuntime
@@ -52,11 +53,19 @@ PRODUCER_ARCHITECTURE_NOTES: Final[Mapping[str, str]] = {
 }
 
 
-def get_producer(name: str, runtime: ContainerRuntime | None = None) -> Producer:
-    """The registered producer ``name``, running its containers on ``runtime`` if given."""
+def get_producer(
+    name: str, runtime: ContainerRuntime | None = None, *, producers: Path | None = None
+) -> Producer:
+    """The registered producer ``name``, running its containers on ``runtime`` if given.
+
+    ``producers`` is the producers directory of the checkout whose pins it follows
+    (see :meth:`Producer.pinned_in`); by default the checkout the working directory is in.
+    """
     try:
         producer = REGISTERED_PRODUCERS[name]
     except KeyError:
         known = ", ".join(sorted(REGISTERED_PRODUCERS))
         raise ValueError(f"unknown producer {name!r}; registered: {known}") from None
+    if producers is not None:
+        producer = producer.pinned_in(producers)
     return producer if runtime is None else producer.using(runtime)

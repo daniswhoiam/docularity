@@ -8,6 +8,7 @@ Producers must be deterministic, because documents are pinned by SHA-256 and
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import Protocol, Self
 
 from docularity.adapters.runtime import ContainerRuntime
@@ -75,6 +76,17 @@ class Producer(Protocol):
         """This producer, running whatever containers it needs on ``runtime``.
 
         A producer that runs no container returns itself.
+        """
+        ...
+
+    def pinned_in(self, producers: Path) -> Self:
+        """This producer, with its container image pinned in ``producers``.
+
+        ``producers`` is the producers directory of a checkout
+        (:func:`docularity.paths.producers_of`); without this, a producer that
+        runs a container reads its pin from the checkout the working directory
+        is in. ``verify`` names the harness's own. A producer that runs no
+        container returns itself.
         """
         ...
 

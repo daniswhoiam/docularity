@@ -20,6 +20,7 @@ import threading
 import zipfile
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from docularity.adapters.runtime import (
     NETWORK_NONE,
@@ -48,9 +49,16 @@ type Conversion = Callable[[bytes, tuple[str, ...]], Mapping[str, bytes]]
 _NUMBERS = itertools.count(1)
 
 
+#: The producers of this checkout, whose images it pins (``producers/``).
+_PRODUCERS = Path(__file__).resolve().parents[2] / "producers"
+
+
 def pinned_digest() -> str:
-    """The digest the checkout's ``producers/libreoffice/producer.yaml`` pins."""
-    return LibreOfficeProducer().pinned().digest
+    """The digest this checkout's ``producers/libreoffice/producer.yaml`` pins.
+
+    Read from this checkout whatever the working directory is, as ``verify`` reads it.
+    """
+    return LibreOfficeProducer().pinned_in(_PRODUCERS).pinned().digest
 
 
 def by_python_docx(trees: Iterable[DocTree], version: str = "LibreOffice 25.2.3.2 x") -> Conversion:

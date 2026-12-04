@@ -393,6 +393,7 @@ def validate_corpus(
     rerender: bool = True,
     regenerate: bool = True,
     runtime: ContainerRuntime | None = None,
+    producers_dir: Path | None = None,
 ) -> list[CorpusProblem]:
     """All problems found in the corpus described by ``manifest_path``.
 
@@ -402,7 +403,11 @@ def validate_corpus(
     ``regenerate`` (the default) the generator is run again for every document
     and must reproduce the ground truth byte for byte, which proves the tree
     comes from the generator. A producer that runs in a container runs it on
-    ``runtime`` (by default its own, the Docker CLI).
+    ``runtime`` (by default its own, the Docker CLI), from the image pinned in
+    ``producers_dir``, the producers directory of a checkout: by default that
+    of the checkout the working directory is in, as ``docularity corpus``
+    commands use it. ``verify`` names the harness's own (V10, WP10 audit F03).
+    Without ``rerender`` no producer runs and no pin is read.
 
     Problems are listed document by document, in manifest order.
     """
@@ -411,7 +416,9 @@ def validate_corpus(
         return [manifest]
     root = manifest_path.parent
     # One instance per producer, so that a container producer resolves its image once.
-    producers = {name: get_producer(name, runtime) for name in REGISTERED_PRODUCERS}
+    producers = {
+        name: get_producer(name, runtime, producers=producers_dir) for name in REGISTERED_PRODUCERS
+    }
     found: dict[str, list[CorpusProblem]] = {}
     pending: list[_Pending] = []
     for entry in manifest.documents:

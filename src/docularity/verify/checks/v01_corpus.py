@@ -14,7 +14,8 @@ V1 checks the corpus the run used, and what the engines were given of it:
    limit and has the SHA-256 the manifest gives; every ground truth passes
    the published JSON Schema (``doctree.v1.json``) and the rules of the tree
    model; and every document was generated under the policy version this
-   harness implements.
+   harness implements. Without re-rendering no producer runs, so no producer
+   pin is read here, from the harness's checkout or anywhere else.
 3. **Staged inputs.** The containers did not mount the corpus but a copy of
    each document in the run directory, ``inputs/<doc_id>/input.<format>``. For
    every document of the manifest that copy exists, is a regular file (not a
