@@ -169,6 +169,42 @@ def plan_corpus(size: int, categories: Sequence[str]) -> tuple[PlannedDocument, 
     return tuple(PlannedDocument(categories[i % count], i // count) for i in range(size))
 
 
+def corpus_plan(size: int, categories: Sequence[str] | None) -> tuple[PlannedDocument, ...]:
+    """The trees of a corpus of ``size`` trees over ``categories`` (all for None), in the
+    order its manifest lists them: by category in ``CATEGORY_ORDER``, then by index."""
+    selected = select_categories(categories)
+    order = {name: position for position, name in enumerate(CATEGORY_ORDER)}
+    return tuple(
+        sorted(plan_corpus(size, selected), key=lambda doc: (order[doc.category], doc.index))
+    )
+
+
+def manifest_order(
+    plan: Sequence[PlannedDocument], producers: Sequence[str]
+) -> Iterator[tuple[PlannedDocument, str]]:
+    """The documents of a corpus in the order of its manifest: tree by tree, and within a
+    tree the producers in the order given (registry order, from :func:`select_producers`)."""
+    for planned in plan:
+        for producer in producers:
+            yield planned, producer
+
+
+def corpus_document_ids(
+    size: int, categories: Sequence[str] | None, producers: Sequence[str] | None
+) -> tuple[str, ...]:
+    """The ids of the documents the generator writes for ``size`` trees over ``categories``
+    rendered by ``producers`` (all for None), in the order of its manifest.
+
+    What ``docularity corpus generate`` writes for a seed with these choices; the seed
+    decides the trees, not which they are or their order.
+    """
+    plan = corpus_plan(size, categories)
+    return tuple(
+        planned.doc_id(producer)
+        for planned, producer in manifest_order(plan, select_producers(producers))
+    )
+
+
 def document_rng(seed: int, category: str, index: int) -> Rng:
     """The random stream of one document: a function of its identity only."""
     return Rng.from_labels(RNG_DOMAIN, seed, category, index)
@@ -285,8 +321,7 @@ def generate_corpus(
     """
     selected = select_categories(categories)
     chosen = select_producers(producers)
-    order = {name: position for position, name in enumerate(CATEGORY_ORDER)}
-    plan = sorted(plan_corpus(size, selected), key=lambda doc: (order[doc.category], doc.index))
+    plan = corpus_plan(size, selected)
     for category in selected:
         get_builder(category)
     renderers = [get_producer(name) for name in chosen]
@@ -320,7 +355,7 @@ def generate_corpus(
         if refused:
             raise CorpusRefusedError(sorted(refused))
         ordered = tuple(
-            entries[planned.tree_id, name] for planned, _, _ in built for name in chosen
+            entries[planned.tree_id, name] for planned, name in manifest_order(plan, chosen)
         )
         write_manifest(manifest_path, Manifest(schema_version="1", documents=ordered))
     except BaseException:

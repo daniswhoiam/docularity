@@ -25,15 +25,26 @@ rerender-unavailable      error     the producer cannot run here; not re-rendere
 producer-image-mismatch   error     the producer's container image is not the pinned one
 regenerate-mismatch       error     the generator does not write this ground truth
 regenerate-skipped        warning   installed generator version differs; not regenerated
+corpus-seeds              error     the entries name more than one seed
+corpus-trees              error     trees missing or extra for the corpus the entries make
+corpus-producers          error     a tree lacks a document of a producer the manifest lists
+corpus-order              error     the entries are not in the generator's order
 ========================  ========  ==============================================
 
-The last six are the provenance of a document (SPEC principle 3). Re-rendering
-shows that the document comes from its ground truth; a producer that runs in a
-container (LibreOffice) re-renders through its pinned image, on the runtime
-given, and only from exactly that image. Regenerating shows that the ground
-truth comes from the registered generator and nowhere else: the generator is
-run again for the document's seed, category and index, and must write the same
-tree, byte for byte, and the same tags.
+The six before the last four are the provenance of a document (SPEC principle
+3). Re-rendering shows that the document comes from its ground truth; a
+producer that runs in a container (LibreOffice) re-renders through its pinned
+image, on the runtime given, and only from exactly that image. Regenerating
+shows that the ground truth comes from the registered generator and nowhere
+else: the generator is run again for the document's seed, category and index,
+and must write the same tree, byte for byte, and the same tags.
+
+The last four are the provenance of the corpus as a whole (question Q122,
+decided (a)), judged with regenerating: the manifest must be exactly what the
+generator writes for one seed, one size and its producers
+(:func:`generated_corpus_problems`). Without them, a manifest put together tree
+by tree from several seeds passed, every entry genuine, and the same entries in
+another order gave other bootstrap intervals (WP10 audit, findings 1 and 8).
 """
 
 from __future__ import annotations
@@ -52,7 +63,16 @@ from pydantic import ValidationError
 
 from docularity.adapters.runtime import ContainerRuntime
 from docularity.canonical import pretty_json, sha256_bytes
-from docularity.corpus.generator import build_tree, generated_index, manifest_tags
+from docularity.corpus.categories import CATEGORY_ORDER
+from docularity.corpus.generator import (
+    build_tree,
+    corpus_document_ids,
+    corpus_plan,
+    generated_index,
+    manifest_tags,
+    select_categories,
+    select_producers,
+)
 from docularity.corpus.manifest import Manifest, ManifestEntry
 from docularity.corpus.producers import (
     REGISTERED_PRODUCERS,
@@ -387,6 +407,157 @@ def _load_manifest(path: Path) -> Manifest | CorpusProblem:
         return _error(None, "manifest-invalid", f"{path.name} is not a valid manifest: {exc}")
 
 
+#: How many items a problem about the corpus as a whole lists before it says how many more.
+_LISTED = 5
+
+#: How many entries of one seed the seed problem names.
+_LISTED_PER_SEED = 3
+
+#: A seed is shown in full up to this many bits (40 decimal digits); a longer one by its size.
+_SHOWN_SEED_BITS = 132
+
+
+def _listed(items: Sequence[str], limit: int = _LISTED) -> str:
+    """``items`` joined, the first ``limit`` of them, with how many more there are."""
+    shown = ", ".join(items[:limit])
+    return shown if len(items) <= limit else f"{shown}, and {len(items) - limit} more"
+
+
+def _seed(seed: int) -> str:
+    """A seed as a problem names it: in full, unless it is longer than any seed anyone uses."""
+    if seed.bit_length() > _SHOWN_SEED_BITS:
+        return f"of {seed.bit_length()} bits"
+    return str(seed)
+
+
+def _tree_name(category: str, index: int) -> str:
+    return f"{category}-{index:03d}"
+
+
+def _plan_text(size: int, categories: Sequence[str]) -> str:
+    """What the generator writes for ``size`` trees over ``categories``, category by category."""
+    counts = dict.fromkeys(categories, 0)
+    for planned in corpus_plan(size, categories):
+        counts[planned.category] += 1
+    return ", ".join(
+        f"{_tree_name(category, 0)} to {_tree_name(category, count - 1)}"
+        if count > 1
+        else _tree_name(category, 0)
+        for category, count in counts.items()
+        if count
+    )
+
+
+def generated_corpus_problems(manifest: Manifest) -> list[CorpusProblem]:
+    """Whether ``manifest`` is exactly what the generator writes for one seed, one size
+    and its producers (question Q122, decided (a)); the problems if it is not.
+
+    The choices are the manifest's own, as ``docularity corpus generate`` takes them:
+    the seed its entries name; the size, which is how many trees they hold; the
+    categories and the producers they name. For those the generator writes the trees
+    :func:`~docularity.corpus.generator.corpus_plan` gives, every tree rendered by every
+    producer, in the order of :func:`~docularity.corpus.generator.corpus_document_ids`.
+    Four problems, each about the corpus and none about one document:
+
+    - ``corpus-seeds``: the entries name more than one seed;
+    - ``corpus-trees``: a tree of the plan is missing, a tree outside it is there, or
+      an entry is no document the generator writes at all (its id is not one the
+      generator assigns, or its category or producer is not registered);
+    - ``corpus-producers``: a tree lacks the document of a producer the manifest lists;
+    - ``corpus-order``: the documents are those of the plan but in another order; the
+      first entry out of place is named.
+
+    A manifest made by another generator version is not judged: the plan and the order
+    are this generator's, and ``regenerate-skipped`` already says that the ground truth
+    was not regenerated. Messages name ids, which the manifest model limits to 64 of a
+    few characters, registered categories and producers, and seeds, a long one by its
+    size; lists stop after a few items and say how many more there are.
+    """
+    documents = manifest.documents
+    if any(entry.provenance.generator_version != GENERATOR_VERSION for entry in documents):
+        return []
+    problems: list[CorpusProblem] = []
+
+    by_seed: dict[int, list[str]] = {}
+    for entry in documents:
+        by_seed.setdefault(entry.provenance.seed, []).append(entry.id)
+    if len(by_seed) > 1:
+        seeds = [
+            f"seed {_seed(seed)} ({len(ids)} "
+            f"{'entry' if len(ids) == 1 else 'entries'}: {_listed(ids, _LISTED_PER_SEED)})"
+            for seed, ids in by_seed.items()
+        ]
+        message = (
+            f"the entries name {len(by_seed)} seeds, and the generator writes a corpus from "
+            f"one: {_listed(seeds)}"
+        )
+        problems.append(_error(None, "corpus-seeds", message))
+
+    trees: dict[tuple[str, int], set[str]] = {}
+    foreign: list[str] = []
+    for entry in documents:
+        index = generated_index(entry)
+        producer = entry.provenance.producer
+        if (
+            index is None
+            or producer not in REGISTERED_PRODUCERS
+            or entry.category not in CATEGORY_ORDER
+        ):
+            foreign.append(entry.id)
+            continue
+        trees.setdefault((entry.category, index), set()).add(producer)
+    if not trees:
+        message = f"no entry is a document the generator writes: {_listed(foreign)}"
+        return [*problems, _error(None, "corpus-trees", message)]
+
+    producers = select_producers(sorted({name for names in trees.values() for name in names}))
+    categories = select_categories(sorted({category for category, _ in trees}))
+    plan = corpus_plan(len(trees), categories)
+    planned = {(item.category, item.index) for item in plan}
+    order = {name: position for position, name in enumerate(CATEGORY_ORDER)}
+    held = sorted(trees, key=lambda tree: (order[tree[0]], tree[1]))
+    missing = [item.tree_id for item in plan if (item.category, item.index) not in trees]
+    extra = [_tree_name(*tree) for tree in held if tree not in planned]
+    if missing or extra or foreign:
+        parts = [f"missing: {_listed(missing)}"] if missing else []
+        parts += [f"extra: {_listed(extra)}"] if extra else []
+        if foreign:
+            parts.append(f"entries that are no document the generator writes: {_listed(foreign)}")
+        message = (
+            f"for {len(trees)} tree(s) of {', '.join(categories)} the generator writes "
+            f"{_plan_text(len(trees), categories)}; {'; '.join(parts)}"
+        )
+        problems.append(_error(None, "corpus-trees", message))
+
+    lacking: list[str] = []
+    for tree in held:
+        absent = [name for name in producers if name not in trees[tree]]
+        if absent:
+            lacking.append(f"{_tree_name(*tree)} (no {', '.join(absent)})")
+    if lacking:
+        message = (
+            f"{len(lacking)} tree(s) without a document of every producer the manifest lists "
+            f"({', '.join(producers)}): {_listed(lacking)}"
+        )
+        problems.append(_error(None, "corpus-producers", message))
+
+    if not (missing or extra or foreign or lacking):
+        # The entries are exactly the documents of the plan; only their order can differ.
+        expected = corpus_document_ids(len(trees), categories, producers)
+        for position, (found, wanted) in enumerate(
+            zip((entry.id for entry in documents), expected, strict=True), start=1
+        ):
+            if found != wanted:
+                message = (
+                    "the entries are not in the generator's order (tree by tree, by category "
+                    f"and index, each tree's producers in registry order): entry {position} is "
+                    f"{found}, where the generator writes {wanted}"
+                )
+                problems.append(_error(None, "corpus-order", message))
+                break
+    return problems
+
+
 def validate_corpus(
     manifest_path: Path,
     *,
@@ -409,7 +580,11 @@ def validate_corpus(
     commands use it. ``verify`` names the harness's own (V10, WP10 audit F03).
     Without ``rerender`` no producer runs and no pin is read.
 
-    Problems are listed document by document, in manifest order.
+    With ``regenerate``, the manifest as a whole must also be what the generator
+    writes for one seed, one size and its producers (:func:`generated_corpus_problems`).
+
+    Problems are listed document by document, in manifest order, and then those of
+    the corpus as a whole.
     """
     manifest = _load_manifest(manifest_path)
     if isinstance(manifest, CorpusProblem):
@@ -432,4 +607,5 @@ def validate_corpus(
         renderings = _rendered(items[0].producer, [item.tree for item in items])
         for item, rendering in zip(items, renderings, strict=True):
             found[item.entry.id] += _compare_rendering(item.entry, item.producer, rendering)
-    return [problem for entry in manifest.documents for problem in found[entry.id]]
+    corpus = generated_corpus_problems(manifest) if regenerate else []
+    return [problem for entry in manifest.documents for problem in found[entry.id]] + corpus

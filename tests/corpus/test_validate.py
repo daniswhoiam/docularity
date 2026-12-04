@@ -507,9 +507,10 @@ def test_a_consistent_forgery_is_caught_only_by_regenerating(corpus: Path) -> No
 
 
 def test_another_seed_than_the_one_recorded_is_a_regenerate_mismatch(corpus: Path) -> None:
+    """And the entries then name two seeds, which no corpus of the generator does (Q122)."""
     _replace_first_provenance(corpus, seed=SEED + 1)
     assert _validate(corpus) == []
-    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch"}
+    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch", "corpus-seeds"}
 
 
 def test_tags_the_generator_does_not_derive_are_a_regenerate_mismatch(corpus: Path) -> None:
@@ -536,10 +537,11 @@ def test_an_id_the_generator_does_not_assign_is_a_regenerate_mismatch(
     corpus: Path, new_id: str
 ) -> None:
     """Index 777 gives another tree; the other ids are not of the generator's form at all,
-    and an id must name the producer its provenance names."""
+    and an id must name the producer its provenance names. Either way the trees are then
+    not those the generator plans for the corpus (Q122)."""
     _replace_first(corpus, id=new_id)
     assert _validate(corpus) == []
-    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch"}
+    assert _codes(_validate(corpus, regenerate=True)) == {"regenerate-mismatch", "corpus-trees"}
 
 
 @pytest.mark.parametrize("category", ["poetry", "mixed-long-b"])
@@ -549,8 +551,9 @@ def test_a_category_the_generator_does_not_know_is_a_regenerate_mismatch(
     _replace_first(corpus, id=f"{category}-000-python-docx", category=category)
     assert _validate(corpus) == []
     problems = _validate(corpus, regenerate=True)
-    assert _codes(problems) == {"regenerate-mismatch"}
+    assert _codes(problems) == {"regenerate-mismatch", "corpus-trees"}
     assert "cannot build" in problems[0].message
+    assert f"no document the generator writes: {category}-000-python-docx" in problems[-1].message
 
 
 def test_regenerate_skipped_for_another_generator_version(corpus: Path) -> None:
@@ -565,6 +568,107 @@ def test_regenerate_skipped_for_another_generator_version(corpus: Path) -> None:
 def test_ground_truth_that_cannot_be_read_is_not_regenerated(corpus: Path) -> None:
     (corpus / _first(corpus).gt_path).unlink()
     assert _codes(_validate(corpus, regenerate=True)) == {"gt-missing"}
+
+
+# --------------------------------------------------------------------------
+# The corpus as a whole (question Q122, decided (a))
+# --------------------------------------------------------------------------
+
+
+def _rewrite_documents(corpus: Path, documents: list[ManifestEntry]) -> None:
+    manifest = _manifest(corpus)
+    write_manifest(
+        corpus / MANIFEST_FILENAME, manifest.model_copy(update={"documents": tuple(documents)})
+    )
+
+
+def _corpus_problems(corpus: Path) -> list[tuple[str | None, str]]:
+    return [
+        (problem.doc_id, problem.code)
+        for problem in _validate(corpus, regenerate=True)
+        if problem.code.startswith("corpus-")
+    ]
+
+
+def test_entries_in_another_order_are_not_the_generators_corpus(corpus: Path) -> None:
+    first, second = _manifest(corpus).documents
+    _rewrite_documents(corpus, [second, first])
+    problems = _validate(corpus, regenerate=True)
+    assert [(problem.doc_id, problem.code) for problem in problems] == [(None, "corpus-order")]
+    assert f"entry 1 is {SECOND}, where the generator writes {FIRST}" in problems[0].message
+    assert _validate(corpus) == []
+
+
+def test_a_tree_of_another_seed_is_not_the_generators_corpus(corpus: Path, tmp_path: Path) -> None:
+    """The second tree is taken whole from another seed's corpus: every entry is genuine."""
+    other = tmp_path / "other"
+    generate_corpus(other, seed=SEED + 1, size=2, categories=["prose"], producers=["python-docx"])
+    taken = Manifest.model_validate_json((other / MANIFEST_FILENAME).read_bytes()).documents[1]
+    for relative in (taken.path, taken.gt_path):
+        shutil.copyfile(other / relative, corpus / relative)
+    _rewrite_documents(corpus, [_first(corpus), taken])
+    problems = _validate(corpus, regenerate=True)
+    assert [(problem.doc_id, problem.code) for problem in problems] == [(None, "corpus-seeds")]
+    assert problems[0].message == (
+        f"the entries name 2 seeds, and the generator writes a corpus from one: seed {SEED} "
+        f"(1 entry: {FIRST}), seed {SEED + 1} (1 entry: {SECOND})"
+    )
+
+
+def test_a_tree_left_out_is_not_the_generators_corpus(corpus: Path) -> None:
+    """One tree is left: for one prose tree the generator writes prose-000."""
+    _rewrite_documents(corpus, [_manifest(corpus).documents[1]])
+    problems = _validate(corpus, regenerate=True)
+    assert [(problem.doc_id, problem.code) for problem in problems] == [(None, "corpus-trees")]
+    assert problems[0].message == (
+        "for 1 tree(s) of prose the generator writes prose-000; missing: prose-000; "
+        "extra: prose-001"
+    )
+
+
+def test_a_seed_too_long_to_show_is_named_by_its_size() -> None:
+    entry = ManifestEntry.model_validate(
+        {
+            "id": FIRST,
+            "path": "docs/a.docx",
+            "sha256": "0" * 64,
+            "format": "docx",
+            "license": "MIT",
+            "category": "prose",
+            "tags": [],
+            "gt_path": "gt/a.json",
+            "gt_sha256": "0" * 64,
+            "provenance": {
+                "producer": "python-docx",
+                "producer_version": "1",
+                "generator_version": validate.GENERATOR_VERSION,
+                "seed": 10**400,
+                "policy_version": "1",
+            },
+        }
+    )
+    second = entry.model_copy(update={"id": SECOND, "path": "docs/b.docx", "gt_path": "gt/b.json"})
+    problems = validate.generated_corpus_problems(
+        Manifest(
+            schema_version="1",
+            documents=(
+                entry,
+                second.model_copy(
+                    update={"provenance": entry.provenance.model_copy(update={"seed": 1})}
+                ),
+            ),
+        )
+    )
+    assert [problem.code for problem in problems] == ["corpus-seeds"]
+    assert "seed of 1329 bits (1 entry" in problems[0].message
+    assert len(problems[0].message) < 300
+
+
+def test_a_corpus_of_another_generator_version_is_not_judged_as_a_whole(corpus: Path) -> None:
+    first, second = _manifest(corpus).documents
+    _rewrite_documents(corpus, [second, first])
+    _replace_first_provenance(corpus, generator_version="0.0.1")
+    assert _corpus_problems(corpus) == []
 
 
 # --------------------------------------------------------------------------

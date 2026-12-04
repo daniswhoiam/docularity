@@ -113,11 +113,31 @@ def generated_env(
     size: int = SIZE,
     metrics: Sequence[str] = ("text_f1",),
     producers: Sequence[str] = PRODUCERS,
+    categories: Sequence[str] | None = None,
 ) -> RunEnv:
-    """A generated corpus, an adapter per engine and a run spec, under ``root``."""
+    """A generated corpus, an adapter per engine and a run spec, under ``root``.
+
+    The corpus holds ``size`` trees of ``categories`` (by default :data:`CATEGORIES`).
+    """
     corpus = generate_corpus(
-        root / "corpus", seed=SEED, size=size, categories=CATEGORIES, producers=producers
+        root / "corpus",
+        seed=SEED,
+        size=size,
+        categories=CATEGORIES if categories is None else categories,
+        producers=producers,
     )
+    return env_on_corpus(root, corpus, engines=engines, repetitions=repetitions, metrics=metrics)
+
+
+def env_on_corpus(
+    root: Path,
+    corpus: LoadedManifest,
+    *,
+    engines: Sequence[str] = ENGINES,
+    repetitions: int = 1,
+    metrics: Sequence[str] = ("text_f1",),
+) -> RunEnv:
+    """An adapter per engine and a run spec on ``corpus``, under ``root``."""
     adapters_dir = root / "adapters"
     for engine in engines:
         write_adapter(adapters_dir, engine)
@@ -134,11 +154,19 @@ def generated_env(
     )
 
 
-def finish(env: RunEnv, run_dir: Path, behavior: Behavior) -> ScoredRun:
+def finish(env: RunEnv, run_dir: Path, behavior: Behavior, repo: Path | None = None) -> ScoredRun:
     """Score and report the executed run in ``run_dir``."""
-    score_run(run_dir)
+    score_run(run_dir, repo=repo)
     report_run(run_dir)
-    return ScoredRun(env=env, layout=RunLayout(run_dir), behavior=behavior)
+    return ScoredRun(env=env, layout=RunLayout(run_dir), behavior=behavior, repo=repo)
+
+
+def run_on(env: RunEnv, behavior: BehaviorFactory, repo: Path | None = None) -> ScoredRun:
+    """Execute, score and report a run on ``env``'s corpus; ``repo`` is the harness checkout."""
+    acting = behavior(reference_outputs(env.corpus))
+    outcome = env.execute(FakeRuntime(acting), repo=repo)
+    assert outcome.complete
+    return finish(env, outcome.run_dir, acting, repo)
 
 
 def make_generated_run(
@@ -150,6 +178,7 @@ def make_generated_run(
     metrics: Sequence[str] = ("text_f1",),
     behavior: BehaviorFactory = faithful_and_failing,
     producers: Sequence[str] = PRODUCERS,
+    categories: Sequence[str] | None = None,
 ) -> ScoredRun:
     """Generate a corpus under ``root``, execute, score and report a run on it."""
     env = generated_env(
@@ -159,11 +188,9 @@ def make_generated_run(
         size=size,
         metrics=metrics,
         producers=producers,
+        categories=categories,
     )
-    acting = behavior(reference_outputs(env.corpus))
-    outcome = env.execute(FakeRuntime(acting))
-    assert outcome.complete
-    return finish(env, outcome.run_dir, acting)
+    return run_on(env, behavior)
 
 
 #: Both registered producers: every tree rendered twice (ADR 0025).
@@ -177,6 +204,7 @@ def make_paired_run(
     size: int = SIZE,
     metrics: Sequence[str] = ("text_f1",),
     behavior: BehaviorFactory = faithful_and_failing,
+    categories: Sequence[str] | None = None,
 ) -> ScoredRun:
     """A run on a generated corpus whose every tree is rendered by both producers.
 
@@ -185,9 +213,8 @@ def make_paired_run(
     needs no Docker. Its manifest pairs the two renderings of each tree as a real
     corpus does (``<tree>-python-docx`` and ``<tree>-libreoffice``, one ground truth).
     """
-    trees = [
-        build_tree(SEED, category, index)[0] for category in CATEGORIES for index in range(size)
-    ]
+    chosen = CATEGORIES if categories is None else tuple(categories)
+    trees = [build_tree(SEED, category, index)[0] for category in chosen for index in range(size)]
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(
             REGISTERED_PRODUCERS,
@@ -201,6 +228,7 @@ def make_paired_run(
             metrics=metrics,
             behavior=behavior,
             producers=BOTH_PRODUCERS,
+            categories=chosen,
         )
 
 

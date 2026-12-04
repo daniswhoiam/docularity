@@ -55,6 +55,16 @@ not show the provenance. *Found in review:* V10 followed a link put in place of 
 the runner never follows; validation could raise on a number too long to convert. A result the
 runner itself could not read (the attempt is `malformed`) is no output and need not be readable;
 a result larger than the runner reads is still hashed and compared.
+*Note, 2026-12-04 (question Q122, decided (a)):* V10 judged every manifest entry by itself, so a
+manifest put together tree by tree from several seeds passed, every entry genuine, and the same
+entries in another order gave other bootstrap intervals (WP10 audit, findings 1 and 8). V10 now
+also requires the manifest as a whole to be exactly what the generator writes for one seed, one
+size and its producers: one seed; the trees the generator plans for as many trees as the
+manifest holds, over the categories its entries name; every tree rendered by every producer it
+names; entries in the generator's order (problem codes `corpus-seeds`, `corpus-trees`,
+`corpus-producers`, `corpus-order` of `corpus validate`). Seed, size, categories and producers
+stay the generator's choices; whether the corpus is the published one is still told by the
+manifest hash the run spec pins, compared with the published run spec.
 
 **V2, images.** Every engine of the run spec has exactly one receipt entry. Each entry declares
 its image by digest and records that digest. Every container of an engine was created from the
