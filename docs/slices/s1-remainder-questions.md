@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04. For the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -60,7 +60,7 @@ and `M2.md` end at Q62).
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; built (`f80b867`) | — |
-| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**, reviewed against the slice-1 run | — |
+| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); back at the checkpoint | — |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
@@ -629,6 +629,14 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
 | Q115 | An engine writes a list as plain paragraphs with a typed bullet or number (`· item`). ADR 0022 A4 makes typed labels free "at the start of a list item". Does that extend to such paragraphs? | No for slice 1: A4 is kept as decided. The slice-1 run counts how often engines write lists this way; reviewed with Q79, Q80, Q81, Q84 and Q86 | It could affect slice-1 scores only through what engines write, and the recommendation is to keep the decided rule and measure |
 | Q116 | Policy §5 lists "apply NFC" before "remove default-ignorable code points". Removing them first lets a base letter and a combining mark that are separated by a zero-width character compose. | As built: removed first, then NFC. The result equals "NFC, remove, NFC again", which follows the listed order and its stated reason ("their presence or absence cannot be an error"). A clarifying sentence for §5 is added to Q107 | No corpus document is known to hold such a sequence |
 | Q117 | Word writes some bullets as private-use characters (U+F0B7, U+F0A7). Do they count as list labels? | Yes, as built | A4 already says "the label shape is versioned in code"; this is inside that |
+
+**Reviewed against the slice-1 run, 2026-12-04** (`docs/checkpoints/S1-shape-counts.md`). Of the
+six questions kept "reviewed against the slice-1 run" (Q79, Q80, Q81, Q84, Q86, Q115), four
+shapes occur in no output (Q79, Q80, Q84, Q86), and the form Q81 compares is written by no
+engine. Q115's shape is written by one engine in all 130 documents that have lists: 10,166
+label-led paragraphs, against 10,166 list items in the ground truth; the labels are 14,564
+tokens that count as text under the rule kept today. Q115 therefore goes back to the maintainer
+at the checkpoint with options (S1.md, section 8b); nothing was changed.
 
 ### Q107. Two sentences owed to SPEC §3.3 and policy §2
 

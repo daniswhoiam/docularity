@@ -1,9 +1,14 @@
 # Reviewer fixtures awaiting agreement
 
-Fixtures written by independent reviewers that are not yet part of the agreed set in
-`tests/fixtures/scorers/`. Nothing runs them automatically: `docularity verify` (check V5) and the
-fixture test only read the agreed set. They are kept in the repository so that the reviewers'
-expectations, each with its hand derivation, stay exactly as written.
+Fixtures written by independent reviewers that are not part of the agreed set in
+`tests/fixtures/scorers/`. `docularity verify` (check V5) and the fixture test only read the
+agreed set. They are kept in the repository so that the reviewers' expectations, each with its
+hand derivation, stay exactly as written.
+
+The suite runs them since 2026-12-04: `tests/scoring/test_reviewer_sets.py` holds every set to
+its known state, which is everything met except four cases listed there with the decision that
+leaves each unmet. `wp1/text_f1` is not run; its cases, re-derived for policy 0.2, are
+`wp2/text-f1-reviewer`.
 
 Run them with the scorers of whichever checkout the interpreter imports:
 
