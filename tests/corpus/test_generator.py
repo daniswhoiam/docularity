@@ -21,6 +21,7 @@ from docularity.corpus.generator import (
     CorpusRefusedError,
     PlannedDocument,
     build_tree,
+    corpus_document_ids,
     generate_corpus,
     generated_index,
     plan_corpus,
@@ -298,6 +299,30 @@ def test_a_corpus_of_every_category(tmp_path: Path) -> None:
     assert validate_corpus(corpus.path) == []
     again = generate_corpus(tmp_path / "again", seed=SEED, size=16, producers=PY)
     assert again.sha256 == corpus.sha256
+
+
+@pytest.mark.parametrize(
+    ("size", "categories"),
+    [(16, None), (5, ["tables-simple", "prose"]), (3, ["footnotes", "mixed-long", "prose"])],
+)
+def test_the_ids_of_a_corpus_are_known_before_it_is_written(
+    tmp_path: Path, size: int, categories: list[str] | None
+) -> None:
+    """What ``corpus validate`` and V10 compare a manifest with (question Q122)."""
+    corpus = generate_corpus(
+        tmp_path / "corpus", seed=SEED, size=size, categories=categories, producers=PY
+    )
+    ids = [entry.id for entry in corpus.manifest.documents]
+    assert ids == list(corpus_document_ids(size, categories, PY))
+
+
+def test_the_ids_of_a_corpus_of_both_producers_come_tree_by_tree() -> None:
+    assert corpus_document_ids(2, ["prose", "footnotes"], None) == (
+        "prose-000-python-docx",
+        "prose-000-libreoffice",
+        "footnotes-000-python-docx",
+        "footnotes-000-libreoffice",
+    )
 
 
 def test_unknown_producer_fails_before_anything_is_written(tmp_path: Path) -> None:
