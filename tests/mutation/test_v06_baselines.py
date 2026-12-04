@@ -37,6 +37,7 @@ from support.fake_runtime import (
     FakeRuntime,
     doc_of,
     engine_of,
+    error_result,
     markdown_for,
     runtime_failure,
     timeout,
@@ -45,6 +46,7 @@ from support.fake_runtime import ok_markdown as ok
 from support.pipeline import (
     ALL_METRICS,
     DOCS,
+    TOO_DEEP_TABLES,
     WITH_BASELINES,
     Json,
     ScoredRun,
@@ -56,6 +58,7 @@ from support.pipeline import (
     is_attempt,
     make_scored_run,
     mixed_behavior,
+    read_jsonl,
     repetition_of,
     rewrite_run_spec,
     structured_baseline_behavior,
@@ -81,9 +84,15 @@ def scored(
     engines: Sequence[EngineSpec] = WITH_BASELINES,
     metrics: Sequence[str] = ALL_METRICS,
     repetitions: int = 1,
+    docs: int | Sequence[tuple[str, str]] = DOCS,
 ) -> ScoredRun:
     return make_scored_run(
-        root / "work", engines=engines, behavior=behavior, metrics=metrics, repetitions=repetitions
+        root / "work",
+        docs=docs,
+        engines=engines,
+        behavior=behavior,
+        metrics=metrics,
+        repetitions=repetitions,
     )
 
 
@@ -479,6 +488,118 @@ def test_an_empty_baseline_that_outputs_whitespace_is_caught(tmp_path: Path) -> 
     )
 
 
+# Question Q114, decided (b) on 2026-12-04 (audit finding 9): an unscorable attempt of a
+# baseline is treated as a failed one. Its output passed beyond a published output limit, so
+# it scores 0 without being compared with the ground truth, as a failure does.
+
+UNSCORABLE = (
+    "unscorable attempts score 0 without their output being compared, so its bounds say "
+    "nothing about the scorers"
+)
+
+#: Ten documents, as in the auditor's scenario: one in ten is exactly raw-text's heading bound,
+#: and nine in ten exactly its text_f1 floor.
+TEN_DOCS = 10
+
+#: The documents on which raw-text writes the faithful rendering, headings included.
+STRUCTURED = ("doc-003", "doc-007")
+
+#: The one of them whose output is made unscorable, or fails.
+HIDDEN = "doc-003"
+
+
+def headings_on_two_documents(hidden: FakeBehavior | None = None) -> Behavior:
+    """raw-text writes headings on the two :data:`STRUCTURED` documents: its heading_f1 mean
+    over ten is 0.2, above its bound of 0.1. With ``hidden``, :data:`HIDDEN` ends that way
+    instead, so it scores 0: the mean falls to 0.1, within the bound, and text_f1 to 0.9,
+    exactly its floor."""
+
+    def outcome(request: ContainerRequest) -> FakeBehavior | None:
+        if doc_of(request) not in STRUCTURED:
+            return None
+        if hidden is not None and doc_of(request) == HIDDEN:
+            return hidden
+        return ok(markdown_for(doc_of(request)))
+
+    return except_for("raw-text", outcome)
+
+
+#: The faithful rendering of :data:`HIDDEN` and tables nested nine deep, past a published
+#: output limit: ``ok`` in the attempt log, ``unscorable`` in the scores.
+PAST_A_LIMIT = ok(markdown_for(HIDDEN) + "\n\n" + TOO_DEEP_TABLES)
+
+
+def status_of(run: ScoredRun, engine: str, doc_id: str) -> str:
+    return next(r for r in read_jsonl(run.layout.scores) if is_attempt(r, engine, doc_id))["status"]
+
+
+def test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught(
+    tmp_path: Path,
+) -> None:
+    """Audit finding 9. Visible, the headings leave raw-text's heading_f1 bound. With one of
+    the two outputs unscorable, it scores 0 and every bound holds: only the unscorable
+    attempt shows that the baseline did not do its job there. As an error, the same document
+    fails V6 as a failed attempt, which is how the unscorable one is now treated."""
+    visible = scored(tmp_path / "visible", headings_on_two_documents(), docs=TEN_DOCS)
+    assert (
+        "the baseline raw-text/default leaves its bound on heading_f1: its mean over 10 "
+        "document(s) is 0.2"
+    ) in findings(visible)
+
+    hidden = scored(tmp_path / "hidden", headings_on_two_documents(PAST_A_LIMIT), docs=TEN_DOCS)
+    assert status_of(hidden, "raw-text", HIDDEN) == "unscorable"
+    text = findings(hidden)
+    assert (
+        f"1 unscorable attempt(s) of the baseline raw-text/default: "
+        f"raw-text/default/{HIDDEN}#0: {UNSCORABLE}"
+    ) in text
+    assert "leaves its bound" not in text, "every bound holds; the new rule alone catches it"
+
+    crash = error_result("ConversionError", "could not read the document")
+    failed = scored(tmp_path / "failed", headings_on_two_documents(crash), docs=TEN_DOCS)
+    assert (
+        f"1 failed attempt(s) of the baseline raw-text/default: raw-text/default/{HIDDEN}#0 "
+        f"(error): {FAILED}"
+    ) in findings(failed)
+
+
+def test_an_unscorable_attempt_of_the_empty_baseline_is_caught(tmp_path: Path) -> None:
+    """An empty output cannot pass beyond an output limit, so the output is forged: the
+    pretend container of empty writes tables nested nine deep on one document. That output
+    is not empty, which is a finding of its own; the unscorable attempt is another."""
+    forged = scored(tmp_path, except_for("empty", on_docs(ok(TOO_DEEP_TABLES), "alpha-doc-1")))
+    assert status_of(forged, "empty", "alpha-doc-1") == "unscorable"
+    text = findings(forged)
+    assert (
+        f"1 unscorable attempt(s) of the baseline empty/default: empty/default/alpha-doc-1#0: "
+        f"{UNSCORABLE}"
+    ) in text
+    assert "1 attempt(s) of the baseline empty/default with an output that is not empty" in text
+
+
+def test_an_unscorable_status_hidden_in_the_scores_is_left_to_v4(tmp_path: Path) -> None:
+    """scores.jsonl edited to call the unscorable attempt ``ok`` (its scores stay 0): V6 judges
+    the records as stored and sees a clean success, so V4, which scores the stored outputs
+    again, is the check that catches it."""
+    hidden = scored(tmp_path, headings_on_two_documents(PAST_A_LIMIT), docs=TEN_DOCS)
+
+    def as_ok(records: list[Json]) -> list[Json]:
+        for record in records:
+            if is_attempt(record, "raw-text", HIDDEN):
+                record["status"] = "ok"
+        return records
+
+    edit_jsonl(hidden.layout.scores, as_ok)
+    report = hidden.verify()
+    assert_passes(report, "V6")
+    assert "V4" in report.failed_ids, f"V4 did not fire; failed: {report.failed_ids}"
+    v4 = next(result for result in report.results if result.id == "V4")
+    assert (
+        "1 score record(s) differing from a fresh scoring of the stored output: "
+        f"raw-text/default/{HIDDEN}#0"
+    ) in " ".join(v4.findings)
+
+
 # ---------------------------------------------------------------------------
 # Rules 3 and 4: every attempt recorded and scored exactly once
 # ---------------------------------------------------------------------------
@@ -571,6 +692,15 @@ def test_failures_of_an_engine_that_is_no_baseline_do_not_matter(tmp_path: Path)
 
     mixed = scored(tmp_path, shaky_and_baselines, engines=("shaky", "empty", "raw-text"))
     assert_passes(mixed.verify(), "V6")
+
+
+def test_an_unscorable_attempt_of_an_engine_that_is_no_baseline_does_not_matter(
+    tmp_path: Path,
+) -> None:
+    """It stays what it is: scored 0, kept and counted in the engine's own rate (ADR 0022 B4)."""
+    run = scored(tmp_path, except_for("steady", on_docs(ok(TOO_DEEP_TABLES), "alpha-doc-1")))
+    assert status_of(run, "steady", "alpha-doc-1") == "unscorable"
+    assert_passes(run.verify(), "V6")
 
 
 def test_a_run_with_several_repetitions_passes(tmp_path: Path) -> None:

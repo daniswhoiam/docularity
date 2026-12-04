@@ -181,6 +181,20 @@ a second, independent implementation of the aggregation. V6 rules 8 to 10 cover 
 records and its bound verdicts, not its group means and intervals. The maintainer deferred
 extending V4 to the integrity audit (WP10, Q121).
 
+*Done 2026-12-04 (question Q121, decided (a), after audit finding 10).* The audit showed the gap:
+with the report step's aggregation patched to drop failures from the producer groups, all
+twelve checks passed, while the same defect in the category groups failed V4. V4's link 3 now
+recomputes `engines[].by_producer` with the same code it uses for the categories (a document's
+producer is its manifest provenance's), and the oracle row from `oracle.jsonl` as an engine with
+one repetition over the manifest's documents: overall, by category, by producer, means, `n` per
+metric, intervals over trees (D4, Q120) and the bound verdicts of D3. It calls none of the report
+step's grouping code. The links are split so: V6 shows that `oracle.jsonl` is one record per
+document and what the scorers give every reference rendering (rules 7 and 8) and judges the
+bound (rule 9); V4 shows that the report's oracle aggregates and verdicts follow from those
+records; V9 shows that the report step writes the same bytes again. A missing `oracle.jsonl` now
+fails V4 as well ("cannot check the oracle row's aggregates"). No schema, definition or bound
+changed; the S1 runs pass unchanged.
+
 ## Alternatives
 
 - **The oracle as an adapter.** It would mean an image that reads ground truth, which the

@@ -104,6 +104,13 @@ mean per metric, with an aggregation written in this check: a document's score i
 its repetitions, the mean is over the documents the metric applies to. A metric that applies to
 no document has nothing to judge. A report that calls a violated bound kept is a finding here
 too.
+*Added 2026-12-04 (question Q114, decided (b); audit finding 9):* an `unscorable` attempt of a
+baseline is treated as a failed one, with a finding of the same form: like a failure it scores
+0 without its output being compared, and its zeros could pull a mean back under an "at most" bound
+(a `raw-text` heading bound left on two of ten documents held once one of them was made
+unscorable). V6 reads the status from the score records; that `scores.jsonl` states it rightly
+is V4's (it scores the stored outputs again). An unscorable attempt of any other engine is
+unchanged: scored 0, kept, counted in its own rate. No bound and no other rule changed.
 
 **V9, receipt and report.** `receipt.json` is written in its canonical form. It pins this run:
 run id, run spec hash, manifest hash, policy and spec version. The harness is pinned to a
@@ -133,6 +140,16 @@ image that writes a forged output confirmed the forgery, and a real runtime woul
 it.
 *What it cannot show:* anything about attempts outside the sample, and anything on a machine
 that does not have the pinned images.
+*Added 2026-12-04 (question Q104, decided (d2); audit finding 6):* for every engine of the run,
+deterministic or not, the image V11 resolves must carry the revision label of its adapter's
+build inputs in the adapters directory of the harness, the comparison `docularity run` makes
+before it starts (ADR 0029, section 6), called and not repeated. Adapter files edited after the
+run, a run made on a stale pin by a runner whose refusal was taken out, and an image without
+the label are findings; so is an image that cannot be resolved, also for an engine that is not
+re-run. No schema changed; the S1 runs pass unchanged. *What it cannot show:* the label is
+metadata that whoever builds an image can set, so this stops a mistake and a cheap change, not
+an image built by hand. Rebuilding the image from its files and comparing digests is left to
+launch (ROADMAP).
 
 **V12, neutrality.** The source of the core that is running is searched for the names of the
 engines: adapter name and engine name of every adapter description and of every engine in the

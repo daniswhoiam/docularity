@@ -14,11 +14,24 @@ from pathlib import Path
 
 import pytest
 
+from docularity.baselines import Bound
+from docularity.canonical import pretty_json
+from docularity.report import build as report_build
 from docularity.report.model import Report
 from docularity.scoring import aggregate as aggregate_module
 from docularity.scoring import bootstrap
+from docularity.scoring.aggregate import (
+    DocRef,
+    EngineAggregate,
+    EngineKey,
+    GroupAggregate,
+    MetricAggregate,
+)
 from docularity.scoring.bootstrap import Interval, PairedDifference
+from docularity.scoring.oracle import ORACLE_ROW
+from docularity.scoring.records import ScoreRecord
 from docularity.verify import checks
+from support.checkouts import make_checkout, needs_git
 from support.generated_run import make_paired_run
 from support.pipeline import (
     ALL_METRICS,
@@ -1135,3 +1148,262 @@ def test_unscorable_claimed_for_another_attempt_is_caught(
 
     edit_jsonl(unscorable_run.layout.scores, claim)
     assert "score record(s) differing from a fresh scoring" in findings(unscorable_run)
+
+
+# ---------------------------------------------------------------------------
+# The producer groups and the oracle row (question Q121, decided (a) on 2026-12-04)
+# ---------------------------------------------------------------------------
+
+
+def oracle(report: Json) -> Json:
+    return report["oracle"]
+
+
+def as_shown(run: ScoredRun) -> Report:
+    return Report.model_validate_json(run.layout.report_json.read_bytes())
+
+
+def test_two_producers_with_failures_pass_and_the_oracle_row_is_recomputed(
+    paired: ScoredRun,
+) -> None:
+    report = as_shown(paired)
+    groups = next(engine for engine in report.engines if engine.adapter == "shaky").by_producer
+    assert sorted(groups) == ["libreoffice", "python-docx"]
+    assert all(group.n_failed > 0 for group in groups.values())
+    assert sorted(report.oracle.by_producer) == ["libreoffice", "python-docx"]
+    result = paired.verify()
+    v4 = next(check for check in result.results if check.id == "V4")
+    assert v4.status == "pass"
+    assert "the oracle row from 8 record(s)" in v4.checked
+
+
+def test_one_producer_with_failures_and_an_unscorable_attempt_passes(
+    unscorable_run: ScoredRun,
+) -> None:
+    groups = as_shown(unscorable_run).engines[1].by_producer
+    assert sorted(groups) == ["test-factory"]
+    assert (groups["test-factory"].n_failed, groups["test-factory"].n_unscorable) == (1, 1)
+    assert sorted(as_shown(unscorable_run).oracle.by_producer) == ["test-factory"]
+    assert_passes(unscorable_run.verify(), "V4")
+
+
+# A defect in the report step's own aggregation. V9 regenerates the report with the same code,
+# so only V4, which aggregates on its own, can see it (audit finding 10, part B).
+
+type Aggregate = Callable[
+    [Sequence[DocRef], Sequence[EngineKey], int, Sequence[str], Sequence[ScoreRecord]],
+    tuple[EngineAggregate, ...],
+]
+
+
+def report_with(run: ScoredRun, monkeypatch: pytest.MonkeyPatch, defective: Aggregate) -> None:
+    """Report ``run`` again with the report step's aggregation replaced by ``defective``."""
+    with monkeypatch.context() as patch:
+        patch.setattr(report_build, "aggregate", defective)
+        run.rereport()
+
+
+def successes_only(group: GroupAggregate) -> GroupAggregate:
+    """``group`` as an aggregation that leaves failed attempts out of its means shows it."""
+    ok = group.n_attempts - group.n_failed - group.n_unscorable
+    scale = group.n_attempts / ok if ok else 1.0
+    metrics = {
+        name: metric
+        if metric.mean is None
+        else MetricAggregate(
+            mean=min(1.0, metric.mean * scale), n_docs=metric.n_docs, interval=metric.interval
+        )
+        for name, metric in group.metrics.items()
+    }
+    return group.model_copy(update={"metrics": metrics, "n_failed": 0, "failure_rate": 0.0})
+
+
+def without_failures_by_producer(
+    docs: Sequence[DocRef],
+    engines: Sequence[EngineKey],
+    repetitions: int,
+    metrics: Sequence[str],
+    scores: Sequence[ScoreRecord],
+) -> tuple[EngineAggregate, ...]:
+    """The aggregation, except that the engines' producer groups lose their failures."""
+    result = aggregate_module.aggregate(docs, engines, repetitions, metrics, scores)
+    if tuple(engines) == (ORACLE_ROW,):
+        return result
+    return tuple(
+        item.model_copy(
+            update={"by_producer": {k: successes_only(g) for k, g in item.by_producer.items()}}
+        )
+        for item in result
+    )
+
+
+def test_a_report_that_drops_failures_from_the_producer_groups_is_caught(
+    paired: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report_with(paired, monkeypatch, without_failures_by_producer)
+    text = findings(paired)
+    for producer in ("libreoffice", "python-docx"):
+        assert f"shaky/default producer {producer}: n_failed 0, recomputed " in text
+        assert f"shaky/default producer {producer}: failure rate 0.0, recomputed " in text
+    assert "shaky/default producer libreoffice: text_f1 mean " in text
+    assert "overall" not in text
+    assert "the oracle row" not in text
+
+
+def every_oracle_group_as_overall(table: str) -> Aggregate:
+    """The aggregation, except that each group of the oracle row's ``table`` (``by_category``
+    or ``by_producer``) holds the numbers of every document: a grouping defect. A defect that
+    drops failures would not show in the oracle row, which has none."""
+
+    def defective(
+        docs: Sequence[DocRef],
+        engines: Sequence[EngineKey],
+        repetitions: int,
+        metrics: Sequence[str],
+        scores: Sequence[ScoreRecord],
+    ) -> tuple[EngineAggregate, ...]:
+        result = aggregate_module.aggregate(docs, engines, repetitions, metrics, scores)
+        if tuple(engines) != (ORACLE_ROW,):
+            return result
+        return tuple(
+            item.model_copy(update={table: dict.fromkeys(getattr(item, table), item.overall)})
+            for item in result
+        )
+
+    return defective
+
+
+def test_a_report_whose_oracle_producer_groups_ignore_the_producer_is_caught(
+    paired: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report_with(paired, monkeypatch, every_oracle_group_as_overall("by_producer"))
+    text = findings(paired)
+    assert text.startswith("8 number(s) in the report that recomputation does not reproduce")
+    for producer in ("libreoffice", "python-docx"):
+        assert f"the oracle row producer {producer}: n_docs 8, recomputed 4" in text
+    assert "the oracle row producer libreoffice: text_f1 averaged over 8 documents" in text
+    assert "shaky" not in text
+    assert "steady" not in text
+
+
+def test_a_report_whose_oracle_category_groups_ignore_the_category_is_caught(
+    run: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    report_with(run, monkeypatch, every_oracle_group_as_overall("by_category"))
+    text = findings(run)
+    for category in ("prose", "tables-simple"):
+        assert f"the oracle row {category}: n_docs 6, recomputed 3" in text
+    assert "shaky" not in text
+
+
+def test_a_report_whose_own_code_misstates_the_oracle_bound_is_caught(
+    paired: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The report step judges the oracle against a looser bound. V6 judges the row with its
+    own bounds and finds it kept; V9 regenerates the report with the same defect."""
+
+    def looser(metrics: Sequence[str]) -> tuple[Bound, ...]:
+        return tuple(Bound(metric=metric, kind="at least", limit=0.5) for metric in metrics)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(report_build, "oracle_bounds", looser)
+        paired.rereport()
+    assert (
+        "the oracle row: its check on text_f1 says at least 0.5, observed 1.0 over 8 "
+        "documents, within True; recomputed at least 0.99, observed 1.0 over 8 documents, "
+        "within True"
+    ) in findings(paired)
+
+
+def test_an_oracle_record_left_out_still_counts_its_document(run: ScoredRun) -> None:
+    """V4 takes the oracle's records as V6 leaves them (V6 rules 7 and 8 judge the file) and
+    aggregates over the manifest's documents, so a document without a record is not dropped."""
+    edit_jsonl(
+        run.layout.oracle, lambda records: [r for r in records if r["doc_id"] != "beta-doc-0"]
+    )
+    text = findings(run)
+    assert "the oracle row overall: n_failed 0, recomputed 1" in text
+    assert "the oracle row overall: text_f1 mean 1.0, recomputed 0.8333333333333334" in text
+
+
+def test_a_missing_oracle_row_fails_v4(run: ScoredRun) -> None:
+    run.layout.oracle.unlink()
+    assert "cannot check the oracle row's aggregates: oracle.jsonl is missing" in findings(run)
+
+
+# The report's numbers edited, and report.json written again in its canonical form, so that
+# no check of the file's form stands in for the comparison. V9 regenerates the report and
+# fails as well (audit finding 10, part A).
+
+V4_AND_V9 = (
+    ("V4", "Denominator integrity", "v04_denominators"),
+    ("V9", "Receipt is complete and the report regenerates byte-identically", "v09_receipt"),
+)
+
+
+@pytest.fixture
+def pinned(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> ScoredRun:
+    """A healthy run pinned to a clean commit, so that V9 passes on it; V4 and V9 run."""
+    monkeypatch.setattr(checks, "_CHECKS", V4_AND_V9)
+    healthy = make_scored_run(
+        tmp_path / "work", behavior=unscorable_behavior, repo=make_checkout(tmp_path / "checkout")
+    )
+    assert_passes(healthy.verify(), "V4", "V9")
+    return healthy
+
+
+def edit_report_canonically(run: ScoredRun, edit: Callable[[Json], None]) -> None:
+    edit_json(run.layout.report_json, edit)
+    canonical = pretty_json(Report.model_validate_json(run.layout.report_json.read_bytes()))
+    run.layout.report_json.write_text(canonical, encoding="utf-8")
+
+
+def _producer_failure_rate(report: Json) -> None:
+    shaky(report)["by_producer"]["test-factory"]["failure_rate"] = 0.0
+
+
+def _oracle_overall_mean(report: Json) -> None:
+    oracle(report)["overall"]["metrics"]["text_f1"]["mean"] = 0.995
+
+
+def _oracle_category_documents(report: Json) -> None:
+    oracle(report)["by_category"]["prose"]["n_docs"] = 4
+
+
+def _oracle_producer_documents(report: Json) -> None:
+    oracle(report)["by_producer"]["test-factory"]["metrics"]["text_f1"]["n_docs"] = 5
+
+
+def _oracle_check(report: Json) -> None:
+    oracle(report)["checks"][0]["observed"] = 0.995
+
+
+@needs_git
+@pytest.mark.parametrize(
+    ("edit", "expected"),
+    [
+        (
+            _producer_failure_rate,
+            "shaky/default producer test-factory: failure rate 0.0, recomputed 0.16666666666666666",
+        ),
+        (_oracle_overall_mean, "the oracle row overall: text_f1 mean 0.995, recomputed 1.0"),
+        (_oracle_category_documents, "the oracle row prose: n_docs 4, recomputed 3"),
+        (
+            _oracle_producer_documents,
+            "the oracle row producer test-factory: text_f1 averaged over 5 documents, recomputed 6",
+        ),
+        (
+            _oracle_check,
+            "the oracle row: its check on text_f1 says at least 0.99, observed 0.995 over 6 "
+            "documents, within True; recomputed at least 0.99, observed 1.0",
+        ),
+    ],
+    ids=["by-producer", "oracle-overall", "oracle-by-category", "oracle-by-producer", "checks"],
+)
+def test_an_edited_producer_or_oracle_number_fails_v4_and_v9(
+    pinned: ScoredRun, edit: Callable[[Json], None], expected: str
+) -> None:
+    edit_report_canonically(pinned, edit)
+    result = pinned.verify()
+    assert {"V4", "V9"} <= set(result.failed_ids), result.failed_ids
+    assert expected in " ".join(next(c for c in result.results if c.id == "V4").findings)

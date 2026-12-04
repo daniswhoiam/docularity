@@ -216,7 +216,9 @@ def build_inputs_revision(adapter_dir: Path) -> str:
     return staged.revision
 
 
-def stale_pin_problem(name: str, adapter_dir: Path, image: ImageInfo) -> str | None:
+def stale_pin_problem(
+    name: str, adapter_dir: Path, image: ImageInfo, *, advise_rebuild: bool = True
+) -> str | None:
     """Why the pinned ``image`` was not built from the adapter's files as they are now, or None.
 
     Question Q104, decided 2026-12-03 (option c): ``docularity run`` refuses to
@@ -228,8 +230,15 @@ def stale_pin_problem(name: str, adapter_dir: Path, image: ImageInfo) -> str | N
     them. The same pattern as a corpus manifest that differs from its pin, and
     as ``npm ci`` and Cargo's ``--locked``, which exit with an error instead of
     going on with a lock that no longer matches its source.
+
+    ``docularity verify`` makes the same comparison for the image a run used
+    (V11, question Q104 (d2), decided 2026-12-04) with ``advise_rebuild=False``:
+    a rebuilt image would not be the one the run used, so the problem does not
+    end with the command that rebuilds and pins it.
     """
-    rebuild = f"rebuild and pin it with 'docularity adapter build {name}'"
+    rebuild = (
+        f"; rebuild and pin it with 'docularity adapter build {name}'" if advise_rebuild else ""
+    )
     try:
         current = build_inputs_revision(adapter_dir)
     except BuildInputError as exc:
@@ -238,12 +247,12 @@ def stale_pin_problem(name: str, adapter_dir: Path, image: ImageInfo) -> str | N
     if not built_from:
         return (
             f"adapter {name!r}: the pinned image carries no {REVISION_LABEL} label, so nothing "
-            f"shows it was built from the adapter's files (their revision is {current}); "
+            f"shows it was built from the adapter's files (their revision is {current})"
             f"{rebuild}"
         )
     if built_from != current:
         return (
             f"adapter {name!r}: the pinned image was built from build inputs at revision "
-            f"{built_from}, but the adapter's files are now at revision {current}; {rebuild}"
+            f"{built_from}, but the adapter's files are now at revision {current}{rebuild}"
         )
     return None

@@ -19,7 +19,10 @@ from pathlib import Path
 
 import pytest
 
+import docularity.runner.execute as execute
+from docularity.adapters.build import build_inputs_revision
 from docularity.adapters.contract import ADAPTER_FILENAME
+from docularity.adapters.reproducible import REVISION_LABEL
 from docularity.adapters.runtime import (
     ContainerRequest,
     ContainerRuntimeError,
@@ -47,6 +50,8 @@ from docularity.verify.context import VerifyContext
 from docularity.verify.model import CheckResult, VerifyReport
 from support.factories import EngineSpec, fake_digest, make_run_env, write_adapter
 from support.fake_runtime import (
+    FAKE_BUILD_INPUTS,
+    FAKE_REVISION,
     Behavior,
     FakeBehavior,
     FakeRuntime,
@@ -275,7 +280,9 @@ def test_a_run_with_failed_attempts_passes_and_its_sample_is_rerun(run: ScoredRu
     assert v11(report).checked == (
         "10 of 10 sampled attempt(s) re-run for 2 engine(s) declared deterministic; "
         "0 engine(s) declared nondeterministic, not re-run; "
-        "12 attempt record(s) compared across repetitions; sample drawn from the run alone"
+        "12 attempt record(s) compared across repetitions; "
+        "2 of 2 engine image(s) compared with their adapter's files; "
+        "sample drawn from the run alone"
     )
 
 
@@ -475,7 +482,12 @@ def test_no_container_runtime_is_caught(run: ScoredRun) -> None:
     report = run.verify(runtime=None)
     text = findings(report)
     assert "cannot re-run the sampled attempts: no container runtime is available" in text
+    assert (
+        "cannot compare the engines' images with their adapters' files: no container runtime "
+        "is available"
+    ) in text
     assert v11(report).checked.startswith("0 of 10 sampled attempt(s) re-run")
+    assert "0 of 2 engine image(s) compared with their adapter's files" in v11(report).checked
 
 
 def test_a_failing_container_runtime_is_caught(run: ScoredRun) -> None:
@@ -512,6 +524,10 @@ def test_a_pinned_image_that_no_longer_resolves_is_caught(run: ScoredRun) -> Non
             f"engine {engine}/default cannot be re-run, so its determinism cannot be checked: "
             "its pinned image cannot be found by the container runtime here"
         ) in text
+        assert (
+            f"the image of engine {engine}/default cannot be compared with its adapter's files: "
+            "its pinned image cannot be found by the container runtime here"
+        ) in text
     assert not reruns(runtime)
 
 
@@ -522,11 +538,21 @@ def test_a_pinned_image_that_resolves_to_another_image_is_caught(run: ScoredRun)
         reference: ImageInfo(reference=reference, image_id=other, repo_digests=(reference,))
         for reference in pinned.values()
     }
-    images[pinned["shaky"]] = ImageInfo(pinned["shaky"], receipt_of(run).engines[1].image_id, ())
+    # shaky's image is the run's own: its ID, and the revision label of its adapter's files.
+    images[pinned["shaky"]] = ImageInfo(
+        pinned["shaky"],
+        receipt_of(run).engines[1].image_id,
+        (),
+        labels={REVISION_LABEL: FAKE_REVISION},
+    )
     runtime = FakeRuntime(run.behavior, images=images)
     text = findings(run.verify(runtime=runtime))
     assert (
         f"engine steady/default cannot be re-run, so its determinism cannot be checked: its "
+        f"pinned image resolves to {other} here, not to the image ID receipt.json records"
+    ) in text
+    assert (
+        f"the image of engine steady/default cannot be compared with its adapter's files: its "
         f"pinned image resolves to {other} here, not to the image ID receipt.json records"
     ) in text
     assert "engine shaky/default" not in text
@@ -660,6 +686,171 @@ def test_a_corpus_document_that_cannot_be_converted_again_is_caught(
     for root in (run.env.root, run.env.root.resolve()):
         assert str(root) not in text, "the finding depends on where the corpus lies"
     assert all(doc_of(request) != doc_id for request in reruns(runtime))
+
+
+# ---------------------------------------------------------------------------
+# The image's origin: its revision label against the adapter's files (Q104, d2)
+# ---------------------------------------------------------------------------
+
+#: The build input of every fake adapter, edited away from what every fake image was built from.
+TUNED = FAKE_BUILD_INPUTS["Dockerfile"] + b"# tuned\n"
+
+#: How the finding about an image that does not come from its adapter's files begins.
+NOT_BUILT_FROM = "the image it ran on is not shown to be built from its adapter's files here"
+
+
+def edit_build_input(adapters_dir: Path, adapter: str) -> str:
+    """Edit ``adapter``'s one build input; returns the revision its files are at afterwards."""
+    (adapters_dir / adapter / "Dockerfile").write_bytes(TUNED)
+    revision = build_inputs_revision(adapters_dir / adapter)
+    assert revision != FAKE_REVISION
+    return revision
+
+
+def stale(engine: str, revision: str) -> str:
+    """The finding for ``engine`` (config ``default``) when its files are at ``revision``."""
+    return (
+        f"engine {engine}/default: {NOT_BUILT_FROM}: adapter {engine!r}: the pinned image was "
+        f"built from build inputs at revision {FAKE_REVISION}, but the adapter's files are now "
+        f"at revision {revision}"
+    )
+
+
+def test_every_engines_image_is_compared_with_its_adapters_files(run: ScoredRun) -> None:
+    """The fake images carry the revision of the fake adapters' files, so a healthy run passes
+    because the two agree, and the next tests show that it fails when they do not."""
+    for engine in ENGINES:
+        assert build_inputs_revision(run.env.adapters_dir / engine) == FAKE_REVISION
+    runtime = FakeRuntime(run.behavior)
+    report = run.verify(runtime=runtime)
+    assert_passes(report, "V11")
+    assert "2 of 2 engine image(s) compared with their adapter's files" in v11(report).checked
+    assert set(runtime.resolved) == {entry.image_declared for entry in receipt_of(run).engines}
+
+
+def test_an_adapter_edited_after_the_run_is_caught(run: ScoredRun) -> None:
+    """Audit finding 6, case A: a build input is edited once the run is made (a tuned
+    entrypoint put back to the documented default, say), so the checkout no longer shows
+    what ran."""
+    revision = edit_build_input(run.env.adapters_dir, "steady")
+    runtime = FakeRuntime(run.behavior)
+    text = findings(run.verify(runtime=runtime))
+    assert stale("steady", revision) in text
+    assert "engine shaky/default" not in text
+    assert "docularity adapter build" not in text, "a rebuilt image is not the one that ran"
+    assert {key.engine for key in rerun_keys(runtime)} == set(ENGINES), "it is still re-run"
+
+
+def test_a_run_made_on_a_stale_pin_is_caught(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit finding 6, case B: the runner's refusal (ADR 0029, section 6) is patched out and
+    the run is made with adapter files that differ from the label of the pinned image."""
+    env = make_run_env(tmp_path, docs=DOCS, engines=ENGINES)
+    revision = edit_build_input(env.adapters_dir, "shaky")
+    with pytest.raises(RunError, match="not built from the adapters' current files"):
+        env.execute(FakeRuntime(mixed_behavior))
+
+    def no_refusal(name: str, adapter_dir: Path, image: ImageInfo) -> str | None:
+        return None  # an older or patched runner
+
+    with monkeypatch.context() as patched:
+        patched.setattr(execute, "stale_pin_problem", no_refusal)
+        outcome = env.execute(FakeRuntime(mixed_behavior))
+    assert outcome.complete
+    score_run(outcome.run_dir)
+    report_run(outcome.run_dir)
+    run = ScoredRun(env=env, layout=RunLayout(outcome.run_dir), behavior=mixed_behavior)
+    text = findings(run.verify())
+    assert stale("shaky", revision) in text
+    assert "engine steady/default" not in text
+
+
+@pytest.mark.parametrize("label", [None, ""], ids=["no-label", "empty-label"])
+def test_an_image_without_a_revision_label_is_caught(run: ScoredRun, label: str | None) -> None:
+    """Nothing shows what such an image was built from: the runner refuses it, and so does V11."""
+    pinned = {entry.adapter: entry.image_declared for entry in receipt_of(run).engines}
+    images = {
+        reference: fake_image(reference, revision=label if adapter == "steady" else FAKE_REVISION)
+        for adapter, reference in pinned.items()
+    }
+    runtime = FakeRuntime(run.behavior, images=images)
+    text = findings(run.verify(runtime=runtime))
+    assert (
+        f"engine steady/default: {NOT_BUILT_FROM}: adapter 'steady': the pinned image carries no "
+        f"{REVISION_LABEL} label, so nothing shows it was built from the adapter's files (their "
+        f"revision is {FAKE_REVISION})"
+    ) in text
+    assert "engine shaky/default" not in text
+
+
+def test_an_engine_declared_nondeterministic_with_a_stale_pin_is_caught(tmp_path: Path) -> None:
+    """It is never re-run, and its image is compared with its adapter's files all the same."""
+    run = scored_run(tmp_path, behavior=mixed_behavior, nondeterministic=["shaky"])
+    assert_passes(run.verify(), "V11")
+    revision = edit_build_input(run.env.adapters_dir, "shaky")
+    runtime = FakeRuntime(run.behavior)
+    report = run.verify(runtime=runtime)
+    assert stale("shaky", revision) in findings(report)
+    assert {key.engine for key in rerun_keys(runtime)} == {"steady"}
+    assert "2 of 2 engine image(s) compared with their adapter's files" in v11(report).checked
+
+
+def test_the_image_of_an_engine_declared_nondeterministic_must_be_found(tmp_path: Path) -> None:
+    """An image that cannot be compared with its adapter's files is a finding, not a pass,
+    also for an engine that is not re-run."""
+    run = scored_run(tmp_path, behavior=mixed_behavior, nondeterministic=["shaky"])
+    steady = receipt_of(run).engines[0].image_declared
+    runtime = FakeRuntime(run.behavior, images={steady: fake_image(steady)})
+    report = run.verify(runtime=runtime)
+    text = findings(report)
+    assert (
+        "the image of engine shaky/default cannot be compared with its adapter's files: its "
+        "pinned image cannot be found by the container runtime here"
+    ) in text
+    assert "steady/default" not in text
+    assert "1 of 2 engine image(s) compared with their adapter's files" in v11(report).checked
+
+
+def test_every_config_of_an_edited_adapter_is_named(tmp_path: Path) -> None:
+    run = make_scored_run(
+        tmp_path, engines=(("steady", "default"), ("steady", "fast")), behavior=ok_by_doc
+    )
+    assert_passes(run.verify(), "V11")
+    revision = edit_build_input(run.env.adapters_dir, "steady")
+    text = findings(run.verify())
+    assert stale("steady", revision) in text
+    assert stale("steady", revision).replace("steady/default", "steady/fast") in text
+
+
+def test_adapter_files_whose_revision_cannot_be_computed_are_caught(run: ScoredRun) -> None:
+    """A build input the runner would refuse to stage, named without where the checkout lies."""
+    adapter = run.env.adapters_dir / "steady"
+    (adapter / "entrypoint.sh").symlink_to(adapter / "Dockerfile")
+    text = findings(run.verify())
+    assert (
+        f"engine steady/default: {NOT_BUILT_FROM}: adapter 'steady': the revision of its build "
+        "inputs cannot be computed: steady/entrypoint.sh is a symbolic link; build inputs are "
+        "files"
+    ) in text
+    for root in (run.env.root, run.env.root.resolve()):
+        assert str(root) not in text, "the finding depends on where the adapters lie"
+
+
+def test_adapter_files_that_cannot_be_read_fail_the_check_without_raising(run: ScoredRun) -> None:
+    dockerfile = run.env.adapters_dir / "steady" / "Dockerfile"
+    dockerfile.chmod(0)
+    try:
+        if os.access(dockerfile, os.R_OK):
+            pytest.skip("this account reads files whatever their mode")
+        text = findings(run.verify())
+    finally:
+        dockerfile.chmod(0o644)
+    assert (
+        f"engine steady/default: {NOT_BUILT_FROM}: adapter 'steady': its files cannot be read: "
+    ) in text
+    for root in (run.env.root, run.env.root.resolve()):
+        assert str(root) not in text, "the finding depends on where the adapters lie"
 
 
 # ---------------------------------------------------------------------------
