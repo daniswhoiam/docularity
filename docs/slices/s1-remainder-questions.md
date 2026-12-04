@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; open for the maintainer: Q122, Q104 (d), Q114, Q121, Q123, Q124, Q127 (from WP9), and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a) on 2026-12-04; open for the maintainer: Q104 (d), Q114, Q121, Q123, Q124, Q127 (from WP9), and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -67,7 +67,7 @@ and `M2.md` end at Q62).
 | Q119 | WP5 | Where the oracle's scores are stored | **decided 2026-12-04: (a)** | — |
 | Q120 | WP5 | V4 recomputes intervals with trees as the unit | settled by D4, 2026-12-03 | — |
 | Q121 | WP5 | V4 recomputing the producer groups and the oracle row | **returned from the audit 2026-12-04: open** | WP10 exit |
-| Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | open | WP10 exit |
+| Q122 | WP10 audit | A corpus put together tree by tree passes `verify`; intervals depend on the manifest's order | **decided 2026-12-04: (a)**, being built | — |
 | Q123 | WP10 audit | The harness commit in the receipt is never looked up | open | WP10 exit |
 | Q124 | WP10 audit | A run with a config other than `default` passes | open | WP10 exit |
 | Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
@@ -1486,7 +1486,9 @@ rest change what a check covers, add a check or change a schema, so they are the
   determine the corpus and the report line of (b) adds little. A corpus of real documents (S2)
   has no generator and will need its own provenance rule; that is S2's question.
 - **Applied now:** nothing; V10 is as it was.
-- **Decision:**
+- **Decision:** (a), 2026-12-04. V10 requires the manifest to be exactly what the generator
+  writes for one seed, one size and its producers, entries in the generator's order. Being
+  built with mutation tests from the auditor's scripts for findings 1 and 8.
 
 ### Q104 (d), returned. A stale adapter pin and `verify`
 
