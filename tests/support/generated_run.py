@@ -19,10 +19,13 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
+import pytest
+
 from docularity.adapters.runtime import ContainerRequest
 from docularity.canonical import sha256_file
-from docularity.corpus.generator import generate_corpus
+from docularity.corpus.generator import build_tree, generate_corpus
 from docularity.corpus.manifest import LoadedManifest, ManifestEntry, load_manifest, write_manifest
+from docularity.corpus.producers import REGISTERED_PRODUCERS, LibreOfficeProducer
 from docularity.corpus.tree import DocTree
 from docularity.report.build import report_run
 from docularity.runner.layout import RunLayout
@@ -30,6 +33,7 @@ from docularity.runner.spec import load_run_spec
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.run import score_run
 from support.factories import RunEnv, write_adapter, write_run_spec
+from support.fake_libreoffice import FakeLibreOffice, by_python_docx
 from support.fake_runtime import (
     Behavior,
     FakeBehavior,
@@ -160,6 +164,44 @@ def make_generated_run(
     outcome = env.execute(FakeRuntime(acting))
     assert outcome.complete
     return finish(env, outcome.run_dir, acting)
+
+
+#: Both registered producers: every tree rendered twice (ADR 0025).
+BOTH_PRODUCERS: tuple[str, ...] = ("python-docx", "libreoffice")
+
+
+def make_paired_run(
+    root: Path,
+    *,
+    engines: Sequence[str] = ENGINES,
+    size: int = SIZE,
+    metrics: Sequence[str] = ("text_f1",),
+    behavior: BehaviorFactory = faithful_and_failing,
+) -> ScoredRun:
+    """A run on a generated corpus whose every tree is rendered by both producers.
+
+    The LibreOffice container is pretended (:mod:`support.fake_libreoffice`): its
+    conversion answers each tree's ODT with a document of that tree, so the run
+    needs no Docker. Its manifest pairs the two renderings of each tree as a real
+    corpus does (``<tree>-python-docx`` and ``<tree>-libreoffice``, one ground truth).
+    """
+    trees = [
+        build_tree(SEED, category, index)[0] for category in CATEGORIES for index in range(size)
+    ]
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setitem(
+            REGISTERED_PRODUCERS,
+            "libreoffice",
+            LibreOfficeProducer(FakeLibreOffice(by_python_docx(trees))),
+        )
+        return make_generated_run(
+            root,
+            engines=engines,
+            size=size,
+            metrics=metrics,
+            behavior=behavior,
+            producers=BOTH_PRODUCERS,
+        )
 
 
 def copy_run(run: ScoredRun, target: Path) -> ScoredRun:

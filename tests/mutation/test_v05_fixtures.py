@@ -24,7 +24,14 @@ from docularity.adapters.runtime import ContainerRequest
 from docularity.report.build import report_run
 from docularity.runner.execute import RunError
 from docularity.runner.layout import RunLayout
-from docularity.scoring.metrics import heading_f1, table_cell_f1, teds_policy, text_f1
+from docularity.scoring.metrics import (
+    footnote_recall,
+    heading_f1,
+    region_recall,
+    table_cell_f1,
+    teds_policy,
+    text_f1,
+)
 from docularity.scoring.records import MetricScore
 from docularity.scoring.registry import SCORERS
 from docularity.scoring.run import score_run
@@ -105,8 +112,12 @@ def fixtures(tmp_path: Path, run: ScoredRun) -> Path:
 # Rule 3: a lenient scorer fails the fixtures (definition of done)
 # ---------------------------------------------------------------------------
 
+#: Every scorer of slice 1, the two of policy 0.2 and ``teds_policy`` among them (S1
+#: remainder spec, section 4: V5 covers them).
 METRIC_MODULES: dict[str, ModuleType] = {
     "text_f1": text_f1,
+    "region_recall": region_recall,
+    "footnote_recall": footnote_recall,
     "heading_f1": heading_f1,
     "table_cell_f1": table_cell_f1,
     "teds_policy": teds_policy,
@@ -358,6 +369,37 @@ def test_a_metric_of_the_run_without_any_fixture_is_caught(tmp_path: Path) -> No
     # without any fixture; the finding names the rest after it
     assert "region_recall: no perfect fixture" in text
     assert "text_f1: no" not in text
+
+
+@pytest.mark.parametrize("metric", ["region_recall", "footnote_recall", "teds_policy"])
+def test_a_new_or_renamed_metric_without_fixtures_is_caught(tmp_path: Path, metric: str) -> None:
+    """S1 remainder spec, section 4: V5 covers the two new metrics and ``teds_policy``."""
+    two = make_scored_run(tmp_path / "work", metrics=("text_f1", metric))
+    only_text = copied_fixtures(tmp_path / "fixtures")
+    text = findings(two, fixtures_dir=only_text)
+    assert "gap(s) in the fixtures of the run's metrics, which leave them unvalidated" in text
+    assert f"{metric}: no perfect fixture" in text
+    assert f"{metric}: no fixture written by the implementer" in text
+    assert "text_f1: no" not in text
+
+
+def test_a_receipt_naming_a_metric_without_fixtures_is_caught(
+    run: ScoredRun, fixtures: Path
+) -> None:
+    """S1 remainder spec, section 4: fixtures exist for every scorer the receipt names.
+
+    The run computes text_f1 only, and its fixtures cover text_f1 only. The receipt is made
+    to name region_recall as well: a scorer recorded without fixtures is not validated.
+    """
+    edit_json(
+        run.layout.receipt,
+        lambda receipt: scoring(receipt)["scorer_versions"].update(
+            region_recall=SCORERS["region_recall"].version
+        ),
+    )
+    text = findings(run, fixtures_dir=fixtures)
+    assert "region_recall: no perfect fixture" in text
+    assert "region_recall: no fixture written by the reviewer" in text
 
 
 # ---------------------------------------------------------------------------

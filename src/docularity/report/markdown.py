@@ -10,15 +10,20 @@ from __future__ import annotations
 from collections.abc import Sequence
 
 from docularity.adapters.contract import SCORE_STATUSES
-from docularity.baselines import BASELINE_ADAPTERS
+from docularity.baselines import BASELINE_ADAPTERS, ORACLE_MINIMUM
+from docularity.corpus.producers import PRODUCER_NOTES
 from docularity.report.model import BaselineCheck, EngineReport, Report
 from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
 from docularity.scoring.bootstrap import Interval
+from docularity.scoring.oracle import ORACLE
 
 NOT_APPLICABLE = "n/a"
 
 #: The secondary metric of SPEC 3.5: "report alongside, do not rank by it".
 SECONDARY_METRIC = "teds_policy"
+
+#: How the oracle row is named next to the baselines (decision D3).
+ORACLE_LABEL = f"{ORACLE} (reference rendering)"
 
 
 def format_score(value: float | None) -> str:
@@ -118,7 +123,8 @@ def _engines_section(report: Report) -> list[str]:
         "every metric and stays in the mean, and so does an unscorable one: an output that "
         "exceeds a published output limit of the adapter contract "
         f"(`docs/adapter-contract.md`). Square brackets hold the "
-        f"{_confidence(report)} confidence interval of the mean (bootstrap over documents). "
+        f"{_confidence(report)} confidence interval of the mean (bootstrap over trees: the "
+        "documents every producer rendered from one ground-truth tree are drawn together). "
         "`(n=...)` appears where a metric applies to fewer documents than the group has.",
     ]
     if SECONDARY_METRIC in report.metrics:
@@ -146,6 +152,33 @@ def _category_section(report: Report) -> list[str]:
     return lines
 
 
+def _producer_section(report: Report) -> list[str]:
+    """The breakdown by producer, next to the one by category (S1 remainder spec, WP5)."""
+    lines = [
+        "## By producer",
+        "",
+        "Every ground-truth tree is rendered by each producer, so a producer's group holds one "
+        "rendering of each tree, and two groups differ only in the software that wrote the "
+        "DOCX file.",
+    ]
+    header = ["Engine", "Failure rate", "Unscorable rate", *report.metrics]
+    for producer, n_documents in report.corpus.producers.items():
+        rows = [
+            [
+                _engine_label(engine),
+                *_rate_cells(engine.by_producer[producer]),
+                *_metric_cells(engine.by_producer[producer], report.metrics),
+            ]
+            for engine in report.engines
+        ]
+        lines += ["", f"### {producer} ({n_documents} documents)", ""]
+        note = PRODUCER_NOTES.get(producer)
+        if note is not None:
+            lines += [note, ""]
+        lines += table(header, rows)
+    return lines
+
+
 def _pairwise_section(report: Report) -> list[str]:
     lines = ["## Pairwise differences", ""]
     if not report.pairwise:
@@ -162,7 +195,7 @@ def _pairwise_section(report: Report) -> list[str]:
         *lines,
         "Mean of the first engine minus mean of the second, over the documents a metric "
         f"applies to, with a paired {_confidence(report)} confidence interval: in every "
-        "resample both engines are judged on the same documents. An interval that contains 0 "
+        "resample both engines are judged on the same trees. An interval that contains 0 "
         "does not show a difference. Pairs are listed in the order of the run spec.",
         "",
         *table(header, rows),
@@ -186,24 +219,30 @@ def _baselines_section(report: Report) -> list[str]:
         "Two adapters are not engines under test but checks on the scorers: "
         f"`{BASELINE_ADAPTERS[0]}` outputs nothing and `{BASELINE_ADAPTERS[1]}` dumps the "
         "text without any structure. Their scores must stay within fixed bounds. If one "
-        "leaves its bounds, the scorers are suspect.",
+        "leaves its bounds, the scorers are suspect. The oracle (see below) is the ceiling "
+        "beside these floors, and its bounds are listed with theirs.",
         "",
     ]
     present = {baseline.adapter for baseline in report.baselines}
     missing = [name for name in BASELINE_ADAPTERS if name not in present]
-    if report.baselines:
-        rows = [
-            [
-                f"{baseline.adapter} ({baseline.config})",
-                check.metric,
-                _bound(check),
-                format_score(check.observed),
-                _within(check),
-            ]
-            for baseline in report.baselines
-            for check in baseline.checks
+    rows = [
+        [
+            f"{baseline.adapter} ({baseline.config})",
+            check.metric,
+            _bound(check),
+            format_score(check.observed),
+            _within(check),
         ]
-        lines += table(["Baseline", "Metric", "Bound", "Observed", "Within bounds"], rows)
+        for baseline in report.baselines
+        for check in baseline.checks
+    ]
+    # Decision D3: the oracle row stands next to the baselines, a ceiling beside the floors.
+    rows += [
+        [ORACLE_LABEL, check.metric, _bound(check), format_score(check.observed), _within(check)]
+        for check in report.oracle.checks
+    ]
+    lines += table(["Baseline or oracle", "Metric", "Bound", "Observed", "Within bounds"], rows)
+    if report.baselines:
         failed = {
             engine.adapter: engine.overall
             for engine in report.engines
@@ -232,14 +271,37 @@ def _baselines_section(report: Report) -> list[str]:
                 "scorers.",
             ]
     if missing:
-        if report.baselines:
-            lines.append("")
+        lines.append("")
         names = " and ".join(f"`{name}`" for name in missing)
         lines.append(
             f"Not part of this run: {names}. The scorers were not checked against "
             f"{'it' if len(missing) == 1 else 'them'}."
         )
     return lines
+
+
+def _oracle_section(report: Report) -> list[str]:
+    """The oracle row by group: overall, by category and by producer (decision D3)."""
+    oracle = report.oracle
+    groups = [
+        ("all documents", oracle.overall),
+        *((f"category {name}", group) for name, group in oracle.by_category.items()),
+        *((f"producer {name}", group) for name, group in oracle.by_producer.items()),
+    ]
+    rows = [
+        [label, str(group.n_docs), *_metric_cells(group, report.metrics)] for label, group in groups
+    ]
+    return [
+        "## Oracle",
+        "",
+        "The oracle is the reference rendering of every document's ground-truth tree, written "
+        "into a `result.json`, read by the runner's own parser and scored like an engine's "
+        "output. It is not an engine and never ran in a container. It must score at least "
+        f"{ORACLE_MINIMUM:g} on every metric that applies (expected: 1.0); if it does not, the "
+        "scorers are suspect. Its bounds are in the table of the baselines.",
+        "",
+        *table(["Oracle", "Documents", *report.metrics], rows),
+    ]
 
 
 def _outcomes_section(report: Report) -> list[str]:
@@ -310,7 +372,7 @@ def _receipt_section(report: Report) -> list[str]:
     bootstrap = report.bootstrap
     lines.append(
         f"- Confidence intervals: percentile bootstrap, {bootstrap.resamples} resamples of "
-        f"documents, seed {bootstrap.seed}, {_confidence(report)} "
+        f"trees, seed {bootstrap.seed}, {_confidence(report)} "
         f"(bootstrap version {bootstrap.version})"
     )
     lines += [
@@ -355,8 +417,10 @@ def render_markdown(report: Report) -> str:
          "the order of the run spec."],
         _engines_section(report),
         _category_section(report),
+        _producer_section(report),
         _pairwise_section(report),
         _baselines_section(report),
+        _oracle_section(report),
         _outcomes_section(report),
         _receipt_section(report),
         ["## Known limitations", "", *(f"- {item}" for item in report.known_limitations)],

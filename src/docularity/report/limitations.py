@@ -11,22 +11,35 @@ from collections.abc import Mapping, Sequence
 
 from docularity.adapters.contract import DEFAULT_CONFIG
 from docularity.baselines import BASELINE_ADAPTERS
+from docularity.corpus.producers import PRODUCER_ARCHITECTURE_NOTES
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
 from docularity.scoring.metrics import table_cell_f1, teds_policy
 from docularity.scoring.registry import SCORERS
 
-#: Limitations of the harness at this stage of slice 1, independent of the run.
+#: Limitations of the harness at this stage of slice 1, independent of the run. The S1
+#: remainder spec (WP5) names four: no field-standard metrics yet, local image pins, one
+#: language pair, generated documents only; Q118 owes the sentence on the scorers' limits.
 _STANDING: tuple[str, ...] = (
     "Scope is DOCX input and Markdown output. Other formats, scanned documents and OCR "
     "are not covered.",
-    "The corpus is generated. Results say how engines handle documents built from the "
+    "Generated documents only. Results say how engines handle documents built from the "
     "generator's templates, not how they handle documents found in the wild.",
+    "One language pair: the documents mix German and English text, and no other language.",
+    "No field-standard metric yet. `teds_policy` is not the TEDS of the literature, "
+    "`table_cell_f1` is not GriTS, and there is no NED; standard TEDS, TEDS-S, GriTS and NED "
+    "come in slice 1.5. Scores here are not comparable with the published results of other "
+    "benchmarks.",
+    "The scorers have named limits: shapes of output, listed in ADR 0028 section 8, on "
+    "which a faithful rendering scores below 1.0. None of them occurs in the slice-1 corpus "
+    "(generator 0.3.0, seed 2026, 200 trees), where every tree's reference rendering scores "
+    "1.0 in every accepted form (question Q118). A corpus of other documents can hold them.",
     "Quality only: latency, throughput and memory are not measured. Wall times in the "
     "attempt log are informational.",
-    "Confidence intervals describe one thing: how a mean would vary if other documents were "
-    "drawn from the same generator. They say nothing about documents of another kind, and "
-    "they do not include run-to-run variation of an engine.",
+    "Confidence intervals describe one thing: how a mean would vary if other trees were "
+    "drawn from the same generator, each with its renderings by every producer. They say "
+    "nothing about documents of another kind, and they do not include run-to-run variation "
+    "of an engine.",
     "Reading order is not scored. Text is compared as a multiset of tokens.",
     "Adapter images are built locally and pinned to the digest of that local build. They "
     "are not published, so another machine has to rebuild and re-pin them, which yields "
@@ -57,6 +70,12 @@ def known_limitations(
             "behave differently on DOCX files written by other software; that is not "
             "covered by this run."
         )
+    # Question Q69: the bytes of some producers' documents depend on the machine's architecture.
+    derived.extend(
+        note
+        for producer, note in sorted(PRODUCER_ARCHITECTURE_NOTES.items())
+        if producer in corpus.producers
+    )
     if len(corpus.categories) == 1:
         (category,) = corpus.categories
         derived.append(

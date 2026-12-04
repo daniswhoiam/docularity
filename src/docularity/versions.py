@@ -18,7 +18,7 @@ DOCTREE_SCHEMA_VERSION: Final = "1"
 RESULT_SCHEMA_VERSION: Final = "1"
 MANIFEST_SCHEMA_VERSION: Final = "1"
 RECEIPT_SCHEMA_VERSION: Final = "1"
-REPORT_SCHEMA_VERSION: Final = "3"
+REPORT_SCHEMA_VERSION: Final = "4"
 
 #: Bumped whenever the generator would build different trees for the same seed
 #: and request. How a tree is rendered is versioned by its producer.

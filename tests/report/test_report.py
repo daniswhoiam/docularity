@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 from collections.abc import Callable
 from pathlib import Path
@@ -31,6 +32,7 @@ from docularity.scoring.bootstrap import (
 )
 from docularity.scoring.records import read_scores
 from support.fake_runtime import FakeBehavior, engine_of, timeout
+from support.generated_run import entry_of, make_paired_run, pin_ground_truth, repin_manifest
 from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
@@ -96,7 +98,9 @@ def tables_by_section(markdown: str) -> dict[str, list[str]]:
 def assert_every_engine_table_in_order(markdown: str, adapters: list[str]) -> None:
     tables = tables_by_section(markdown)
     per_engine = [
-        name for name in tables if name not in ("Engines", "Pairwise differences", "Baselines")
+        name
+        for name in tables
+        if name not in ("Engines", "Pairwise differences", "Baselines", "Oracle")
     ]
     assert "Engines" in tables
     assert {"Attempt outcomes", "Receipt"} <= set(per_engine)
@@ -395,8 +399,8 @@ def test_the_report_states_how_its_intervals_were_computed(run: ScoredRun) -> No
     assert report.bootstrap.confidence == 0.95
     markdown = run.layout.report_md.read_text(encoding="utf-8")
     assert (
-        "- Confidence intervals: percentile bootstrap, 10000 resamples of documents, "
-        "seed 20260101, 95 % (bootstrap version 1)"
+        "- Confidence intervals: percentile bootstrap, 10000 resamples of trees, "
+        "seed 20260101, 95 % (bootstrap version 2)"
     ) in markdown
     assert "95 % confidence interval of the mean" in markdown
 
@@ -467,6 +471,9 @@ def test_baselines_are_shown_next_to_their_bounds(with_baselines: ScoredRun) -> 
     ]
     assert [(c.metric, c.kind, c.limit, c.observed, c.within) for c in raw_text.checks] == [
         ("text_f1", "at least", 0.9, 1.0, True),
+        # decision D2: at least 0.9 on the two recall metrics, which apply to no document here
+        ("region_recall", "at least", 0.9, None, None),
+        ("footnote_recall", "at least", 0.9, None, None),
         ("heading_f1", "at most", 0.1, 0.0, True),
         ("table_cell_f1", "at most", 0.0, None, None),
     ]
@@ -518,3 +525,106 @@ def test_baselines_are_engines_of_the_run_like_any_other(with_baselines: ScoredR
     )
     assert "| n/a | n/a |" in markdown
     assert "`teds_policy` is a secondary metric" in markdown
+
+
+# ---------------------------------------------------------------------------
+# Producers and trees (S1 remainder spec, WP5; decision D4)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def paired(tmp_path: Path) -> ScoredRun:
+    """Every tree rendered by both producers, the LibreOffice container pretended."""
+    return make_paired_run(tmp_path / "work", size=4)
+
+
+def test_the_report_breaks_every_engine_down_by_producer(paired: ScoredRun) -> None:
+    report = report_of(paired)
+    assert report.corpus.producers == {"libreoffice": 4, "python-docx": 4}
+    for engine in report.engines:
+        assert sorted(engine.by_producer) == ["libreoffice", "python-docx"]
+        assert all(group.n_docs == 4 for group in engine.by_producer.values())
+    markdown = paired.layout.report_md.read_text(encoding="utf-8")
+    assert markdown.index("## By category") < markdown.index("## By producer")
+    assert markdown.index("## By producer") < markdown.index("## Pairwise differences")
+    assert "### libreoffice (4 documents)" in markdown
+    assert "### python-docx (4 documents)" in markdown
+    assert_every_engine_table_in_order(markdown, ["steady", "shaky"])
+
+
+def test_the_producer_breakdown_names_libreoffices_heading_numbering(paired: ScoredRun) -> None:
+    """Question Q70: named in the breakdown by producer, under the producer it concerns."""
+    markdown = paired.layout.report_md.read_text(encoding="utf-8")
+    section = markdown[markdown.index("### libreoffice") : markdown.index("### python-docx")]
+    assert 'LibreOffice writes every heading with outline numbering of format "none"' in section
+    assert "outline numbering" not in markdown[markdown.index("### python-docx") :]
+
+
+def test_a_corpus_with_libreoffice_documents_states_their_architecture(paired: ScoredRun) -> None:
+    """Question Q69: the slice-1 corpus hash is the arm64 one."""
+    limitations = " ".join(report_of(paired).known_limitations)
+    assert (
+        "The slice-1 corpus manifest hash is the one of the arm64 documents, so a slice-1 run "
+        "cannot be reproduced byte for byte on amd64."
+    ) in limitations
+
+
+def test_a_corpus_without_libreoffice_documents_says_nothing_of_it(run: ScoredRun) -> None:
+    report = report_of(run)
+    assert "arm64" not in " ".join(report.known_limitations)
+    markdown = run.layout.report_md.read_text(encoding="utf-8")
+    assert "### test-factory (6 documents)" in markdown
+    assert "outline numbering" not in markdown
+
+
+def test_the_standing_limitations_of_slice_1_are_stated(run: ScoredRun) -> None:
+    """WP5's four items, and the sentence Q118 owes the report."""
+    text = " ".join(report_of(run).known_limitations)
+    assert "No field-standard metric yet." in text
+    assert "Adapter images are built locally and pinned to the digest" in text
+    assert "One language pair: the documents mix German and English text" in text
+    assert "Generated documents only." in text
+    assert "The scorers have named limits: shapes of output, listed in ADR 0028 section 8" in text
+    assert "None of them occurs in the slice-1 corpus" in text
+
+
+def test_the_intervals_of_a_paired_corpus_resample_trees(paired: ScoredRun) -> None:
+    """Decision D4: the documents of a tree are drawn together; the means do not change."""
+    report = report_of(paired)
+    shaky = report.engines[1]
+    values = document_values(paired, "shaky")
+    trees = [
+        entry.id.removesuffix(f"-{entry.provenance.producer}")
+        for entry in paired.env.corpus.manifest.documents
+    ]
+    assert trees[:4] == ["prose-000", "prose-000", "prose-001", "prose-001"]
+    shown = shaky.overall.metrics["text_f1"]
+    assert shown.mean == math.fsum(values) / len(values)
+    assert shown.interval == mean_interval(values, trees)
+    assert shown.interval != mean_interval(values)
+    (pair,) = report.pairwise
+    assert pair.metrics["text_f1"].difference == paired_difference(
+        document_values(paired, "steady"), values, trees
+    )
+
+
+def test_two_renderings_of_a_tree_with_different_ground_truths_cannot_be_reported(
+    paired: ScoredRun,
+) -> None:
+    """Decision D4 pairs the renderings of a tree by its name; their ground truth must agree.
+
+    The refusal is the report step's (and so V9's, which regenerates the report).
+    """
+    doc_id = "prose-001-libreoffice"
+    path = paired.env.corpus.gt_path(entry_of(paired, doc_id))
+    path.write_text(path.read_text(encoding="utf-8").replace("1", "2", 1), encoding="utf-8")
+    pin_ground_truth(paired, doc_id)
+    repin_manifest(paired)
+    with pytest.raises(
+        ReportError,
+        match=(
+            "documents prose-001-python-docx and prose-001-libreoffice are renderings of tree "
+            "prose-001, but their ground truths differ"
+        ),
+    ):
+        paired.rereport()

@@ -39,6 +39,8 @@ class EngineReport(_Model):
     image_digest: str | None
     overall: GroupAggregate
     by_category: dict[str, GroupAggregate]
+    by_producer: dict[str, GroupAggregate]
+    """Producer -> the same group over the documents it wrote (S1 remainder spec, WP5)."""
 
 
 class BaselineCheck(_Model):
@@ -60,6 +62,20 @@ class BaselineReport(_Model):
     checks: tuple[BaselineCheck, ...]
 
 
+class OracleReport(_Model):
+    """The oracle row (decision D3): every document's reference rendering, scored.
+
+    Its records are in ``oracle.jsonl`` (question Q119); it is aggregated like an engine
+    over the same documents, and bounded at 0.99 on every metric that applies.
+    """
+
+    overall: GroupAggregate
+    by_category: dict[str, GroupAggregate]
+    by_producer: dict[str, GroupAggregate]
+    checks: tuple[BaselineCheck, ...]
+    """The bound of decision D3 on every metric of the run, next to the overall mean."""
+
+
 class BootstrapSummary(_Model):
     """How the confidence intervals of this report were computed."""
 
@@ -70,9 +86,11 @@ class BootstrapSummary(_Model):
 
 
 class Report(_Model):
-    schema_version: Literal["3"]
-    """3: every group carries ``n_unscorable`` and ``unscorable_rate``, and its
-    ``status_counts`` count ``unscorable`` (decision D8 of the S1 remainder spec)."""
+    schema_version: Literal["4"]
+    """4: every engine carries ``by_producer``, the breakdown by producer next to the one
+    by category, and the report carries the ``oracle`` row (S1 remainder spec, WP5;
+    decision D3). 3: every group carries ``n_unscorable`` and ``unscorable_rate``, and its
+    ``status_counts`` count ``unscorable`` (decision D8)."""
     run_id: str
     spec_version: str
     policy_version: str
@@ -85,6 +103,8 @@ class Report(_Model):
     """Every pair of engines, in run-spec order, compared over all documents."""
     baselines: tuple[BaselineReport, ...]
     """The baseline adapters of SPEC 3.7 that took part in the run, with their bounds."""
+    oracle: OracleReport
+    """The oracle row, next to the baselines (decision D3)."""
     bootstrap: BootstrapSummary
     receipt: Receipt
     known_limitations: tuple[str, ...]

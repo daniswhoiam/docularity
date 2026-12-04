@@ -118,8 +118,10 @@ _REBUILT = "the report rebuilt from the receipt, the attempts and the scores"
 REPORT_SECTIONS = (
     "Engines",
     "By category",
+    "By producer",
     "Pairwise differences",
     "Baselines",
+    "Oracle",
     "Attempt outcomes",
     "Receipt",
     "Known limitations",

@@ -5,19 +5,23 @@ from __future__ import annotations
 import pytest
 
 from docularity.adapters.contract import AttemptStatus
+from docularity.corpus.manifest import ManifestEntry, Provenance
 from docularity.scoring.aggregate import (
     AggregationError,
     DocRef,
     EngineKey,
     aggregate,
+    check_trees,
+    document_refs,
     document_scores,
     expected_keys,
     pairwise_differences,
 )
-from docularity.scoring.bootstrap import mean_interval, paired_difference
+from docularity.scoring.bootstrap import Interval, mean_interval, paired_difference
 from docularity.scoring.records import MetricScore, ScoreRecord
+from docularity.versions import GENERATOR_VERSION, POLICY_VERSION
 
-DOCS = (DocRef("a", "prose"), DocRef("b", "prose"), DocRef("c", "tables"))
+DOCS = (DocRef("a", "prose", "p"), DocRef("b", "prose", "p"), DocRef("c", "tables", "p"))
 ENGINE = EngineKey("one", "default")
 OTHER = EngineKey("two", "default")
 
@@ -164,7 +168,7 @@ def test_a_failed_attempt_cannot_carry_a_score() -> None:
 # Confidence intervals and pairwise differences (SPEC 3.5)
 # ---------------------------------------------------------------------------
 
-FOUR = tuple(DocRef(name, "prose") for name in "abcd")
+FOUR = tuple(DocRef(name, "prose", "p") for name in "abcd")
 
 
 def test_every_mean_comes_with_the_bootstrap_interval_of_its_document_scores() -> None:
@@ -291,3 +295,111 @@ def test_pairwise_differences_refuse_incomplete_records() -> None:
         pairwise_differences(FOUR, (ENGINE, OTHER), 1, ("m",), scores)
     with pytest.raises(AggregationError):
         pairwise_differences((), (ENGINE,), 1, ("m",), [])
+
+
+# ---------------------------------------------------------------------------
+# Trees and producers (decision D4; S1 remainder spec, WP5)
+# ---------------------------------------------------------------------------
+
+#: Five trees, each rendered by two producers, as the generator lists them: tree by tree.
+PAIRED = tuple(
+    DocRef(f"prose-{tree:03d}-{producer}", "prose", producer, f"prose-{tree:03d}")
+    for tree in range(5)
+    for producer in ("x", "y")
+)
+#: Scores whose renderings of one tree are alike, so that drawing trees matters.
+OURS = (1.0, 0.75, 0.25, 0.0, 0.5, 0.5, 1.0, 1.0, 0.0, 0.25)
+THEIRS = (0.5, 0.25, 0.25, 0.25, 0.75, 0.5, 0.25, 0.5, 0.25, 0.0)
+
+
+def paired_scores(values: tuple[float, ...], engine: EngineKey = ENGINE) -> list[ScoreRecord]:
+    return [
+        record(doc.doc_id, value, engine=engine) for doc, value in zip(PAIRED, values, strict=True)
+    ]
+
+
+def test_a_document_without_a_tree_name_is_a_tree_of_its_own() -> None:
+    assert DocRef("a", "prose", "p").tree_key == "a"
+    assert PAIRED[1].tree_key == "prose-000"
+
+
+def test_the_interval_resamples_trees_and_carries_both_renderings() -> None:
+    """D4: means are unchanged; the interval is the bootstrap over the five trees."""
+    (result,) = aggregate(PAIRED, (ENGINE,), 1, ("m",), paired_scores(OURS))
+    overall = result.overall.metrics["m"]
+    assert overall.mean == pytest.approx(0.525)
+    assert overall.interval == mean_interval(OURS, [doc.tree_key for doc in PAIRED])
+    assert overall.interval == Interval(low=0.2, high=0.85)
+    # Documents as the unit: narrower, because both renderings of a tree count as evidence.
+    assert mean_interval(OURS) == Interval(low=0.3, high=0.775)
+
+
+def test_the_producer_breakdown_groups_documents_by_producer() -> None:
+    (result,) = aggregate(PAIRED, (ENGINE,), 1, ("m",), paired_scores(OURS))
+    assert sorted(result.by_producer) == ["x", "y"]
+    x, y = result.by_producer["x"], result.by_producer["y"]
+    assert (x.n_docs, y.n_docs) == (5, 5)
+    assert x.metrics["m"].mean == pytest.approx(0.55)
+    assert y.metrics["m"].mean == pytest.approx(0.5)
+    # One rendering per tree in a producer's group: there, trees and documents are the same.
+    assert x.metrics["m"].interval == mean_interval(OURS[::2])
+    assert sorted(result.by_category) == ["prose"]
+
+
+def test_a_pairwise_difference_resamples_the_same_trees_for_both_engines() -> None:
+    scores = paired_scores(OURS) + paired_scores(THEIRS, OTHER)
+    (pair,) = pairwise_differences(PAIRED, (ENGINE, OTHER), 1, ("m",), scores)
+    trees = [doc.tree_key for doc in PAIRED]
+    assert pair.metrics["m"].difference == paired_difference(OURS, THEIRS, trees)
+    assert pair.metrics["m"].difference != paired_difference(OURS, THEIRS)
+
+
+def entry(doc_id: str, producer: str, gt_sha256: str) -> ManifestEntry:
+    return ManifestEntry(
+        id=doc_id,
+        path=f"documents/{doc_id}.docx",
+        sha256="0" * 64,
+        format="docx",
+        license="MIT",
+        category="prose",
+        tags=(),
+        gt_path=f"ground-truth/{doc_id}.json",
+        gt_sha256=gt_sha256,
+        provenance=Provenance(
+            producer=producer,
+            producer_version="1",
+            generator_version=GENERATOR_VERSION,
+            seed=1,
+            policy_version=POLICY_VERSION,
+        ),
+    )
+
+
+def test_document_refs_name_the_generators_trees_and_producers() -> None:
+    entries = [
+        entry("prose-000-python-docx", "python-docx", "a" * 64),
+        entry("prose-000-libreoffice", "libreoffice", "a" * 64),
+        entry("hand-made", "python-docx", "b" * 64),
+    ]
+    assert document_refs(entries) == (
+        DocRef("prose-000-python-docx", "prose", "python-docx", "prose-000"),
+        DocRef("prose-000-libreoffice", "prose", "libreoffice", "prose-000"),
+        DocRef("hand-made", "prose", "python-docx", None),
+    )
+    check_trees(entries)
+
+
+def test_two_renderings_of_one_tree_with_different_ground_truths_are_refused() -> None:
+    """The renderings of a tree are paired by its name and confirmed by equal ground truth."""
+    entries = [
+        entry("prose-000-python-docx", "python-docx", "a" * 64),
+        entry("prose-000-libreoffice", "libreoffice", "c" * 64),
+    ]
+    with pytest.raises(
+        AggregationError,
+        match=(
+            "documents prose-000-python-docx and prose-000-libreoffice are renderings of tree "
+            "prose-000, but their ground truths differ"
+        ),
+    ):
+        check_trees(entries)

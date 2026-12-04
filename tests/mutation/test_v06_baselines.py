@@ -24,6 +24,7 @@ from docularity.corpus.tree import DocTree
 from docularity.report.build import report_run
 from docularity.runner.execute import RunError
 from docularity.runner.layout import RunLayout
+from docularity.scoring import oracle as oracle_module
 from docularity.scoring.metrics import text_f1
 from docularity.scoring.records import MetricScore
 from docularity.scoring.run import score_run
@@ -285,9 +286,11 @@ def test_a_bound_on_a_metric_that_applies_to_no_document_is_not_judged(run: Scor
     assert_passes(report, "V6")
     assert v6(report).checked == (
         "baselines in the run: empty/default, raw-text/default; 4 bound(s) judged on 6 "
-        "document(s) x 1 repetition(s); nothing to judge (the metric applies to no document) "
-        "for empty/default region_recall, empty/default footnote_recall, "
-        "empty/default table_cell_f1, empty/default teds_policy, raw-text/default table_cell_f1"
+        "document(s) x 1 repetition(s); the oracle row: 2 bound(s) judged; nothing to judge "
+        "(the metric applies to no document) for empty/default region_recall, "
+        "empty/default footnote_recall, empty/default table_cell_f1, empty/default teds_policy, "
+        "raw-text/default region_recall, raw-text/default footnote_recall, "
+        "raw-text/default table_cell_f1"
     )
 
 
@@ -349,7 +352,8 @@ NO_EMPTY = (
 NO_RAW_TEXT = (
     "the run has no raw-text baseline (adapter raw-text, config default): it dumps the plain "
     "text without any structure, and would have shown whether the scorers keep such output "
-    "within text_f1 at least 0.9, heading_f1 at most 0.1, table_cell_f1 at most 0 (SPEC 3.7)"
+    "within text_f1 at least 0.9, region_recall at least 0.9, footnote_recall at least 0.9, "
+    "heading_f1 at most 0.1, table_cell_f1 at most 0 (SPEC 3.7)"
 )
 
 
@@ -404,8 +408,8 @@ def test_a_run_spec_with_text_f1_only_is_caught(tmp_path: Path) -> None:
         "teds_policy, on which SPEC 3.7 bounds the empty baseline: those bounds cannot be judged"
     ) in text
     assert (
-        "the run spec leaves out heading_f1, table_cell_f1, on which SPEC 3.7 bounds the "
-        "raw-text baseline: those bounds cannot be judged"
+        "the run spec leaves out region_recall, footnote_recall, heading_f1, table_cell_f1, on "
+        "which SPEC 3.7 bounds the raw-text baseline: those bounds cannot be judged"
     ) in text
 
 
@@ -664,8 +668,10 @@ def test_a_corpus_with_tables_passes_with_every_bound_judged(tmp_path: Path) -> 
     assert_passes(report, "V6")
     assert v6(report).checked == (
         "baselines in the run: empty/default, raw-text/default; 7 bound(s) judged on 6 "
-        "document(s) x 2 repetition(s); nothing to judge (the metric applies to no document) for "
-        "empty/default region_recall, empty/default footnote_recall"
+        "document(s) x 2 repetition(s); the oracle row: 4 bound(s) judged; nothing to judge (the "
+        "metric applies to no document) for empty/default region_recall, "
+        "empty/default footnote_recall, raw-text/default region_recall, "
+        "raw-text/default footnote_recall"
     )
 
 
@@ -795,3 +801,196 @@ def test_an_unreadable_report_does_not_hide_a_bound_that_is_left(suspect: Scored
     text = findings(suspect)
     assert "leaves its bound on heading_f1" in text
     assert "report.json" not in text
+
+
+@pytest.mark.parametrize("damage", sorted(DAMAGE))
+def test_a_damaged_oracle_file_fails_without_echo(run: ScoredRun, damage: str) -> None:
+    """Rule 7 (decision D3): an oracle row that cannot be read is no oracle row."""
+    DAMAGE[damage](run.layout.oracle)
+    report = timed(run)
+    assert "V6" in report.failed_ids
+    assert "the run has no oracle row: " in " ".join(v6(report).findings)
+
+
+# ---------------------------------------------------------------------------
+# Decision D2: raw-text's bounds on the two recall metrics
+# ---------------------------------------------------------------------------
+
+
+def with_furniture(doc_id: str) -> DocTree:
+    """The document of :func:`support.factories.doc_tree` with a header, a footer and a note."""
+    tree = plain_doc_tree(doc_id).model_dump(mode="json")
+    tree["blocks"][1]["inlines"].append({"type": "footnote_ref", "id": "n1"})
+    note = {"type": "text", "text": f"Note on {doc_id}."}
+    tree["footnotes"] = [
+        {"type": "footnote", "id": "n1", "blocks": [{"type": "paragraph", "inlines": [note]}]}
+    ]
+    tree["regions"] = [
+        {
+            "type": "region",
+            "kind": kind,
+            "blocks": [
+                {"type": "paragraph", "inlines": [{"type": "text", "text": f"{kind} of {doc_id}"}]}
+            ],
+        }
+        for kind in ("header", "footer")
+    ]
+    return DocTree.model_validate(tree)
+
+
+def furniture_outputs(raw_text_furniture: bool) -> Behavior:
+    """Faithful conversions of :func:`with_furniture` next to the baselines.
+
+    raw-text dumps the body, then the note, then the header and footer texts, as its
+    definition says (ADR 0009); without ``raw_text_furniture`` it leaves them out.
+    """
+
+    def behavior(request: ContainerRequest) -> FakeBehavior:
+        doc_id = doc_of(request)
+        furniture = f"Note on {doc_id}.\n\nheader of {doc_id}\n\nfooter of {doc_id}\n"
+        faithful = (
+            f"header of {doc_id}\n\n# Title of {doc_id}\n\nFirst paragraph of {doc_id}.[^n1]\n\n"
+            f"Second paragraph of {doc_id}.\n\nfooter of {doc_id}\n\n[^n1]: Note on {doc_id}.\n"
+        )
+        dump = text_dump(doc_id) + ("\n" + furniture if raw_text_furniture else "")
+        return ok({"empty": "", "raw-text": dump}.get(engine_of(request), faithful))
+
+    return behavior
+
+
+@pytest.fixture
+def furniture(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Every document of the corpora written from here on has a header, a footer and a note."""
+    monkeypatch.setattr(factories, "doc_tree", with_furniture)
+
+
+@pytest.mark.usefixtures("furniture")
+def test_a_raw_text_dump_with_every_header_footer_and_note_keeps_its_recall_bounds(
+    tmp_path: Path,
+) -> None:
+    """Decision D2: the control for the test below."""
+    report = scored(tmp_path, furniture_outputs(raw_text_furniture=True)).verify()
+    assert_passes(report, "V6")
+    assert v6(report).checked == (
+        "baselines in the run: empty/default, raw-text/default; 8 bound(s) judged on 6 "
+        "document(s) x 1 repetition(s); the oracle row: 4 bound(s) judged; nothing to judge "
+        "(the metric applies to no document) for empty/default table_cell_f1, "
+        "empty/default teds_policy, raw-text/default table_cell_f1"
+    )
+
+
+@pytest.mark.usefixtures("furniture")
+def test_a_raw_text_baseline_that_drops_headers_footers_and_notes_leaves_its_bounds(
+    tmp_path: Path,
+) -> None:
+    """Decision D2: raw-text must find at least 0.9 of the header, footer and note texts."""
+    text = findings(scored(tmp_path, furniture_outputs(raw_text_furniture=False)))
+    for metric in ("region_recall", "footnote_recall"):
+        assert (
+            f"the baseline raw-text/default leaves its bound on {metric}: its mean over 6 "
+            f"document(s) is 0.0, SPEC 3.7 requires at least 0.9: {SUSPECT}"
+        ) in text
+
+
+# ---------------------------------------------------------------------------
+# The oracle row (decision D3; question Q119: oracle.jsonl)
+# ---------------------------------------------------------------------------
+
+
+def test_a_healthy_run_judges_the_oracles_bounds(run: ScoredRun) -> None:
+    report = run.verify()
+    assert_passes(report, "V6")
+    assert "; the oracle row: 2 bound(s) judged" in v6(report).checked
+
+
+def test_an_oracle_row_at_0_98_fails_v6(run: ScoredRun) -> None:
+    """Rule 9: the bound of decision D3 is at least 0.99. Rule 8 sees the edit as well."""
+
+    def lower(records: list[Json]) -> list[Json]:
+        for record in records:
+            record["metrics"]["text_f1"].update(value=0.98)
+        return records
+
+    edit_jsonl(run.layout.oracle, lower)
+    text = findings(run)
+    assert (
+        "the oracle row leaves its bound on text_f1: its mean over 6 document(s) is 0.98, "
+        "decision D3 requires at least 0.99: the scorers are suspect"
+    ) in text
+    assert "oracle.jsonl is not what scoring every document's reference rendering" in text
+
+
+def test_a_rendering_the_scorers_mark_down_fails_v6_although_the_file_is_honest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Rule 9 alone: the oracle falls below its bound when scoring and again when verifying,
+    so the stored row is what the scorers give and only the bound shows the defect."""
+    original = oracle_module.render_reference_markdown
+
+    def lossy(tree: DocTree) -> str:
+        return original(tree).replace("Second paragraph", "")
+
+    monkeypatch.setattr(oracle_module, "render_reference_markdown", lossy)
+    text = findings(scored(tmp_path))
+    assert "the oracle row leaves its bound on text_f1: its mean over 6 document(s) is 0." in text
+    assert "oracle.jsonl is not what scoring" not in text
+
+
+def test_a_missing_oracle_row_fails_v6(run: ScoredRun) -> None:
+    run.layout.oracle.unlink()
+    assert (
+        "the run has no oracle row: oracle.jsonl is missing: run `docularity score`. Without it "
+        "the scorers are not shown to give the ground truth's own rendering its full score "
+        "(decision D3)"
+    ) in findings(run)
+
+
+def test_an_oracle_record_too_few_fails_v6(run: ScoredRun) -> None:
+    edit_jsonl(run.layout.oracle, lambda records: records[:-1])
+    assert "1 document(s) without an oracle record: oracle/default/beta-doc-2#0" in findings(run)
+
+
+def test_an_oracle_record_repeated_fails_v6(run: ScoredRun) -> None:
+    edit_jsonl(run.layout.oracle, lambda records: [*records, records[0]])
+    assert (
+        "1 document(s) with more than one oracle record: oracle/default/alpha-doc-0#0"
+    ) in findings(run)
+
+
+def test_an_oracle_record_for_no_document_fails_v6(run: ScoredRun) -> None:
+    edit_jsonl(
+        run.layout.oracle, lambda records: [*records, {**records[0], "doc_id": "phantom-doc"}]
+    )
+    assert (
+        "1 oracle record(s) that match no document of the manifest: oracle/default/phantom-doc#0"
+    ) in findings(run)
+
+
+def test_an_oracle_that_differs_from_the_recomputation_within_its_bound_fails_v6(
+    run: ScoredRun,
+) -> None:
+    """Rule 8 alone: one document nudged to 0.995 keeps the mean above 0.99."""
+
+    def nudge(records: list[Json]) -> list[Json]:
+        records[0]["metrics"]["text_f1"].update(value=0.995)
+        return records
+
+    edit_jsonl(run.layout.oracle, nudge)
+    text = findings(run)
+    assert "oracle.jsonl is not what scoring every document's reference rendering again" in text
+    assert "leaves its bound" not in text
+
+
+def test_a_report_that_calls_a_violated_oracle_bound_kept_is_caught(run: ScoredRun) -> None:
+    """Rule 10: the oracle row is edited down, the report still says it keeps its bound."""
+
+    def lower(records: list[Json]) -> list[Json]:
+        for record in records:
+            record["metrics"]["text_f1"].update(value=0.5)
+        return records
+
+    edit_jsonl(run.layout.oracle, lower)
+    assert (
+        "report.json says the oracle row keeps its bound on text_f1, but its scores give a "
+        "mean of 0.5, which leaves it"
+    ) in findings(run)
