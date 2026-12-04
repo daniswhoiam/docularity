@@ -1,0 +1,927 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 22 (''Sales by region and quarter .'' 6, table 12, ''Figures are rounded .'' 4). R2/R3: one requirement, the footnote line ''Estimated .'' (2 tokens, footnote-only). R4: v = ''North region'', k = 2, extra_v = 1, own_v = 1. R5: A = 3. R6: b = 0. R7: ℓ = 0 (the merged cell''s first word ''North'' is not label-shaped). No region: region_recall does not apply. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A sales table whose merged cell (rowspan 2) holds ''North region'' with a footnote reference; the body also has the word ''region''. Reference: 24 tokens = ''Sales by region and quarter .'' (6) + table ''Region Quarter Sales North region Q1 10 Q2 12 South Q1 7'' (12) + ''Figures are rounded .'' (4) + footnote ''Estimated .'' (2). Multiset: Sales 2, region 2, ''.'' 3, Q1 2, every other token 1. Repeatable: ''North region'', 1 extra occurrence allowed (in the reference once). One footnote: 3 marker elements are ignored. Checked against ADR 0028 version 4.3 (9873634): A4 now settles the covered-cell copy (surplus, neutral, markers free) where C3 did; B5 is read as excluding surplus copies, as E28 requires. Changed: dup-drops-body-word, dup-markers-drops-body-word. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: every covered copy fills its cell with ''North region'' (markers set apart, notes as holes); ''North area'', ''North, region'' and ''region'' fill none and stay body text, as derived; stray paragraphs lie outside the table (C3 residual, extra_v - cop_v = 0). No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales by region and quarter.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Region
+        is_header: true
+      - inlines:
+        - type: text
+          text: Quarter
+        is_header: true
+      - inlines:
+        - type: text
+          text: Sales
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: North region
+        - type: footnote_ref
+          id: n
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '10'
+    - cells:
+      - inlines:
+        - type: text
+          text: Q2
+      - inlines:
+        - type: text
+          text: '12'
+    - cells:
+      - inlines:
+        - type: text
+          text: South
+      - inlines:
+        - type: text
+          text: Q1
+      - inlines:
+        - type: text
+          text: '7'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Figures are rounded.
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: perfect-md-footnote
+  kind: perfect
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. O1: the back-link is a block of its own. C5: [1] and the back-link counted, 2 <= A = 3. Result 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Anchor-only pipe table with a Markdown footnote. Running text is the 24 reference tokens; the marker elements are [1] and its back-link, 2 of the 3 the footnote allows. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-md-footnote-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. T-i: allowance of v is own_v + extra_v = 2. C1: matched 22, P = {North, region}. C3: occ_v = 2, surplus_v = min(1, 2 - 1) = 1, copies_v = 1: the covered cell is the absorbed copy, P empty. C5 (Q65 (b)): the copy''s reference and one back-link are free; [1] and one back-link counted, 2 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Policy 4.1 form 3 (value duplicated in the covered cell) with the cell''s footnote marker kept in both cells, Markdown syntax. The copy counts neither as correct nor as wrong (4.1) and markers are neither rewarded nor penalized (2): 24/24. Note: the rendering has 4 marker-shaped elements ([1], [1:1] and one back-link per reference); the definition''s cap of 3 per footnote would count the 4th, giving 24/25 and F1 48/49. The policy does not allow that penalty.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    | North region[^n] | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-sup-both-label
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. A2: ''<sup>1</sup>'' before the note is its label (free, Q95). C3 absorbs the covered cell''s copy (copies_v = 1), its marker free (Q65 (b)). C5: the anchor''s marker counted, 1 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with <sup>1</sup> in both cells and a label in front of the note: 3 marker elements, the copy absorbed. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    <sup>1</sup> Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-sup-both-label-backlink
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. A2: label ''<sup>1</sup>''. The back-link after the note is a marker-only word standing apart (A3 filler; C5: not inside the occurrence). C3 absorbs the copy; free: the copy''s marker and, by number, one back-link (Q65 (b)). Counted: the anchor''s marker, 1 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. As dup-sup-both-label plus a back-link after the note. Policy: 24/24. The definition''s cap (3 per footnote) would count the back-link''s arrow: 24/25.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    <sup>1</sup> Estimated. <a href="#ref-n">↩</a>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-unicode-both
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. C3 absorbs the copy, its ''¹'' free. Counted 1 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with a Unicode superscript marker in both cells, note without label: 2 marker elements, the copy absorbed. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-marker-anchor-only
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. C3 absorbs the plain copy; the anchor''s ''¹'' counted 1 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, marker only in the anchor. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-marker-copy-only
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. C3 absorbs the covered cell''s copy with its ''¹'' (free). 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, marker only in the copy (the marker is optional wherever it stands). 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: html-rowspan-sup-link
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. occ_v = 1, nothing to absorb. The note''s block holds the occurrence and a back-link (a marker-only filler, counted). Counted: the sup-link and the back-link, 2 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML table with rowspan, marker as a superscript link, note with a back-link: 2 marker elements. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    <table>
+    <tr><th>Region</th><th>Quarter</th><th>Sales</th></tr>
+    <tr><td rowspan="2">North region<sup><a href="#fn-n">1</a></sup></td><td>Q1</td><td>10</td></tr>
+    <tr><td>Q2</td><td>12</td></tr>
+    <tr><td>South</td><td>Q1</td><td>7</td></tr>
+    </table>
+
+    Figures are rounded.
+
+    <p id="fn-n">Estimated. <a href="#ref-n">↩</a></p>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: html-dup-bracket-link
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. C3 absorbs the copy with its ''[1]'' link (free). Counted 1. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML table, value duplicated in both cells, marker a fragment link ''[1]'' in both. 2 marker elements, the copy absorbed. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    <table>
+    <tr><th>Region</th><th>Quarter</th><th>Sales</th></tr>
+    <tr><td>North region<a href="#fn-n">[1]</a></td><td>Q1</td><td>10</td></tr>
+    <tr><td>North region<a href="#fn-n">[1]</a></td><td>Q2</td><td>12</td></tr>
+    <tr><td>South</td><td>Q1</td><td>7</td></tr>
+    </table>
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-superscript-parens
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. ''⁽¹⁾'' is marker-shaped; C3 absorbs the copy (its marker free); counted 1. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, marker written as superscript digits in superscript parentheses in both cells. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region⁽¹⁾ | Q1 | 10 |
+    | North region⁽¹⁾ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-note-as-ordered-list
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. The list item ''Estimated.'' is a block of its own (list syntax stripped). C3 absorbs the copy. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with <sup>1</sup> in both; the note written as an ordered list item (list markers are free). 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region<sup>1</sup> | Q1 | 10 |
+    | North region<sup>1</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    1. Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: marker-on-body-word
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. ''region¹'' spells ''region'' with ''¹'' set apart (counted, 1 <= 3). C3: occ_v = 2, copies_v = 1, the plain copy absorbed. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Table duplicated without markers; the one marker stands on the body word ''region''. The marker''s text never counts and text_f1 does not score where it stands: running text is the reference plus one whole copy of ''North region'', which is absorbed. 24/24.'
+  output: |
+    Sales by region¹ and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-mixed-spellings
+  kind: equivalence
+  policy: '4.1'
+  description: 'A1/A3: ''Estimated .'' is one intact occurrence and its block a furniture block. B1: the outside words hold all 22 body tokens, need = 0. B2: no claim (b = 0; plain words have no other reading). B3: the note requirement takes the occurrence. C3 absorbs the copy, its ''(1)'' free and one back-link free by number; counted: [1], 1 <= 3. 22/22: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated: anchor with a Markdown footnote reference, copy with <sup>(1)</sup>. Marker elements: [1], (1), one back-link = 3. 24/24.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region[^n] | Q1 | 10 |
+    | North region<sup>(1)</sup> | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    [^n]: Estimated.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: third-copy-stray
+  kind: known-bad
+  policy: '4.1'
+  description: 'Note credited as in perfect. C1: C = B + ''North region'' twice: matched 22, P = {North 2, region 2}. C3: occ_v = 3, surplus_v = min(1, 3 - 1) = 1, copies_v = 1: P = {North, region}. n = 24, F1 = 44/46 = 22/23, P = 22/24, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.96, 0.96], P [0.923076, 0.923077], R [1.0, 1.0]. Duplicated plain, plus a stray paragraph ''North region'': 3 occurrences, the allowance is 1 extra. Output 28 tokens, absorbed 2 (one copy), matched 24: P = 24/26, R = 1, F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    North region
+  expect:
+    text_f1:
+      value:
+      - 0.956521
+      - 0.956522
+      precision:
+      - 0.916666
+      - 0.916667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: third-copy-stray-markers
+  kind: known-bad
+  policy: '4.1'
+  description: 'As third-copy-stray. C3: the anchor is the body''s occurrence (own_v = 1), the covered cell the absorbed copy (its ''¹'' free); the stray paragraph stays extra (2) and its ''¹'' is the 2nd counted element (free). n = 24, F1 = 22/23, P = 22/24; footnote 1. Before policy 0.2: expected text_f1 [0.96, 0.96], P [0.923076, 0.923077], R [1.0, 1.0]. As third-copy-stray with the marker kept in all three copies. One copy is beyond the allowance, so one of the three words is not a sanctioned copy and stays ''region¹'' (or ''region'' unabsorbed): 28 running tokens, absorbed 2, 2 markers ignored. P = 24/26, F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    North region¹
+  expect:
+    text_f1:
+      value:
+      - 0.956521
+      - 0.956522
+      precision:
+      - 0.916666
+      - 0.916667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: copy-differs-one-word
+  kind: known-bad
+  policy: '4.1'
+  description: '''North area'' holds no occurrence of v: C3 occ_v = 1, nothing absorbed; P = {North, area}. n = 24, F1 = 22/23, P = 22/24; footnote 1. Before policy 0.2: expected text_f1 [0.96, 0.96], P [0.923076, 0.923077], R [1.0, 1.0]. Covered cell holds ''North area'', a different value (4.1: an error). Not a whole occurrence, nothing absorbed: output 26, matched 24. F1 = 48/50.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North area | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.956521
+      - 0.956522
+      precision:
+      - 0.916666
+      - 0.916667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: copy-split-by-comma
+  kind: known-bad
+  policy: '4.1'
+  description: '''North, region'' holds no occurrence of v (the comma breaks it); P = {North, '','', region}. n = 25, F1 = 44/47, P = 22/25; footnote 1. Before policy 0.2: expected text_f1 [0.941176, 0.941177], P [0.888888, 0.888889], R [1.0, 1.0]. Covered cell ''North, region'': the comma splits the copy, so it is no whole occurrence (3 extra tokens, nothing absorbed). Output 27, matched 24. F1 = 48/51.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North, region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.93617
+      - 0.936171
+      precision:
+      - 0.88
+      - 0.88
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: copy-partial
+  kind: known-bad
+  policy: '4.1'
+  description: '''region'' alone is no occurrence of v; P = {region}. n = 23, F1 = 44/45, P = 22/23; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. Covered cell holds only ''region'', a fragment, not a repetition. Output 25, matched 24. F1 = 48/49.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.977777
+      - 0.977778
+      precision:
+      - 0.956521
+      - 0.956522
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: '''Figures are rounded .'' (4) missing. C3 absorbs the copy. matched 18, n = 18. F1 = 36/40 = 9/10, P = 1, R = 18/22; footnote 1. Before policy 0.2: expected text_f1 [0.90909, 0.909091], P [1.0, 1.0], R [0.833333, 0.833334]. Duplicated, but ''Figures are rounded.'' is missing. Output 22 running tokens, one copy absorbed (2): 20; matched 20 (Figures, are, rounded and one ''.'' missing). P = 1, R = 20/24, F1 = 40/44.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.9
+      - 0.9
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.818181
+      - 0.818182
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: anchor-only-drops-body-word
+  kind: known-bad
+  policy: '1'
+  description: 'The body sentence lost ''region'': matched 21, n = 21. F1 = 42/43, R = 21/22; footnote 1. Before policy 0.2: expected text_f1 [0.978723, 0.978724], P [1.0, 1.0], R [0.958333, 0.958334]. Anchor-only table, body sentence lost the word ''region''. Output = reference minus one ''region'': 23/23, R = 23/24, F1 = 46/47.'
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.976744
+      - 0.976745
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.954545
+      - 0.954546
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-drops-body-word
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.3: A4 makes the covered cell a surplus copy, outside the body (not outside words, never in C or P), so its ''region'' no longer stands in for the body''s lost one. matched 21, n = 21, F1 = 42/43, P = 1, R = 21/22; footnote 1. Before 4.3: expected text_f1 [0.977777, 0.977778], footnote_recall [1.0, 1.0]. C1: the copy''s ''region'' matches the body''s lost one: matched 22, P = {North}. C3: occ_v = 2, surplus_v = 1, copies_v = min(1, P[North]/1 = 1, P[region]/1 = 0) = 0. n = 23, F1 = 44/45, P = 22/23, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. Body lost ''region'', table duplicated. As a multiset this is the reference plus one ''North'': the copy''s ''region'' matches the body''s, so recall is 1 (SPEC 3.6: deleting the stray ''North'' would give 1.0, so recall cannot be lower). The excess {North} holds no whole copy of ''North region'', so nothing is absorbed: output 25, matched 24, P = 24/25, F1 = 48/49. Absorbing the lone ''North'' absorbs a fragment and gives 1.0. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.976744
+      - 0.976745
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.954545
+      - 0.954546
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-markers-drops-body-word
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.3: as dup-drops-body-word; the copy''s ''¹'' is free with the copy, the anchor''s counted 1 <= 3. F1 = 42/43, R = 21/22; footnote 1. Before 4.3: expected text_f1 [0.977777, 0.977778], footnote_recall [1.0, 1.0]. As dup-drops-body-word: no copy absorbed, so both cells'' ''¹'' are body-stream elements, counted 2 <= 3 (free). n = 23, F1 = 44/45; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [0.96, 0.96], R [1.0, 1.0]. As dup-drops-body-word with the marker kept in both cells (2 markers, ignored): 24/25, F1 = 48/49. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Sales by and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region¹ | Q1 | 10 |
+    | North region¹ | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.976744
+      - 0.976745
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.954545
+      - 0.954546
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: adds-foreign-sentence
+  kind: known-bad
+  policy: '1'
+  description: 'C3 absorbs the copy; ''Extra words here .'' (4) is extra. n = 26, F1 = 44/48 = 11/12, P = 22/26; footnote 1. Before policy 0.2: expected text_f1 [0.923076, 0.923077], P [0.857142, 0.857143], R [1.0, 1.0]. Duplicated plain plus ''Extra words here.'' (4 tokens, ''.'' beyond the reference''s 3). Output 30, absorbed 2: 28; matched 24. P = 24/28, F1 = 48/52.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    | North region | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    Extra words here.
+  expect:
+    text_f1:
+      value:
+      - 0.916666
+      - 0.916667
+      precision:
+      - 0.846153
+      - 0.846154
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies (text_f1, footnote_recall). Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: matched 0, precision 0, F1 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+- id: table-missing
+  kind: known-bad
+  policy: '4'
+  description: 'The two paragraphs remain: matched 10, n = 10. F1 = 20/32 = 5/8, R = 10/22. The note is credited: footnote 1. Before policy 0.2: expected text_f1 [0.666666, 0.666667], P [1.0, 1.0], R [0.5, 0.5]. Table missing: the two paragraphs and the note remain, 12 tokens, all matched. R = 12/24, F1 = 24/36.'
+  output: |
+    Sales by region and quarter.
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.625
+      - 0.625
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.454545
+      - 0.454546
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: doubled-output
+  kind: known-bad
+  policy: '1'
+  description: 'Everything twice. B3 credits the first ''Estimated.''; the second is held (B4), a footnote-only text not beside a copy, so it stays in P (Q93; C3 Q109 (a) does not apply). C1: matched 22, P = 22 body tokens + 2 held. C3: occ_v = 2, surplus_v = 1, copies_v = 1 (the second anchor''s ''North region''): P = 22. n = 44, F1 = 44/66 = 2/3, P = 1/2, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.685714, 0.685715], P [0.521739, 0.52174], R [1.0, 1.0]. The anchor-only plain output written twice: 48 tokens. The second ''North region'' is a whole occurrence within the allowance and is absorbed (2): 46; matched 24. P = 24/46, F1 = 48/70.'
+  output: |
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+
+    Sales by region and quarter.
+
+    | Region | Quarter | Sales |
+    |---|---|---|
+    | North region | Q1 | 10 |
+    |  | Q2 | 12 |
+    | South | Q1 | 7 |
+
+    Figures are rounded.
+
+    Estimated.
+  expect:
+    text_f1:
+      value:
+      - 0.666666
+      - 0.666667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

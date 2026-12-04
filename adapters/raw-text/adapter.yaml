@@ -1,0 +1,21 @@
+# docularity adapter description (SPEC 3.3) of the raw-text baseline (SPEC 3.7). See README.md
+# and docs/decisions/0009-baseline-adapters.md for the exact definition of the dump.
+name: raw-text
+engine: docularity raw-text baseline
+engine_version: "1.0.0"
+# 'docularity adapter build raw-text' pins this line to the digest of the image it builds.
+image: docularity/adapter-raw-text@sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30
+configs:
+  default:
+    description: >-
+      The only behaviour the baseline has: a plain text dump written with the Python standard
+      library. The text of every non-blank paragraph of the main document part, then of the
+      footnotes and endnotes (without separator notes), then of every header and footer part
+      (each distinct text once), separated by one blank line, with no Markdown syntax added and
+      nothing escaped. Defined in docs/decisions/0009-baseline-adapters.md.
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity maintainers

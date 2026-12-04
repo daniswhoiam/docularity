@@ -1,0 +1,146 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer4-labels-copies (tree
+  and outputs copied unchanged; values from the ADR''s table). Two footnotes whose labels read ''1'' and
+  ''2''; the body''s content number ''1'' is a link into the document; the footer ''Page 2'' holds its
+  number as a link. In an output the label ''1'' and the content link both spell the reference word ''1'',
+  the label ''2'' and every footer copy spell ''2''. Reference: 15 tokens = ''Chapter 1 opens .'' (4)
+  + ''Costs rose .'' (3) + ''First note .'' (3) + ''Second note .'' (3) + ''Page 2'' (2). Multiset: ''.''
+  4, note 2, every other token 1. Repeatable: ''Page 2'', in the reference once, any number of extra times.
+  Two footnotes: 6 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Chapter '
+    - type: link
+      href: '#c1'
+      inlines:
+      - type: text
+        text: '1'
+    - type: text
+      text: ' opens'
+    - type: footnote_ref
+      id: a
+    - type: text
+      text: .
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs rose
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: .
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: footer-thrice-label-between
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-labels-copies/footer-thrice-label-between
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: Footer three times, the
+    notes between the second and third copy. 1.0: every word is a reference word, a footer copy (absorbed)
+    or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: 'Chapter [1](#c1) opens<sup>1</sup>.
+
+
+    Page [2](#p2)
+
+
+    Costs rose<sup>2</sup>.
+
+
+    Page [2](#p2)
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+
+    Page [2](#p2)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: drops-sentence-footer-thrice
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-labels-copies/drops-sentence-footer-thrice
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.888888, 0.888889]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: ''Costs rose.''
+    missing (with its marker), footer three times. Matched 12 (Costs, rose and one ''.'' missing), two
+    copies absorbed: n = 12. R = 12/15, F1 = 24/27.'
+  output: 'Chapter [1](#c1) opens<sup>1</sup>.
+
+
+    <sup>1</sup> First note.
+
+
+    <sup>2</sup> Second note.
+
+
+    Page [2](#p2)
+
+
+    Page [2](#p2)
+
+
+    Page [2](#p2)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.7272
+      - 0.7273
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

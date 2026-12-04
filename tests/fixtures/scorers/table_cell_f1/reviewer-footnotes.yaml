@@ -1,0 +1,181 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A 4x3 table with footnote references inside two cells (after "Temperatur"
+  and after "hPa"), two footnotes; no headings. Feuchte's Wert cell is empty.
+  11 units: Messgröße, Wert, Einheit, Temperatur, 21, °C, Druck, 1013, hPa,
+  Feuchte, % (a footnote reference contributes no text, policy 2). Text view:
+  23 tokens (paragraph 4, table 11, footnotes 4 + 4). Formula:
+  F1 = 2m / (11 + m + w).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Wetterdaten vom Montag."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Messgröße}], is_header: true}
+            - {inlines: [{type: text, text: Wert}], is_header: true}
+            - {inlines: [{type: text, text: Einheit}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: Temperatur}, {type: footnote_ref, id: fn1}]}
+            - {inlines: [{type: text, text: "21"}]}
+            - {inlines: [{type: text, text: "°C"}]}
+        - cells:
+            - {inlines: [{type: text, text: Druck}]}
+            - {inlines: [{type: text, text: "1013"}]}
+            - {inlines: [{type: text, text: hPa}, {type: footnote_ref, id: fn2}]}
+        - cells:
+            - {inlines: [{type: text, text: Feuchte}]}
+            - {inlines: []}
+            - {inlines: [{type: text, text: "%"}]}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Gemessen am Mittag."}]}]
+    - type: footnote
+      id: fn2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Auf Meereshöhe umgerechnet."}]}]
+cases:
+  - id: gfm-footnotes
+    kind: perfect
+    policy: "2"
+    description: >-
+      GFM footnote references inside the cells, definitions at the end. The
+      rendered markers are marker-shaped and are read as markers: 11/11.
+      text_f1: markers are ignored (at most 3 per footnote), all 23 tokens
+      present: 1.0.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur[^1] | 21 | °C |
+      | Druck | 1013 | hPa[^2] |
+      | Feuchte | | % |
+
+      [^1]: Gemessen am Mittag.
+      [^2]: Auf Meereshöhe umgerechnet.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: fragment-link-marker-and-no-marker
+    kind: equivalence
+    policy: "2"
+    description: >-
+      One reference as a link to a fragment ("[1](#fn-1)"), the other left
+      out; footnotes as an ordered list at the end. The marker is optional
+      and neither rewarded nor penalized (policy 2): 11/11, text_f1 1.0.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur[1](#fn-1) | 21 | °C |
+      | Druck | 1013 | hPa |
+      | Feuchte | | % |
+
+      1. Gemessen am Mittag.
+      2. Auf Meereshöhe umgerechnet.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: superscript-cell-value
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Markers as <sup>1</sup> and <sup>[2]</sup>, and the value 21 itself
+      formatted as superscript. <sup>21</sup> is marker-shaped, but the
+      document has footnotes, so the content reading is open and matches the
+      unit (formatting is not scored, policy 5): 11/11, text_f1 1.0.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur<sup>1</sup> | <sup>21</sup> | °C |
+      | Druck | 1013 | hPa<sup>[2]</sup> |
+      | Feuchte | | % |
+
+      1. Gemessen am Mittag.
+      2. Auf Meereshöhe umgerechnet.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: footnote-text-inline-in-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Policy 2: "Inline placement of the footnote text is also accepted." The
+      footnote text replaces the marker inside the cell, after a line break,
+      and there is no footnote section. Every token is present exactly once
+      (text_f1 1.0). Read literally, the policy sanctions this
+      representation, so table_cell_f1 should be 1.0 (11/11). A scorer that
+      compares the whole cell text gets "Temperatur Gemessen am Mittag."
+      against "Temperatur": 2 wrong, F1 = 18/22. See the report.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur<br>Gemessen am Mittag. | 21 | °C |
+      | Druck | 1013 | hPa<br>Auf Meereshöhe umgerechnet. |
+      | Feuchte | | % |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: unicode-superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers written as Unicode superscript digits glued to the word
+      ("Temperatur¹", "hPa²"). The reviewer wrote this case for the reading in
+      which only <sup> elements and fragment links are marker-shaped (9/11) and
+      recommended that superscript digits be marker-shaped too (question Q3,
+      option A). That reading was adopted provisionally in projection 3, so the
+      markers are optional here as in every other spelling: all 11 cells match.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur¹ | 21 | °C |
+      | Druck | 1013 | hPa² |
+      | Feuchte | | % |
+
+      Gemessen am Mittag.
+
+      Auf Meereshöhe umgerechnet.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: footnotes-as-extra-table-rows
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The footnote texts are appended to the table as two extra rows (not at
+      the end of the document, not a separate block). The two cells with text
+      lie outside the ground-truth grid: 2 wrong, all 11 units matched.
+      P = 11/13 = 0.846154, R = 1, F1 = 22/24 = 0.916667. text_f1: all tokens
+      present once, 4 marker elements (at most 3 per footnote are ignored):
+      1.0.
+    output: |
+      Wetterdaten vom Montag.
+
+      | Messgröße | Wert | Einheit |
+      |---|---|---|
+      | Temperatur<sup>1</sup> | 21 | °C |
+      | Druck | 1013 | hPa<sup>2</sup> |
+      | Feuchte | | % |
+      | <sup>1</sup> Gemessen am Mittag. | | |
+      | <sup>2</sup> Auf Meereshöhe umgerechnet. | | |
+    expect:
+      table_cell_f1: {value: [0.9166, 0.9167], precision: [0.8461, 0.8462], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

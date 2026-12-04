@@ -1,0 +1,118 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 2, finding 2 (a) (E12, its real-word form): paragraph ''See the Annual Report''
+  plus a reference; note ''2024'' (1 token, four digits: no label shape); header ''Annual Report 2024''
+  (3). |B| = 4. b = 0 for both. n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See the Annual Report
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report 2024
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: '2024'
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'Header, paragraph with a Markdown reference, the note. A3: in the header block the cover
+    is the header line; the note''s ''2024'' there is dropped. Note credited from its block; header from
+    the header block. One reference, one back-link counted. 4/4, 3/3, 1/1.'
+  output: |
+    Annual Report 2024
+
+    See the Annual Report[^1]
+
+    [^1]: 2024
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline
+  kind: equivalence
+  policy: '2'
+  description: 'Note inline at the reference: ''See the Annual Report 2024''. A3: that block has no cover;
+    O_F takes the note, the header occurrence there is dropped. B1 need 0. B3: note there, header from
+    its block. 4/4, 3/3, 1/1 (version 1 gave 2/3, 1, 0).'
+  output: |
+    Annual Report 2024
+
+    See the Annual Report 2024
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline-header-dropped
+  kind: known-bad
+  policy: '2'
+  description: 'Header missing. The note is credited in the body block; for the header C2''s best stretch
+    is the body''s ''Annual Report'' (NL 1/3), but the body needs both tokens, so nothing is available:
+    c = 0, weight 0. 4/4, 0, 1/1.'
+  output: |
+    See the Annual Report 2024
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

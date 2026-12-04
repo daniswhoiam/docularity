@@ -1,0 +1,154 @@
+schema_version: 1
+# The implementer of WP2 re-derived this file for policy 0.2 under ADR 0022 rows A7
+# and A8 (2026-12-03, approved by the coordinator). Each case whose bound or kind
+# changed is marked with the comment line 're-derived-by: implementer, pending
+# reviewer check' and keeps the reviewer's policy 0.1 derivation after 'Policy 0.1:'.
+# The independent reviewer of WP2 checks those cases by hand and removes the mark.
+author: reviewer
+description: >-
+  Mixed German and English headings full of policy-5 material: German
+  typographic quotes, en and em dashes, no-break spaces, umlauts and sharp s,
+  emoji with zero-width joiners, emphasis and a link inside a heading, and
+  characters that must be escaped in Markdown (& < > * _). Seven headings,
+  levels [1, 2, 2, 2, 3, 3, 2], |G| = 7, plus one paragraph; no footnotes, no
+  regions. Normalized heading tokens: Über " Qualität " - ein Überblick (7);
+  Kapitel 3 : Grüße aus Köln 👋 (7); Die wichtigsten Kennzahlen ( KPI ) (6);
+  Don ' t panic - it ' s only 5 % (11); Preise & Konditionen <2026> (4);
+  * Sternchen * und _ Unterstriche _ (7); Emoji, woman-technologist ZWJ sequence, und, Familie, family ZWJ sequence (5).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Über „Qualität“ – ein Überblick"}]
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Kapitel\u00a03: Grüße aus Köln 👋"}]
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Die "}
+        - {type: emphasis, inlines: [{type: text, text: "wichtigsten"}]}
+        - {type: text, text: " Kennzahlen "}
+        - {type: link, href: "https://example.org/kpi", inlines: [{type: text, text: "(KPI)"}]}
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Don’t panic — it’s only 5\u00a0%"}]
+    - type: heading
+      level: 3
+      inlines: [{type: text, text: "Preise & Konditionen <2026>"}]
+    - type: heading
+      level: 3
+      inlines: [{type: text, text: "*Sternchen* und _Unterstriche_"}]
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Ende des Dokuments."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: >-
+      The ground-truth characters verbatim; Markdown-significant characters
+      escaped (\< \> \* \_). 7 of 7 at offset 0: F1 = 1, text_f1 = 1.
+    output: "# Über „Qualität“ – ein Überblick\n\n## Kapitel\u00a03: Grüße aus Köln 👋\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: ascii-forms-and-decomposed-umlauts
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Policy 5 steps 3 to 5: ASCII quotes and hyphen for the typographic ones
+      (en and em dash both map to -), regular spaces for no-break spaces,
+      umlauts in NFD (U + U+0308) which NFC recomposes, runs of spaces and
+      trailing spaces in a heading, no emphasis and the link text as a code span
+      (formatting not scored). Every heading normalizes to the same tokens:
+      F1 = 1, text_f1 = 1.
+    output: "# U\u0308ber \"Qualita\u0308t\" - ein U\u0308berblick\n\n## Kapitel 3: Gru\u0308ße aus Ko\u0308ln 👋\n\n##   Die wichtigsten    Kennzahlen `(KPI)`   \n\n## Don't panic - it's only 5 %\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: html-entities-and-inline-html
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Policy 5 step 2: named and numeric HTML entities for umlauts, sharp s,
+      quotes, dashes, no-break spaces, emoji and the ZWJ sequences; &ast; and
+      &lowbar; resolve to literal * and _ (an entity never opens emphasis);
+      inline <em>, <strong> and <a> are syntax (link text kept); the last heading
+      as an HTML block. Same tokens everywhere: F1 = 1, text_f1 = 1.
+    output: |
+      # &Uuml;ber &bdquo;Qualit&auml;t&ldquo; &mdash; ein &Uuml;berblick
+
+      ## Kapitel&nbsp;3: Gr&uuml;&szlig;e aus K&ouml;ln &#x1F44B;
+
+      ## <em>Die</em> wichtigsten <strong>Kennzahlen</strong> <a href="https://example.org/kpi">(KPI)</a>
+
+      ## Don&rsquo;t panic &ndash; it&#8217;s only 5&#160;%
+
+      ### Preise &amp; Konditionen &lt;2026&gt;
+
+      ### &ast;Sternchen&ast; und &lowbar;Unterstriche&lowbar;
+
+      <h2>Emoji &#x1F469;&#x200D;&#x1F4BB; und Familie &#x1F468;&#x200D;&#x1F469;&#x200D;&#x1F467;</h2>
+
+      Ende des Dokuments.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: line-break-inside-html-heading
+    kind: equivalence
+    policy: "5"
+    description: >-
+      The engine keeps a visual line break inside a heading: <h2>Kapitel 3:
+      Grüße<br>aus Köln 👋</h2>. A line break is shown as a break between words,
+      so it is whitespace (as policy 4 says for cells), not a deletion that glues
+      "Grüße" and "aus" into one token. 7 of 7: F1 = 1.
+    output: "# Über „Qualität“ – ein Überblick\n\n<h2>Kapitel 3: Grüße<br>aus Köln 👋</h2>\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: title-in-upper-case
+    kind: known-bad
+    policy: "5"
+    description: >-
+      Policy 5 step 6, comparisons are case-sensitive: the title in capitals
+      ("ÜBER „QUALITÄT“ – EIN ÜBERBLICK") no longer matches. matched 6, |O| = |G| = 7:
+      F1 = 12/14 = 0.8571, P = R = 6/7.
+    output: "# ÜBER „QUALITÄT“ – EIN ÜBERBLICK\n\n## Kapitel\u00a03: Grüße aus Köln 👋\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}
+
+  - id: literal-asterisks-left-unescaped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      The heading text contains literal * and _; written unescaped they become
+      emphasis syntax and disappear, leaving "Sternchen und Unterstriche".
+      matched 6 of 7, |O| = 7: F1 = 12/14 = 0.8571, P = R = 6/7.
+    output: "# Über „Qualität“ – ein Überblick\n\n## Kapitel\u00a03: Grüße aus Köln 👋\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### *Sternchen* und _Unterstriche_\n\n## Emoji \U0001F469\u200D\U0001F4BB und Familie \U0001F468\u200D\U0001F469\u200D\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}
+
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
+  - id: transliterated-and-zwj-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      Policy 0.2 removes default-ignorable code points on both sides (ADR 0022
+      A8), U+200D among them, so the emoji without joiners are the same text:
+      only the transliterated heading is wrong, matched 6 of 7, |O| = 7:
+      F1 = 12/14 = 0.857143, P = R = 6/7. Policy 0.1: Two corrupted headings:
+      "Grüße aus Köln" transliterated to "Gruesse aus Koeln" (no normalization
+      step folds umlauts or sharp s), and the zero-width joiners dropped from the
+      emoji, which turns each ZWJ sequence into several separate pictographs (a
+      visible change; no policy step removes U+200D). matched 5 of 7, |O| = 7:
+      F1 = 10/14 = 0.7143, P = R = 5/7.
+    output: "# Über „Qualität“ – ein Überblick\n\n## Kapitel\u00a03: Gruesse aus Koeln 👋\n\n## Die *wichtigsten* Kennzahlen [(KPI)](https://example.org/kpi)\n\n## Don’t panic — it’s only 5\u00a0%\n\n### Preise & Konditionen \\<2026\\>\n\n### \\*Sternchen\\* und \\_Unterstriche\\_\n\n## Emoji \U0001F469\U0001F4BB und Familie \U0001F468\U0001F469\U0001F467\n\nEnde des Dokuments.\n"
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [0.857, 0.858], recall: [0.857, 0.858]}

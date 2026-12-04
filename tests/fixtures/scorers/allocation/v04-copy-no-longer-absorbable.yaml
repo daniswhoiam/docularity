@@ -1,0 +1,175 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.6, section 3, P3 counterexample V4 (clause 3). Merged 'amber bronze copper
+  denim' (rowspan 2; a second column keeps the rows apart), paragraph 'amber' + reference, note 'bronze
+  copper denim ember'. B = amber x2, bronze, copper, denim, walnut, yellow (7). Version 4.6 writes the
+  copy outside any table, where C3's residual count (Q84 (a)) decides it; in a table cell A4 settles the
+  copy before B and C, and the tree is no counterexample (the in-table cases below).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: amber bronze copper denim
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  - type: paragraph
+    inlines:
+    - type: text
+      text: amber
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: bronze copper denim ember
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: 'The table with spans, the paragraph ''amber'', and the copy written as a paragraph outside
+    the table; the note dropped. A4 finds only the value''s own cell. C1: matched 7 (the body''s two ''amber''
+    from the cell and the paragraph), P = {amber, bronze, copper, denim}. C3: one occurrence outside tables,
+    own^out 0, extra - cop = 1, and the copy fits P: absorbed, P empty. C2 for the note: the best stretch
+    ''bronze copper denim'' (NL 1/4) has nothing available: footnote_recall 0. text_f1 1.'
+  output: '| amber bronze copper denim | walnut |
+
+    |---|---|
+
+    |  | yellow |
+
+
+    amber bronze copper denim
+
+
+    amber
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+- id: after-deleting-the-paragraph
+  kind: known-bad
+  policy: '2.1'
+  description: 'The paragraph deleted. C1: matched 7 (the copy''s ''amber'' is the body''s second), P
+    = {bronze, copper, denim}; C3 cannot absorb (no ''amber'' in P). C2: ''bronze copper denim'' in the
+    cell and in the copy both have NL 1/4 and weight 3; the earlier, in the cell, is credited with min(3,
+    3/4 x 4) = 3: footnote_recall 3/4, and the three leave P. text_f1 1.'
+  output: '| amber bronze copper denim | walnut |
+
+    |---|---|
+
+    |  | yellow |
+
+
+    amber bronze copper denim
+
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.75
+      - 0.75
+- id: in-table-before
+  kind: known-bad
+  policy: '2.1'
+  description: 'The copy in the covered cell (the version 4.1 tree), the paragraph, the note dropped.
+    A4: the covered cell is a surplus copy, neutral. matched 7, P empty: text_f1 1, footnote_recall 0.'
+  output: '| amber bronze copper denim | walnut |
+
+    |---|---|
+
+    | amber bronze copper denim | yellow |
+
+
+
+    amber
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+- id: in-table-after-deleting-the-paragraph
+  kind: known-bad
+  policy: '2.1'
+  description: 'The paragraph deleted. The covered cell is still a surplus copy (A4 needs nothing from
+    B or C), so the body''s second ''amber'' is lost: matched 6 of 7, P = 1, R = 6/7, F1 = 12/13; P empty,
+    so the note''s best stretch has nothing available: footnote_recall 0. No counterexample.'
+  output: '| amber bronze copper denim | walnut |
+
+    |---|---|
+
+    | amber bronze copper denim | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.923
+      - 0.9231
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8571
+      - 0.8572
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

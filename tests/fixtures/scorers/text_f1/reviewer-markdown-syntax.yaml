@@ -1,0 +1,226 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). Policy 5 steps 1 and 2 under attack: emphasis with asterisks and underscores, nesting, links, code, quotes, breaks, images, escapes, and text whose characters are Markdown-significant (a Windows path with backslash and asterisk, literal asterisks around a word, snake_case, '#42', a sentence starting '1.'). Reference 66 tokens: heading 3, P1 10 ('Haustür' is one token: the strong run is inside the word), P2 22, P3 18, P4 6, P5 7. Multiset facts the derivations use: '.' x8, '*' x4, backslash x2, '_' x2, ':' x1, '-' x1 (P1's en dash)."
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Syntax und Inhalt"}]}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Das "}
+        - {type: strong, inlines: [{type: text, text: "Haus"}]}
+        - {type: text, text: "tür ist "}
+        - {type: emphasis, inlines: [{type: text, text: nicht}]}
+        - {type: text, text: " "}
+        - {type: strong, inlines: [{type: emphasis, inlines: [{type: text, text: ganz}]}]}
+        - {type: text, text: " zu – siehe "}
+        - {type: link, href: "https://example.org/hilfe", inlines: [{type: text, text: "Hilfe"}]}
+        - {type: text, text: "."}
+    - type: paragraph
+      inlines: [{type: text, text: "Der Befehl x = a+b läuft unter C:\\Daten\\*.txt mit 2 * 3 = 6."}]
+    - type: paragraph
+      inlines: [{type: text, text: "Die Datei snake_case_name.md liegt neben *wichtig* und #42."}]
+    - {type: paragraph, inlines: [{type: text, text: "Erste Zeile und zweite Zeile."}]}
+    - {type: paragraph, inlines: [{type: text, text: "1. FC Köln spielt heute."}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: "CommonMark with the needed escapes. 66 of 66."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: alternative-markdown-syntax
+    kind: equivalence
+    policy: "5"
+    description: "Setext heading; emphasis with underscores (_nicht_, ___ganz___); a reference link whose definition has a title; backslashes left raw where CommonMark keeps them literal ('\\D'); asterisks, underscores and '#' left unescaped where they cannot be syntax ('2 * 3' between spaces, intraword snake_case_name, '#42' mid-line); a backslash hard break; the leading '1.' protected by an entity (&#46;), which CommonMark never reads as a list marker. Same text: 66 of 66."
+    output: |
+      Syntax und Inhalt
+      =================
+
+      Das **Haus**tür ist _nicht_ ___ganz___ zu – siehe [Hilfe][h].
+
+      Der Befehl x = a+b läuft unter C:\Daten\\\*.txt mit 2 * 3 = 6.
+
+      Die Datei snake_case_name.md liegt neben \*wichtig\* und #42.
+
+      Erste Zeile\
+      und zweite Zeile.
+
+      1&#46; FC Köln spielt heute.
+
+      [h]: https://example.org/hilfe "Hilfeseite"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: html-inline-formatting
+    kind: equivalence
+    policy: "5"
+    description: "Heading, formatting and link as HTML; P3 and P5 as raw HTML blocks, where Markdown is not interpreted, so the unescaped '*wichtig*', snake_case_name and '1.' stay literal; a <br> break. 66 of 66."
+    output: |
+      <h1>Syntax und Inhalt</h1>
+
+      Das <b>Haus</b>tür ist <i>nicht</i> <strong><em>ganz</em></strong> zu – siehe <a href="https://example.org/hilfe" title="Hilfeseite">Hilfe</a>.
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      <p>Die Datei snake_case_name.md liegt neben *wichtig* und #42.</p>
+
+      Erste Zeile<br>und zweite Zeile.
+
+      <p>1. FC Köln spielt heute.</p>
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: formatting-variants
+    kind: equivalence
+    policy: "5"
+    description: "ATX heading with a closing sequence; P1 in a block quote with a code span, strikethrough and a link title; a thematic break; P2 as an indented code block and P3 as a fenced block with an info string (code is literal, so nothing is escaped; the info string is not visible text); a two-space hard break; '1.' kept from being a list marker by an inline <span>. Formatting is not scored: 66 of 66."
+    output: "## Syntax und Inhalt ##\n\n> Das **Haus**tür ist `nicht` ~~ganz~~ zu – siehe [Hilfe](https://example.org/hilfe \"Hilfeseite\").\n\n* * *\n\n    Der Befehl x = a+b läuft unter C:\\Daten\\*.txt mit 2 * 3 = 6.\n\n```text\nDie Datei snake_case_name.md liegt neben *wichtig* und #42.\n```\n\nErste Zeile  \nund zweite Zeile.\n\n<span>1.</span> FC Köln spielt heute.\n"
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: image-alt-text-is-not-content
+    kind: equivalence
+    policy: "2"
+    description: "The perfect output plus an image with alt text. Policy 2: images are not in slice 1 and alt text comes in a later version, so the image adds no text: 66 of 66. (A reading; see the reviewer's questions.)"
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+
+      ![Diagramm der Systemarchitektur](diagramm.png)
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: unescaped-asterisks-become-emphasis
+    kind: known-bad
+    policy: "5"
+    description: "The document's literal '*wichtig*' written without escapes. CommonMark reads the pair as emphasis, so both asterisks are syntax and vanish: the reference has 4 '*', the output 2. 64 output tokens, all matched. Derivation: reference 66 tokens, output 64 counted, 64 matched; P = 64/64 = 1.000000, R = 64/66 = 0.969697, F1 = 2*64/(64+66) = 0.984615."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben *wichtig* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.9841, 0.9852], precision: [1.0, 1.0], recall: [0.9691, 0.9702]}}
+  - id: unescaped-backslash-before-asterisk
+    kind: known-bad
+    policy: "5"
+    description: "The path C:\\Daten\\*.txt written raw. '\\D' stays literal, but '\\*' is a Markdown escape for '*' and consumes the second backslash: the reference has 2 backslashes, the output 1. 65 output tokens, all matched. Derivation: reference 66 tokens, output 65 counted, 65 matched; P = 65/65 = 1.000000, R = 65/66 = 0.984848, F1 = 2*65/(65+66) = 0.992366."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\Daten\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.9918, 0.9929], precision: [1.0, 1.0], recall: [0.9843, 0.9854]}}
+  - id: underscore-intraword-strong
+    kind: known-bad
+    policy: "5"
+    description: "Intraword strong written with underscores. CommonMark does not let '_' open or close emphasis inside a word, so the text shows '__Haus__tür': '_' '_' 'Haus' '_' '_' 'tür' (6 tokens) replace 'Haustür'. The reference's 2 '_' are matched by snake_case_name, so all 6 are surplus. 66 - 1 + 6 = 71 output tokens, 65 matched. Derivation: reference 66 tokens, output 71 counted, 65 matched; P = 65/71 = 0.915493, R = 65/66 = 0.984848, F1 = 2*65/(71+66) = 0.948905."
+    output: |
+      # Syntax und Inhalt
+
+      Das __Haus__tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.9484, 0.9495], precision: [0.9149, 0.916], recall: [0.9843, 0.9854]}}
+  - id: spaces-inside-strong-markers
+    kind: known-bad
+    policy: "5"
+    description: "'** ganz **': a delimiter run followed by whitespace cannot open emphasis and one preceded by whitespace cannot close it, so the four asterisks are literal text. The reference's 4 '*' are matched by P2 and P3, so these 4 are surplus. 70 output tokens, 66 matched. Derivation: reference 66 tokens, output 70 counted, 66 matched; P = 66/70 = 0.942857, R = 66/66 = 1.000000, F1 = 2*66/(70+66) = 0.970588."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ** ganz ** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.97, 0.9711], precision: [0.9423, 0.9434], recall: [1.0, 1.0]}}
+  - id: autolink-instead-of-link-text
+    kind: known-bad
+    policy: "5"
+    description: "An autolink shows its URL, so the link text 'Hilfe' is missing and the URL is visible text: 'https' ':' '/' '/' 'example' '.' 'org' '/' 'hilfe' (9). The reference's single ':' and its 8 '.' are already matched elsewhere, and 'hilfe' differs in case from 'Hilfe'. 66 - 1 + 9 = 74 output tokens, 65 matched. Derivation: reference 66 tokens, output 74 counted, 65 matched; P = 65/74 = 0.878378, R = 65/66 = 0.984848, F1 = 2*65/(74+66) = 0.928571."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe <https://example.org/hilfe>.
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.928, 0.9291], precision: [0.8778, 0.8789], recall: [0.9843, 0.9854]}}
+  - id: broken-reference-link
+    kind: known-bad
+    policy: "5"
+    description: "A reference link without a definition is not a link; brackets and label are literal: '[' 'Hilfe' ']' '[' 'hilfe' '-' 'link' ']' (8 tokens for 'Hilfe'). 'Hilfe' matches; the reference's one '-' is matched by P1's dash. 66 - 1 + 8 = 73 output tokens, 66 matched. Derivation: reference 66 tokens, output 73 counted, 66 matched; P = 66/73 = 0.904110, R = 66/66 = 1.000000, F1 = 2*66/(73+66) = 0.949640."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe][hilfe-link].
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1\. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.9491, 0.9502], precision: [0.9036, 0.9047], recall: [1.0, 1.0]}}
+  - id: unescaped-ordered-list-marker
+    kind: known-bad
+    policy: "5"
+    description: "'1. FC Köln' at the start of a line without escape is an ordered list item: '1' and '.' become a list marker and are lost. 64 output tokens, all matched. Derivation: reference 66 tokens, output 64 counted, 64 matched; P = 64/64 = 1.000000, R = 64/66 = 0.969697, F1 = 2*64/(64+66) = 0.984615."
+    output: |
+      # Syntax und Inhalt
+
+      Das **Haus**tür ist *nicht* ***ganz*** zu – siehe [Hilfe](https://example.org/hilfe).
+
+      Der Befehl x = a+b läuft unter C:\\Daten\\\*.txt mit 2 \* 3 = 6.
+
+      Die Datei snake\_case\_name.md liegt neben \*wichtig\* und \#42.
+
+      Erste Zeile und zweite Zeile.
+
+      1. FC Köln spielt heute.
+    expect: {text_f1: {value: [0.9841, 0.9852], precision: [1.0, 1.0], recall: [0.9691, 0.9702]}}

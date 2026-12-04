@@ -1,0 +1,400 @@
+schema_version: 1
+author: implementer
+description: >
+  A paragraph, a table of 3 rows and 3 columns with a header row, and a
+  paragraph. 9 cells with text. Reference tokens: 4 + (3 + 6 + 6) + 2 = 21; a
+  price like "1,20 €" is the 4 tokens 1 , 20 €. The table's tree has 13 nodes
+  (the table, 3 rows, 9 cells). No headings.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Bestellung vom Montag:"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Produkt"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+            - {inlines: [{type: text, text: "Preis"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Äpfel"}]}
+            - {inlines: [{type: text, text: "3"}]}
+            - {inlines: [{type: text, text: "1,20 €"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Birnen"}]}
+            - {inlines: [{type: text, text: "5"}]}
+            - {inlines: [{type: text, text: "0,80 €"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Danke."}]}
+cases:
+  - id: pipe-table
+    kind: perfect
+    policy: "4"
+    description: A GFM pipe table.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: html-table
+    kind: equivalence
+    policy: "4"
+    description: >
+      "Both GFM pipe tables and HTML <table> blocks inside the Markdown are
+      accepted." With thead, tbody and th elements.
+    output: |
+      Bestellung vom Montag:
+
+      <table>
+        <thead>
+          <tr><th>Produkt</th><th>Menge</th><th>Preis</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Äpfel</td><td>3</td><td>1,20 €</td></tr>
+          <tr><td>Birnen</td><td>5</td><td>0,80 €</td></tr>
+        </tbody>
+      </table>
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: html-table-without-header-markup
+    kind: equivalence
+    policy: "4"
+    description: >
+      "Header rows are not scored in slice 1": the same table with td cells
+      only, and with the header cells of the first column as th.
+    output: |
+      Bestellung vom Montag:
+
+      <table>
+      <tr><td>Produkt</td><td>Menge</td><td>Preis</td></tr>
+      <tr><th>Äpfel</th><td>3</td><td>1,20 €</td></tr>
+      <tr><th>Birnen</th><td>5</td><td>0,80 €</td></tr>
+      </table>
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: pipe-table-compact-with-alignment
+    kind: equivalence
+    policy: "4"
+    description: A pipe table without outer pipes or padding, with alignment colons.
+    output: |
+      Bestellung vom Montag:
+
+      Produkt|Menge|Preis
+      :--|--:|:-:
+      Äpfel|3|1,20 €
+      Birnen|5|0,80 €
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: blank-header-row-above
+    kind: equivalence
+    policy: "4"
+    description: >
+      A pipe table needs a header row. An engine that treats every row as data
+      writes a blank one above. A row without any text shows nothing and is
+      not a row of the table (maintainer decision, 2026-11-30).
+    output: |
+      Bestellung vom Montag:
+
+      |         |       |        |
+      |---------|-------|--------|
+      | Produkt | Menge | Preis  |
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: line-break-and-formatting-in-cells
+    kind: equivalence
+    policy: "4"
+    description: >
+      "Line breaks inside a cell are treated as whitespace", and formatting is
+      not scored: a break inside the price, bold header cells.
+    output: |
+      Bestellung vom Montag:
+
+      | **Produkt** | **Menge** | **Preis** |
+      |---|---|---|
+      | Äpfel | 3 | 1,20<br>€ |
+      | Birnen | 5 | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: flattened-text
+    kind: known-bad
+    policy: "4"
+    description: >
+      The table as plain text, one row per line. This is the value SPEC 3.7
+      asks to be defined for flattened text: without a table there is no cell
+      to match, so table_cell_f1 and teds_policy are 0. Every token is still there.
+    output: |
+      Bestellung vom Montag:
+
+      Produkt Menge Preis
+
+      Äpfel 3 1,20 €
+
+      Birnen 5 0,80 €
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: missing-table
+    kind: known-bad
+    policy: "1"
+    description: >
+      The table is gone. Table metrics 0. Text: 6 of 21 tokens remain,
+      F1 = 12/27.
+    output: |
+      Bestellung vom Montag:
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
+      text_f1: {value: [0.444, 0.445], precision: [1.0, 1.0], recall: [0.285, 0.286]}
+
+  - id: row-dropped
+    kind: known-bad
+    policy: "4"
+    description: >
+      The row "Äpfel" is missing. The header row matches (3 cells); the row
+      "Birnen" now stands where "Äpfel" belongs, so its 3 cells are wrong and
+      6 cells are missed: precision 3/6, recall 3/9, F1 = 6/15. Tree edit
+      distance: one row and its 3 cells deleted, 4 of 13 nodes. Text: 15 of 21
+      tokens, F1 = 30/36.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.4, 0.4], precision: [0.5, 0.5], recall: [0.333, 0.334]}
+      teds_policy: {value: [0.692, 0.693]}
+      text_f1: {value: [0.833, 0.834]}
+
+  - id: column-dropped
+    kind: known-bad
+    policy: "4"
+    description: >
+      The column "Preis" is missing. The other 6 cells are where they belong:
+      precision 1, recall 6/9, F1 = 12/15. Tree edit distance: 3 cells deleted
+      of 13 nodes. Text: 12 of 21 tokens, F1 = 24/33.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge |
+      |---------|-------|
+      | Äpfel   | 3     |
+      | Birnen  | 5     |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.8, 0.8], precision: [1.0, 1.0], recall: [0.666, 0.667]}
+      teds_policy: {value: [0.769, 0.770]}
+      text_f1: {value: [0.727, 0.728]}
+
+  - id: one-wrong-value
+    kind: known-bad
+    policy: "4"
+    description: >
+      7 instead of 5. One cell is wrong and one is missed: 8/9 both ways. Tree
+      edit distance: one cell renamed at full cost, 1 of 13 nodes. Text: 20 of
+      21 tokens both ways.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  | 7     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.888, 0.889], precision: [0.888, 0.889], recall: [0.888, 0.889]}
+      teds_policy: {value: [0.923, 0.924]}
+      text_f1: {value: [0.952, 0.953]}
+
+  - id: one-value-partly-wrong
+    kind: known-bad
+    policy: "4"
+    description: >
+      1,25 € instead of 1,20 €. For table_cell_f1 a cell's text matches as a
+      whole or not at all: 8/9 both ways. For teds_policy the cell is renamed at the
+      cost of its text distance, one of four tokens: 1 - (1/4)/13.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,25 € |
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.888, 0.889]}
+      teds_policy: {value: [0.980, 0.981]}
+
+  - id: empty-cell-where-a-value-belongs
+    kind: known-bad
+    policy: "1"
+    description: >
+      The quantity of the last row is empty. Nothing wrong is written, one
+      cell is missed: precision 1, recall 8/9, F1 = 16/17. Tree edit distance:
+      one cell renamed, 1 of 13.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  |       | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.941, 0.942], precision: [1.0, 1.0], recall: [0.888, 0.889]}
+      teds_policy: {value: [0.923, 0.924]}
+
+  - id: column-added-in-front
+    kind: known-bad
+    policy: "4"
+    description: >
+      A column of row numbers in front. Every cell of the document now stands
+      one column to the right of where it belongs, so no (row, column, text)
+      matches: table_cell_f1 is 0. The tree edit distance is 3 inserted cells
+      of 16 nodes. Text: 3 added tokens, precision 21/24, F1 = 42/45.
+    output: |
+      Bestellung vom Montag:
+
+      | Nr | Produkt | Menge | Preis  |
+      |----|---------|-------|--------|
+      | a  | Äpfel   | 3     | 1,20 € |
+      | b  | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.0, 0.0]}
+      teds_policy: {value: [0.812, 0.813]}
+      text_f1: {value: [0.933, 0.934]}
+
+  - id: rows-and-columns-swapped
+    kind: known-bad
+    policy: "4"
+    description: >
+      The table transposed. Only the three cells on the diagonal stand where
+      they belong: 3/9 both ways. The other six cells are renamed at full cost
+      (no token in common with the cell in their place): teds_policy = 1 - 6/13.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Äpfel  | Birnen |
+      |---------|--------|--------|
+      | Menge   | 3      | 5      |
+      | Preis   | 1,20 € | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.333, 0.334], precision: [0.333, 0.334], recall: [0.333, 0.334]}
+      teds_policy: {value: [0.538, 0.539]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: table-duplicated
+    kind: known-bad
+    policy: "1"
+    description: >
+      The table twice. One copy is paired with the document's table and
+      matches; the other has no partner and counts fully as added: precision
+      9/18, F1 = 18/27. teds_policy is the mean over the larger number of tables:
+      (1 + 0) / 2. Text: 15 tokens added to 21, F1 = 42/57.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  | 5     | 0,80 € |
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+      | Äpfel   | 3     | 1,20 € |
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.666, 0.667], precision: [0.5, 0.5], recall: [1.0, 1.0]}
+      teds_policy: {value: [0.5, 0.5]}
+      text_f1: {value: [0.736, 0.737]}
+
+  - id: table-split-in-two
+    kind: known-bad
+    policy: "4"
+    description: >
+      The header row as one table and the body as another. The document's
+      table is paired with the output table that has the most cells where they
+      belong: the header table (its 3 cells match; the body table's rows would
+      stand one row too high and match nothing). The body table has no partner,
+      so its 6 cells are added and the 6 body cells of the document are missed:
+      3/9 both ways. Tree edit distance of the pair: 2 rows and 6 cells are
+      missing, 8 of 13 nodes; teds_policy is the mean over the larger number of
+      tables: (1 - 8/13) / 2.
+    output: |
+      Bestellung vom Montag:
+
+      | Produkt | Menge | Preis  |
+      |---------|-------|--------|
+
+      | Äpfel   | 3     | 1,20 € |
+      |---------|-------|--------|
+      | Birnen  | 5     | 0,80 € |
+
+      Danke.
+    expect:
+      table_cell_f1: {value: [0.333, 0.334], precision: [0.333, 0.334], recall: [0.333, 0.334]}
+      teds_policy: {value: [0.192, 0.193]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Nothing at all.
+    output: ""
+    expect:
+      table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      teds_policy: {value: [0.0, 0.0]}
+      text_f1: {value: [0.0, 0.0]}
+      heading_f1: {applicable: false}

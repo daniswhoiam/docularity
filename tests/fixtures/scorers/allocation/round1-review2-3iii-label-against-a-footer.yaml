@@ -1,0 +1,57 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, round 1 review 2 item 3 (iii). Paragraph 'Results' + reference n; note
+  'Note.'; footer '1 Note.'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 1 Note.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 'The note block `<sup>1</sup> Note.` is covered by the note with its label, which keeps
+    nothing; the footer block by the footer: 1, 1, 1.'
+  output: 'Results<sup>1</sup>
+
+
+    1 Note.
+
+
+    <sup>1</sup> Note.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

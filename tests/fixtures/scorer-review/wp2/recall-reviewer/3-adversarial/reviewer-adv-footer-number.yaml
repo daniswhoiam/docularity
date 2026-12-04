@@ -1,0 +1,90 @@
+schema_version: 1
+author: reviewer
+description: Footer '1' and a note 'Checked twice.' (as in 1-equivalence/ reviewer-eq-footer-number).
+  |B| = 3, region total 1, footnote total 3, n = 1, A = 3.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results hold.
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Footer as plain '1' in its own block. 3/3, 1/1, 3/3.
+  output: |
+    Results hold.<sup>1</sup>
+
+    <sup>1</sup> Checked twice.
+
+    1
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: reference-standing-for-footer
+  kind: known-bad
+  policy: '2'
+  description: 'Round 1, review 1, D4: the footer is missing and the body reference stands as a word of
+    its own after the full stop. Read kept, it spells ''1'', but the occurrence consists only of a kept
+    marker-only element and does not fill its block, so it does not count (Q102); the same holds for the
+    note''s label. C2: on the final readings the reference is set apart and gives no token; no stretch
+    is within NL < 0.5 of ''1''. text 3/3 (one reference counted); region 0; footnote 3/3.'
+  output: |
+    Results hold. <sup>1</sup>
+
+    <sup>1</sup> Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

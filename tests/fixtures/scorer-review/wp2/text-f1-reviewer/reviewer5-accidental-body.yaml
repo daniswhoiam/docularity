@@ -1,0 +1,163 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 7 (''First Draft'' 2, ''Report due in May .'' 5). R2: header ''Draft Report'' (2). R6: b = 0 (A1 runs per unit, and ''Draft'' and ''Report'' are in different units). No footnote: A = 0, footnote_recall does not apply. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: Smallest tree with ordinary words in which a header text arises by accident across two texts: the heading ''First Draft'' followed by the paragraph ''Report due in May.'' reads ''Draft Report'', the header text. Reference: 9 tokens = ''First Draft'' (2) + ''Report due in May .'' (5) + header ''Draft Report'' (2). Multiset: Draft 2, Report 2, every other token 1. The reference tokens hold ''Draft Report'' twice (one accidental). Policy 2: the header counts once however often it is written; the body is unchanged. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: First Draft
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Report due in May.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+cases:
+- id: perfect-header-top
+  kind: perfect
+  policy: '2'
+  description: 'A1 runs per block, so ''First Draft'' followed by ''Report due ...'' never forms ''Draft Report''. The header block is credited (B3), further copies held and absorbed (C4, K = 0). 7/7: 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header once at the top, body in order. 9/9.'
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-top-and-bottom
+  kind: equivalence
+  policy: '2'
+  description: 'A1 runs per block, so ''First Draft'' followed by ''Report due ...'' never forms ''Draft Report''. The header block is credited (B3), further copies held and absorbed (C4, K = 0). 7/7: 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header at the top and repeated at the bottom: one copy. 9/9.'
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Report due in May.
+
+    Draft Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-at-page-break
+  kind: equivalence
+  policy: '2'
+  description: 'A1 runs per block, so ''First Draft'' followed by ''Report due ...'' never forms ''Draft Report''. The header block is credited (B3), further copies held and absorbed (C4, K = 0). 7/7: 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header at the top and again between heading and paragraph (a page break): one copy. The body''s accidental ''Draft Report'' is interrupted, which the policy does not care about. 9/9.'
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Draft Report
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-twice-at-page-break-only
+  kind: equivalence
+  policy: '2'
+  description: 'A1 runs per block, so ''First Draft'' followed by ''Report due ...'' never forms ''Draft Report''. The header block is credited (B3), further copies held and absorbed (C4, K = 0). 7/7: 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Header written twice at page breaks between heading and paragraph. 9/9.'
+  output: |
+    # First Draft
+
+    Draft Report
+
+    Draft Report
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: header-missing
+  kind: known-bad
+  policy: '2'
+  description: 'No occurrence of ''Draft Report''. C2: the best stretches, ''Draft'' and ''Report'', have NL = 1/2, not below 0.5 (the shortest and earliest is ''Draft''): no credit, and P is empty anyway. text_f1 7/7 = 1; region 0. Before policy 0.2: expected text_f1 [0.875, 0.875], P [1.0, 1.0], R [0.777777, 0.777778]. No header at all: as a multiset ''Draft Report'' is one short. 7/7, R = 7/9, F1 = 14/16.'
+  output: |
+    # First Draft
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

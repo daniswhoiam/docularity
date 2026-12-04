@@ -1,0 +1,58 @@
+schema_version: 1
+author: reviewer
+description: 'Round 3, review 2, P1-B: paragraph ''A note on methods.'' (its first word a single letter,
+  label-shaped), paragraph ''Wages'' plus a reference, note ''note on methods.'' (4). |B| = 6. R6: b =
+  1. R7 (i): ''A'' before the line at the unit''s second word: l^other(note on methods ., ''A'') = 1.
+  n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: A note on methods.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Wages
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: note on methods.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'A2 takes ''A'' as the label of the paragraph''s occurrence; A2'' (pass 2) releases it.
+    A3: not a furniture block (''A'' uncovered). B1: outside ''A'', ''Wages[1]'': need {note, on, methods,
+    .}. B2 (b) claims the paragraph''s occurrence. B3 credits the note from its block. 6/6, 4/4 (version
+    3: 10/11).'
+  output: |
+    A note on methods.
+
+    Wages[^1]
+
+    [^1]: note on methods.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -1,0 +1,138 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 9 (''Step 2 is done .'' 5, cells ''2 a b c'' 4). No footnote and no region: region_recall and footnote_recall do not apply, A = 0. R4: v = ''2'', k = 3, extra_v = 2, own_v = 2 (the paragraph and the cell). Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A merged cell (rowspan 3) whose value is the number 2 as a link into the document; the body also has a plain ''2''. No footnotes: a marker-shaped element set apart always counts. Reference: 9 tokens = ''Step 2 is done .'' (5) + ''2 a b c'' (4). Repeatable: ''2'', in the reference twice, 2 extra occurrences allowed. Checked against ADR 0028 version 4.3 (9873634): expectations unchanged; three cases fail against 4.3 read literally (A4 hole, see the cases). Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: A4 finds the link copies on any reading; the three cases flagged under 4.3 now agree with their expectations. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Step 2 is done.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: link
+          href: '#s2'
+          inlines:
+          - type: text
+            text: '2'
+        rowspan: 3
+      - inlines:
+        - type: text
+          text: a
+    - cells:
+      - inlines:
+        - type: text
+          text: b
+    - cells:
+      - inlines:
+        - type: text
+          text: c
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'Nothing to allocate. Step T as 1.2.0: the link kept spells ''2''. 9/9: 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Anchor-only with the link kept: 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    |  | b |
+    |  | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: dup-links-all-three
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: A4 finds the cells the value fills on any reading (the link kept): the anchor is the value''s own, the two covered cells surplus copies, outside the body (B5). 9/9: 1. (4.3 read literally: 9/10.) T: the paragraph''s ''2'', the anchor and two copies are within the allowance 4; the copies are read as the value. C3: occ_v = 4, surplus_v = 2, copies_v = 2. 9/9: 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The linked value duplicated into both covered cells (Q59: each copy is marker-shaped and must be read as the value, not set apart). 2 copies absorbed. 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | [2](#s2) | b |
+    | [2](#s2) | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: dup-sup-and-plain
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the link, ''<sup>2</sup>'' and ''2'' each fill their cell; the anchor is own, the other two surplus copies, outside the body. 9/9: 1. (4.3 read literally: 9/10.) As dup-links-all-three with ''<sup>2</sup>'' and ''2''. 9/9: 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated: anchor linked, one copy as <sup>2</sup>, one plain. 9/9.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | <sup>2</sup> | b |
+    | 2 | c |
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: dup-plus-stray-link
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.5: two surplus copies (cop_v = 2); T-i allowance own_v + extra_v - cop_v = 2, used by the paragraph''s ''2'' and the anchor; the stray link outside the table gets no copy slot, step (e) sets it apart, counted (A = 0): +1. C3: occ^res 1 - own^out_v 1 = 0. n = 10, F1 = 18/19. (4.3 read literally: 6/7.) T: five occurrences, allowance 4, taken in output order; the stray link is in none, step (e): no ''2'' left in R, set apart and counted (A = 0): +1. C3 absorbs the two copies. n = 10, F1 = 18/19, P = 9/10. Unchanged. Before policy 0.2: expected text_f1 [0.947368, 0.947369], P [0.9, 0.9], R [1.0, 1.0]. Duplicated into all three cells plus a stray linked ''2'' paragraph: five ''2''s where at most four are sanctioned. Two copies absorbed; the fifth ''2'' counts whether kept or set apart (no footnotes). Output 9 + 1 = 10, matched 9. P = 9/10, F1 = 18/19.'
+  output: |
+    Step 2 is done.
+
+    | [2](#s2) | a |
+    |---|---|
+    | [2](#s2) | b |
+    | [2](#s2) | c |
+
+    [2](#s2)
+  expect:
+    text_f1:
+      value:
+      - 0.947368
+      - 0.947369
+      precision:
+      - 0.9
+      - 0.9
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false

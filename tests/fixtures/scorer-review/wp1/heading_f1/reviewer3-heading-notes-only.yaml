@@ -1,0 +1,255 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0: a ground-truth heading that holds a
+  footnote reference and no text of its own. It has no text, so it is not in G:
+  G = {G1 (1, "Report"), G2 (2, "Summary")}; |G| = 2. An output heading that
+  holds only markers, or the note's text inline in its place, is optional.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Report"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Opening."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: footnote_ref, id: fn1}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Some text."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Summary"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Closing."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Remark text."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      Reference rendering, the marker-only heading as "## [^1]". That heading
+      has no tokens with the marker set apart: optional, unpaired, not counted.
+      matched 2, |O| = 2: F1 = 4/4.
+    output: |
+      # Report
+
+      Opening.
+
+      ## [^1]
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+
+      [^1]: Remark text.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-marker-heading-left-out
+    kind: equivalence
+    policy: "2"
+    description: The marker-only heading left out (the marker is optional). F1 = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+
+      1. Remark text.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-note-inline-as-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The note written inline in place of the marker: "## Remark text." is the
+      marker-only heading with its note inline, so it is optional; unpaired,
+      it is not counted. F1 = 1, P = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## Remark text.
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-unicode-marker-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The marker-only heading as "## ¹": optional, not counted. F1 = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## ¹
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-backref-arrow-on-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "## Summary [↩](#fnref1)": a back-reference arrow linking into the
+      document is marker-shaped; set apart it leaves "Summary". F1 = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      Some text.
+
+      ## Summary [↩](#fnref1)
+
+      Closing.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-note-inline-with-extra-word
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Remark text. Extra": no reading is the note alone, so the heading is
+      not optional; counted, unpaired. matched 2, |O| = 3, |G| = 2: F1 = 4/5,
+      P = 2/3, R = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## Remark text. Extra
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+    expect:
+      heading_f1: {value: [0.8, 0.8], precision: [0.666, 0.667], recall: [1.0, 1.0]}
+
+  - id: bad-note-inline-truncated
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Remark": part of the note only; not optional, counted, unpaired.
+      F1 = 4/5, P = 2/3, R = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## Remark
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+    expect:
+      heading_f1: {value: [0.8, 0.8], precision: [0.666, 0.667], recall: [1.0, 1.0]}
+
+  - id: bad-marker-as-plain-digit-heading
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## 1": a plain digit is never a marker, so this heading has text and is
+      counted, unpaired. F1 = 4/5, P = 2/3, R = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## 1
+
+      Some text.
+
+      ## Summary
+
+      Closing.
+    expect:
+      heading_f1: {value: [0.8, 0.8], precision: [0.666, 0.667], recall: [1.0, 1.0]}
+
+  - id: bad-duplicated-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      "## Summary" twice: one pairs, the copy is counted. F1 = 4/5, P = 2/3,
+      R = 1.
+    output: |
+      # Report
+
+      Opening.
+
+      ## [^1]
+
+      Some text.
+
+      ## Summary
+
+      ## Summary
+
+      Closing.
+
+      [^1]: Remark text.
+    expect:
+      heading_f1: {value: [0.8, 0.8], precision: [0.666, 0.667], recall: [1.0, 1.0]}
+
+  - id: bad-dropped-section
+    kind: known-bad
+    policy: "3"
+    description: >-
+      Summary left out; the marker-only heading stays and is not counted.
+      matched 1, |O| = 1, |G| = 2: F1 = 2/3, P = 1, R = 1/2.
+    output: |
+      # Report
+
+      Opening.
+
+      ## [^1]
+
+      Some text.
+
+      [^1]: Remark text.
+    expect:
+      heading_f1: {value: [0.666, 0.667], precision: [1.0, 1.0], recall: [0.5, 0.5]}
+
+  - id: bad-empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output. F1 = 0, P = 0, R = 0.
+    output: ""
+    expect:
+      heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}

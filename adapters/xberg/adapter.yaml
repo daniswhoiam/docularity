@@ -1,0 +1,30 @@
+# docularity adapter description (SPEC 3.3). See README.md and
+# docs/decisions/0017-xberg-adapter.md for the sources behind every value.
+name: xberg
+engine: Xberg
+engine_version: "1.5.4"
+# 'docularity adapter build xberg' pins this line to the digest of the image it builds.
+image: docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a
+configs:
+  default:
+    description: >-
+      The documented basic usage of the Python package (the package README's "Basic
+      Usage" and the Extraction Basics guide at docs.xberg.io, read 2026-11-30):
+      await extract(ExtractInput(kind="uri", uri=<input path>), config=...) and the
+      first result's content, passed through unmodified. The config is
+      ExtractionConfig(output_format="markdown"), the one setting the Output Formats
+      guide shows for Markdown content; the engine's own default content format is
+      plain text. Every other setting keeps its default. Installed as xberg==1.5.4.
+    options:
+      install: "xberg==1.5.4"
+      method: extract
+      source: ExtractInput(kind="uri", uri=<input file path as str>)
+      config:
+        output_format: markdown
+      result: results[0].content
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity maintainers

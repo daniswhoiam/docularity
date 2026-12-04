@@ -1,0 +1,115 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer3-footer-vs-label
+  (tree and outputs copied unchanged; values from the ADR''s table). Two paragraphs, one footnote, and
+  a footer ''Page 1'' whose number is a link into the document. In an output the footer''s ''1'' and the
+  note''s label ''1'' are both marker-shaped and both spell the reference word ''1''. Reference: 13 tokens
+  = ''Results are final .'' (4) + ''Second page text .'' (4) + ''Checked twice .'' (3) + ''Page 1'' (2).
+  Multiset: ''.'' 3, every other token 1. Repeatable: ''Page 1'', any number of extra times. One footnote:
+  3 marker elements ignored.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' are final.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: footer-twice-label-between
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-footer-vs-label/footer-twice-label-between
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: As footer-twice-label-last
+    with the note between the two footers (end of page 2, before its footer). 13/13. Reading the label
+    as content and the footer copy as a second ''1'' would count one ''1'' too many (F1 26/27).'
+  output: 'Results<sup>1</sup> are final.
+
+
+    Page [1](#p1)
+
+
+    Second page text.
+
+
+    <sup>1</sup> Checked twice.
+
+
+    Page [1](#p1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-drops-sentence
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-footer-vs-label/footer-twice-drops-sentence
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.818181, 0.818182]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: Footer twice,
+    note without label, ''Second page text.'' missing. 11 running tokens, one footer copy absorbed: 9;
+    matched 9. R = 9/13, F1 = 18/22.'
+  output: 'Results<sup>1</sup> are final.
+
+
+    Page [1](#p1)
+
+
+    Checked twice.
+
+
+    Page [1](#p1)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

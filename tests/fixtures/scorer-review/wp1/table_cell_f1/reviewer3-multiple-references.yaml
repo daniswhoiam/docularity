@@ -1,0 +1,253 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Third independent review of table_cell_f1 (scorer 1.2.0). Cells with more
+  than one footnote reference, a cell holding only a reference inside a row
+  that has text, and a merged cell with a reference. Grid 4 x 2:
+  "Gesamt" + n1 + n2 | "99"; "Steuer" | (only a reference to n4, no unit);
+  "Netto" + n3 spanning both columns of the last row (covers (3,1)).
+  Units U = 6: Posten, Wert, Gesamt, 99, Steuer, Netto.
+  Notation: M matched, W wrong; F1 = 2M / (U + M + W), P = M / (M + W), R = M / U.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Posten"}]
+            - inlines: [{type: text, text: "Wert"}]
+        - cells:
+            - inlines:
+                - {type: text, text: "Gesamt"}
+                - {type: footnote_ref, id: n1}
+                - {type: footnote_ref, id: n2}
+            - inlines: [{type: text, text: "99"}]
+        - cells:
+            - inlines: [{type: text, text: "Steuer"}]
+            - inlines: [{type: footnote_ref, id: n4}]
+        - cells:
+            - inlines: [{type: text, text: "Netto"}, {type: footnote_ref, id: n3}]
+              colspan: 2
+  footnotes:
+    - type: footnote
+      id: n1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Geschätzt"}]}]
+    - type: footnote
+      id: n2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Vorläufig"}]}]
+    - type: footnote
+      id: n3
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Ohne Steuer"}]}]
+    - type: footnote
+      id: n4
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Siehe Anhang"}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2, 4.1"
+    description: >-
+      Combined marker <sup>1,2</sup> (several numbers separated by a comma: one
+      marker-shaped element), the reference-only cell with its marker (counted as
+      nothing), Netto anchor-only with its marker. M = 6, W = 0, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1,2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: md-footnote-syntax
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markdown footnote syntax: Gesamt[^1][^2] renders two neighbouring
+      superscripts "[1]" "[2]", each set apart. M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt[^1][^2] | 99 |
+      | Steuer | [^4] |
+      | Netto[^3] |  |
+
+      [^1]: Geschätzt
+      [^2]: Vorläufig
+      [^3]: Ohne Steuer
+      [^4]: Siehe Anhang
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: unicode-superscript-run
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "Gesamt¹²": one run of superscript digits, one element, set apart.
+      "Netto³", and the reference-only cell left empty. M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt¹² | 99 |
+      | Steuer |  |
+      | Netto³ |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: combined-marker-range-and-semicolon
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Combined markers with a hyphen (<sup>1-2</sup>) and, in the duplicated
+      copy of Netto, a semicolon (<sup>3;4</sup>): several numbers separated by
+      hyphens or semicolons are one marker-shaped element. The copy reads
+      "Netto": repeated. M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1-2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> | Netto<sup>3;4</sup> |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: combined-marker-with-space
+    kind: equivalence
+    policy: "2"
+    description: >-
+      <sup>1, 2</sup>: an element with a space inside, set apart as a whole.
+      M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1, 2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: both-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Both notes of Gesamt inline at their references, in order ("Gesamt
+      Geschätzt Vorläufig"); the reference-only cell with its note inline
+      ("Siehe Anhang", a reading of a cell without text of its own: nothing);
+      Netto with its note inline. M = 6, W = 0, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt Geschätzt Vorläufig | 99 |
+      | Steuer | Siehe Anhang |
+      | Netto Ohne Steuer |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: one-note-inline-one-marker
+    kind: equivalence
+    policy: "2"
+    description: >-
+      n1 inline, n2 as a marker ("Gesamt Geschätzt<sup>2</sup>"): a reading of
+      the ground truth with n1 inline and n2 not. M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt Geschätzt<sup>2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: second-note-inline-only
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Only n2 inline, n1's marker left out ("Gesamt Vorläufig"): each reference
+      is decided on its own. M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt Vorläufig | 99 |
+      | Steuer |  |
+      | Netto |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-merged-copy-with-note-inline
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Netto duplicated, anchor with its marker, the covered copy with its note
+      inline ("Netto Ohne Steuer", a text the merged cell accepts): repeated.
+      M = 6, F1 = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1,2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> | Netto Ohne Steuer |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: inline-notes-reversed
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The two notes of Gesamt inline in the wrong order ("Gesamt Vorläufig
+      Geschätzt"): not a text the cell accepts (each note stands at its own
+      reference, n1 before n2); content: wrong. M = 5, W = 1: F1 = 10/12,
+      P = 5/6, R = 5/6.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt Vorläufig Geschätzt | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.833333, 0.833334], precision: [0.833333, 0.833334], recall: [0.833333, 0.833334]}
+
+  - id: combined-marker-without-value
+    kind: known-bad
+    policy: "1, 2"
+    description: >-
+      Gesamt dropped, its combined marker <sup>1,2</sup> left: readings "1,2"
+      and nothing, neither accepted, no content. M = 5, W = 0: F1 = 10/11,
+      P = 1, R = 5/6.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | <sup>1,2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.909090, 0.909091], precision: [1.0, 1.0], recall: [0.833333, 0.833334]}
+
+  - id: reference-only-cell-wrong-value
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The reference-only cell holds "19". It is not a reading of that cell (the
+      marker set apart, or "Siehe Anhang"), and the cell has no text of its own:
+      wrong. M = 6, W = 1: F1 = 12/13, P = 6/7, R = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1,2</sup> | 99 |
+      | Steuer | 19 |
+      | Netto<sup>3</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.923076, 0.923077], precision: [0.857142, 0.857143], recall: [1.0, 1.0]}
+
+  - id: covered-copy-other-value-with-marker
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The covered copy of Netto written "Brutto<sup>3</sup>": set apart it reads
+      "Brutto", a different value: wrong. M = 6, W = 1: F1 = 12/13, P = 6/7, R = 1.
+    output: |
+      | Posten | Wert |
+      |---|---|
+      | Gesamt<sup>1,2</sup> | 99 |
+      | Steuer | <sup>4</sup> |
+      | Netto<sup>3</sup> | Brutto<sup>3</sup> |
+    expect:
+      table_cell_f1: {value: [0.923076, 0.923077], precision: [0.857142, 0.857143], recall: [1.0, 1.0]}

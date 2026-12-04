@@ -1,0 +1,625 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 18 (''Budget overview .'' 3, ''Net total cost'' 3, ''Rent Staff Travel Other'' 4, ''10 20 5 3'' 4, ''Total cost rose .'' 4). R2: one requirement, the note ''Excluding tax .'' (3). R4: v = ''Net total cost'', k = 4, extra_v = 3, own_v = 1. A = 3. b = 0, ℓ = 0. No region: region_recall does not apply. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A budget table whose header cell spans 4 columns and holds ''Net total cost'' with a footnote reference after ''Net''; the body repeats ''cost''. Reference: 21 tokens = ''Budget overview .'' (3) + ''Net total cost'' (3) + ''Rent Staff Travel Other'' (4) + ''10 20 5 3'' (4) + ''Total cost rose .'' (4) + ''Excluding tax .'' (3). Multiset: ''.'' 3, cost 2, every other token 1. Repeatable: ''Net total cost'', 3 extra occurrences allowed. One footnote: 3 marker elements ignored. Checked against ADR 0028 version 4.3 (9873634): A4 settles the covered-cell copies; B5 read as excluding them (E28). Changed: dup-drops-body-cost, dup-marker-drops-body-cost, dup-drops-sentence. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: every covered copy fills its cell with ''Net total cost''; ''Net total costs'', ''total cost'' and ''Net, total cost'' fill none and stay body text; the fifth copy lies outside the table (C3 residual, nothing left). No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Budget overview.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Net
+        - type: footnote_ref
+          id: t
+        - type: text
+          text: ' total cost'
+        colspan: 4
+        is_header: true
+    - cells:
+      - inlines:
+        - type: text
+          text: Rent
+      - inlines:
+        - type: text
+          text: Staff
+      - inlines:
+        - type: text
+          text: Travel
+      - inlines:
+        - type: text
+          text: Other
+    - cells:
+      - inlines:
+        - type: text
+          text: '10'
+      - inlines:
+        - type: text
+          text: '20'
+      - inlines:
+        - type: text
+          text: '5'
+      - inlines:
+        - type: text
+          text: '3'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Total cost rose.
+  footnotes:
+  - type: footnote
+    id: t
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Excluding tax.
+cases:
+- id: perfect-html-colspan
+  kind: perfect
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. A2: ''<sup>1</sup>'' labels it (free). The cell''s marker counted 1 <= 3. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML colspan, marker <sup>1</sup>, labelled note: 2 marker elements. 21/21.'
+  output: |
+    Budget overview.
+
+    <table>
+    <tr><th colspan="4">Net<sup>1</sup> total cost</th></tr>
+    <tr><td>Rent</td><td>Staff</td><td>Travel</td><td>Other</td></tr>
+    <tr><td>10</td><td>20</td><td>5</td><td>3</td></tr>
+    </table>
+
+    Total cost rose.
+
+    <sup>1</sup> Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pipe-anchor-md
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. [1] and the back-link counted, 2 <= 3. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Pipe table, anchor-only, Markdown footnote: [1] and one back-link. 21/21.'
+  output: |
+    Budget overview.
+
+    | Net[^t] total cost |  |  |  |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    [^t]: Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pipe-dup-marker-anchor
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3: occ_v = 4, surplus_v = 3, copies_v = 3, all copies absorbed. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated into all four covered cells, marker only in the anchor: 3 copies absorbed. 21/21.'
+  output: |
+    Budget overview.
+
+    | Net¹ total cost | Net total cost | Net total cost | Net total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pipe-dup-sup-all-four
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3 absorbs 3 copies, their markers free (Q65 (b)); the anchor''s counted 1. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated into all four cells with the cell''s own marker kept in each (form 3 repeats the value, reference included), note without label. Policy: copies absorbed, markers never penalized: 21/21. The definition''s cap (3 marker elements per footnote) counts the 4th ''1'': 21/22, F1 42/43.'
+  output: |
+    Budget overview.
+
+    | Net<sup>1</sup> total cost | Net<sup>1</sup> total cost | Net<sup>1</sup> total cost | Net<sup>1</sup> total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: html-dup-unicode-all-four
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3 absorbs 3 copies, their ''¹'' free; the anchor''s counted 1. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML table, value written in all four header cells with a Unicode superscript marker each, note without label. 21/21 (the cap would give 21/22).'
+  output: |
+    Budget overview.
+
+    <table>
+    <tr><th>Net¹ total cost</th><th>Net¹ total cost</th><th>Net¹ total cost</th><th>Net¹ total cost</th></tr>
+    <tr><td>Rent</td><td>Staff</td><td>Travel</td><td>Other</td></tr>
+    <tr><td>10</td><td>20</td><td>5</td><td>3</td></tr>
+    </table>
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pipe-dup-md-all-four
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3 absorbs 3 copies with their references and, by number, 3 of the 4 back-links (Q65 (b)). Counted: [1] and one back-link, 2 <= 3. 18/18: 1, -, 1 (ADR 0028 section 1.1 names this case). Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated into all four cells with the Markdown reference in each: [1] [1:1] [1:2] [1:3] and four back-links. Policy: 21/21. The cap would count [1:3] (5 tokens) and four arrows: 21/30.'
+  output: |
+    Budget overview.
+
+    | Net[^t] total cost | Net[^t] total cost | Net[^t] total cost | Net[^t] total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    [^t]: Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: pipe-dup-mixed
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3: occ_v = 3 (the empty cell holds none), surplus_v = 2, copies_v = 2; the copy''s ''<sup>1</sup>'' free, the anchor''s ''¹'' counted 1. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Conventions mixed in one table (4.1): anchor with ''¹'', one copy with <sup>1</sup>, one plain copy, one empty cell. 2 copies absorbed, 2 marker elements. 21/21.'
+  output: |
+    Budget overview.
+
+    | Net¹ total cost | Net<sup>1</sup> total cost | Net total cost |  |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: html-dup-three-markers-mixed
+  kind: equivalence
+  policy: '4.1'
+  description: 'The note is one intact occurrence in a furniture block, credited (B3; B2 claims nothing: b = 0). B1: need = 0. C3: occ_v = 4, copies_v = 3; the markers in the copies free, the anchor''s counted 1. 18/18: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML, four header cells: markers ''¹'', <sup>1</sup>, a fragment link ''1'', and none. 3 marker elements, 3 copies absorbed. 21/21.'
+  output: |
+    Budget overview.
+
+    <table>
+    <tr><th>Net¹ total cost</th><th>Net<sup>1</sup> total cost</th><th>Net<a href="#fn-t">1</a> total cost</th><th>Net total cost</th></tr>
+    <tr><td>Rent</td><td>Staff</td><td>Travel</td><td>Other</td></tr>
+    <tr><td>10</td><td>20</td><td>5</td><td>3</td></tr>
+    </table>
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: anchor-only-drops-body-cost
+  kind: known-bad
+  policy: '1'
+  description: 'The body ''Total rose .'' lost ''cost'': matched 17, n = 17. F1 = 34/35, R = 17/18; footnote 1. Before policy 0.2: expected text_f1 [0.975609, 0.97561], P [1.0, 1.0], R [0.95238, 0.952381]. Body reads ''Total rose.'' (lost ''cost''); table anchor-only. 20/20, R = 20/21, F1 = 40/41.'
+  output: |
+    Budget overview.
+
+    | Net total cost |  |  |  |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.971428
+      - 0.971429
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.944444
+      - 0.944445
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-drops-body-cost
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.3: A4 makes the three covered copies surplus copies, outside the body, so none stands in for the lost ''cost''. matched 17, n = 17, F1 = 34/35, P = 1, R = 17/18; footnote 1. Before 4.3: expected text_f1 [0.947368, 0.947369], footnote_recall [1.0, 1.0]. C1: a copy''s ''cost'' matches the body''s lost one: matched 18, P = {Net 3, total 3, cost 2}. C3: occ_v = 4, surplus_v = 3, copies_v = min(3, 3, 3, 2) = 2: P = {Net, total}. n = 20, F1 = 36/38 = 18/19, P = 9/10, R = 1; footnote 1. Before policy 0.2: expected text_f1 [0.954545, 0.954546], P [0.913043, 0.913044], R [1.0, 1.0]. Same defect, table duplicated into all four cells. Multiset: matched 21 (a copy''s ''cost'' matches the body''s; recall 1, SPEC 3.6). Output 29; excess {Net 3, total 3, cost 2} holds 2 whole copies (6 absorbed): 23. The third copy''s ''Net total'' is a fragment and counts. P = 21/23, F1 = 42/44. The scorer absorbs 8 (the fragment too): 1.0. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Budget overview.
+
+    | Net total cost | Net total cost | Net total cost | Net total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.971428
+      - 0.971429
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.944444
+      - 0.944445
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-marker-drops-body-cost
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.3: as dup-drops-body-cost; the anchor''s ''¹'' counted 1 <= 3. F1 = 34/35; footnote 1. Before 4.3: expected text_f1 [0.947368, 0.947369], footnote_recall [1.0, 1.0]. As dup-drops-body-cost; the anchor''s ''¹'' counted 1 <= 3. n = 20, F1 = 18/19; footnote 1. Before policy 0.2: expected text_f1 [0.954545, 0.954546], P [0.913043, 0.913044], R [1.0, 1.0]. As dup-drops-body-cost with ''¹'' in the anchor (1 marker, ignored): 21/23, F1 = 42/44. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Budget overview.
+
+    | Net¹ total cost | Net total cost | Net total cost | Net total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.971428
+      - 0.971429
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.944444
+      - 0.944445
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: fifth-copy-stray
+  kind: known-bad
+  policy: '4.1'
+  description: 'C3: occ_v = 5, surplus_v = min(3, 4) = 3, copies_v = 3; the stray ''Net total cost'' (3) stays extra. n = 21, F1 = 36/39 = 12/13, P = 18/21; footnote 1. Before policy 0.2: expected text_f1 [0.933333, 0.933334], P [0.875, 0.875], R [1.0, 1.0]. Duplicated into all four cells plus a stray paragraph ''Net total cost'': 5 occurrences, allowance 4. Output 33, 3 copies absorbed (9): 24; matched 21. P = 21/24, F1 = 42/45.'
+  output: |
+    Budget overview.
+
+    | Net total cost | Net total cost | Net total cost | Net total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+
+    Net total cost
+  expect:
+    text_f1:
+      value:
+      - 0.923076
+      - 0.923077
+      precision:
+      - 0.857142
+      - 0.857143
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: near-copy-costs
+  kind: known-bad
+  policy: '4.1'
+  description: '''Net total costs'' holds no occurrence: occ_v = 3, copies_v = 2; its 3 tokens extra. n = 21, F1 = 12/13, P = 18/21; footnote 1. Before policy 0.2: expected text_f1 [0.933333, 0.933334], P [0.875, 0.875], R [1.0, 1.0]. One ''copy'' reads ''Net total costs'': a different value. 2 copies absorbed (6); the near copy''s 3 tokens count. Output 30 - 6 = 24, matched 21. F1 = 42/45.'
+  output: |
+    Budget overview.
+
+    | Net total cost | Net total cost | Net total cost | Net total costs |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.923076
+      - 0.923077
+      precision:
+      - 0.857142
+      - 0.857143
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: partial-copies
+  kind: known-bad
+  policy: '4.1'
+  description: '''total cost'' three times: no occurrence of v, 6 extra. n = 24, F1 = 36/42 = 6/7, P = 3/4; footnote 1. Before policy 0.2: expected text_f1 [0.875, 0.875], P [0.777777, 0.777778], R [1.0, 1.0]. Covered cells hold ''total cost'', a fragment: no repetition. Output 27, matched 21. P = 21/27, F1 = 42/48.'
+  output: |
+    Budget overview.
+
+    | Net total cost | total cost | total cost | total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.857142
+      - 0.857143
+      precision:
+      - 0.75
+      - 0.75
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: split-copies
+  kind: known-bad
+  policy: '4.1'
+  description: '''Net, total cost'' three times: no occurrence, 12 extra. n = 30, F1 = 36/48 = 3/4, P = 3/5; footnote 1. Before policy 0.2: expected text_f1 [0.777777, 0.777778], P [0.636363, 0.636364], R [1.0, 1.0]. Covered cells hold ''Net, total cost'': split by a comma, no repetition. 4 extra tokens each. Output 33, matched 21. P = 21/33, F1 = 42/54.'
+  output: |
+    Budget overview.
+
+    | Net total cost | Net, total cost | Net, total cost | Net, total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.75
+      - 0.75
+      precision:
+      - 0.6
+      - 0.6
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-drops-sentence
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.3: the copies are surplus (A4), outside the body; ''Total cost rose .'' missing: matched 14, n = 14, F1 = 28/32 = 7/8, P = 1, R = 14/18 = 7/9; footnote 1. Before 4.3: expected text_f1 [0.857142, 0.857143], footnote_recall [1.0, 1.0]. ''Total cost rose .'' missing. C1: the copies supply ''cost'': matched 15, P = {Net 3, total 3, cost 2}. C3: copies_v = 2: P = {Net, total}. n = 17, F1 = 30/35 = 6/7, P = 15/17, R = 15/18; footnote 1. Before policy 0.2: expected text_f1 [0.878048, 0.878049], P [0.9, 0.9], R [0.857142, 0.857143]. Duplicated into all four cells, ''Total cost rose.'' missing. Output 26; matched 18 (Total, rose and one ''.'' missing; a copy''s ''cost'' matches the body''s). Excess {Net 3, total 3, cost 2} holds 2 whole copies (6 absorbed): 20. P = 18/20, R = 18/21, F1 = 36/41. The scorer also absorbs the third copy''s fragment ''Net total'': 18/18, F1 36/39. Rule used (reviewer, corrected): match as a multiset, then absorb only whole copies of the repeatable text out of the unmatched excess (a fragment of such a text is not a repetition of it), at most as many as the output''s surplus occurrences. '
+  output: |
+    Budget overview.
+
+    | Net total cost | Net total cost | Net total cost | Net total cost |
+    |---|---|---|---|
+    | Rent | Staff | Travel | Other |
+    | 10 | 20 | 5 | 3 |
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.875
+      - 0.875
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.777777
+      - 0.777778
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: table-missing
+  kind: known-bad
+  policy: '4'
+  description: 'matched 7 (''Budget overview .'', ''Total cost rose .''), n = 7. F1 = 14/25, R = 7/18; footnote 1. Before policy 0.2: expected text_f1 [0.645161, 0.645162], P [1.0, 1.0], R [0.47619, 0.476191]. Table missing: ''Budget overview . Total cost rose . Excluding tax .'' 10 tokens, all matched. R = 10/21, F1 = 20/31.'
+  output: |
+    Budget overview.
+
+    Total cost rose.
+
+    Excluding tax.
+  expect:
+    text_f1:
+      value:
+      - 0.56
+      - 0.56
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.388888
+      - 0.388889
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

@@ -1,0 +1,164 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c). The C4 correction K and o. Tree: H1 ''Annual'' + ref f + '' Report''; ''The Report covers Annual costs.''; header ''Annual Report''; note f ''Draft only.''. R1: B = 8. R2: note (3), header (2). R6: b(''Annual Report'') = 1 (the title; a reference contributes nothing). A = 3. ℓ = 0. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' Report'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: The Report covers Annual costs.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft only.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: '''# Annual<sup>1</sup> Report'' holds ''Annual Report'' with ''¹'' set apart (tentative). B1: need = {Annual 1, Report 1}. B2: the header block (both in furniture blocks, the earlier first) claimed under (b); the title''s: (a) ''Annual1 Report'' not needed. B3: the title''s occurrence credits the header (its ''¹'' free), the note credited. 8/8: 1, 1, 1.'
+  output: |
+    Annual Report
+
+    # Annual<sup>1</sup> Report
+
+    The Report covers Annual costs.
+
+    <sup>1</sup> Draft only.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-note-in-title-header-twice
+  kind: equivalence
+  policy: '2'
+  description: 'The note inline in the title at its reference (policy 2), the header twice. A1: no contiguous ''Annual Report'' in the title; ''Draft only .'' found there, unlabelled (''Annual'' is no label shape), credited (B2: b = 0). B1: ''Annual'' and ''Report'' around that hole give need = 0, so B2 claims no header copy. B3: the first header credited, the second held. C4: need 0, o = 1 (the title block holds ''Annual Report'' once the credited note is skipped, T-ii), K = max(0, 1 - 0 - 1) = 0, s = 1: absorbed. 8/8: 1, 1, 1. (Without the holes, o = 0, K = 1 and 16/18.)'
+  output: |
+    Annual Report
+
+    # Annual Draft only. Report
+
+    The Report covers Annual costs.
+
+    Annual Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: scrambled-title-header-twice
+  kind: known-bad
+  policy: '2'
+  description: 'Title written ''Report Annual¹'', header twice. B1: need = 0 (the scrambled words supply both). B2: no claim, claimed = 0. B3: first header credited, second held. C4: need 0 for every token, o = 0, K = max(0, 1 - 0 - 0) = 1, s = 0: the held copy stays in P. matched 8, extra 2: n = 10, F1 = 16/18 = 8/9, P = 4/5. region 1, footnote 1. (The policy does not say whether the scrambled block or a header copy is the title; C4 takes the stricter reading.)'
+  output: |
+    Annual Report
+
+    # Report Annual<sup>1</sup>
+
+    The Report covers Annual costs.
+
+    <sup>1</sup> Draft only.
+
+    Annual Report
+  expect:
+    text_f1:
+      value:
+      - 0.888888
+      - 0.888889
+      precision:
+      - 0.8
+      - 0.8
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: title-lost-word-header-twice
+  kind: known-bad
+  policy: '2'
+  description: 'Title written ''# Report'' (lost ''Annual'' and its marker), header twice. B1: need = {Annual 1, Report 0}. B2: (b) fails (''Report'' not needed), claimed = 0. B3: first header credited, second held. C4: need[Annual] = 1, so K = 0 (round 3, R1-3), s = 1: absorbed. matched 7, n = 7, F1 = 14/15, R = 7/8. region 1, footnote 1. (C4 without the need condition: K = 1, 14/17.)'
+  output: |
+    Annual Report
+
+    # Report
+
+    The Report covers Annual costs.
+
+    <sup>1</sup> Draft only.
+
+    Annual Report
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.875
+      - 0.875
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

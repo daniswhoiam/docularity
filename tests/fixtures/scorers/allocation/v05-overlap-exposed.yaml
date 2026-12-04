@@ -1,0 +1,87 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, section 3, P3 counterexample V5 (clause 1, exposes). Body 'zinc', note
+  'amber bronze', header 'bronze copper'. The ADR's table gives region_recall 1/2 before; under C2 as
+  decided (Q105) a two-token line is credited only whole, so it is 0 (the table slip found in WP2, corrected
+  by the ADR's author on s1-wp2-d1-fixes).
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: zinc
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: bronze copper
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `amber bronze copper`. The note and the header overlap; no cover, so O_F takes
+    the note. The header''s only stretch is ''copper'' (NL 1/2): not credited. P = {copper}: text_f1 P
+    1/2, R 1 (F1 2/3); region_recall 0; footnote_recall 1.'
+  output: 'zinc
+
+
+    amber bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: after-deleting-amber
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `bronze copper`: the header is a furniture block and credited; the note has no
+    stretch within NL 1/2. text_f1 1, region_recall 1, footnote_recall 0.'
+  output: 'zinc
+
+
+    bronze copper
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

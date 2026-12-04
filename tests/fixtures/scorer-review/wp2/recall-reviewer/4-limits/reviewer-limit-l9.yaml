@@ -1,0 +1,80 @@
+author: reviewer
+cases:
+- description: 'Paragraph and footer. A1: the line in both blocks (furniture). B1 need {Annual, Report};
+    B2 (b) claims the earlier; B3 credits the other. 2/2, 2/2.'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: perfect
+  kind: perfect
+  output: |
+    Annual Report
+
+    Annual Report
+  policy: '2'
+- description: 'Output ''Annual Report'' | ''Annual Budget'' | ''Annual Report''. The middle block is
+    no occurrence; its words are outside words, so B1: C_out {Annual, Budget}, need {Report}. B2: each
+    whole copy also holds ''Annual'', which is not needed: no claim ((a): plain). B3 credits the first
+    block; the third is held. B5: body stream ''Annual Budget'': matched 1. C1: P = {Budget} + held {Annual,
+    Report}. C4: need[Report] = 1, K = 0, s = 1, the held copy is neutral. extra 1: n_output 2, P 1/2,
+    R 1/2, F1 1/2; region 2/2 (ADR: 1/2, 1; policy as the ADR states it: 2/3, 1).'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 0.5
+      - 0.5
+      value:
+      - 0.5
+      - 0.5
+  id: limit-l9-damaged-copy
+  kind: known-bad
+  output: |
+    Annual Report
+
+    Annual Budget
+
+    Annual Report
+  policy: '2'
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives. L9: a non-intact copy of a header or footer supplies the body in B1 and hides
+  a need. Paragraph ''Annual Report'' equal to the footer ''Annual Report''. |B| = 2; footer 2 tokens;
+  R6: the unit is the line, b = 1. No footnotes. Last checked against ADR 0028 v4.5 (b2d946c); value unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - inlines:
+    - text: Annual Report
+      type: text
+    type: paragraph
+  regions:
+  - blocks:
+    - inlines:
+      - text: Annual Report
+        type: text
+      type: paragraph
+    kind: footer
+    type: region
+  schema_version: '1'

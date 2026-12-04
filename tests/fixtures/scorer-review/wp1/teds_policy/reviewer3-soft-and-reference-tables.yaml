@@ -1,0 +1,222 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Two tables in a document with three footnotes. Table 1 (4x2): [Name, Value],
+  [Alpha, 1.5], [ref a, empty] (a soft row: it holds only a reference to
+  "Provisional."), [Beta, 2.5]. Table 2 (1x2) holds only references to notes b
+  ("First note.") and c ("Second note."): it has no text, so it is not a table
+  (docstring; Q60/B7), p = 1. Table 1 tree: 13 nodes with the soft row, 10 without
+  (the soft row may be left out). Expectations derived by hand from the teds_policy
+  docstring (1.2.0), the grid and tables docstrings it names, and policy 2 and 4.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Name"}]
+            - inlines: [{type: text, text: "Value"}]
+        - cells:
+            - inlines: [{type: text, text: "Alpha"}]
+            - inlines: [{type: text, text: "1.5"}]
+        - cells:
+            - inlines: [{type: footnote_ref, id: a}]
+            - inlines: []
+        - cells:
+            - inlines: [{type: text, text: "Beta"}]
+            - inlines: [{type: text, text: "2.5"}]
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Between."}
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: footnote_ref, id: b}]
+            - inlines: [{type: footnote_ref, id: c}]
+  footnotes:
+    - type: footnote
+      id: a
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Provisional."}]
+    - type: footnote
+      id: b
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "First note."}]
+    - type: footnote
+      id: c
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Second note."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Both tables as pipe tables with Markdown references. Table 1 equals the
+      ground truth with its soft row kept (marker cell accepted with the marker set
+      apart). Table 2 holds only markers: not counted unless paired, and p = 1 is
+      taken by table 1. teds_policy = 1/1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | [^a] |  |
+      | Beta | 2.5 |
+
+      Between.
+
+      | [^b] | [^c] |
+      |---|---|
+
+      [^a]: Provisional.
+      [^b]: First note.
+      [^c]: Second note.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-soft-row-and-reference-table-omitted
+    kind: equivalence
+    policy: "2"
+    description: The soft row and table 2 left out (markers optional). The form with the soft row left out equals the output. teds_policy = 1/1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | Beta | 2.5 |
+
+      Between.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-soft-row-sup
+    kind: equivalence
+    policy: "2"
+    description: Soft row written with a raw <sup>1</sup>, table 2 left out. TEDS 1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | <sup>1</sup> |  |
+      | Beta | 2.5 |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-soft-row-note-inline
+    kind: equivalence
+    policy: "2"
+    description: Soft row with the note's text inline in place of the marker ("Provisional."), which the ground-truth cell accepts. TEDS 1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | Provisional. |  |
+      | Beta | 2.5 |
+
+      | [^b] | [^c] |
+      |---|---|
+
+      [^b]: First note.
+      [^c]: Second note.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-soft-row-marker-other-column
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The soft row's marker in the second column instead of the first. Cell (2,0)
+      empty is accepted by the reference-only cell (it accepts no text); cell (2,1)
+      holds a marker that, set apart, leaves nothing, which the empty cell accepts.
+      TEDS 1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      |  | <sup>1</sup> |
+      | Beta | 2.5 |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-marker-moved-to-row-above
+    kind: equivalence
+    policy: "2"
+    description: The marker attached to "Alpha" and the soft row left out. With the soft row left out of the ground truth and the marker set apart, the tables are the same. TEDS 1.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha[^a] | 1.5 |
+      | Beta | 2.5 |
+
+      [^a]: Provisional.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-reference-table-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Table 2 written with the notes' text inline at its two references, which policy
+      2 accepts ("Inline placement of the footnote text is also accepted"). A
+      faithful output, so 1.0. The written definition counts this output table in q
+      (it has text) while the ground-truth table is not a table, giving 1/2 = 0.5;
+      see report.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | Beta | 2.5 |
+
+      Between.
+
+      | First note. | Second note. |
+      |---|---|
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: bad-soft-row-content
+    kind: known-bad
+    policy: "1"
+    description: >-
+      "Gamma" (invented content) in the soft row's first cell. Best form keeps the
+      soft row (6 matched, 1 wrong). Rename of the reference-only cell (texts [] and
+      [Provisional, .]) to [Gamma]: 1/1 and 2/2, distance 1. d = 1, TEDS = 12/13 =
+      0.923077.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | Gamma |  |
+      | Beta | 2.5 |
+    expect:
+      teds_policy: {value: [0.9230, 0.9231]}
+  - id: bad-missing-row
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Row Beta dropped, soft row left out. The form with the soft row left out ranks
+      first (same matches, smaller row difference): ground truth 10 nodes, output
+      1+2+4 = 7, d = 3, TEDS = 0.7.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+    expect:
+      teds_policy: {value: [0.6999, 0.7001]}
+  - id: bad-extra-table
+    kind: known-bad
+    policy: "1"
+    description: An invented table with content in place of table 2. p = 1, q = 2; table 1 paired at TEDS 1, the other is extra; teds_policy = 1/2 = 0.5.
+    output: |
+      | Name | Value |
+      |---|---|
+      | Alpha | 1.5 |
+      | Beta | 2.5 |
+
+      Between.
+
+      | X1 | Y1 |
+      |---|---|
+    expect:
+      teds_policy: {value: [0.5, 0.5]}
+  - id: bad-empty-output
+    kind: known-bad
+    policy: "4"
+    description: Empty output; teds_policy = 0/1 = 0.
+    output: ""
+    expect:
+      teds_policy: {value: [0.0, 0.0]}

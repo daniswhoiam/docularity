@@ -1,0 +1,98 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer3-merged-link-value
+  (tree and outputs copied unchanged; values from the ADR''s table). A merged cell (rowspan 3) whose value
+  is the number 2 as a link into the document; the body also has a plain ''2''. No footnotes: a marker-shaped
+  element set apart always counts. Reference: 9 tokens = ''Step 2 is done .'' (5) + ''2 a b c'' (4). Repeatable:
+  ''2'', in the reference twice, 2 extra occurrences allowed.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Step 2 is done.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: link
+          href: '#s2'
+          inlines:
+          - type: text
+            text: '2'
+        rowspan: 3
+      - inlines:
+        - type: text
+          text: a
+    - cells:
+      - inlines:
+        - type: text
+          text: b
+    - cells:
+      - inlines:
+        - type: text
+          text: c
+cases:
+- id: dup-links-all-three
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-merged-link-value/dup-links-all-three
+    under version 4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives
+    text_f1, region_recall, footnote_recall separately. Original description: The linked value duplicated
+    into both covered cells (Q59: each copy is marker-shaped and must be read as the value, not set apart).
+    2 copies absorbed. 9/9.'
+  output: 'Step 2 is done.
+
+
+    | [2](#s2) | a |
+
+    |---|---|
+
+    | [2](#s2) | b |
+
+    | [2](#s2) | c |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false
+- id: dup-plus-stray-link
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer3-merged-link-value/dup-plus-stray-link
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.947368, 0.947369]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: Duplicated into
+    all three cells plus a stray linked ''2'' paragraph: five ''2''s where at most four are sanctioned.
+    Two copies absorbed; the fifth ''2'' counts whether kept or set apart (no footnotes). Output 9 + 1
+    = 10, matched 9. P = 9/10, F1 = 18/19.'
+  output: 'Step 2 is done.
+
+
+    | [2](#s2) | a |
+
+    |---|---|
+
+    | [2](#s2) | b |
+
+    | [2](#s2) | c |
+
+
+    [2](#s2)
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.9473
+      - 0.9474
+    region_recall:
+      applicable: false
+    footnote_recall:
+      applicable: false

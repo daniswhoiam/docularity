@@ -1,0 +1,188 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A headerless 5x5 table (no cell is a header) after a paragraph; no headings,
+  no footnotes. Row 1 is one EMPTY merged cell (colspan 4); column 4 is one
+  EMPTY merged cell (rowspan 5); column 1 is all empty cells. Those are
+  entirely empty, so (decision 2) the canonical ground truth is the 4x3 grid
+  [Name, Wert, Einheit] / [Alpha, "1,5", kg] / [Beta, (empty), m] /
+  [Gamma, "2", (empty)]. 10 units. Text view: 16 tokens. Formula:
+  F1 = 2m / (10 + m + w).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messreihe ohne Kopfzeile."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Name}]}
+            - {inlines: []}
+            - {inlines: [{type: text, text: Wert}]}
+            - {inlines: [{type: text, text: Einheit}]}
+            - {inlines: [], rowspan: 5}
+        - cells:
+            - {inlines: [], colspan: 4}
+        - cells:
+            - {inlines: [{type: text, text: Alpha}]}
+            - {inlines: []}
+            - {inlines: [{type: text, text: "1,5"}]}
+            - {inlines: [{type: text, text: kg}]}
+        - cells:
+            - {inlines: [{type: text, text: Beta}]}
+            - {inlines: []}
+            - {inlines: []}
+            - {inlines: [{type: text, text: m}]}
+        - cells:
+            - {inlines: [{type: text, text: Gamma}]}
+            - {inlines: []}
+            - {inlines: [{type: text, text: "2"}]}
+            - {inlines: []}
+cases:
+  - id: blank-pipe-header
+    kind: perfect
+    policy: "4"
+    description: >-
+      The usual way to write a headerless table as a pipe table: a blank
+      header row, then the rows. Blank rows and columns of the ground truth
+      are left out. 10/10.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | | | |
+      |---|---|---|
+      | Name | Wert | Einheit |
+      | Alpha | 1,5 | kg |
+      | Beta | | m |
+      | Gamma | 2 | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: literal-grid-with-blank-row-and-columns
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The full 5x5 ground-truth grid written out: blank column 1, blank row,
+      blank column 4. All three are ignored on the output side as well
+      (decision 2). 10/10.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | Name | | Wert | Einheit | |
+      |---|---|---|---|---|
+      | | | | | |
+      | Alpha | | 1,5 | kg | |
+      | Beta | | | m | |
+      | Gamma | | 2 | | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: html-short-rows-without-end-tags
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML without any </td> or </tr>, the blank row as one empty
+      <td colspan="4">, no fifth column at all, and the Gamma row cut short
+      after "2" (a short row shows the same as one padded with empty cells).
+      10/10.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      <table>
+      <tr><td>Name<td><td>Wert<td>Einheit
+      <tr><td colspan="4">
+      <tr><td>Alpha<td><td>1,5<td>kg
+      <tr><td>Beta<td><td><td>m
+      <tr><td>Gamma<td><td>2
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: extra-blank-rows-and-column
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Blank rows and a blank leading column the ground truth does not have
+      (its own blank row is a merged EMPTY cell, which is not a row holding
+      text through spans, so nothing in the output needs to be kept for it).
+      All ignored: 10/10.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | | Name | Wert | Einheit |
+      |---|---|---|---|
+      | | | | |
+      | | Alpha | 1,5 | kg |
+      | | | | |
+      | | Beta | | m |
+      | | Gamma | 2 | |
+      | | | | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: text-in-empty-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "n/a" in Beta's empty Wert cell: text on the anchor of an empty
+      ground-truth cell is wrong. m = 10, w = 1: P = 10/11 = 0.909091, R = 1,
+      F1 = 20/21 = 0.952381.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | | | |
+      |---|---|---|
+      | Name | Wert | Einheit |
+      | Alpha | 1,5 | kg |
+      | Beta | n/a | m |
+      | Gamma | 2 | |
+    expect:
+      table_cell_f1: {value: [0.9523, 0.9524], precision: [0.9090, 0.9091], recall: [1.0, 1.0]}
+
+  - id: column-dropped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The Wert column is missing, so Einheit moves into its place. Column 0
+      matches (Name, Alpha, Beta, Gamma). Column 1: Einheit on Wert (wrong),
+      kg on "1,5" (wrong), m on Beta's empty Wert cell (wrong), Gamma's empty
+      cell on "2" (unmatched, not wrong). m = 4, w = 3: P = 4/7 = 0.571429,
+      R = 4/10, F1 = 8/17 = 0.470588.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | | |
+      |---|---|
+      | Name | Einheit |
+      | Alpha | kg |
+      | Beta | m |
+      | Gamma | |
+    expect:
+      table_cell_f1: {value: [0.4705, 0.4706], precision: [0.5714, 0.5715], recall: [0.3999, 0.4001]}
+
+  - id: one-word-in-blank-column-shifts-it-back
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The literal 5x5 grid, but "ca." in column 1 of the Alpha row. Column 1
+      is no longer blank and stays in the output grid (blank row 1 and blank
+      column 4 still go), so everything right of it is one column off:
+      [Name, -, Wert, Einheit] / [Alpha, ca., 1,5, kg] / [Beta, -, -, m] /
+      [Gamma, -, 2, -] against the 4x3 ground truth. Matched: Name, Alpha,
+      Beta, Gamma. Wrong: Wert (on Einheit), Einheit (column 3, outside),
+      ca. (on "1,5"), "1,5" (on kg), kg (outside), m (outside), "2" (on
+      Gamma's empty Einheit cell). m = 4, w = 7: P = 4/11 = 0.363636,
+      R = 0.4, F1 = 8/21 = 0.380952.
+    output: |
+      Messreihe ohne Kopfzeile.
+
+      | Name | | Wert | Einheit | |
+      |---|---|---|---|---|
+      | | | | | |
+      | Alpha | ca. | 1,5 | kg | |
+      | Beta | | | m | |
+      | Gamma | | 2 | | |
+    expect:
+      table_cell_f1: {value: [0.3809, 0.3810], precision: [0.3636, 0.3637], recall: [0.3999, 0.4001]}

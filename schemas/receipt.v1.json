@@ -1,0 +1,342 @@
+{
+  "$defs": {
+    "EngineReceipt": {
+      "additionalProperties": false,
+      "description": "One engine as it actually ran.",
+      "properties": {
+        "adapter": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Adapter",
+          "type": "string"
+        },
+        "config": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+          "title": "Config",
+          "type": "string"
+        },
+        "engine": {
+          "title": "Engine",
+          "type": "string"
+        },
+        "engine_version": {
+          "title": "Engine Version",
+          "type": "string"
+        },
+        "image_declared": {
+          "title": "Image Declared",
+          "type": "string"
+        },
+        "image_digest": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Image Digest"
+        },
+        "image_id": {
+          "title": "Image Id",
+          "type": "string"
+        },
+        "image_repo_digests": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Image Repo Digests",
+          "type": "array"
+        },
+        "license": {
+          "title": "License",
+          "type": "string"
+        },
+        "nondeterministic": {
+          "title": "Nondeterministic",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "adapter",
+        "config",
+        "engine",
+        "engine_version",
+        "license",
+        "nondeterministic",
+        "image_declared",
+        "image_digest",
+        "image_repo_digests",
+        "image_id"
+      ],
+      "title": "EngineReceipt",
+      "type": "object"
+    },
+    "HarnessVersion": {
+      "additionalProperties": false,
+      "properties": {
+        "dirty": {
+          "anyOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Dirty"
+        },
+        "git_sha": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Git Sha"
+        },
+        "version": {
+          "title": "Version",
+          "type": "string"
+        }
+      },
+      "required": [
+        "version",
+        "git_sha",
+        "dirty"
+      ],
+      "title": "HarnessVersion",
+      "type": "object"
+    },
+    "HostInfo": {
+      "additionalProperties": false,
+      "properties": {
+        "container_arch": {
+          "title": "Container Arch",
+          "type": "string"
+        },
+        "container_client_version": {
+          "title": "Container Client Version",
+          "type": "string"
+        },
+        "container_cpus": {
+          "title": "Container Cpus",
+          "type": "integer"
+        },
+        "container_mem_bytes": {
+          "title": "Container Mem Bytes",
+          "type": "integer"
+        },
+        "container_os": {
+          "title": "Container Os",
+          "type": "string"
+        },
+        "container_runtime": {
+          "title": "Container Runtime",
+          "type": "string"
+        },
+        "container_server_version": {
+          "title": "Container Server Version",
+          "type": "string"
+        },
+        "cpu": {
+          "title": "Cpu",
+          "type": "string"
+        },
+        "cpu_count": {
+          "title": "Cpu Count",
+          "type": "integer"
+        },
+        "machine": {
+          "title": "Machine",
+          "type": "string"
+        },
+        "os": {
+          "title": "Os",
+          "type": "string"
+        },
+        "python": {
+          "title": "Python",
+          "type": "string"
+        },
+        "ram_bytes": {
+          "title": "Ram Bytes",
+          "type": "integer"
+        },
+        "unicode_data": {
+          "title": "Unicode Data",
+          "type": "string"
+        }
+      },
+      "required": [
+        "os",
+        "machine",
+        "cpu",
+        "cpu_count",
+        "ram_bytes",
+        "python",
+        "unicode_data",
+        "container_runtime",
+        "container_client_version",
+        "container_server_version",
+        "container_os",
+        "container_arch",
+        "container_cpus",
+        "container_mem_bytes"
+      ],
+      "title": "HostInfo",
+      "type": "object"
+    },
+    "ScoringEnvironment": {
+      "additionalProperties": false,
+      "description": "What the scores depend on besides the scorers themselves.\n\nNormalization and tokenization use the interpreter's Unicode database, and\nengine output is parsed by third-party parsers. A different version of any\nof them can change a score, so they are pinned next to the scorer versions.",
+      "properties": {
+        "packages": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Packages",
+          "type": "object"
+        },
+        "python": {
+          "title": "Python",
+          "type": "string"
+        },
+        "unicode_data": {
+          "title": "Unicode Data",
+          "type": "string"
+        }
+      },
+      "required": [
+        "python",
+        "unicode_data",
+        "packages"
+      ],
+      "title": "ScoringEnvironment",
+      "type": "object"
+    },
+    "ScoringReceipt": {
+      "additionalProperties": false,
+      "properties": {
+        "component_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Component Versions",
+          "type": "object"
+        },
+        "environment": {
+          "$ref": "#/$defs/ScoringEnvironment"
+        },
+        "harness": {
+          "$ref": "#/$defs/HarnessVersion"
+        },
+        "policy_version": {
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "scorer_versions": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "title": "Scorer Versions",
+          "type": "object"
+        }
+      },
+      "required": [
+        "harness",
+        "policy_version",
+        "scorer_versions",
+        "component_versions",
+        "environment"
+      ],
+      "title": "ScoringReceipt",
+      "type": "object"
+    }
+  },
+  "$id": "urn:docularity:schema:receipt.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "corpus_manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Corpus Manifest Sha256",
+      "type": "string"
+    },
+    "engines": {
+      "items": {
+        "$ref": "#/$defs/EngineReceipt"
+      },
+      "minItems": 1,
+      "title": "Engines",
+      "type": "array"
+    },
+    "finished_at": {
+      "title": "Finished At",
+      "type": "string"
+    },
+    "harness": {
+      "$ref": "#/$defs/HarnessVersion"
+    },
+    "host": {
+      "$ref": "#/$defs/HostInfo"
+    },
+    "policy_version": {
+      "title": "Policy Version",
+      "type": "string"
+    },
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "run_spec_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "title": "Run Spec Sha256",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "scoring": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ScoringReceipt"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null
+    },
+    "spec_version": {
+      "title": "Spec Version",
+      "type": "string"
+    },
+    "started_at": {
+      "title": "Started At",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "run_id",
+    "spec_version",
+    "run_spec_sha256",
+    "corpus_manifest_sha256",
+    "engines",
+    "harness",
+    "policy_version",
+    "host",
+    "started_at",
+    "finished_at"
+  ],
+  "title": "docularity run receipt, version 1",
+  "type": "object"
+}

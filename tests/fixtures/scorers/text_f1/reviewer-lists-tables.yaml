@@ -1,0 +1,219 @@
+# Scorer fixtures for text_f1 written by the independent scorer reviewer.
+# Generated with explicit escapes for invisible and look-alike characters; edit with care.
+schema_version: 1
+author: reviewer
+description: "Independent reviewer fixture for text_f1 (author: reviewer). Policy 2 (lists) and 4, 4.1 (tables) as far as text_f1 sees them. A nested list (4 tokens); a 4x3 table with a header row, a rowspan-2 cell 'Deutschland', a colspan-2 cell 'Summe gesamt' and a cell of two paragraphs 'Berlin' / 'Hauptstadt' (21 tokens: 3 + 7 + 5 + 6); 'Ende.' (2). Reference 27 tokens. Each token of a merged value may appear once more (each span covers 2 positions): 'Deutschland', 'Summe', 'gesamt'."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: list
+      ordered: false
+      items:
+        - inlines: [{type: text, text: "Äpfel"}]
+          sublists:
+            - type: list
+              ordered: true
+              items: [{inlines: [{type: text, text: "Boskop"}]}, {inlines: [{type: text, text: "Elstar"}]}]
+        - {inlines: [{type: text, text: "Birnen"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Land"}], is_header: true}
+            - {inlines: [{type: text, text: "Stadt"}], is_header: true}
+            - {inlines: [{type: text, text: "Einwohner"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Deutschland"}], rowspan: 2}
+            - blocks:
+                - {type: paragraph, inlines: [{type: text, text: "Berlin"}]}
+                - {type: paragraph, inlines: [{type: text, text: "Hauptstadt"}]}
+            - {inlines: [{type: text, text: "3,7 Mio"}]}
+        - {cells: [{inlines: [{type: text, text: "Hamburg"}]}, {inlines: [{type: text, text: "1,9 Mio"}]}]}
+        - cells: [{inlines: [{type: text, text: "Summe gesamt"}], colspan: 2}, {inlines: [{type: text, text: "5,6 Mio"}]}]
+    - {type: paragraph, inlines: [{type: text, text: "Ende."}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: "Nested Markdown list; HTML table with rowspan and colspan and a <br> between the cell's two paragraphs. 27 of 27."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      <table>
+      <tr><th>Land</th><th>Stadt</th><th>Einwohner</th></tr>
+      <tr><td rowspan="2">Deutschland</td><td>Berlin<br>Hauptstadt</td><td>3,7 Mio</td></tr>
+      <tr><td>Hamburg</td><td>1,9 Mio</td></tr>
+      <tr><td colspan="2">Summe gesamt</td><td>5,6 Mio</td></tr>
+      </table>
+
+      Ende.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: anchor-only-pipe-table-flat-list
+    kind: equivalence
+    policy: "4.1"
+    description: "List markers '*', '1)' and '+' with the nesting flattened (not scored in slice 1); a GFM pipe table in the anchor-only convention (covered cells empty) with a <br> inside a cell. 27 of 27."
+    output: |
+      * Äpfel
+      1) Boskop
+      2) Elstar
+      + Birnen
+
+      | Land | Stadt | Einwohner |
+      | --- | --- | --- |
+      | Deutschland | Berlin<br>Hauptstadt | 3,7 Mio |
+      |  | Hamburg | 1,9 Mio |
+      | Summe gesamt |  | 5,6 Mio |
+
+      Ende.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: duplicated-cells-html-list
+    kind: equivalence
+    policy: "4.1"
+    description: "The list as HTML; the table in the duplicated convention: 'Deutschland' and 'Summe gesamt' repeated in their covered cells (3 tokens absorbed); the cell's line break as a plain space (policy 4). 30 output tokens, 3 absorbed, 27 of 27."
+    output: |
+      <ul>
+      <li>Äpfel
+      <ol>
+      <li>Boskop</li>
+      <li>Elstar</li>
+      </ol>
+      </li>
+      <li>Birnen</li>
+      </ul>
+
+      | Land | Stadt | Einwohner |
+      |------|-------|-----------|
+      | Deutschland | Berlin Hauptstadt | 3,7 Mio |
+      | Deutschland | Hamburg | 1,9 Mio |
+      | Summe gesamt | Summe gesamt | 5,6 Mio |
+
+      Ende.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: mixed-conventions-html-table
+    kind: equivalence
+    policy: "4.1"
+    description: "Ordered and unordered swapped (markers are free); an HTML table mixing conventions: 'Deutschland' duplicated without rowspan, 'Summe gesamt' with colspan; a raw newline inside a cell and &nbsp; in a value. 28 output tokens, 1 absorbed, 27 of 27."
+    output: |
+      1. Äpfel
+         - Boskop
+         - Elstar
+      2. Birnen
+
+      <table>
+      <thead><tr><th>Land</th><th>Stadt</th><th>Einwohner</th></tr></thead>
+      <tbody>
+      <tr><td>Deutschland</td><td>Berlin
+      Hauptstadt</td><td>3,7&nbsp;Mio</td></tr>
+      <tr><td>Deutschland</td><td>Hamburg</td><td>1,9 Mio</td></tr>
+      <tr><td colspan="2">Summe gesamt</td><td>5,6 Mio</td></tr>
+      </tbody>
+      </table>
+
+      Ende.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: covered-cell-different-value
+    kind: known-bad
+    policy: "4.1"
+    description: "Anchor-only table, but the covered cell under 'Deutschland' holds 'Bayern'. A covered cell with a different value is an error (policy 4.1): 'Bayern' is added content. 28 output tokens, 27 matched. Derivation: reference 27 tokens, output 28 counted, 27 matched; P = 27/28 = 0.964286, R = 27/27 = 1.000000, F1 = 2*27/(28+27) = 0.981818."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      | Land | Stadt | Einwohner |
+      | --- | --- | --- |
+      | Deutschland | Berlin<br>Hauptstadt | 3,7 Mio |
+      | Bayern | Hamburg | 1,9 Mio |
+      | Summe gesamt |  | 5,6 Mio |
+
+      Ende.
+    expect: {text_f1: {value: [0.9813, 0.9824], precision: [0.9637, 0.9648], recall: [1.0, 1.0]}}
+  - id: value-repeated-beyond-span
+    kind: known-bad
+    policy: "4.1"
+    description: "'Summe gesamt' covers 2 positions, so it may appear twice; here it appears three times (in its covered cell and once more in an extra row). One repetition per token is absorbed (2 tokens), the other is surplus (2). 31 output tokens, 2 absorbed, 29 counted, 27 matched. Derivation: reference 27 tokens, output 29 counted, 27 matched; P = 27/29 = 0.931034, R = 27/27 = 1.000000, F1 = 2*27/(29+27) = 0.964286."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      | Land | Stadt | Einwohner |
+      | --- | --- | --- |
+      | Deutschland | Berlin<br>Hauptstadt | 3,7 Mio |
+      |  | Hamburg | 1,9 Mio |
+      | Summe gesamt | Summe gesamt | 5,6 Mio |
+      | Summe gesamt |  |  |
+
+      Ende.
+    expect: {text_f1: {value: [0.9637, 0.9648], precision: [0.9305, 0.9316], recall: [1.0, 1.0]}}
+  - id: partial-value-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: "The covered cell of 'Summe gesamt' holds only 'gesamt'. Policy 4.1 accepts a covered cell that is empty or contains the same value and calls a different value an error; 'gesamt' is not the same value as 'Summe gesamt', so it is added content exactly like 'Bayern' in covered-cell-different-value. 28 output tokens, 27 matched. REVIEWER DISAGREEMENT, escalated to the maintainer: text_f1 1.0.0 scores 1.0 because its span budget is per token ('each of its tokens may appear k - 1 extra times'), not per value, so any part of a merged value, in any order and anywhere in the output, is absorbed. Derivation: reference 27 tokens, output 28 counted, 27 matched; P = 27/28 = 0.964286, R = 27/27 = 1.000000, F1 = 2*27/(28+27) = 0.981818."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      | Land | Stadt | Einwohner |
+      | --- | --- | --- |
+      | Deutschland | Berlin<br>Hauptstadt | 3,7 Mio |
+      |  | Hamburg | 1,9 Mio |
+      | Summe gesamt | gesamt | 5,6 Mio |
+
+      Ende.
+    expect: {text_f1: {value: [0.9813, 0.9824], precision: [0.9637, 0.9648], recall: [1.0, 1.0]}}
+  - id: table-missing
+    kind: known-bad
+    policy: "4"
+    description: "The whole table dropped. 6 output tokens, all matched; 21 missed. Derivation: reference 27 tokens, output 6 counted, 6 matched; P = 6/6 = 1.000000, R = 6/27 = 0.222222, F1 = 2*6/(6+27) = 0.363636."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      Ende.
+    expect: {text_f1: {value: [0.3631, 0.3642], precision: [1.0, 1.0], recall: [0.2217, 0.2228]}}
+  - id: cell-line-break-lost
+    kind: known-bad
+    policy: "4"
+    description: "The cell's two paragraphs joined without whitespace: 'BerlinHauptstadt' is one unmatched token; 'Berlin' and 'Hauptstadt' are missed. 26 output tokens, 25 matched. Derivation: reference 27 tokens, output 26 counted, 25 matched; P = 25/26 = 0.961538, R = 25/27 = 0.925926, F1 = 2*25/(26+27) = 0.943396."
+    output: |
+      - Äpfel
+        1. Boskop
+        2. Elstar
+      - Birnen
+
+      <table>
+      <tr><th>Land</th><th>Stadt</th><th>Einwohner</th></tr>
+      <tr><td rowspan="2">Deutschland</td><td>BerlinHauptstadt</td><td>3,7 Mio</td></tr>
+      <tr><td>Hamburg</td><td>1,9 Mio</td></tr>
+      <tr><td colspan="2">Summe gesamt</td><td>5,6 Mio</td></tr>
+      </table>
+
+      Ende.
+    expect: {text_f1: {value: [0.9428, 0.9439], precision: [0.961, 0.9621], recall: [0.9254, 0.9265]}}
+  - id: list-item-dropped
+    kind: known-bad
+    policy: "2"
+    description: "The nested item 'Elstar' dropped. 26 output tokens, all matched. Derivation: reference 27 tokens, output 26 counted, 26 matched; P = 26/26 = 1.000000, R = 26/27 = 0.962963, F1 = 2*26/(26+27) = 0.981132."
+    output: |
+      - Äpfel
+        1. Boskop
+      - Birnen
+
+      <table>
+      <tr><th>Land</th><th>Stadt</th><th>Einwohner</th></tr>
+      <tr><td rowspan="2">Deutschland</td><td>Berlin<br>Hauptstadt</td><td>3,7 Mio</td></tr>
+      <tr><td>Hamburg</td><td>1,9 Mio</td></tr>
+      <tr><td colspan="2">Summe gesamt</td><td>5,6 Mio</td></tr>
+      </table>
+
+      Ende.
+    expect: {text_f1: {value: [0.9806, 0.9817], precision: [1.0, 1.0], recall: [0.9624, 0.9635]}}

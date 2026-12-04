@@ -1,0 +1,173 @@
+schema_version: 1
+author: reviewer
+description: Header 'Annual Review' equal to the title (as in 1-equivalence/ reviewer-eq-title-header).
+  |B| = 6, b = 1 (R6), header line 2 tokens.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Review
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales rose again.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Review
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Header and title. 6/6, 2/2.
+  output: |
+    Annual Review
+
+    # Annual Review
+
+    Sales rose again.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: title-lost-header-once
+  kind: known-bad
+  policy: '2'
+  description: 'X1 (decided, Q90): the title is lost, the header written once. B1 need {Annual, Review};
+    B2 (b) claims the only occurrence (b = 1). The header is uncredited; C2 has no stretch outside intact
+    occurrences. text 6/6; region 0.'
+  output: |
+    Annual Review
+
+    Sales rose again.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false
+- id: title-damaged-header-twice
+  kind: known-bad
+  policy: '2'
+  description: 'A body loss inside the body''s own copy of a repeated header (E21): title written ''#
+    Annual'', header twice. B1: need {Review}. B2: each header copy also holds ''Annual'', which is not
+    needed: no claim. B3 credits the first copy; the second is held. C4: need[Review] = 1, so K = 0, s
+    = 1, the held copy is neutral. text matched 5: R 5/6, F1 10/11; region 2/2.'
+  output: |
+    Annual Review
+
+    # Annual
+
+    Sales rose again.
+
+    Annual Review
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8333
+      - 0.8334
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: title-damaged-header-once
+  kind: known-bad
+  policy: '2'
+  description: 'As above with the header once: the same 10/11, 2/2 (the damaged title costs only its lost
+    token).'
+  output: |
+    Annual Review
+
+    # Annual
+
+    Sales rose again.
+  expect:
+    text_f1:
+      value:
+      - 0.909
+      - 0.9091
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.8333
+      - 0.8334
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: stray-words-stand-in
+  kind: known-bad
+  policy: '2'
+  description: 'D1 (round 1): the faithful output plus the stray words ''Annual'' and ''Review'' in blocks
+    of their own. B1: the strays supply the title''s tokens, need 0; B2 claims nothing; B3 credits the
+    header block; the title is held. C4: need 0, o = 0 (the strays are not contiguous), K = 1, s = 0:
+    the held title stays in P, extra 2. text P 6/8, F1 12/14; region 2/2.'
+  output: |
+    Annual Review
+
+    # Annual Review
+
+    Sales rose again.
+
+    Annual
+
+    Review
+  expect:
+    text_f1:
+      value:
+      - 0.8571
+      - 0.8572
+      precision:
+      - 0.75
+      - 0.75
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

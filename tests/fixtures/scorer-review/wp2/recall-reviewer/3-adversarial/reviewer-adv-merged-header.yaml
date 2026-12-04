@@ -1,0 +1,169 @@
+author: reviewer
+cases:
+- description: 'Header plus anchor-only table. A1: ''Total'' in the header block and the cell (both furniture
+    blocks). B1 need {Total}; B2 (b) claims the cell (inside a table cell first). B3 credits the header
+    block. 8/8, 1/1.'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: perfect
+  kind: perfect
+  output: |
+    Total
+
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    |  | 500 |
+  policy: '4.1'
+- description: 'Header plus duplicated form. B2 (b) claims cell 1; B3 credits the header block (cell 2
+    cannot, Q101); cell 2 held, visible to C3 (a region line). C3: occ_v 2, copies 1, P[Total] 1 absorbed.
+    C4: K = 0, s = 1, P empty. 8/8, 1/1.'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-and-header
+  kind: equivalence
+  output: |
+    Total
+
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    | Total | 500 |
+  policy: '4.1'
+- description: 'The header missing; the duplicated copy cannot stand in for it (Q101 ''no'', D2). B2 (b)
+    claims cell 1; B3: cell 2 lies in a table cell, so the header is uncredited; cell 2 held and absorbed
+    by C3. C2: no stretch outside intact occurrences. text 8/8; region 0.'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-no-header
+  kind: known-bad
+  output: |
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    | Total | 500 |
+  policy: '4.1'
+- description: 'The header missing, anchor-only: B2 (b) claims the cell; region 0; text 8/8.'
+  expect:
+    footnote_recall:
+      applicable: false
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: anchor-only-no-header
+  kind: known-bad
+  output: |
+    Figures follow.
+
+    | Category | Amount |
+    |---|---|
+    | Total | 400 |
+    |  | 500 |
+  policy: '4.1'
+description: 'Round 1, review 1, D2: a merged cell ''Total'' (rowspan 2) equal to the header ''Total''.
+  |B| = 8 (Figures follow . / Category / Amount / Total / 400 / 500). v = ''Total'', extra 1, own 1. Header
+  1 token; R6: the cell is exactly the line, b = 1. No footnotes. Last checked against ADR 0028 v4.5 (b2d946c):
+  the duplicated copies are settled by A4, not C3 as the case descriptions (written under v4.1) say. A
+  copy fills its cell (inline notes read as holes, markers set apart); the first own^fill_v such cells
+  are the value''s own, the next up to extra_v are surplus copies: not outside words, never claimed, out
+  of the body stream (B5), neutral, their markers and back-links free, an intact occurrence in a copy''s
+  cell part of the copy (Q109 (a)), T-i''s allowance own_v + extra_v - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - inlines:
+    - text: Figures follow.
+      type: text
+    type: paragraph
+  - rows:
+    - cells:
+      - inlines:
+        - text: Category
+          type: text
+      - inlines:
+        - text: Amount
+          type: text
+    - cells:
+      - inlines:
+        - text: Total
+          type: text
+        rowspan: 2
+      - inlines:
+        - text: '400'
+          type: text
+    - cells:
+      - inlines:
+        - text: '500'
+          type: text
+    type: table
+  regions:
+  - blocks:
+    - inlines:
+      - text: Total
+        type: text
+      type: paragraph
+    kind: header
+    type: region
+  schema_version: '1'

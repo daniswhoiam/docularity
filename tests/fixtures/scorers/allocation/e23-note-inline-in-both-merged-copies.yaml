@@ -1,0 +1,114 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E23 (Q109 (a), in words). Cell 'Net' + reference + ' cost', rowspan
+  2, beside 'walnut' / 'yellow'; note 'Estimated.'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Net
+        - type: footnote_ref
+          id: n
+        - type: text
+          text: ' cost'
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: inline-in-both-copies
+  kind: equivalence
+  policy: '2.1'
+  description: 'B3 credits cell 1''s note occurrence; cell 2''s is held, footnote-only, a hole (T-ii);
+    C3 finds ''Net cost'' twice and absorbs one copy, the held note inside it neutral: 1, -, 1.'
+  output: '| Net Estimated. cost | walnut |
+
+    |---|---|
+
+    | Net Estimated. cost | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-at-the-end-of-both-copies
+  kind: equivalence
+  policy: '2.1'
+  description: 'The held note stands directly beside the absorbed copy: 1, -, 1.'
+  output: '| Net cost Estimated. | walnut |
+
+    |---|---|
+
+    | Net cost Estimated. | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: note-written-again-in-a-paragraph
+  kind: known-bad
+  policy: '2.1'
+  description: 'Q93: the note written once more outside a sanctioned copy costs precision: matched 4,
+    extra 2: P 2/3, R 1, F1 4/5.'
+  output: '| Net<sup>1</sup> cost | walnut |
+
+    |---|---|
+
+    | | yellow |
+
+
+    <sup>1</sup> Estimated.
+
+
+    Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 0.6666
+      - 0.6667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

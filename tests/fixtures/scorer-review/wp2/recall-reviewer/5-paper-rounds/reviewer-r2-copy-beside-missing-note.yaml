@@ -1,0 +1,100 @@
+author: reviewer
+cases:
+- description: Duplicated form, note present. 5/5, 3/3.
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: perfect
+  kind: perfect
+  output: |
+    | Net Cost | 100 |
+    |---|---|
+    | Net Cost | 200 |
+
+    Wages¹
+
+    ¹ Cost estimate.
+  policy: '4.1'
+- description: 'The note dropped. C1: P = {Net, Cost} (the copy). C3 runs before C2 and absorbs the copy;
+    C2 for the note then finds nothing (best stretch ''Cost'' has NL 2/3 anyway). 5/5; footnote 0 (version
+    2: 6/7, -, 1/2).'
+  expect:
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: note-missing-beside-copy
+  kind: known-bad
+  output: |
+    | Net Cost | 100 |
+    |---|---|
+    | Net Cost | 200 |
+
+    Wages¹
+  policy: '4.1'
+description: 'Round 2, review 2, finding 5 (E17): merged ''Net Cost'' (rowspan 2), paragraph ''Wages''
+  plus a reference, note ''Cost estimate.'' (3). |B| = 5. v = ''Net Cost'', extra 1, own 1. n = 1, A =
+  3. Last checked against ADR 0028 v4.5 (b2d946c): the duplicated copies are settled by A4, not C3 as
+  the case descriptions (written under v4.1) say. A copy fills its cell (inline notes read as holes, markers
+  set apart); the first own^fill_v such cells are the value''s own, the next up to extra_v are surplus
+  copies: not outside words, never claimed, out of the body stream (B5), neutral, their markers and back-links
+  free, an intact occurrence in a copy''s cell part of the copy (Q109 (a)), T-i''s allowance own_v + extra_v
+  - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - rows:
+    - cells:
+      - inlines:
+        - text: Net Cost
+          type: text
+        rowspan: 2
+      - inlines:
+        - text: '100'
+          type: text
+    - cells:
+      - inlines:
+        - text: '200'
+          type: text
+    type: table
+  - inlines:
+    - text: Wages
+      type: text
+    - id: '1'
+      type: footnote_ref
+    type: paragraph
+  footnotes:
+  - blocks:
+    - inlines:
+      - text: Cost estimate.
+        type: text
+      type: paragraph
+    id: '1'
+    type: footnote
+  schema_version: '1'

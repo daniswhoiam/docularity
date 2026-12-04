@@ -1,0 +1,220 @@
+schema_version: 1
+author: implementer
+description: >
+  Two paragraphs with one footnote each. 22 reference tokens: 9 + 5 in the
+  body, 4 + 4 in the notes. Reference markers are not part of the reference.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Water boils at 100 °C"}
+        - {type: footnote_ref, id: fn1}
+        - {type: text, text: " at sea level."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "The value is approximate"}
+        - {type: footnote_ref, id: fn2}
+        - {type: text, text: "."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "At standard pressure."}
+    - type: footnote
+      id: fn2
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "See the appendix."}
+cases:
+  - id: markdown-footnotes
+    kind: perfect
+    policy: "2"
+    description: Markdown footnote syntax, definitions at the end.
+    output: |
+      Water boils at 100 °C[^1] at sea level.
+
+      The value is approximate[^2].
+
+      [^1]: At standard pressure.
+      [^2]: See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: no-markers
+    kind: equivalence
+    policy: "2"
+    description: >
+      "The reference marker in the body is optional": no markers, the note
+      texts as a separate block at the end.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+
+      At standard pressure.
+
+      See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: Markers as HTML superscripts, in the body and in front of each note.
+    output: |
+      Water boils at 100 °C<sup>1</sup> at sea level.
+
+      The value is approximate<sup>2</sup>.
+
+      <sup>1</sup> At standard pressure.
+
+      <sup>2</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: linked-markers-with-backlinks
+    kind: equivalence
+    policy: "2"
+    description: >
+      Markers as bracketed links into the document, notes as an ordered list
+      whose items link back.
+    output: |
+      Water boils at 100 °C[[1]](#footnote-1) at sea level.
+
+      The value is approximate[[2]](#footnote-2).
+
+      1. At standard pressure. [↑](#footnote-ref-1)
+      2. See the appendix. [↑](#footnote-ref-2)
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: inline-notes
+    kind: equivalence
+    policy: "2"
+    description: >
+      "Inline placement of the footnote text is also accepted": each note
+      written where it is referenced.
+    output: |
+      Water boils at 100 °C^[At standard pressure.] at sea level.
+
+      The value is approximate^[See the appendix.].
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: notes-in-the-middle
+    kind: equivalence
+    policy: "2"
+    description: Each note as a separate block right after its paragraph.
+    output: |
+      Water boils at 100 °C<sup>*</sup> at sea level.
+
+      <sup>*</sup> At standard pressure.
+
+      The value is approximate<sup>†</sup>.
+
+      <sup>†</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: notes-dropped
+    kind: known-bad
+    policy: "2"
+    description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body's 14 tokens are all written, text_f1 1; both notes are missing, footnote_recall 0. Policy 0.1 (combined text view):
+      Footnotes must appear. Only the body is here: 14 of 22 tokens, F1 = 28/36.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      footnote_recall: {value: [0.0, 0.0]}
+
+  - id: markers-kept-notes-dropped
+    kind: known-bad
+    policy: "2"
+    description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the body's 14 tokens are all written and its markers are within A = 6, text_f1 1; both notes are missing, footnote_recall 0. Policy 0.1 (combined text view):
+      Markers are not rewarded: keeping them while dropping the notes scores
+      exactly like dropping both.
+    output: |
+      Water boils at 100 °C<sup>1</sup> at sea level.
+
+      The value is approximate<sup>2</sup>.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      footnote_recall: {value: [0.0, 0.0]}
+
+  - id: bare-text-markers
+    kind: known-bad
+    policy: "2"
+    description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 14. The typed '1' and '2' before the notes are their labels; '°C1' and 'approximate2' are unmatched and '°C' and 'approximate' missed: 12 matched of 14 written, P = R = F1 = 6/7. Policy 0.1 (combined text view):
+      Markers typed as plain text with nothing that marks them as markers.
+      Bare text is never guessed to be a marker, so the four numbers glued to
+      or standing next to words are added content, and two of them corrupt the
+      word they are glued to ("°C1", "approximate2").
+    output: |
+      Water boils at 100 °C1 at sea level.
+
+      The value is approximate2.
+
+      1 At standard pressure.
+
+      2 See the appendix.
+    expect:
+      text_f1: {value: [0.8571, 0.8572], precision: [0.8571, 0.8572], recall: [0.8571, 0.8572]}
+
+  - id: definitions-without-references
+    kind: equivalence
+    policy: "2"
+    description: >
+      Markdown footnote definitions with no reference in the body. The marker
+      is optional, so the definitions are still the footnotes' text.
+    output: |
+      Water boils at 100 °C at sea level.
+
+      The value is approximate.
+
+      [^1]: At standard pressure.
+      [^2]: See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: letter-and-roman-markers
+    kind: equivalence
+    policy: "2"
+    description: Superscript markers numbered with a letter and with a roman numeral.
+    output: |
+      Water boils at 100 °C<sup>a</sup> at sea level.
+
+      The value is approximate<sup>ii</sup>.
+
+      <sup>a</sup> At standard pressure.
+
+      <sup>ii</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: more-markers-than-footnotes-allow
+    kind: equivalence
+    policy: "2"
+    description: >
+      Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): the six body markers are within A = 6 (two footnotes), and the two labels never count toward A (Q95): nothing is counted, 1.0, an equivalence. The case with more body markers than A allows is allocation/c5-body-markers-beyond-the-allowance. Policy 0.1 (combined text view):
+      Two footnotes allow six marker elements (reference, label and link back
+      for each). This output has eight superscript numbers; the last two count
+      as added content. Precision 22/24, F1 = 44/46.
+    output: |
+      Water<sup>1</sup> boils<sup>1</sup> at 100 °C<sup>1</sup> at sea level.
+
+      The<sup>2</sup> value<sup>2</sup> is approximate<sup>2</sup>.
+
+      <sup>1</sup> At standard pressure.
+
+      <sup>2</sup> See the appendix.
+    expect:
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

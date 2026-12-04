@@ -1,0 +1,137 @@
+{
+  "$defs": {
+    "ManifestEntry": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Category",
+          "type": "string"
+        },
+        "format": {
+          "pattern": "^[a-z0-9]+$",
+          "title": "Format",
+          "type": "string"
+        },
+        "gt_path": {
+          "minLength": 1,
+          "title": "Gt Path",
+          "type": "string"
+        },
+        "gt_sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Gt Sha256",
+          "type": "string"
+        },
+        "id": {
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9-]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "license": {
+          "minLength": 1,
+          "title": "License",
+          "type": "string"
+        },
+        "path": {
+          "minLength": 1,
+          "title": "Path",
+          "type": "string"
+        },
+        "provenance": {
+          "$ref": "#/$defs/Provenance"
+        },
+        "sha256": {
+          "pattern": "^[0-9a-f]{64}$",
+          "title": "Sha256",
+          "type": "string"
+        },
+        "tags": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Tags",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "path",
+        "sha256",
+        "format",
+        "license",
+        "category",
+        "tags",
+        "gt_path",
+        "gt_sha256",
+        "provenance"
+      ],
+      "title": "ManifestEntry",
+      "type": "object"
+    },
+    "Provenance": {
+      "additionalProperties": false,
+      "description": "Where a document and its ground truth came from (SPEC principle 3).",
+      "properties": {
+        "generator_version": {
+          "minLength": 1,
+          "title": "Generator Version",
+          "type": "string"
+        },
+        "policy_version": {
+          "minLength": 1,
+          "title": "Policy Version",
+          "type": "string"
+        },
+        "producer": {
+          "minLength": 1,
+          "title": "Producer",
+          "type": "string"
+        },
+        "producer_version": {
+          "minLength": 1,
+          "title": "Producer Version",
+          "type": "string"
+        },
+        "seed": {
+          "title": "Seed",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "producer",
+        "producer_version",
+        "generator_version",
+        "seed",
+        "policy_version"
+      ],
+      "title": "Provenance",
+      "type": "object"
+    }
+  },
+  "$id": "urn:docularity:schema:manifest.v1",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "documents": {
+      "items": {
+        "$ref": "#/$defs/ManifestEntry"
+      },
+      "minItems": 1,
+      "title": "Documents",
+      "type": "array"
+    },
+    "schema_version": {
+      "const": "1",
+      "title": "Schema Version",
+      "type": "string"
+    }
+  },
+  "required": [
+    "schema_version",
+    "documents"
+  ],
+  "title": "docularity corpus manifest, version 1",
+  "type": "object"
+}

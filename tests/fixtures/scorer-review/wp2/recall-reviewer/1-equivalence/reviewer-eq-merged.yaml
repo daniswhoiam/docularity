@@ -1,0 +1,322 @@
+author: reviewer
+cases:
+- description: 'Rendering: HTML table with rowspan, table note with its <sup> label. One reference counted.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: spans
+  kind: perfect
+  output: |
+    Figures in thousands.
+
+    <table>
+    <tr><td>Region</td><td>Sales</td></tr>
+    <tr><td rowspan="2">North<sup>1</sup></td><td>120</td></tr>
+    <tr><td>140</td></tr>
+    </table>
+
+    <sup>1</sup> Estimated values.
+  policy: '4.1'
+- description: Pipe table, anchor-only (policy 4.1 form 2).
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: anchor-only
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North¹ | 120 |
+    |  | 140 |
+
+    ¹ Estimated values.
+  policy: '4.1'
+- description: 'Duplicated, the copy without its marker. C1: P = {North}; C3 absorbs it.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-no-marker
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North¹ | 120 |
+    | North | 140 |
+
+    ¹ Estimated values.
+  policy: '4.1'
+- description: 'Duplicated with the marker in both cells: the copy''s marker is free (Q65 (b)); one counted.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-marker-both
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North¹ | 120 |
+    | North¹ | 140 |
+
+    ¹ Estimated values.
+  policy: '4.1'
+- description: 'Duplicated, note written inline in both copies (Q109 (a)). A1: the note in each cell,
+    beginning at the second word after ''North'' (no label shape). A3: not furniture blocks; taken. B1:
+    holes joined, ''North'' twice; need 0. B3: cell 1''s note credited (both in cells, earlier); cell
+    2''s held, footnote-only, a hole (T-ii). C1: P = {North} + held note. C3: occ_v 2, copies 1, the held
+    note beside the absorbed copy in the same block is neutral. 9/9, 3/3.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-inline-both
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North Estimated values. | 120 |
+    | North Estimated values. | 140 |
+  policy: '4.1'
+- description: 'Note inline in the anchor, marker in the copy: the note is credited from cell 1; cell
+    2''s copy is absorbed and its marker is free. Nothing counted.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: duplicated-inline-then-marker
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North Estimated values. | 120 |
+    | North¹ | 140 |
+  policy: '4.1'
+- description: Anchor-only with the note inline in the anchor.
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: anchor-only-inline
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North Estimated values. | 120 |
+    |  | 140 |
+  policy: '4.1'
+- description: HTML spans with the note inline.
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: spans-inline
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    <table>
+    <tr><td>Region</td><td>Sales</td></tr>
+    <tr><td rowspan="2">North Estimated values.</td><td>120</td></tr>
+    <tr><td>140</td></tr>
+    </table>
+  policy: '4.1'
+- description: 'Anchor-only, note with the typed label ''1'': a label (Q96 (b)), l = 0, free.'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: note-typed-label
+  kind: equivalence
+  output: |
+    Figures in thousands.
+
+    | Region | Sales |
+    |---|---|
+    | North¹ | 120 |
+    |  | 140 |
+
+    1 Estimated values.
+  policy: '2'
+description: 'Tree M. |B| = 9 (Figures in thousands . / Region / Sales / North / 120 / 140). The cell
+  ''North'' plus a reference spans two rows: v = ''North'', extra_v = 1, own_v = 1 (R4). Note f1 ''Estimated
+  values.'' (3 tokens). n = 1, A = 3. R7: the units with a label-shaped first word (''120'', ''140'')
+  have no second word and no reference, so l = 0. No regions. Common derivation: the note is credited
+  where it is written whole (B3); B1 need 0; C3 absorbs a duplicated ''North'' (occ_v 2, own 1, copies
+  1) as neutral; a marker inside the absorbed copy is free (Q65 (b)); a held inline note inside or beside
+  the absorbed copy is neutral with it (Q109 (a)). 9/9, 3/3. Last checked against ADR 0028 v4.5 (b2d946c):
+  the duplicated copies are settled by A4, not C3 as the case descriptions (written under v4.1) say. A
+  copy fills its cell (inline notes read as holes, markers set apart); the first own^fill_v such cells
+  are the value''s own, the next up to extra_v are surplus copies: not outside words, never claimed, out
+  of the body stream (B5), neutral, their markers and back-links free, an intact occurrence in a copy''s
+  cell part of the copy (Q109 (a)), T-i''s allowance own_v + extra_v - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - inlines:
+    - text: Figures in thousands.
+      type: text
+    type: paragraph
+  - rows:
+    - cells:
+      - inlines:
+        - text: Region
+          type: text
+      - inlines:
+        - text: Sales
+          type: text
+    - cells:
+      - inlines:
+        - text: North
+          type: text
+        - id: '1'
+          type: footnote_ref
+        rowspan: 2
+      - inlines:
+        - text: '120'
+          type: text
+    - cells:
+      - inlines:
+        - text: '140'
+          type: text
+    type: table
+  footnotes:
+  - blocks:
+    - inlines:
+      - text: Estimated values.
+        type: text
+      type: paragraph
+    id: '1'
+    type: footnote
+  schema_version: '1'

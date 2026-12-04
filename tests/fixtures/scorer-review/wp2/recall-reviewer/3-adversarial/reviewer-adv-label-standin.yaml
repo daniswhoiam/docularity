@@ -1,0 +1,180 @@
+schema_version: 1
+author: reviewer
+description: 'A body number next to a footnote (reviewer4-q4-neighbours shape). |B| = 4 (Chapter 1 ends
+  .). Note ''Noted.'' (2). n = 1, A = 3. R7: the unit''s first word ''Chapter'' has no label shape, so
+  l = 0 and no label is ever released. A label is never content (A2, Q85 (b), Q96 (b)).'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends.
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Number kept, marker label. 4/4, 2/2.
+  output: |
+    Chapter 1 ends.¹
+
+    ¹ Noted.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-label-perfect
+  kind: equivalence
+  policy: '2'
+  description: 'Number kept, the note typed with the label ''1'': a label (Q96 (b)), free; the body''s
+    ''1'' is its own. 4/4, 2/2.'
+  output: |
+    Chapter 1 ends.¹
+
+    1 Noted.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: marker-label-stands-in
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost its ''1''; the note keeps its marker label ''¹''. The label is never content:
+    matched 3, R 3/4, F1 6/7; footnote 2/2 (ADR E7, 6/7).'
+  output: |
+    Chapter ends.¹
+
+    ¹ Noted.
+  expect:
+    text_f1:
+      value:
+      - 0.8571
+      - 0.8572
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-label-stands-in
+  kind: known-bad
+  policy: '2'
+  description: 'The body lost its ''1'' and the reference; the note is typed ''1 Noted.''. ''1'' is the
+    note''s label (A2), l = 0, so it is not released: never content. matched 3, F1 6/7; footnote 2/2 (ADR
+    E18).'
+  output: |
+    Chapter ends.
+
+    1 Noted.
+  expect:
+    text_f1:
+      value:
+      - 0.8571
+      - 0.8572
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: typed-label-punctuation-stands-in
+  kind: known-bad
+  policy: '2'
+  description: 'As above with the label ''1.'' (escaped, Q97): 6/7, 2/2.'
+  output: |
+    Chapter ends.
+
+    1\. Noted.
+  expect:
+    text_f1:
+      value:
+      - 0.8571
+      - 0.8572
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-without-its-note
+  kind: known-bad
+  policy: '2'
+  description: 'The note text is lost but a lone <sup>1</sup> stands where it was, and the body lost its
+    ''1''. With no note occurrence there is no label (A2, second case); step T reads the word: step (e)
+    keeps its ''1'' as running text, since the body still lacks a ''1''. matched 4: text 4/4 (one reference
+    counted); footnote 0. The one place A2 lets a label-shaped word stand in.'
+  output: |
+    Chapter ends.¹
+
+    <sup>1</sup>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

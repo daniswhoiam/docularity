@@ -1,0 +1,65 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 2, finding 3 (i): paragraph ''Go to [1](#s1) Checked twice.'' (a link into
+  the document whose text ''1'' is content), paragraph ''Results'' plus a reference, note ''Checked twice.''.
+  |B| = 7 (Go, to, 1, Checked, twice, ., Results). R6: the first unit holds the line, b = 1. R7: first
+  words ''Go'', ''Results'' have no label shape: l = 0. n = 1, A = 3.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Go to '
+    - type: link
+      href: '#s1'
+      inlines:
+      - type: text
+        text: '1'
+    - type: text
+      text: ' Checked twice.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2'
+  description: 'The link is not first in its block, so it is no label (A2). A3: the first block has no
+    cover; its occurrence stands. B1: outside Go, to, the link (step T places it on the body word ''1''),
+    Results: need {Checked, twice, .}. B2 (b) claims the first block''s occurrence. B3 credits the note
+    from its block. One reference and one back-link counted. 7/7, 3/3.'
+  output: |
+    Go to [1](#s1) Checked twice.
+
+    Results[^1]
+
+    [^1]: Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

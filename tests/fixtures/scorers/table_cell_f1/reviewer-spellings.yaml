@@ -1,0 +1,325 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 4x3 table with a header row between two paragraphs; no headings, no
+  footnotes. All 12 cells hold text and all texts differ, so there are 12
+  ground-truth units. Cell texts stress normalization: a no-break space
+  ("12 %"), a literal pipe ("Schweiz | Suisse"), German typographic quotes and
+  an emoji. Text view: 30 tokens ("Städte im Überblick:" 4, table 22,
+  "Stand: 2024." 4). Formula used throughout:
+  F1 = 2m / (units + m + w), P = m / (m + w), R = m / units.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Städte im Überblick:"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Stadt}], is_header: true}
+            - {inlines: [{type: text, text: Land}], is_header: true}
+            - {inlines: [{type: text, text: Notiz}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: Berlin}]}
+            - {inlines: [{type: text, text: Deutschland}]}
+            - {inlines: [{type: text, text: "12\u00a0%"}]}
+        - cells:
+            - {inlines: [{type: text, text: Wien}]}
+            - {inlines: [{type: text, text: Österreich}]}
+            - {inlines: [{type: text, text: "1,982,097"}]}
+        - cells:
+            - {inlines: [{type: text, text: Zürich}]}
+            - {inlines: [{type: text, text: "Schweiz | Suisse"}]}
+            - {inlines: [{type: text, text: "„groß“ 🎉"}]}
+    - type: paragraph
+      inlines: [{type: text, text: "Stand: 2024."}]
+cases:
+  - id: perfect-pipe
+    kind: perfect
+    policy: "4"
+    description: >-
+      GFM pipe table, header row as the pipe header, literal pipe escaped.
+      12 of 12 units matched, nothing wrong.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Land | Notiz |
+      |---|---|---|
+      | Berlin | Deutschland | 12 % |
+      | Wien | Österreich | 1,982,097 |
+      | Zürich | Schweiz \| Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: no-outer-pipes-alignment-colons
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Same table without leading/trailing pipes and with alignment colons in
+      the delimiter row. Pipes and colons are syntax (policy 5.1): 12/12.
+    output: |
+      Städte im Überblick:
+
+      Stadt | Land | Notiz
+      :--- | :---: | ---:
+      Berlin | Deutschland | 12 %
+      Wien | Österreich | 1,982,097
+      Zürich | Schweiz \| Suisse | „groß“ 🎉
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: blank-pipe-header-real-header-in-body
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The pipe header row is blank and the real header row is the first body
+      row. Header-ness is not scored (maintainer decision 1) and an entirely
+      empty row is ignored (decision 2), so the grid equals the ground truth:
+      12/12.
+    output: |
+      Städte im Überblick:
+
+      | | | |
+      |---|---|---|
+      | Stadt | Land | Notiz |
+      | Berlin | Deutschland | 12 % |
+      | Wien | Österreich | 1,982,097 |
+      | Zürich | Schweiz \| Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: inline-formatting-and-br
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Strong, emphasis, code span, a link (URL dropped, text kept), a span
+      element, emphasis inside a word ("**Deutsch**land" is still one word),
+      and <br> / <br/> line breaks inside cells, which are whitespace (policy
+      4). Formatting is not scored (policy 5). 12/12; text_f1 30/30.
+    output: |
+      Städte im Überblick:
+
+      | **Stadt** | _Land_ | `Notiz` |
+      | --- | --- | --- |
+      | [Berlin](https://example.org/berlin) | **Deutsch**land | 12 % |
+      | <span>Wien</span> | *Österreich* | 1,982,097 |
+      | Zürich | Schweiz \|<br>Suisse | „groß“<br/>🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: html-thead-tbody-entities
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with thead/th and tbody/td; text written with HTML entities
+      (&nbsp; &Ouml; &uuml; &szlig; &bdquo; &ldquo; and a numeric emoji
+      reference). Entities are unescaped (policy 5.2); inside HTML the pipe is
+      literal. 12/12.
+    output: |
+      Städte im Überblick:
+
+      <table>
+      <thead>
+      <tr><th>Stadt</th><th>Land</th><th>Notiz</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Berlin</td><td>Deutschland</td><td>12&nbsp;%</td></tr>
+      <tr><td>Wien</td><td>&Ouml;sterreich</td><td>1,982,097</td></tr>
+      <tr><td>Z&uuml;rich</td><td>Schweiz | Suisse</td><td>&bdquo;gro&szlig;&ldquo; &#x1F389;</td></tr>
+      </tbody>
+      </table>
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: unicode-variants
+    kind: equivalence
+    policy: "5"
+    description: >-
+      A narrow no-break space (U+202F) instead of the ground truth's U+00A0,
+      decomposed umlauts (O + U+0308, u + U+0308, NFC makes them equal),
+      ASCII double quotes instead of „ and “, and a no-break space before the
+      emoji. Policy 5 steps 3-4 map all of these to the ground truth's tokens.
+      12/12.
+    output: "Städte im Überblick:\n\n| Stadt | Land | Notiz |\n|---|---|---|\n| Berlin | Deutschland | 12\u202f% |\n| Wien | O\u0308sterreich | 1,982,097 |\n| Zu\u0308rich | Schweiz \\| Suisse | \"groß\"\u00a0🎉 |\n\nStand: 2024.\n"
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Nothing at all. m = 0, w = 0: recall 0/12, precision 0 (no output cell
+      counted), F1 0. text_f1 0 as well.
+    output: ""
+    expect:
+      table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+
+  - id: flattened-text-dump
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The raw-text baseline shape (SPEC 3.7): every word of the document, one
+      table row per line, no table markup. There is no output table, so the
+      ground-truth table is unmatched: m = 0, w = 0, table_cell_f1 = 0 with
+      precision 0. Every one of the 30 tokens is present exactly once, so
+      text_f1 = 1.0. This is the value the policy implies for flattened text:
+      table_cell_f1 = 0.
+    output: |
+      Städte im Überblick:
+
+      Stadt Land Notiz
+      Berlin Deutschland 12 %
+      Wien Österreich 1,982,097
+      Zürich Schweiz | Suisse „groß“ 🎉
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: columns-swapped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Columns Stadt and Land swapped. Column 2 still matches (4 units); the 8
+      cells of columns 0 and 1 sit on anchors of other texts and are wrong.
+      m = 4, w = 8: P = 4/12, R = 4/12, F1 = 8/24 = 1/3. text_f1 = 1.0 (same
+      tokens).
+    output: |
+      Städte im Überblick:
+
+      | Land | Stadt | Notiz |
+      |---|---|---|
+      | Deutschland | Berlin | 12 % |
+      | Österreich | Wien | 1,982,097 |
+      | Schweiz \| Suisse | Zürich | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.3333, 0.3334], precision: [0.3333, 0.3334], recall: [0.3333, 0.3334]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: row-dropped-from-middle
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The Berlin row is missing. Positions are compared as they are (reading
+      d): the header row matches (3); the Wien and Zürich rows move up one row
+      and all 6 of their cells are wrong. m = 3, w = 6: P = 3/9, R = 3/12,
+      F1 = 6/21 = 0.285714. text_f1: 26 of 30 tokens, nothing extra:
+      R = 26/30, F1 = 52/56 = 0.928571.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Land | Notiz |
+      |---|---|---|
+      | Wien | Österreich | 1,982,097 |
+      | Zürich | Schweiz \| Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.2857, 0.2858], precision: [0.3333, 0.3334], recall: [0.25, 0.25]}
+      text_f1: {value: [0.9285, 0.9286], precision: [1.0, 1.0], recall: [0.8666, 0.8667]}
+
+  - id: transposed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table written transposed (3 rows x 4 columns). Only the diagonal
+      (Stadt, Deutschland, 1,982,097) lands on its own anchor; the other 9
+      cells sit on other anchors or in column 3, outside the 3-column ground
+      truth. m = 3, w = 9: P = R = 3/12, F1 = 6/24 = 0.25.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Berlin | Wien | Zürich |
+      |---|---|---|---|
+      | Land | Deutschland | Österreich | Schweiz \| Suisse |
+      | Notiz | 12 % | 1,982,097 | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.25, 0.25], precision: [0.25, 0.25], recall: [0.25, 0.25]}
+
+  - id: case-change-and-number-reformatted
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "berlin" (case is kept, policy 5.6) and "1.982.097" instead of
+      "1,982,097" (different punctuation tokens). 2 cells wrong, 10 matched:
+      P = R = 10/12, F1 = 20/24 = 0.833333. text_f1: berlin and the two "."
+      do not match (one "." matches the "." of "2024."), Berlin and the two
+      "," are missing: m = 27 of 30 on both sides, F1 = 0.9.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Land | Notiz |
+      |---|---|---|
+      | berlin | Deutschland | 12 % |
+      | Wien | Österreich | 1.982.097 |
+      | Zürich | Schweiz \| Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.8333, 0.8334], precision: [0.8333, 0.8334], recall: [0.8333, 0.8334]}
+      text_f1: {value: [0.8999, 0.9001], precision: [0.8999, 0.9001], recall: [0.8999, 0.9001]}
+
+  - id: unescaped-pipe-splits-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The literal pipe is not escaped, so the Zürich row has four cells:
+      "Schweiz" (partial value, wrong), "Suisse" on the Notiz anchor (wrong)
+      and the quote+emoji cell in column 3, outside the grid (wrong; the text
+      between pipes is kept, policy 5.1 strips only the pipes). m = 10, w = 3:
+      P = 10/13 = 0.769231, R = 10/12, F1 = 20/25 = 0.8. text_f1: only the
+      "|" token is lost: P = 1, R = 29/30, F1 = 58/59 = 0.983051.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Land | Notiz |
+      |---|---|---|
+      | Berlin | Deutschland | 12 % |
+      | Wien | Österreich | 1,982,097 |
+      | Zürich | Schweiz | Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.7999, 0.8001], precision: [0.7692, 0.7693], recall: [0.8333, 0.8334]}
+      text_f1: {value: [0.9830, 0.9831], precision: [1.0, 1.0], recall: [0.9666, 0.9667]}
+
+  - id: sup-marker-in-document-without-footnotes
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Berlin<sup>1</sup>". The document has no footnotes, so a marker-shaped
+      element is always content (reading b): the cell reads "Berlin1" (or
+      "Berlin 1"), never "Berlin". 1 wrong, 11 matched: P = R = 11/12,
+      F1 = 22/24 = 0.916667.
+    output: |
+      Städte im Überblick:
+
+      | Stadt | Land | Notiz |
+      |---|---|---|
+      | Berlin<sup>1</sup> | Deutschland | 12 % |
+      | Wien | Österreich | 1,982,097 |
+      | Zürich | Schweiz \| Suisse | „groß“ 🎉 |
+
+      Stand: 2024.
+    expect:
+      table_cell_f1: {value: [0.9166, 0.9167], precision: [0.9166, 0.9167], recall: [0.9166, 0.9167]}

@@ -1,0 +1,51 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E20 ('1 Results'). Heading '1 Results'; paragraph 'xenon' + reference
+  f; note f 'Results'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: 1 Results
+  - type: paragraph
+    inlines:
+    - type: text
+      text: xenon
+    - type: footnote_ref
+      id: f
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Results
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 1, -, 1.
+  output: '# 1 Results
+
+
+    xenon[^f]
+
+
+    [^f]: Results
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

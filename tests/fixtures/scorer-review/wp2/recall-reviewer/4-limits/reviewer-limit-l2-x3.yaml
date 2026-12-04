@@ -1,0 +1,134 @@
+schema_version: 1
+author: reviewer
+description: 'LIMIT (ADR 0028 section 8, deferred to the slice checkpoint, Q110): pinned at the value
+  the definition gives, so that a change is noticed; the policy''s value is stated. L2 (X8) and X3: body
+  ''See Page'' plus a reference; footer ''Page'' plus a link [1](#p1); note ''Noted.''. |B| = 2, footer
+  2 tokens, note 2 tokens; n = 1, A = 3. b(Page 1) = 0. The output loses the body''s ''Page''; B2 (a)
+  claims a footer copy read with its link set apart, since that reading gives only ''Page'', which the
+  body needs.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: See Page
+    - type: footnote_ref
+      id: '1'
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: '1'
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Noted.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: Body, footer, note. 2/2, 2/2, 2/2.
+  output: |
+    See Page¹
+
+    Page [1](#p1)
+
+    ¹ Noted.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-x3-footer-once
+  kind: known-bad
+  policy: '2'
+  description: 'X3: the body lost ''Page''; the footer written once. B1 need {Page}; B2 (a) claims the
+    footer block (set apart, ''Page''); the footer is uncredited, and C2 has no stretch outside intact
+    occurrences. The body reads ''See Page'' with the link set apart and counted (2 elements <= 3). text
+    2/2; region 0; footnote 2/2 (policy: text 2/3, region 1).'
+  output: |
+    See¹
+
+    Page [1](#p1)
+
+    ¹ Noted.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-l2-footer-twice
+  kind: equivalence
+  policy: '2'
+  description: 'L2 (X8): as X3 with the footer written twice. B2 (a) claims the first copy, B3 credits
+    the second: the loss shows nowhere. ADR: 1, 1, 1; policy: text 2/3 (recall 1/2), region 1, footnote
+    1. The output is DEFECTIVE; the kind is ''equivalence'' only because a known-bad case must bound a
+    metric below 1.0 and the format has no kind for a limit.'
+  output: |
+    See¹
+
+    Page [1](#p1)
+
+    Page [1](#p1)
+
+    ¹ Noted.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

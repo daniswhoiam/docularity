@@ -1,0 +1,126 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 11: where an entirely empty row stands must not change a score. Units
+  (4): A, B (both two rows high), C, D. teds_policy tree: table, 3 rows, 4 cells = 8 nodes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: A
+        rowspan: 2
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: B
+        rowspan: 2
+        colspan: 1
+        is_header: false
+    - cells: []
+    - cells:
+      - inlines:
+        - type: text
+          text: C
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: D
+        rowspan: 1
+        colspan: 1
+        is_header: false
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: The reference rendering.
+  output: '<table>
+
+    <tr><td rowspan="2">A</td><td rowspan="2">B</td></tr>
+
+    <tr></tr>
+
+    <tr><td>C</td><td>D</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: &id001
+      value:
+      - 1.0
+      - 1.0
+    teds_policy: &id002
+      value:
+      - 1.0
+      - 1.0
+- id: empty-row-after
+  kind: equivalence
+  policy: '4.1'
+  description: Anchor-only form, then an empty row written as one cell spanning two columns.
+  output: '<table>
+
+    <tr><td>A</td><td>B</td></tr>
+
+    <tr><td></td><td></td></tr>
+
+    <tr><td colspan="2"></td></tr>
+
+    <tr><td>C</td><td>D</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds_policy: *id002
+- id: empty-row-before
+  kind: equivalence
+  policy: '4.1'
+  description: The same empty row before the covered row.
+  output: '<table>
+
+    <tr><td>A</td><td>B</td></tr>
+
+    <tr><td colspan="2"></td></tr>
+
+    <tr><td></td><td></td></tr>
+
+    <tr><td>C</td><td>D</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds_policy: *id002
+- id: swapped-values
+  kind: known-bad
+  policy: '4'
+  description: 'C and D swapped: 2 of 4 units matched, 2 wrong, F1 = 0.5. teds_policy: two renames of cost 1
+    in 8 nodes, 0.75.'
+  output: '<table>
+
+    <tr><td>A</td><td>B</td></tr>
+
+    <tr><td></td><td></td></tr>
+
+    <tr><td>D</td><td>C</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 0.5
+      - 0.5
+    teds_policy:
+      value:
+      - 0.75
+      - 0.75

@@ -1,0 +1,15 @@
+# docularity producer description: LibreOffice converts our ODT to DOCX (ADR 0025).
+# It is not an engine adapter. 'docularity corpus build-producer' builds the image in this
+# directory and pins the line below to the digest of the image it built.
+name: libreoffice
+# What 'soffice --version' reports in the image; checked when the image is built.
+libreoffice_version: "25.2.3.2"
+# The exact Debian package the Dockerfile installs (ARG LIBREOFFICE_DEBIAN_VERSION).
+debian_package_version: "4:25.2.3-2+deb13u12"
+# LibreOffice's licence as an SPDX expression, written into the image as the label
+# org.opencontainers.image.licenses. libreoffice.org/about-us/licenses (read 2026-12-03):
+# "LibreOffice is made available subject to the terms of the Mozilla Public License v2.0";
+# third-party code it bundles, and the Debian packages under it, carry their own licences
+# (/usr/share/doc/*/copyright in the image), as ADR 0025 records.
+license: MPL-2.0
+image: docularity/producer-libreoffice@sha256:915c4618cfc7e3c56f1990b7b8eaba239df0ec4a9ce8dbba7ac22b417ba7de79

@@ -1,0 +1,506 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 7 (''Chapter 1 opens .'' 4, ''Costs rose .'' 3). R2: footnote lines ''First note .'', ''Second note .'' (6 tokens); footer ''Page 2'' (2). R3: O_F = First note, Second note, Page 2. A = 6. b = 0 for every text; ℓ = 0. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: Two footnotes whose labels read ''1'' and ''2''; the body''s content number ''1'' is a link into the document; the footer ''Page 2'' holds its number as a link. In an output the label ''1'' and the content link both spell the reference word ''1'', the label ''2'' and every footer copy spell ''2''. Reference: 15 tokens = ''Chapter 1 opens .'' (4) + ''Costs rose .'' (3) + ''First note .'' (3) + ''Second note .'' (3) + ''Page 2'' (2). Multiset: ''.'' 4, note 2, every other token 1. Repeatable: ''Page 2'', in the reference once, any number of extra times. Two footnotes: 6 marker elements ignored. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Chapter '
+    - type: link
+      href: '#c1'
+      inlines:
+      - type: text
+        text: '1'
+    - type: text
+      text: ' opens'
+    - type: footnote_ref
+      id: a
+    - type: text
+      text: .
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs rose
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: .
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. Body 7/7; counted: the two body markers, 2 <= 6. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Body, labelled notes, footer once. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-before
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. Two copies held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer three times, both labels before every copy. The label ''2'' must stay a marker. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. Two copies held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer three times, the notes between the second and third copy. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-after
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. Two copies held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer three times, the notes after every copy. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: notes-first-footer-twice
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. One copy held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Notes block first: the label ''1'' comes before the content link ''1''. Whichever of the two is read as the content, the running text is the reference. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: notes-interleaved
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. One copy held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Each note right after its paragraph, a footer after each. 1.0: every word is a reference word, a footer copy (absorbed) or a marker; at most 4 marker elements (two references, two labels), within 6.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    <sup>1</sup> First note.
+
+    Page [2](#p2)
+
+    Costs rose<sup>2</sup>.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: markdown-footnotes-footer-thrice
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. Counted: 2 references + 2 back-links = 4 <= 6. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Markdown footnote syntax (two references, two back-links, no labels), footer three times. 1.0.'
+  output: |
+    Chapter [1](#c1) opens[^a].
+
+    Costs rose[^b].
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    [^a]: First note.
+
+    [^b]: Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: content-number-plain
+  kind: equivalence
+  policy: '2'
+  description: 'A1/A2: both notes labelled (or Markdown definitions), each footer block one occurrence; all are furniture blocks (A3). B1: the outside words are the body, need = 0. B2: no claim (labelled: never; footer: b = 0, (a) ''Page'' with [2] set apart is not needed). B3: every requirement credited, the first footer copy for the footer. One copy held. C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The content number written plain (''Chapter 1''): it uses up the reference word ''1'', so the label ''1'' cannot be content. Footer twice. 1.0.'
+  output: |
+    Chapter 1 opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: wrong-footer-copy
+  kind: known-bad
+  policy: '2'
+  description: '''Page [3](#p3)'' holds no occurrence: ''Page'' extra, ''[3]'' set apart (step (d); 3rd counted element, free). C4: K = max(0, b - claimed - o) = 0, every held footer copy absorbed. matched 7, n = 8, F1 = 14/15, P = 7/8; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.967741, 0.967742], P [0.9375, 0.9375], R [1.0, 1.0]. Footer twice plus ''Page [3](#p3)''. The ''3'' is no reference word and no copy; set apart it is a marker element (5 of 6 allowed), so only its ''Page'' counts. Output: 15 + one absorbed copy + ''Page''; n = 16, matched 15. F1 = 30/31.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [3](#p3)
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: drops-sentence-footer-thrice
+  kind: known-bad
+  policy: '1'
+  description: '''Costs rose .'' missing (3). B2: no claim. C4: need[Page] = need[2] = 0, K = 0, s = 2: absorbed. matched 4, n = 4, F1 = 8/11, R = 4/7; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.888888, 0.888889], P [1.0, 1.0], R [0.8, 0.8]. ''Costs rose.'' missing (with its marker), footer three times. Matched 12 (Costs, rose and one ''.'' missing), two copies absorbed: n = 12. R = 12/15, F1 = 24/27.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.727272
+      - 0.727273
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.571428
+      - 0.571429
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: adds-foreign-sentence
+  kind: known-bad
+  policy: '1'
+  description: '''Extra text .'' (3) extra: n = 10, F1 = 14/17, P = 7/10; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.90909, 0.909091], P [0.833333, 0.833334], R [1.0, 1.0]. Property: adding content the reference lacks lowers precision. Perfect plus ''Extra text.'' (3 tokens, ''.'' beyond the reference''s 4). n = 18, matched 15. P = 15/18, F1 = 30/33.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Page [2](#p2)
+
+    Extra text.
+  expect:
+    text_f1:
+      value:
+      - 0.823529
+      - 0.82353
+      precision:
+      - 0.7
+      - 0.7
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: drops-second-note
+  kind: known-bad
+  policy: '1'
+  description: 'The second note and its label are missing: ''Second note .'' uncredited; C2: the best stretch (''rose .'') has NL 2/3, no credit. text_f1 7/7 = 1; region 1; footnote_recall 3/6 = 1/2. Before policy 0.2: expected text_f1 [0.888888, 0.888889], P [1.0, 1.0], R [0.8, 0.8]. Property: deleting content lowers recall. Perfect without the second note (and its label): matched 12, n = 12. R = 12/15, F1 = 24/27.'
+  output: |
+    Chapter [1](#c1) opens<sup>1</sup>.
+
+    Costs rose<sup>2</sup>.
+
+    <sup>1</sup> First note.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 0.5
+      - 0.5
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0, 0, 0. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

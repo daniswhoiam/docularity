@@ -1,0 +1,16 @@
+# The Debian archive frozen at one moment (snapshot.debian.org), so that every build of this
+# image installs exactly the same packages. Snapshot releases are past their Valid-Until date
+# by design; their signatures are still checked against the Debian archive keyring.
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian/20261130T000000Z
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+Check-Valid-Until: no
+
+Types: deb
+URIs: http://snapshot.debian.org/archive/debian-security/20261130T000000Z
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.pgp
+Check-Valid-Until: no

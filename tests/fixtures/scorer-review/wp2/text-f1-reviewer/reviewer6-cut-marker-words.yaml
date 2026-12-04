@@ -1,0 +1,371 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c). Marker words cut by an occurrence (O3), the label grammar (A2, Q97), and a linked number followed by punctuation. Tree: ''Sales grew.''; ''Second page text.'' + ref f; footer ''Page [2](#p2)''; note f ''Tax included.''. R1: B = 7. R2: note ''Tax included .'' (3), footer ''Page 2'' (2). O_F: note, footer. A = 3. b = 0, ℓ = 0. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales grew.
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+    - type: footnote_ref
+      id: f
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p2'
+        inlines:
+        - type: text
+          text: '2'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Tax included.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note; both furniture blocks; B2 claims nothing (labelled: never; footer: b = 0, (a) ''Page'' not needed); B3 credits both. Body 7/7, counted 1 <= 3. 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    <sup>1</sup> Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-note-spaced
+  kind: equivalence
+  policy: '2'
+  description: 'Note written inline after the reference, with a space (policy 2). A1: ''Tax included .'' begins at the block''s 4th word; A2: no label (it does not begin at the second word); the block is no furniture block. B2: (b) b = 0, (a) plain words have no other reading: not claimed. B3: credited. ''text.¹'' spells ''text.'' with ''¹'' set apart (counted 1 <= 3). 7/7: 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup> Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-note-glued
+  kind: equivalence
+  policy: '2'
+  description: 'Note glued to the reference: one word ''text.¹Tax''. O3: its set-apart reading is ''text . Tax'' and ''¹'' belongs to ''.'', the token before it; A1 cuts the word where the occurrence begins, before ''Tax''. The piece ''text.¹'' (element set apart) is body; ''Tax included .'' is intact and credited (B3). Tokens split at ''.'' anyway (policy 5). Body 7/7; ''¹'' within A whether free or counted. 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-glued-to-note
+  kind: equivalence
+  policy: '2'
+  description: 'Label glued to the note: ''¹Tax'' is one marker word whose element belongs to its first token ''Tax'' (O3). The uncut word stands for ''Tax'' in the occurrence, which fills its block (furniture). The element lies in a piece of the credited occurrence: free (C5, Q95). 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    <sup>1</sup>Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-glued-after-marker
+  kind: equivalence
+  policy: '2'
+  description: 'The footer glued to the last body word and its reference: ''text.¹Page'' is cut before ''Page'' (O3); ''Page'' + ''[2]'' kept is an intact occurrence outside a furniture block. B2: (b) b = 0; (a) ''Page'' with ''[2]'' set apart is not needed. B3: credited (the only occurrence). Note labelled, credited. Body 7/7; ''¹'' within A. 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>Page [2](#p2)
+
+    <sup>1</sup> Tax included.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-sup-with-period
+  kind: equivalence
+  policy: '2'
+  description: 'Label ''<sup>1</sup>.'': a label shape plus punctuation only, a label as a whole (Q97), free. (Not a label, its ''.'' would be extra: 14/15.) 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    <sup>1</sup>. Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-bracketed-plain
+  kind: equivalence
+  policy: '2'
+  description: 'Label ''[1]'' as plain text: a bracketed number is marker text of the grammar, so a label (A2), free. (Not a label, ''[ 1 ]'' would be 3 extra tokens.) 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    [1] Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: label-dagger
+  kind: equivalence
+  policy: '2'
+  description: 'Label ''†'' as plain text and body marker ''<sup>†</sup>'': ''†'' is marker text, a label (A2); the body element is set apart, counted 1 <= 3. 1, 1, 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>†</sup>
+
+    † Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: glued-note-spurious-markers
+  kind: known-bad
+  policy: '2'
+  description: 'ADR 4.3 settles the two readings (C5: an element glued after a body token and before the occurrence''s first token belongs to the body''s piece, as O3 assigns it): ², ³, ⁴ free, ⁵ and ¹ counted. n = 9, F1 = 14/16 = 7/8, P = 7/9; region 1, footnote 1. Before 4.3: expected text_f1 [0.933333, 0.933334], region_recall [1.0, 1.0], footnote_recall [1.0, 1.0]. As inline-note-glued plus four spurious body markers before it: ''Sales²'', ''grew³.⁴'', ''Second⁵''. C5 counts body-stream elements in output order: ², ³, ⁴ free (A = 3), ⁵ counted (+1). The glued ''¹'' ends the body piece ''text.¹'' (O3: it belongs to ''.'') and stands directly before the occurrence''s first token ''Tax''. TWO READINGS. X (taken): C5, ''in a piece of an occurrence includes an element glued directly before its first token'', makes it free: n = 8, F1 = 14/15, P = 7/8. Y: O3 places it in a body piece, so it is counted too: n = 9, F1 = 14/16 = 7/8, P = 7/9. region 1, footnote 1.'
+  output: |
+    Sales<sup>2</sup> grew<sup>3</sup>.<sup>4</sup>
+
+    Second<sup>5</sup> page text.<sup>1</sup>Tax included.
+
+    Page [2](#p2)
+  expect:
+    text_f1:
+      value:
+      - 0.875
+      - 0.875
+      precision:
+      - 0.777777
+      - 0.777778
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-plain-trailing-period
+  kind: known-bad
+  policy: '5'
+  description: 'Footer written ''Page 2.'' (a stray full stop). A1 cuts the plain word ''2.'' (O3): ''Page 2'' is intact, its block no furniture block (''.'' left). B2: no claim; B3: credited. ''.'' extra: n = 8, F1 = 14/15, P = 7/8. region 1, footnote 1.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    <sup>1</sup> Tax included.
+
+    Page 2.
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-linked-trailing-period
+  kind: known-bad
+  policy: '5'
+  description: 'ADR 4.3 agrees with the expectation: O3 cuts ''[2](#p2).'' on its kept reading ''2 .'', so ''Page'' + ''2'' is an intact occurrence (Q102''s wider rule does not apply: ''Page'' is plain); ''.'' extra. 14/15, region 1, footnote 1. Footer written ''Page [2](#p2).''. Policy 5 normalizes it to ''Page 2.'', the text of footer-plain-trailing-period, so the expectation is that case''s: 14/15, region 1, footnote 1. ADR 0028 read literally gives 7/8, region 0: ''[2](#p2).'' can be cut only in its set-apart reading (O3; A1 ''cut pieces use the set-apart reading''), and uncut it stands for ''2 .'', so no occurrence of ''Page 2'' exists. Step T reads the word ''.'' with the link set apart (step (d): no ''2'' in B, fewest tokens); ''Page'' and ''.'' extra, n = 9. C2: the best stretch ''Page'' has NL = 1/2 exactly, no credit. Expected to fail against a literal implementation: a disagreement between the ADR and the policy, reported.'
+  output: |
+    Sales grew.
+
+    Second page text.<sup>1</sup>
+
+    <sup>1</sup> Tax included.
+
+    Page [2](#p2).
+  expect:
+    text_f1:
+      value:
+      - 0.933333
+      - 0.933334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

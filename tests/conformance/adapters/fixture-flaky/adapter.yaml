@@ -1,0 +1,16 @@
+# Throwaway adapter for the conformance suite's own tests: its output differs on
+# every run, although adapter.yaml declares it deterministic.
+name: fixture-flaky
+engine: Fixture Engine
+engine_version: "1.0.0"
+# Not pinned here: the tests build the image and pin a temporary copy of this file.
+image: docularity-test/fixture-flaky
+configs:
+  default:
+    description: The only config. It reports the SHA-256 of the input as Markdown.
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity test suite

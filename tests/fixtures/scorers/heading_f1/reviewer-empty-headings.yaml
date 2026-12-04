@@ -1,0 +1,99 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Meeting minutes with two ground-truth headings that hold no text: a level-2
+  heading whose only text is a no-break space (empty after normalization) and a
+  level-2 heading whose only content is a footnote reference (references
+  contribute no text). The definition counts only headings "that have text", so
+  G = {Protokoll der Sitzung @1, Beschlüsse @2}, |G| = 2; n_footnotes = 1.
+  21 reference tokens: 3 + 4 + 5 + 1 + 5 in the body, 3 in the footnote.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Protokoll der Sitzung"}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "\u00a0"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Beginn 18 Uhr."}]}
+    - {type: heading, level: 2, inlines: [{type: footnote_ref, id: fn1}]}
+    - {type: paragraph, inlines: [{type: text, text: "Anwesend: alle Mitglieder."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Beschlüsse"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Der Haushalt wurde angenommen."}]}
+  footnotes:
+    - {type: footnote, id: fn1, blocks: [{type: paragraph, inlines: [{type: text, text: "Nachträglich ergänzt."}]}]}
+cases:
+  - id: textless-headings-omitted
+    kind: perfect
+    policy: "3"
+    description: >-
+      The two text-less headings are not written at all (nothing visible to
+      write but an optional marker). 2 of 2: F1 = 1. All 21 tokens: text_f1 = 1.
+    output: |
+      # Protokoll der Sitzung
+
+      Beginn 18 Uhr.
+
+      Anwesend: alle Mitglieder.
+
+      ## Beschlüsse
+
+      Der Haushalt wurde angenommen.
+
+      Nachträglich ergänzt.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: empty-heading-elements
+    kind: equivalence
+    policy: "3"
+    description: >-
+      The text-less headings are written as an empty ATX heading ("##") and as
+      <h2>&nbsp;</h2> (a no-break space, empty after normalization). Neither
+      holds text, so neither is in O: |O| = 2, 2 matched, F1 = 1. text_f1 = 1.
+    output: |
+      # Protokoll der Sitzung
+
+      ##
+
+      Beginn 18 Uhr.
+
+      <h2>&nbsp;</h2>
+
+      Anwesend: alle Mitglieder.
+
+      ## Beschlüsse
+
+      Der Haushalt wurde angenommen.
+
+      Nachträglich ergänzt.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: marker-only-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The heading that holds only a footnote reference is written as "## [^1]":
+      a heading element whose only content is the marker. The marker is optional
+      and "neither rewarded nor penalized" (policy 2), and with it set apart the
+      heading has no text, like its ground truth. It should not count as an
+      extra output heading: |O| = 2, F1 = 1. (If it counted, F1 = 4/5 = 0.8:
+      the marker would be penalized.) Text: 2 marker elements (reference and
+      back-link) <= 3, ignored: text_f1 = 1.
+    output: |
+      # Protokoll der Sitzung
+
+      Beginn 18 Uhr.
+
+      ## [^1]
+
+      Anwesend: alle Mitglieder.
+
+      ## Beschlüsse
+
+      Der Haushalt wurde angenommen.
+
+      [^1]: Nachträglich ergänzt.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}

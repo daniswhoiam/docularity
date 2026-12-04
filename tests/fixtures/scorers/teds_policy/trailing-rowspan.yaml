@@ -1,0 +1,100 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 14 (provisional): the last row holds text only through row spans.
+  Units (4): Jahr, Wert, 2024 and ''k. A.'' (two rows high). teds_policy tree: 8 nodes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Jahr
+        rowspan: 1
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: Wert
+        rowspan: 1
+        colspan: 1
+        is_header: false
+    - cells:
+      - inlines:
+        - type: text
+          text: '2024'
+        rowspan: 2
+        colspan: 1
+        is_header: false
+      - inlines:
+        - type: text
+          text: k. A.
+        rowspan: 2
+        colspan: 1
+        is_header: false
+    - cells: []
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: The reference rendering.
+  output: '<table>
+
+    <tr><td>Jahr</td><td>Wert</td></tr>
+
+    <tr><td rowspan="2">2024</td><td rowspan="2">k. A.</td></tr>
+
+    <tr></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: &id001
+      value:
+      - 1.0
+      - 1.0
+    teds_policy: &id002
+      value:
+      - 1.0
+      - 1.0
+- id: spans-without-last-row
+  kind: equivalence
+  policy: '4.1'
+  description: 'The spans reach past the last row: read as the WHATWG table model forms the table.'
+  output: '<table>
+
+    <tr><td>Jahr</td><td>Wert</td></tr>
+
+    <tr><td rowspan="2">2024</td><td rowspan="2">k. A.</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1: *id001
+    teds_policy: *id002
+- id: wrong-year
+  kind: known-bad
+  policy: '4'
+  description: '2025 for 2024: 3 of 4 units matched, 1 wrong, F1 = 0.75. teds_policy: one rename in 8 nodes,
+    0.875.'
+  output: '<table>
+
+    <tr><td>Jahr</td><td>Wert</td></tr>
+
+    <tr><td rowspan="2">2025</td><td rowspan="2">k. A.</td></tr>
+
+    </table>
+
+    '
+  expect:
+    table_cell_f1:
+      value:
+      - 0.75
+      - 0.75
+    teds_policy:
+      value:
+      - 0.875
+      - 0.875

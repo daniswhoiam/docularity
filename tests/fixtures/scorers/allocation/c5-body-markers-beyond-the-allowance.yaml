@@ -1,0 +1,77 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 C5 and R5 (Q95, Q65 (b)): elements set apart in the body stream are counted in
+  output order; the first A = 3n are free, each further one adds its set-apart tokens to n_output. Labels
+  never count toward A. Body ''Water boils at 100 °C at sea level. The value is approximate.'' (14 tokens)
+  with references to two notes, so A = 6.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Water boils at 100 °C
+    - type: footnote_ref
+      id: fn1
+    - type: text
+      text: ' at sea level.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: The value is approximate
+    - type: footnote_ref
+      id: fn2
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: fn1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: At standard pressure.
+  - type: footnote
+    id: fn2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: See the appendix.
+cases:
+- id: eight-body-markers
+  kind: known-bad
+  policy: '2'
+  description: 'Eight superscript markers in the body, the notes with marker labels. The labels are free
+    (Q95); of the eight body elements the first six are within A, the last two (''is²'', ''approximate²'')
+    each add one token: n_output 16, matched 14. P = 14/16, R = 1, F1 = 28/30 = 0.933333. footnote_recall
+    1.'
+  output: 'Water<sup>1</sup> boils<sup>1</sup> at<sup>1</sup> 100 °C<sup>1</sup> at sea level.
+
+
+    The<sup>2</sup> value<sup>2</sup> is<sup>2</sup> approximate<sup>2</sup>.
+
+
+    <sup>1</sup> At standard pressure.
+
+
+    <sup>2</sup> See the appendix.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.9333
+      - 0.9334
+      precision:
+      - 0.875
+      - 0.875
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

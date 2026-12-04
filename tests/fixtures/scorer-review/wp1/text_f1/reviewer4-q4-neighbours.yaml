@@ -1,0 +1,172 @@
+schema_version: 1
+author: reviewer
+description: '''Chapter 1 ends.'' with one footnote. Reference: 6 tokens = ''Chapter 1 ends .'' (4) + ''Note .'' (2). One footnote: 3 marker elements ignored. Cases write the number as a link holding a marker.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Marker after ''ends'': 6/6.'
+  output: |
+    Chapter 1 ends<sup>1</sup>.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: linked-number
+  kind: equivalence
+  policy: '2'
+  description: 'The number as a fragment link: kept, it is the word ''1''. 1.0.'
+  output: |
+    Chapter <a href="#c1">1</a> ends<sup>1</sup>.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: linked-number-holding-marker
+  kind: equivalence
+  policy: '2'
+  description: 'Link ''1'' holding the marker: readings ''11'', ''1'', nothing; ''1'' is the reference word. 1.0.'
+  output: |
+    Chapter <a href="#c1">1<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: q4-repro-9-dash-1
+  kind: known-bad
+  policy: '2'
+  description: 'The Q4 repro <a>9-<sup>1</sup></a>. Q58 readings ''9-1'', ''9-'', nothing; no reference word, so step (d): ''9-1'' matches 1 token (''1''), the others 0 -> ''9-1'' (most matches comes before fewest tokens). Running ''Chapter 9 - 1 ends . Note .'': n = 8, matched 6. F1 = 12/14 (setting the whole element apart would give 10/11, but step (d) does not rank by F1).'
+  output: |
+    Chapter <a href="#c">9-<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.857142
+      - 0.857143
+      precision:
+      - 0.75
+      - 0.75
+      recall:
+      - 1.0
+      - 1.0
+- id: single-token-outer
+  kind: known-bad
+  policy: '2'
+  description: '<a>9<sup>1</sup></a>: readings ''91'', ''9'', nothing; none matches -> fewest tokens: nothing (set apart, 1 of 3 markers). ''1'' missing: n = 5, matched 5. F1 = 10/11.'
+  output: |
+    Chapter <a href="#c">9<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.90909
+      - 0.909091
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.833333
+      - 0.833334
+- id: outer-kept-inner-apart
+  kind: known-bad
+  policy: '2'
+  description: '<a>1-<sup>9</sup></a>: readings ''1-9'' (1 - 9) and ''1-'' (1 -) each match 1, nothing 0; of those, fewest tokens: ''1-''. ''-'' added: n = 7, matched 6. F1 = 12/13.'
+  output: |
+    Chapter <a href="#c">1-<sup>9</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.923076
+      - 0.923077
+      precision:
+      - 0.857142
+      - 0.857143
+      recall:
+      - 1.0
+      - 1.0
+- id: three-levels
+  kind: known-bad
+  policy: '2'
+  description: '<a>9-<sup>1<sup>2</sup></sup></a>: readings ''9-12'', ''9-1'', ''9-'', nothing; only ''9-1'' matches a token (''1''). As q4-repro: n = 8, matched 6, F1 = 12/14.'
+  output: |
+    Chapter <a href="#c">9-<sup>1<sup>2</sup></sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.857142
+      - 0.857143
+      precision:
+      - 0.75
+      - 0.75
+      recall:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0

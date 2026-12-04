@@ -1,0 +1,119 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 3x2 table in a document without footnotes: [Item, Size], [Room, 12 m²],
+  [Hall, "Section " + link(#s2, "2")]. With no footnotes there is no marker a
+  marker-shaped element could be, so its text is content and only the reading that
+  keeps everything is open (teds_policy docstring, pieces.extremes). Tree: 1 + 3 + 6 = 10
+  nodes.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Item"}]
+            - inlines: [{type: text, text: "Size"}]
+        - cells:
+            - inlines: [{type: text, text: "Room"}]
+            - inlines: [{type: text, text: "12 m²"}]
+        - cells:
+            - inlines: [{type: text, text: "Hall"}]
+            - inlines:
+                - {type: text, text: "Section "}
+                - {type: link, href: "#s2", inlines: [{type: text, text: "2"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: Pipe table; "m²" holds a superscript digit, which is kept as content. TEDS 1.
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room | 12 m² |
+      | Hall | Section [2](#s2) |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-html
+    kind: equivalence
+    policy: "4"
+    description: HTML table, the linked number as a fragment link (marker-shaped, kept as content). TEDS 1.
+    output: |
+      <table>
+      <tr><th>Item</th><th>Size</th></tr>
+      <tr><td>Room</td><td>12 m²</td></tr>
+      <tr><td>Hall</td><td>Section <a href="#s2">2</a></td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: bad-glued-sup
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Room<sup>1</sup>" where the ground truth has no reference. Without footnotes
+      the only reading is [Room1]; lev to [Room] = 1/1. d = 1, TEDS = 1 - 1/10 = 0.9.
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room<sup>1</sup> | 12 m² |
+      | Hall | Section [2](#s2) |
+    expect:
+      teds_policy: {value: [0.8999, 0.9001]}
+  - id: bad-spaced-sup
+    kind: known-bad
+    policy: "2"
+    description: "\"Room <sup>1</sup>\": the only reading is [Room, 1]; lev to [Room] = 1/2. d = 0.5, TEDS = 1 - 0.5/10 = 0.95."
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room <sup>1</sup> | 12 m² |
+      | Hall | Section [2](#s2) |
+    expect:
+      teds_policy: {value: [0.9499, 0.9501]}
+  - id: bad-markdown-footnote
+    kind: known-bad
+    policy: "2"
+    description: >-
+      A Markdown footnote the document does not have, "Room[^1]". It renders as a
+      reference whose visible text is "[1]", so the cell reads [Room, [, 1, ]]; lev
+      to [Room] = 3/4. d = 0.75, TEDS = 1 - 0.75/10 = 0.925.
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room[^1] | 12 m² |
+      | Hall | Section [2](#s2) |
+
+      [^1]: A note.
+    expect:
+      teds_policy: {value: [0.9249, 0.9251]}
+  - id: bad-nested-link
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The linked number holding a <sup>1</sup>, Section <a href="#s2">2<sup>1</sup></a>.
+      Without footnotes only the kept reading [Section, 21] is open; lev to [Section, 2]
+      = 1/2. d = 0.5, TEDS = 0.95.
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room | 12 m² |
+      | Hall | Section <a href="#s2">2<sup>1</sup></a> |
+    expect:
+      teds_policy: {value: [0.9499, 0.9501]}
+  - id: bad-marker-only-extra-table
+    kind: known-bad
+    policy: "1"
+    description: >-
+      An extra table holding only <sup>1</sup>. The exception for marker-only tables
+      holds only in a document with footnotes; here "1" is content, the table counts.
+      p = 1, q = 2: teds_policy = 1/2 = 0.5.
+    output: |
+      | Item | Size |
+      |---|---|
+      | Room | 12 m² |
+      | Hall | Section [2](#s2) |
+
+      | <sup>1</sup> |
+      |---|
+    expect:
+      teds_policy: {value: [0.5, 0.5]}

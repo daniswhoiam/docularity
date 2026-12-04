@@ -1,0 +1,300 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Study with three footnotes, all referenced from headings: at the end of the
+  title, at the end of a level-2 heading, and in the middle of one ("Ergebnisse"
+  + ref + " im Detail"). Two more level-2 headings, "Anhang" and "Anhang 2",
+  where one text is a prefix of the other. Footnote references contribute no
+  text, so G = {Studie zur Mobilität @1, Methodik @2, Ergebnisse im Detail @2,
+  Anhang @2, Anhang 2 @2}, |G| = 5, n_footnotes = 3. Policy 2: "The reference
+  marker in the body is optional and neither rewarded nor penalized." 44
+  reference tokens (body 30, footnotes 6 + 4 + 4).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Studie zur Mobilität"}, {type: footnote_ref, id: fn1}]
+    - {type: paragraph, inlines: [{type: text, text: "Die Studie lief zwei Jahre."}]}
+    - type: heading
+      level: 2
+      inlines: [{type: text, text: "Methodik"}, {type: footnote_ref, id: fn2}]
+    - {type: paragraph, inlines: [{type: text, text: "Befragt wurden 300 Personen."}]}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Ergebnisse"}
+        - {type: footnote_ref, id: fn3}
+        - {type: text, text: " im Detail"}
+    - {type: paragraph, inlines: [{type: text, text: "Die Nutzung stieg deutlich."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Anhang"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Fragebogen."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Anhang 2"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Interviewleitfaden."}]}
+  footnotes:
+    - {type: footnote, id: fn1, blocks: [{type: paragraph, inlines: [{type: text, text: "Gefördert durch das Land Bayern."}]}]}
+    - {type: footnote, id: fn2, blocks: [{type: paragraph, inlines: [{type: text, text: "Online und telefonisch."}]}]}
+    - {type: footnote, id: fn3, blocks: [{type: paragraph, inlines: [{type: text, text: "Siehe Tabelle 4."}]}]}
+cases:
+  - id: gfm-footnote-references
+    kind: perfect
+    policy: "2"
+    description: >-
+      GFM footnote references in the headings, definitions at the end. Each
+      marker can be set apart, leaving exactly the ground-truth text: 5 of 5,
+      F1 = 1. Text: the 3 references and 3 back-links are at most 3 * 3 marker
+      elements, all ignored; all 44 tokens present once: text_f1 = 1.
+    output: |
+      # Studie zur Mobilität[^1]
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik[^2]
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse[^3] im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      [^1]: Gefördert durch das Land Bayern.
+      [^2]: Online und telefonisch.
+      [^3]: Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: markers-omitted
+    kind: equivalence
+    policy: "2"
+    description: >-
+      No markers at all (optional, policy 2), footnote texts as plain paragraphs
+      at the end. 5 of 5: F1 = 1. All 44 tokens: text_f1 = 1.
+    output: |
+      # Studie zur Mobilität
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      Gefördert durch das Land Bayern.
+
+      Online und telefonisch.
+
+      Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: superscript-markers-of-several-forms
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as <sup> elements: a number, a bracketed number and a roman
+      numeral, the middle one followed by more heading text; the same labels in
+      front of the notes. Every sup is marker-shaped and the document has
+      footnotes, so the marker reading is open: 5 of 5, F1 = 1. Text: 6 marker
+      elements <= 9, ignored; running text is exactly the 44 tokens: text_f1 = 1.
+    output: |
+      # Studie zur Mobilität<sup>1</sup>
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik<sup>[2]</sup>
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse<sup>iii</sup> im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      <sup>1</sup> Gefördert durch das Land Bayern.
+
+      <sup>[2]</sup> Online und telefonisch.
+
+      <sup>iii</sup> Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: fragment-link-markers-of-several-forms
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as links to fragments: a letter as a Markdown link, a parenthesized
+      letter as a raw <a>, and a dagger in the middle of a heading. All
+      marker-shaped in a document with footnotes: 5 of 5, F1 = 1. Text: 3 marker
+      elements, ignored; footnote texts as plain paragraphs: text_f1 = 1.
+    output: |
+      # Studie zur Mobilität[a](#fn-a)
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik <a href="#fn-b">(b)</a>
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse[†](#fn-c) im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      Gefördert durch das Land Bayern.
+
+      Online und telefonisch.
+
+      Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: unicode-superscript-digit-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers written as Unicode superscript digits (U+00B9, U+00B2, U+00B3), the
+      plain-text form a footnote reference most often takes. Policy 2 makes the
+      marker optional and neither rewarded nor penalized, so the headings should
+      read as their ground-truth text: 5 of 5, F1 = 1. (Provisional reading b only
+      recognizes <sup> and fragment links as marker-shaped; under it
+      "Mobilität¹", "Methodik²", "Ergebnisse³" are single foreign tokens and the
+      score would be 2 of 5, F1 = 0.4. Raised as a question.)
+    output: |
+      # Studie zur Mobilität¹
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik²
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse³ im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      ¹ Gefördert durch das Land Bayern.
+
+      ² Online und telefonisch.
+
+      ³ Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: readings-need-a-maximum-matching
+    kind: equivalence
+    policy: "3"
+    description: >-
+      "Anhang 2" written with the 2 superscripted (formatting is not scored).
+      That heading has two readings, "Anhang" (sup as a marker) and "Anhang 2"
+      (sup as content); "Anhang" is also the text of the next output heading.
+      Choosing each heading's reading on its own (first reading that matches
+      anything) pairs both output headings with "Anhang" and loses one; the
+      maximum matching pairs "Anhang <sup>2</sup>" with "Anhang 2" and "Anhang"
+      with "Anhang": 5 of 5, F1 = 1. The sup heading comes first to also defeat
+      a greedy pass in output order.
+    output: |
+      # Studie zur Mobilität[^1]
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik[^2]
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse[^3] im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang <sup>2</sup>
+
+      Interviewleitfaden.
+
+      ## Anhang
+
+      Fragebogen.
+
+      [^1]: Gefördert durch das Land Bayern.
+      [^2]: Online und telefonisch.
+      [^3]: Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: superscript-that-is-not-a-marker
+    kind: known-bad
+    policy: "2"
+    description: >-
+      A superscript word ("neu") is not marker-shaped (not a number, letter,
+      roman numeral or symbol), so it is heading content even in a document with
+      footnotes: the heading reads "Methodikneu" (with or without the [^2]
+      marker), not "Methodik". matched 4, |O| = |G| = 5: F1 = 8/10, P = R = 0.8.
+    output: |
+      # Studie zur Mobilität[^1]
+
+      Die Studie lief zwei Jahre.
+
+      ## Methodik<sup>neu</sup>[^2]
+
+      Befragt wurden 300 Personen.
+
+      ## Ergebnisse[^3] im Detail
+
+      Die Nutzung stieg deutlich.
+
+      ## Anhang
+
+      Fragebogen.
+
+      ## Anhang 2
+
+      Interviewleitfaden.
+
+      [^1]: Gefördert durch das Land Bayern.
+      [^2]: Online und telefonisch.
+      [^3]: Siehe Tabelle 4.
+    expect:
+      heading_f1: {value: [0.8, 0.8], precision: [0.8, 0.8], recall: [0.8, 0.8]}

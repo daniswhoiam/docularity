@@ -1,0 +1,15 @@
+# Throwaway adapter for the conformance suite's own tests: it conforms to the contract.
+name: fixture-good
+engine: Fixture Engine
+engine_version: "1.0.0"
+# Not pinned here: the tests build the image and pin a temporary copy of this file.
+image: docularity-test/fixture-good
+configs:
+  default:
+    description: The only config. It reports the SHA-256 of the input as Markdown.
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity test suite

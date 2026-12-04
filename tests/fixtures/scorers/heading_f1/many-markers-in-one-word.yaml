@@ -1,0 +1,186 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 2: a linked letter that is content and seven footnote markers in
+  one word of a heading. Heading (1): ''Anhang A'' at level 1.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: 'Anhang '
+    - type: link
+      href: '#anhang-a'
+      inlines:
+      - type: text
+        text: A
+    - type: footnote_ref
+      id: f0
+    - type: footnote_ref
+      id: f1
+    - type: footnote_ref
+      id: f2
+    - type: footnote_ref
+      id: f3
+    - type: footnote_ref
+      id: f4
+    - type: footnote_ref
+      id: f5
+    - type: footnote_ref
+      id: f6
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Text.
+  footnotes:
+  - type: footnote
+    id: f0
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 0.
+  - type: footnote
+    id: f1
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 1.
+  - type: footnote
+    id: f2
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 2.
+  - type: footnote
+    id: f3
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 3.
+  - type: footnote
+    id: f4
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 4.
+  - type: footnote
+    id: f5
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 5.
+  - type: footnote
+    id: f6
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note 6.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'The reference rendering: the link and seven Markdown footnote references.'
+  output: '# Anhang <a href="#anhang-a">A</a>[^f0][^f1][^f2][^f3][^f4][^f5][^f6]
+
+
+    Text\.
+
+
+    [^f0]: Note 0\.
+
+
+    [^f1]: Note 1\.
+
+
+    [^f2]: Note 2\.
+
+
+    [^f3]: Note 3\.
+
+
+    [^f4]: Note 4\.
+
+
+    [^f5]: Note 5\.
+
+
+    [^f6]: Note 6\.
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: one-note-inline
+  kind: equivalence
+  policy: '2'
+  description: The first note written inline at its reference, the other markers left out and their notes
+    at the end.
+  output: '# Anhang [A](#anhang-a) Note 0.
+
+
+    Text.
+
+
+    Note 1.
+
+
+    Note 2.
+
+
+    Note 3.
+
+
+    Note 4.
+
+
+    Note 5.
+
+
+    Note 6.
+
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: content-letter-dropped
+  kind: known-bad
+  policy: '3'
+  description: 'The heading lost its letter A: ''Anhang'' is another heading. matched 0 of 1, the output
+    heading counts: P = R = F1 = 0.'
+  output: '# Anhang[^1][^2]
+
+
+    Text.
+
+
+    [^1]: Note 0.
+
+    [^2]: Note 1.
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 0.0
+      - 0.0

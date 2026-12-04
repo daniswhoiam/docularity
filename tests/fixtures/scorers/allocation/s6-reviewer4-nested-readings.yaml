@@ -1,0 +1,137 @@
+schema_version: 1
+author: implementer
+description: 'ADR 0028 section 6, hand check against the WP1 reviewer family reviewer4-nested-readings
+  (tree and outputs copied unchanged; values from the ADR''s table). Three paragraphs with footnote references;
+  the first''s number ''4'' is a link holding its reference. Reference: 25 tokens = ''Rule 4 applies .''
+  (4) + ''Rule 32 is old .'' (5) + ''Clause 4 , 1 is new .'' (7) + three notes ''Note X .'' (9). Multiset:
+  Rule 2, ''4'' 2, is 2, ''.'' 6, Note 3, every other token 1. Reference words include ''4'', ''32'' and
+  ''4,1''. Three footnotes: 9 marker elements ignored. Notes are written without labels.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Rule '
+    - type: link
+      href: '#r4'
+      inlines:
+      - type: text
+        text: '4'
+      - type: footnote_ref
+        id: a
+    - type: text
+      text: ' applies.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Rule 32 is old
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: .
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Clause 4,1 is new
+    - type: footnote_ref
+      id: c
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note one.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note two.
+  - type: footnote
+    id: c
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note three.
+cases:
+- id: perfect
+  kind: equivalence
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-nested-readings/perfect under version
+    4.1. The reviewer expected one combined value for text_f1 ([1.0, 1.0]); the ADR derives text_f1, region_recall,
+    footnote_recall separately. Original description: The linked ''4'' holds its marker (Q58: reads ''41'',
+    ''4'' or nothing); it spells the reference word ''4'' with the inner marker set apart. 1.0.'
+  output: 'Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+
+    Rule 32 is old<sup>2</sup>.
+
+
+    Clause 4,1 is new<sup>3</sup>.
+
+
+    Note one.
+
+
+    Note two.
+
+
+    Note three.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: wrong-number-set-apart
+  kind: known-bad
+  policy: '2.1'
+  description: 'ADR 0028 section 6, the reviewer case reviewer4-nested-readings/wrong-number-set-apart
+    under version 4.1. The reviewer expected one combined value for text_f1 ([0.979591, 0.979592]); the
+    ADR derives text_f1, region_recall, footnote_recall separately. Original description: First paragraph
+    ''Rule <a>7<sup>1</sup></a>'': readings ''71'', ''7'', nothing; none matches (step d), the fewest
+    tokens wins: set apart. The reference''s first ''4'' is missing. n = 24, matched 24. R = 24/25, F1
+    = 48/49.'
+  output: 'Rule <a href="#r4">7<sup>1</sup></a> applies.
+
+
+    Rule 32 is old<sup>2</sup>.
+
+
+    Clause 4,1 is new<sup>3</sup>.
+
+
+    Note one.
+
+
+    Note two.
+
+
+    Note three.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.9677
+      - 0.9678
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

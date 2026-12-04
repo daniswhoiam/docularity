@@ -1,0 +1,217 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A document WITH footnotes whose references sit inside table cells. One 4 x 3
+  table: Posten | Betrag | Seite / Miete[f1] | 900 | 3 / Strom | 80[f2] | 4 /
+  Summe | 980 | 5. The ground-truth cell text excludes the reference (a
+  footnote_ref contributes no text). Tree 1 + 4 + 12 = 17 nodes. Footnote
+  texts: f1 "Ohne Nebenkosten.", f2 "Geschätzt.". Policy 2: the reference
+  marker is optional, neither rewarded nor penalized; inline placement of the
+  footnote text is accepted. No headings.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Kosten im Überblick."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Posten"}], is_header: true}
+            - {inlines: [{type: text, text: "Betrag"}], is_header: true}
+            - {inlines: [{type: text, text: "Seite"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Miete"}, {type: footnote_ref, id: f1}]}
+            - {inlines: [{type: text, text: "900"}]}
+            - {inlines: [{type: text, text: "3"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Strom"}]}
+            - {inlines: [{type: text, text: "80"}, {type: footnote_ref, id: f2}]}
+            - {inlines: [{type: text, text: "4"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Summe"}]}
+            - {inlines: [{type: text, text: "980"}]}
+            - {inlines: [{type: text, text: "5"}]}
+  footnotes:
+    - type: footnote
+      id: f1
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Ohne Nebenkosten."}]
+    - type: footnote
+      id: f2
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Geschätzt."}]
+cases:
+  - id: perfect-gfm-footnotes
+    kind: perfect
+    policy: "2"
+    description: >-
+      GFM footnote references inside the cells, definitions at the end. The
+      rendered references are marker-shaped (sup + fragment link); read as
+      markers, the cells are Miete and 80. Same tree, d = 0, teds_policy = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete[^1] | 900 | 3 |
+      | Strom | 80[^2] | 4 |
+      | Summe | 980 | 5 |
+
+      [^1]: Ohne Nebenkosten.
+      [^2]: Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+
+  - id: sup-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as <sup>1</sup> glued to the cell text, notes as a block at the
+      end. Each marked cell has a marker reading (Miete, 80) and a content
+      reading; the closest reading is exact: teds_policy = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete<sup>1</sup> | 900 | 3 |
+      | Strom | 80<sup>2</sup> | 4 |
+      | Summe | 980 | 5 |
+
+      <sup>1</sup> Ohne Nebenkosten.
+
+      <sup>2</sup> Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: markers-omitted
+    kind: equivalence
+    policy: "2"
+    description: >-
+      No reference markers at all (optional per policy 2), footnote texts as
+      plain paragraphs at the end. Cells equal the ground truth: teds_policy = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete | 900 | 3 |
+      | Strom | 80 | 4 |
+      | Summe | 980 | 5 |
+
+      Ohne Nebenkosten.
+
+      Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: page-numbers-as-fragment-links
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The Seite column written as fragment links [3](#s3) etc. (link text is
+      kept, policy 5 step 1) and the real markers as <sup>. In a document with
+      footnotes the page links are marker-shaped too; the content reading makes
+      those cells match, the marker reading makes Miete and 80 match, and each
+      cell is compared in its closest reading: teds_policy = 1. Fails if marker-shaped
+      elements are thrown away wholesale in a document with footnotes (the
+      Seite cells would become empty: 3 renames at 1).
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete<sup>1</sup> | 900 | [3](#s3) |
+      | Strom | 80<sup>2</sup> | [4](#s4) |
+      | Summe | 980 | [5](#s5) |
+
+      <sup>1</sup> Ohne Nebenkosten.
+
+      <sup>2</sup> Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: marker-on-another-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The marker of f1 is attached to 900 instead of Miete. A marker is neither
+      rewarded nor penalized; read as a marker, 900<sup>1</sup> is 900 and every
+      cell matches: teds_policy = 1.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete | 900<sup>1</sup> | 3 |
+      | Strom | 80<sup>2</sup> | 4 |
+      | Summe | 980 | 5 |
+
+      <sup>1</sup> Ohne Nebenkosten.
+
+      <sup>2</sup> Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: footnote-text-inline-in-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The text of f1 placed inline, at its reference, inside the Miete cell
+      ("Miete Ohne Nebenkosten."); f2 as a regular GFM footnote. Policy 2:
+      "Inline placement of the footnote text is also accepted", and the policy
+      preamble requires every sanctioned representation to score as correct, so
+      teds_policy = 1. (Without an allowance, the cell [Miete, Ohne, Nebenkosten, .]
+      vs [Miete] would cost 3/4 and give teds_policy = 1 - (3/4)/17 = 65/68 = 0.955882.
+      The teds_policy definition does not mention this case; see the report.)
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete Ohne Nebenkosten. | 900 | 3 |
+      | Strom | 80[^2] | 4 |
+      | Summe | 980 | 5 |
+
+      [^2]: Geschätzt.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: unicode-superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers written as Unicode superscript digits glued to the text (Miete
+      U+00B9, 80 U+00B2). The reviewer derived 15/17 for the reading in which
+      only a <sup> or a fragment link is marker-shaped, and wrote: "If adopted
+      [superscript digits as marker-shaped], the fixture's bound changes to
+      [1.0, 1.0]." That reading was adopted provisionally in projection 3: the
+      markers are optional, every cell holds its text, d = 0.
+    output: "Kosten im Überblick.\n\n| Posten | Betrag | Seite |\n|---|---|---|\n| Miete¹ | 900 | 3 |\n| Strom | 80² | 4 |\n| Summe | 980 | 5 |\n\n¹ Ohne Nebenkosten.\n\n² Geschätzt.\n"
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: marker-does-not-hide-wrong-value
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Markers as <sup>, but 900 written as 950. The marker reading fixes Miete;
+      950 vs 900 still costs 1 (no other reading). d = 1, teds_policy = 16/17 =
+      0.941176.
+    output: |
+      Kosten im Überblick.
+
+      | Posten | Betrag | Seite |
+      |---|---|---|
+      | Miete<sup>1</sup> | 950 | 3 |
+      | Strom | 80<sup>2</sup> | 4 |
+      | Summe | 980 | 5 |
+
+      <sup>1</sup> Ohne Nebenkosten.
+
+      <sup>2</sup> Geschätzt.
+    expect:
+      teds_policy: {value: [0.94117, 0.94118]}

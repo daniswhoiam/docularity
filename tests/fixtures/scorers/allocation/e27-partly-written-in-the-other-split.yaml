@@ -1,0 +1,76 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.2, E27 (Q98, B3b, C4 and C2 in version 4.2). Header ['amber bronze copper
+  denim ember walnut'] (L); footer ['amber bronze copper denim', 'ember walnut'].
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: zinc
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze copper denim ember walnut
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze copper denim
+    - type: paragraph
+      inlines:
+      - type: text
+        text: ember walnut
+cases:
+- id: first-copy-line-only
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `amber bronze copper denim`: B3b covers only [0, 4), so L stays uncredited and
+    C1 is held. C4 leaves C1 in P (its text has an uncredited line); C2 runs its stretch through C1: NL
+    2/6, weight min(4, 4) = 4: region_recall 2/3; text_f1 1.'
+  output: 'zinc
+
+
+    amber bronze copper denim
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.6666
+      - 0.6667
+    footnote_recall:
+      applicable: false
+- id: second-copy-line-only
+  kind: known-bad
+  policy: '2.1'
+  description: 'Only ''ember walnut'': NL 4/6, no credit, and the two tokens are extra (as X7): P 1/3,
+    R 1, F1 1/2; region_recall 0.'
+  output: 'zinc
+
+
+    ember walnut
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.5
+      - 0.5
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

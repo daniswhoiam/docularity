@@ -1,0 +1,219 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 3x3 table whose two merged cells hold references. (1,1) rowspan 2: "Section "
+  + a link into the document holding "2" and a reference to note a ("Restated."),
+  the Q58 shape inside a merged cell. (1,2) rowspan 2: nothing but a reference to
+  note b ("Unaudited."), a merged cell without text of its own. Rows: [Part, Ref,
+  Key], [One, S2(2x1), B(2x1)], [Two]. Every row and column has text of its own,
+  so no line is optional. Tree: table + 3 tr + 7 td = 11 nodes. Derived by hand
+  from the teds_policy docstring (1.2.0), Q58 (c) and policy 2 and 4.1.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Part"}]
+            - inlines: [{type: text, text: "Ref"}]
+            - inlines: [{type: text, text: "Key"}]
+        - cells:
+            - inlines: [{type: text, text: "One"}]
+            - inlines:
+                - {type: text, text: "Section "}
+                - type: link
+                  href: "#s2"
+                  inlines: [{type: text, text: "2"}, {type: footnote_ref, id: a}]
+              rowspan: 2
+            - inlines: [{type: footnote_ref, id: b}]
+              rowspan: 2
+        - cells:
+            - inlines: [{type: text, text: "Two"}]
+  footnotes:
+    - type: footnote
+      id: a
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Restated."}]
+    - type: footnote
+      id: b
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Unaudited."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: HTML spans; (1,1) as Section <a href="#s2">2<sup>1</sup></a> (reads "21", "2" or nothing), (1,2) as a lone <sup>2</sup>. Same tree, texts accepted. TEDS 1.
+    output: |
+      <table>
+      <tr><td>Part</td><td>Ref</td><td>Key</td></tr>
+      <tr><td>One</td><td rowspan="2">Section <a href="#s2">2<sup>1</sup></a></td><td rowspan="2"><sup>2</sup></td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-spans-no-markers
+    kind: equivalence
+    policy: "4.1"
+    description: HTML spans without markers; the reference-only merged cell is an empty rowspan="2" cell (column 2 keeps "Key"). TEDS 1.
+    output: |
+      <table>
+      <tr><td>Part</td><td>Ref</td><td>Key</td></tr>
+      <tr><td>One</td><td rowspan="2">Section <a href="#s2">2</a></td><td rowspan="2"></td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-anchor-only-nested
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Pipe table, both merged cells anchor-only: the nested shape at (1,1), a
+      Markdown reference at (1,2), both covered cells empty. S2: the anchor holds an
+      accepted text (reading "Section 2"); B: no value, the anchor holds only a
+      marker and so no content. Both rewritten. TEDS 1.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | [^b] |
+      | Two |  |  |
+
+      [^b]: Unaudited.
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-duplicated-nested
+    kind: equivalence
+    policy: "4.1"
+    description: Both merged cells duplicated, the nested shape and the marker repeated in the covered cells. TEDS 1.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | <sup>2</sup> |
+      | Two | Section <a href="#s2">2<sup>1</sup></a> | <sup>2</sup> |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-duplicated-nested-anchor-plain-covered
+    kind: equivalence
+    policy: "4.1"
+    description: S2 duplicated with the nested shape at the anchor and plain "Section 2" in the covered cell; B anchor-only with a marker. TEDS 1.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | <sup>2</sup> |
+      | Two | Section 2 |  |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-duplicated-plain-anchor-nested-covered
+    kind: equivalence
+    policy: "4.1"
+    description: S2 duplicated with plain "Section 2" at the anchor and the nested shape in the covered cell. TEDS 1.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section 2 |  |
+      | Two | Section <a href="#s2">2<sup>1</sup></a> |  |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-spans-notes-inline
+    kind: equivalence
+    policy: "2"
+    description: HTML spans with both notes inline ("Section 2 Restated.", "Unaudited."); the spans are native, the texts accepted. TEDS 1.
+    output: |
+      <table>
+      <tr><td>Part</td><td>Ref</td><td>Key</td></tr>
+      <tr><td>One</td><td rowspan="2">Section <a href="#s2">2</a> Restated.</td><td rowspan="2">Unaudited.</td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-anchor-only-note-inline-in-nested
+    kind: equivalence
+    policy: "2"
+    description: Anchor-only, note a inline at (1,1) ("Section 2 Restated."), marker at (1,2). S2's anchor holds an accepted text; rewritten. TEDS 1.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section 2 Restated. | <sup>2</sup> |
+      | Two |  |  |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-anchor-only-note-inline-reference-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Anchor-only, note b's text inline at the reference-only merged cell's anchor
+      ("Unaudited."), covered cell empty. Policy 2 accepts the inline note, policy
+      4.1 the anchor-only form, and eq-spans-notes-inline scores 1: TEDS 1. (If the
+      area of a cell without text is rewritten only when its anchor is empty, it
+      stays two 1x1 cells: 12 nodes, d = span rename 1 + insert 1 = 2, TEDS = 5/6
+      = 0.833333. See report.)
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | Unaudited. |
+      | Two |  |  |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: eq-duplicated-note-inline-reference-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Duplicated, note b's text inline in both cells of the reference-only merged
+      cell. Same reasoning: TEDS 1. (Rewriting only an empty anchor would give 5/6.)
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | Unaudited. |
+      | Two | Section 2 | Unaudited. |
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+  - id: bad-spans-nested-wrong-number
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Control: HTML spans with (1,1) as Section <a href="#s2">3<sup>1</sup></a> (outer
+      text minus the marker is "3", not "2"). Same shape; rename S2: extremes
+      [Section] and [Section, 31] each 1/2 from [Section, 2]. d = 0.5, TEDS = 1 -
+      0.5/11 = 21/22 = 0.954545.
+    output: |
+      <table>
+      <tr><td>Part</td><td>Ref</td><td>Key</td></tr>
+      <tr><td>One</td><td rowspan="2">Section <a href="#s2">3<sup>1</sup></a></td><td rowspan="2"><sup>2</sup></td></tr>
+      <tr><td>Two</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [0.9545, 0.9546]}
+  - id: bad-anchor-only-nested-wrong-number
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The same wrong number written anchor-only, covered cell empty. The anchor does
+      not hold an accepted text, so the area is "left as the engine wrote it"
+      (docstring): rows [One, S3(1x1), B(2x1)], [Two, empty]; 12 nodes; d = span
+      rename 1 + insert empty 1 = 2; TEDS = 1 - 2/12 = 5/6 = 0.833333, against 21/22
+      for the control. (Reviewer first expected 21/22; corrected to the written
+      definition, raised as a question with bad-wrong-value-anchor-only.)
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">3<sup>1</sup></a> | <sup>2</sup> |
+      | Two |  |  |
+    expect:
+      teds_policy: {value: [0.8333, 0.8334]}
+  - id: bad-covered-wrong-nested
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Anchor right, covered cell holds Section <a href="#s2">3<sup>1</sup></a>, which
+      has content ("Section") and is not an accepted text: "a covered cell
+      containing a different value is an error", the area stays as written. Output
+      [One, S2(1x1), B(2x1)], [Two, S3]: 12 nodes; d = span rename 1 + insert 1 = 2;
+      TEDS = 1 - 2/12 = 5/6 = 0.833333.
+    output: |
+      | Part | Ref | Key |
+      |---|---|---|
+      | One | Section <a href="#s2">2<sup>1</sup></a> | <sup>2</sup> |
+      | Two | Section <a href="#s2">3<sup>1</sup></a> |  |
+    expect:
+      teds_policy: {value: [0.8333, 0.8334]}

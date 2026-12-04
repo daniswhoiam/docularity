@@ -1,0 +1,97 @@
+schema_version: 1
+author: implementer
+description: 'Second review, finding 5: a heading that holds only a footnote reference is not a heading
+  to find; showing its marker or its note there is neither rewarded nor penalized. Headings (1): ''Echt''
+  at level 2.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: footnote_ref
+      id: n
+  - type: heading
+    level: 2
+    inlines:
+    - type: text
+      text: Echt
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Text.
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Anm.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: The reference rendering.
+  output: '# [^n]
+
+
+    ## Echt
+
+
+    Text\.
+
+
+    [^n]: Anm\.
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: note-inline
+  kind: equivalence
+  policy: '2'
+  description: The note's text written where the reference stands, as a heading.
+  output: '# Anm.
+
+
+    ## Echt
+
+
+    Text.
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+- id: real-heading-lost
+  kind: known-bad
+  policy: '3'
+  description: '''Echt'' written as a paragraph: the note heading is left out of the count, so no heading
+    is counted and none matched. P = R = F1 = 0.'
+  output: '# Anm.
+
+
+    Echt
+
+
+    Text.
+
+    '
+  expect:
+    heading_f1:
+      value:
+      - 0.0
+      - 0.0
+    text_f1:
+      value:
+      - 1.0
+      - 1.0

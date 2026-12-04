@@ -1,0 +1,311 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 16 (''Rule 4 applies .'' 4, ''Rule 32 is old .'' 5, ''Clause 4 , 1 is new .'' 7). R2: ''Note one/two/three .'' (9). A = 9. b = 0, ℓ = 0. No region. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: Three paragraphs with footnote references; the first''s number ''4'' is a link holding its reference. Reference: 25 tokens = ''Rule 4 applies .'' (4) + ''Rule 32 is old .'' (5) + ''Clause 4 , 1 is new .'' (7) + three notes ''Note X .'' (9). Multiset: Rule 2, ''4'' 2, is 2, ''.'' 6, Note 3, every other token 1. Reference words include ''4'', ''32'' and ''4,1''. Three footnotes: 9 marker elements ignored. Notes are written without labels. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: 'Rule '
+    - type: link
+      href: '#r4'
+      inlines:
+      - type: text
+        text: '4'
+      - type: footnote_ref
+        id: a
+    - type: text
+      text: ' applies.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Rule 32 is old
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: .
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Clause 4,1 is new
+    - type: footnote_ref
+      id: c
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note one.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note two.
+  - type: footnote
+    id: c
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note three.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'Each note is an unlabelled furniture block, credited (B2: b = 0, plain words). B1 need = 0. Body 16/16 (three markers set apart, 3 <= 9). 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The linked ''4'' holds its marker (Q58: reads ''41'', ''4'' or nothing); it spells the reference word ''4'' with the inner marker set apart. 1.0.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause 4,1 is new<sup>3</sup>.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: three-levels-content-in-two
+  kind: equivalence
+  policy: '5'
+  description: 'Each note is an unlabelled furniture block, credited (B2: b = 0, plain words). B1 need = 0. 16/16: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. ''32'' written as a link holding ''3'', a superscript ''2'' and, inside that, the marker ''2'': readings ''322'', ''32'', ''3'', nothing; ''32'' (outer and middle kept, innermost set apart) is the reference word. Superscript is formatting (policy 5). 1.0.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule <a href="#r32">3<sup>2<sup>2</sup></sup></a> is old.
+
+    Clause 4,1 is new<sup>3</sup>.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: multi-token-outer
+  kind: equivalence
+  policy: '5'
+  description: 'Each note is an unlabelled furniture block, credited (B2: b = 0, plain words). B1 need = 0. 16/16: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. ''4,1'' as a link holding the marker: outer text ''4,13'' (tokens 4 , 13); readings ''4,13'', ''4,1'', nothing; ''4,1'' is the reference word. 1.0.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause <a href="#c41">4,1<sup>3</sup></a> is new.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: three-levels-across-comma
+  kind: equivalence
+  policy: '5'
+  description: 'Each note is an unlabelled furniture block, credited (B2: b = 0, plain words). B1 need = 0. 16/16: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. ''4,1'' as a link holding ''4,'' and a superscript ''1'' that holds the marker ''3'': readings ''4,13'', ''4,1'', ''4,'', nothing; ''4,1'' spells the reference word. 1.0.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause <a href="#c41">4,<sup>1<sup>3</sup></sup></a> is new.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: multi-token-wrong-separator
+  kind: known-bad
+  policy: '5'
+  description: '''4-1³'' (step (d)): ''4-1'' matches 2. '','' missing, ''-'' extra: matched 15, n = 16, F1 = 30/32 = 15/16, P = R = 15/16; footnote 1. Before policy 0.2: expected text_f1 [0.96, 0.96], P [0.96, 0.96], R [0.96, 0.96]. ''4,1'' written as a link ''4-1'' holding the marker ''3''. No reference word; step (d): ''4-13'' matches 1 (''4''), ''4-1'' matches 2 (''4'', ''1''), nothing 0 -> ''4-1''. '','' missing, ''-'' added: n = 25, matched 24. F1 = 48/50.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause <a href="#c41">4-1<sup>3</sup></a> is new.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 0.9375
+      - 0.9375
+      precision:
+      - 0.9375
+      - 0.9375
+      recall:
+      - 0.9375
+      - 0.9375
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: wrong-number-set-apart
+  kind: known-bad
+  policy: '2'
+  description: '''7¹'' linked reads nothing; the first ''4'' missing: matched 15, n = 15, F1 = 30/31, R = 15/16; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [1.0, 1.0], R [0.96, 0.96]. First paragraph ''Rule <a>7<sup>1</sup></a>'': readings ''71'', ''7'', nothing; none matches (step d), the fewest tokens wins: set apart. The reference''s first ''4'' is missing. n = 24, matched 24. R = 24/25, F1 = 48/49.'
+  output: |
+    Rule <a href="#r4">7<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause 4,1 is new<sup>3</sup>.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 0.967741
+      - 0.967742
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9375
+      - 0.9375
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inner-marker-not-content
+  kind: known-bad
+  policy: '2'
+  description: '''Clause 4, is new'' lost ''1''; the first link''s inner marker stays apart (step (b)). matched 15, n = 15, F1 = 30/31, R = 15/16; footnote 1. Before policy 0.2: expected text_f1 [0.979591, 0.979592], P [1.0, 1.0], R [0.96, 0.96]. Third paragraph lost its ''1'' (''Clause 4, is new''). The first paragraph''s word spells ''4'' with its inner marker ''1'' set apart (a placed word sets apart the fewest elements that spell its word), so the marker does not stand in for the lost ''1''. n = 24, matched 24. R = 24/25, F1 = 48/49.'
+  output: |
+    Rule <a href="#r4">4<sup>1</sup></a> applies.
+
+    Rule 32 is old<sup>2</sup>.
+
+    Clause 4, is new<sup>3</sup>.
+
+    Note one.
+
+    Note two.
+
+    Note three.
+  expect:
+    text_f1:
+      value:
+      - 0.967741
+      - 0.967742
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.9375
+      - 0.9375
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

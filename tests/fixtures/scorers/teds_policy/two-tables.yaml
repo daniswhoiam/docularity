@@ -1,0 +1,176 @@
+schema_version: 1
+author: implementer
+description: >
+  Two small tables, each under a one-line paragraph. Each table has 2 rows, 2
+  columns, 4 cells with text and a tree of 7 nodes (the table, 2 rows, 4
+  cells). 8 cells in all. Reference tokens: 2 + 4 + 2 + 4 = 12.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Zahlen:"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "2024"}]}
+            - {inlines: [{type: text, text: "10"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Orte:"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Stadt"}], is_header: true}
+            - {inlines: [{type: text, text: "Land"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Köln"}]}
+            - {inlines: [{type: text, text: "NRW"}]}
+cases:
+  - id: both-tables
+    kind: perfect
+    policy: "4"
+    description: One pipe table and one HTML table.
+    output: |
+      Zahlen:
+
+      | Jahr | Wert |
+      |------|------|
+      | 2024 | 10   |
+
+      Orte:
+
+      <table>
+      <tr><th>Stadt</th><th>Land</th></tr>
+      <tr><td>Köln</td><td>NRW</td></tr>
+      </table>
+    expect:
+      teds_policy: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: second-table-missing
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Unmatched tables count fully as misses": the second table is gone. 4 of
+      8 cells: precision 1, recall 1/2, F1 = 8/12. teds_policy: (1 + 0) / 2. Text: 8
+      of 12 tokens, F1 = 16/20.
+    output: |
+      Zahlen:
+
+      | Jahr | Wert |
+      |------|------|
+      | 2024 | 10   |
+
+      Orte:
+    expect:
+      teds_policy: {value: [0.5, 0.5]}
+      table_cell_f1: {value: [0.666, 0.667], precision: [1.0, 1.0], recall: [0.5, 0.5]}
+      text_f1: {value: [0.8, 0.8]}
+
+  - id: tables-run-together
+    kind: known-bad
+    policy: "4"
+    description: >
+      Both tables as one of 4 rows. It is equally similar to both tables of
+      the document, so it is paired with the first. Its first two rows match
+      (4 cells), its other 4 cells are added, and the second table is missed:
+      4/8 both ways. teds_policy of the pair: 2 rows and 4 cells added, 6 of 13
+      nodes; the mean over two tables is (1 - 6/13) / 2. Every token is there.
+    output: |
+      Zahlen:
+
+      Orte:
+
+      | Jahr  | Wert |
+      |-------|------|
+      | 2024  | 10   |
+      | Stadt | Land |
+      | Köln  | NRW  |
+    expect:
+      teds_policy: {value: [0.269, 0.270]}
+      table_cell_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: paragraph-written-as-a-table
+    kind: known-bad
+    policy: "4"
+    description: >
+      "Unmatched tables count fully as ... false positives": the first
+      paragraph written as a table of one cell. Both tables of the document
+      are matched, and the third table adds one cell: precision 8/9,
+      F1 = 16/17. teds_policy: (1 + 1 + 0) / 3. Every token is there.
+    output: |
+      | Zahlen: |
+      |---------|
+
+      | Jahr | Wert |
+      |------|------|
+      | 2024 | 10   |
+
+      Orte:
+
+      | Stadt | Land |
+      |-------|------|
+      | Köln  | NRW  |
+    expect:
+      teds_policy: {value: [0.666, 0.667]}
+      table_cell_f1: {value: [0.941, 0.942], precision: [0.888, 0.889], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: values-swapped-between-the-tables
+    kind: known-bad
+    policy: "4"
+    description: >
+      The body rows of the two tables exchanged. Each table of the document is
+      paired with the output table that shares its header row (2 of 4 tokens
+      either way). Per pair 2 cells match and 2 are wrong: 4/8 both ways.
+      teds_policy per pair: 2 cells renamed at full cost, 2 of 7 nodes. Every token
+      is there.
+    output: |
+      Zahlen:
+
+      | Jahr | Wert |
+      |------|------|
+      | Köln | NRW  |
+
+      Orte:
+
+      | Stadt | Land |
+      |-------|------|
+      | 2024  | 10   |
+    expect:
+      teds_policy: {value: [0.714, 0.715]}
+      table_cell_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: no-tables
+    kind: known-bad
+    policy: "4"
+    description: Both tables as lines of text.
+    output: |
+      Zahlen:
+
+      Jahr Wert
+
+      2024 10
+
+      Orte:
+
+      Stadt Land
+
+      Köln NRW
+    expect:
+      teds_policy: {value: [0.0, 0.0]}
+      table_cell_f1: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Nothing at all.
+    output: ""
+    expect:
+      teds_policy: {value: [0.0, 0.0]}
+      table_cell_f1: {value: [0.0, 0.0]}
+      text_f1: {value: [0.0, 0.0]}

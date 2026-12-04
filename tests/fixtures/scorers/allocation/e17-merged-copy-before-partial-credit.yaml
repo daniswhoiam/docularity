@@ -1,0 +1,62 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E17 (round 2 review 2 item 5). Cell 'xenon yellow' rowspan 2 beside
+  'walnut' / 'quartz'; paragraph 'denim' + reference; note 'yellow zinc'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: xenon yellow
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: quartz
+  - type: paragraph
+    inlines:
+    - type: text
+      text: denim
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: yellow zinc
+cases:
+- id: note-missing
+  kind: known-bad
+  policy: '2.1'
+  description: 'Duplicated, the note missing. C3 absorbs the copy before C2 looks for the note: 1, -,
+    0.'
+  output: '| xenon yellow | walnut |
+
+    |---|---|
+
+    | xenon yellow | quartz |
+
+
+    denim<sup>1</sup>
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

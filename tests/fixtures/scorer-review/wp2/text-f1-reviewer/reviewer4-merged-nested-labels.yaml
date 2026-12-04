@@ -1,0 +1,350 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 11 (''Totals by step .'' 4, ''Step 1 done late'' 4, ''Costs fell .'' 3). R2: ''First note .'', ''Second note .'' (6). R4: v = ''Step 1'', k = 2, extra_v = 1, own_v = 1. A = 6. b = 0, ℓ = 0. No region. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: A merged cell (rowspan 2) ''Step 1'' whose number is a link holding footnote a''s reference; footnote a''s label also reads ''1''. Reference: 17 tokens = ''Totals by step .'' (4) + ''Step 1 done late'' (4) + ''Costs fell .'' (3) + ''First note .'' (3) + ''Second note .'' (3). Multiset: ''.'' 4, note 2, every other token 1 (''step'' and ''Step'' differ). Repeatable: ''Step 1'', 1 extra occurrence. Two footnotes: 6 marker elements ignored. The cell word <a>1<sup>1</sup></a> reads ''11'', ''1'' or nothing (Q58). Checked against ADR 0028 version 4.3 (9873634): expectations unchanged; six cases fail against 4.3 read literally (A4 hole); third-copy-stray has two readings. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: A4 finds ''Step 1'' on the reading that keeps the link; ''Step 7¹'' fills no cell (body text, ''Step'' extra); third-copy-stray has one value, 22/23. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Totals by step.
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: 'Step '
+        - type: link
+          href: '#s1'
+          inlines:
+          - type: text
+            text: '1'
+          - type: footnote_ref
+            id: a
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: done
+    - cells:
+      - inlines:
+        - type: text
+          text: late
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Costs
+    - type: footnote_ref
+      id: b
+    - type: text
+      text: ' fell.'
+  footnotes:
+  - type: footnote
+    id: a
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: First note.
+  - type: footnote
+    id: b
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Second note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '4.1'
+  description: 'Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. occ_v = 1. Body 11/11. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. HTML rowspan, labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  output: |
+    Totals by step.
+
+    <table>
+    <tr><td rowspan="2">Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-labels-last
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the covered cell fills with ''Step 1'' on the reading that keeps the link, the inner marker set apart: a surplus copy, outside the body, its marker free. 11/11: 1. (4.3 read literally: 11/12.) Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the covered cell''s ''Step 1'' (its marker free). 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated with the nested marker in both rows, labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  output: |
+    Totals by step.
+
+    <table>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-labels-first
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the covered cell fills with ''Step 1'' on the reading that keeps the link, the inner marker set apart: a surplus copy, outside the body, its marker free. 11/11: 1. (4.3 read literally: 11/12.) Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, labels first. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  output: |
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+
+    Totals by step.
+
+    <table>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-label-before-table
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the covered cell fills with ''Step 1'' on the reading that keeps the link, the inner marker set apart: a surplus copy, outside the body, its marker free. 11/11: 1. (4.3 read literally: 11/12.) Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated, label ''1'' right before the table, label ''2'' last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  output: |
+    Totals by step.
+
+    <sup>1</sup> First note.
+
+    <table>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-markdown
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the covered cell fills with ''Step 1'' on the reading that keeps the link, the inner marker set apart: a surplus copy, outside the body, its marker free. 11/11: 1. (4.3 read literally: 11/12.) Definitions credited. C3 absorbs the copy with its reference and one back-link; counted [1], [2] and two back-links, 4 <= 6. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Pipe table duplicated with a linked ''1'' and a Markdown reference in both rows; ''Costs[^b]''. Marker elements: [1], [1:1], [2] and three back-links = 6, the allowance of two footnotes. 1.0.'
+  output: |
+    Totals by step.
+
+    | Step [1](#s1)[^a] | done |
+    |---|---|
+    | Step [1](#s1)[^a] | late |
+
+    Costs[^b] fell.
+
+    [^a]: First note.
+
+    [^b]: Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: dup-marker-in-copy-only
+  kind: equivalence
+  policy: '4.1'
+  description: 'ADR 4.5: the covered cell fills with ''Step 1'' on the reading that keeps the link, the inner marker set apart: a surplus copy, outside the body, its marker free. 11/11: 1. (4.3 read literally: 11/12.) Labels free (A2), both notes credited (B3); B1 need = 0, B2 claims nothing. C3 absorbs the copy with its marker. 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Duplicated: anchor''s link without marker, copy with the nested marker; labels last. Faithful (4.1 form 3, markers optional): running text after absorbing the copy is the 17 reference tokens; at most 5 marker elements (two cell markers, one body marker, two labels). 1.0.'
+  output: |
+    Totals by step.
+
+    <table>
+    <tr><td>Step <a href="#s1">1</a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: copy-wrong-number
+  kind: known-bad
+  policy: '4.1'
+  description: 'The covered cell ''Step 7¹'' (linked) holds no occurrence of v; its link reads nothing (step (d)); ''Step'' extra. n = 12, F1 = 22/23, P = 11/12; footnote 1. Before policy 0.2: expected text_f1 [0.971428, 0.971429], P [0.944444, 0.944445], R [1.0, 1.0]. Covered cell ''Step <a>7<sup>1</sup></a>'': reads ''71'', ''7'' or nothing, none a reference token, so no copy; step (d) takes the reading with fewest tokens (nothing): set apart (5 of 6 markers). Its ''Step'' counts. n = 18, matched 17. P = 17/18, F1 = 34/35.'
+  output: |
+    Totals by step.
+
+    <table>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">7<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 0.956521
+      - 0.956522
+      precision:
+      - 0.916666
+      - 0.916667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: third-copy-stray
+  kind: known-bad
+  policy: '4.1'
+  description: 'ADR 4.5, one value: A4 (any reading) makes the anchor own and the covered cell a surplus copy (cop_v = 1). T-i allowance own_v + extra_v - cop_v = 1 goes to the anchor; the stray paragraph ''Step 1¹'' lies outside the table, gets no copy slot, and its link reads nothing (step (d): R''s ''1'' is used), set apart within A; ''Step'' extra. C3: no ''Step 1'' outside the table. n = 12, F1 = 22/23. (Settled: the 4.3 readings 11/12 and, literally, 22/25.) T: allowance 2 for v, taken by the anchor and the covered cell; the stray ''Step 1¹'' is in none and its link reads nothing (R''s ''1'' used). C3: occ_v = 2, copies_v = 1. P = {Step}. n = 12, F1 = 22/23; footnote 1. Before policy 0.2: expected text_f1 [0.971428, 0.971429], P [0.944444, 0.944445], R [1.0, 1.0]. Duplicated plus a stray paragraph ''Step <a>1<sup>1</sup></a>'' beyond the allowance. The stray word is in no occurrence taken; nothing is left for its ''1'', so step (d) sets it apart (6 of 6 markers). Running: 17 + ''Step 1'' (copy, absorbed) + ''Step'' (stray): n = 18, matched 17. F1 = 34/35.'
+  output: |
+    Totals by step.
+
+    <table>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>done</td></tr>
+    <tr><td>Step <a href="#s1">1<sup>1</sup></a></td><td>late</td></tr>
+    </table>
+
+    Step <a href="#s1">1<sup>1</sup></a>
+
+    Costs<sup>2</sup> fell.
+
+    <sup>1</sup> First note.
+
+    <sup>2</sup> Second note.
+  expect:
+    text_f1:
+      value:
+      - 0.956521
+      - 0.956522
+      precision:
+      - 0.916666
+      - 0.916667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

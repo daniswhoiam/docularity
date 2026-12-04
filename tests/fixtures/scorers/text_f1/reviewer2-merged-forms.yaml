@@ -1,0 +1,94 @@
+# Scorer fixtures for text_f1 written by the second independent reviewer (review of 1.2.0).
+# Every expectation was derived by hand from policy 0.1 and the text_f1 docstring before
+# the scorer was run.
+# The implementer of WP2 re-derived this file for policy 0.2 under ADR 0028 (2026-12-03):
+# decision D1 makes text_f1 read the body alone, while region_recall and footnote_recall
+# read the headers, footers and notes (policy 0.2, section 2.1). Each case whose bound or
+# kind changed is marked with the comment line 're-derived-by: implementer, pending
+# reviewer check' and keeps the reviewer's policy 0.1 derivation after 'Policy 0.1:'.
+# Where text_f1 no longer shows a loss, the case also expects the recall that does (ADR
+# 0028 P2). The independent reviewer of WP2 checks those cases by hand and removes the mark.
+schema_version: 1
+author: reviewer
+description: "Second reviewer (1.2.0). One table: a header row 'Posten | Betrag', then 'Miete' merged over two rows next to '800' (with a footnote reference) and '900'; one footnote 'Netto.'. Reference tokens: Posten, Betrag, Miete, 800, 900, Netto, '.' = 7. 'Miete' may be repeated once more (policy 4.1, duplicated)."
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Posten"}]}
+            - {inlines: [{type: text, text: "Betrag"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Miete"}], rowspan: 2}
+            - {inlines: [{type: text, text: "800"}, {type: footnote_ref, id: b}]}
+        - cells:
+            - {inlines: [{type: text, text: "900"}]}
+  footnotes:
+    - {type: footnote, id: b, blocks: [{type: paragraph, inlines: [{type: text, text: "Netto."}]}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: "HTML with the row span, marker in <sup>, note at the end with a <sup> label (two free marker elements). 7 of 7."
+    output: |
+      <table>
+      <tr><td>Posten</td><td>Betrag</td></tr>
+      <tr><td rowspan="2">Miete</td><td>800<sup>1</sup></td></tr>
+      <tr><td>900</td></tr>
+      </table>
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: duplicated-pipe-table
+    kind: equivalence
+    policy: "4.1"
+    description: "Pipe table with 'Miete' repeated in the covered cell: running text 8 tokens, one whole surplus occurrence of 'Miete' absorbed (allowance 1). 7 of 7."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Miete | 900 |
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  - id: anchor-only-superscript-marker
+    kind: equivalence
+    policy: "4.1"
+    description: "Anchor-only pipe table, the marker as a superscript digit glued to '800' and as the note's label. 7 of 7."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800¹ |
+      |  | 900 |
+
+      ¹ Netto.
+    expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
+  - id: merged-value-three-times
+    kind: known-bad
+    policy: "4.1"
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 5. A4: the covered cell 'Miete' fills its cell and is a surplus copy (own^fill 1, extra 1), neutral. The paragraph 'Miete': C3 counts one occurrence outside tables beyond own^out 0, but extra - cop = 0, so no copy is left and it is extra (T-i's allowance 1 + 1 - 1 = 1 is the anchor cell's). P = 5/6, R = 1, F1 = 10/11 = 0.909091. Policy 0.1: Duplicated table plus 'Miete' once more as a paragraph: three occurrences, one in the reference, one allowed beyond it, so one 'Miete' is added content. Running 9, absorbed 1, n_output 8, matched 7: P = 7/8, F1 = 14/15."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Miete | 900 |
+
+      Miete
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [0.909, 0.9091], precision: [0.8333, 0.8334], recall: [1.0, 1.0]}}
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
+  - id: fragment-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: "Policy 0.2 (ADR 0028 D1, text_f1 reads the body alone): body 5; 'Mie' does not fill its cell with the value (A4, version 4.4), so it is body text and extra: P = 5/6, R = 1, F1 = 10/11 = 0.909091. Policy 0.1: The covered cell holds 'Mie', a fragment of the merged value: not a whole repetition, one unmatched token. n_output 8, matched 7: P = 7/8, F1 = 14/15."
+    output: |
+      | Posten | Betrag |
+      |---|---|
+      | Miete | 800<sup>1</sup> |
+      | Mie | 900 |
+
+      <sup>1</sup> Netto.
+    expect: {text_f1: {value: [0.909, 0.9091], precision: [0.8333, 0.8334], recall: [1.0, 1.0]}}

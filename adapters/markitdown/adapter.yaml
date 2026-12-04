@@ -1,0 +1,29 @@
+# docularity adapter description (SPEC 3.3). See README.md and
+# docs/decisions/0005-markitdown-adapter.md for the sources behind every value.
+name: markitdown
+engine: MarkItDown
+engine_version: "0.1.9"
+# 'docularity adapter build markitdown' pins this line to the digest of the image it builds.
+image: docularity/adapter-markitdown@sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911
+configs:
+  default:
+    description: >-
+      The upstream README's "Basic usage in Python" (github.com/microsoft/markitdown,
+      read 2026-11-30): MarkItDown(enable_plugins=False), then convert() on the input
+      path as a str, and the returned result's .markdown, passed through unmodified.
+      Installed as markitdown[docx]==0.1.9. Only the built-in converters run; no
+      plugins, LLM client, style map, or Azure Document Intelligence or Content
+      Understanding endpoint is configured.
+    options:
+      install: "markitdown[docx]==0.1.9"
+      constructor:
+        enable_plugins: false
+      method: convert
+      source: input file path (str)
+      result: markdown
+supports:
+  - docx
+nondeterministic: false
+license: MIT
+maintainers:
+  - docularity maintainers

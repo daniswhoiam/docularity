@@ -1,0 +1,82 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E11 (round 1 review 2 item 1). Cell 'Draft Report' rowspan 2 beside
+  'walnut' / 'yellow'; header 'Draft'. B = Draft, Report, walnut, yellow.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Draft Report
+        rowspan: 2
+      - inlines:
+        - type: text
+          text: walnut
+    - cells:
+      - inlines:
+        - type: text
+          text: yellow
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft
+cases:
+- id: duplicated
+  kind: equivalence
+  policy: '2.1'
+  description: 'Header block, then both copies. B2 (b) claims cell 1''s ''Draft''; B3 credits the header
+    block; cell 2''s ''Draft'' is held. C3 finds ''Draft Report'' twice (held region lines stay visible)
+    and absorbs one copy: 1, 1.'
+  output: 'Draft
+
+
+    | Draft Report | walnut |
+
+    |---|---|
+
+    | Draft Report | yellow |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: duplicated-header-after-the-table
+  kind: equivalence
+  policy: '2.1'
+  description: 1, 1.
+  output: '| Draft Report | walnut |
+
+    |---|---|
+
+    | Draft Report | yellow |
+
+
+    Draft
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

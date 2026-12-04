@@ -1,0 +1,133 @@
+schema_version: 1
+author: reviewer
+description: 'Smallest tree with ordinary words in which a header text arises by accident across two texts: the heading ''First Draft'' followed by the paragraph ''Report due in May.'' reads ''Draft Report'', the header text. Reference: 9 tokens = ''First Draft'' (2) + ''Report due in May .'' (5) + header ''Draft Report'' (2). Multiset: Draft 2, Report 2, every other token 1. The reference tokens hold ''Draft Report'' twice (one accidental). Policy 2: the header counts once however often it is written; the body is unchanged.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: First Draft
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Report due in May.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Draft Report
+cases:
+- id: perfect-header-top
+  kind: perfect
+  policy: '2'
+  description: Header once at the top, body in order. 9/9.
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: header-top-and-bottom
+  kind: equivalence
+  policy: '2'
+  description: 'Header at the top and repeated at the bottom: one copy. 9/9.'
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Report due in May.
+
+    Draft Report
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: header-at-page-break
+  kind: equivalence
+  policy: '2'
+  description: 'Header at the top and again between heading and paragraph (a page break): one copy. The body''s accidental ''Draft Report'' is interrupted, which the policy does not care about. 9/9.'
+  output: |
+    Draft Report
+
+    # First Draft
+
+    Draft Report
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: header-twice-at-page-break-only
+  kind: equivalence
+  policy: '2'
+  description: Header written twice at page breaks between heading and paragraph. 9/9.
+  output: |
+    # First Draft
+
+    Draft Report
+
+    Draft Report
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+- id: header-missing
+  kind: known-bad
+  policy: '2'
+  description: 'No header at all: as a multiset ''Draft Report'' is one short. 7/7, R = 7/9, F1 = 14/16.'
+  output: |
+    # First Draft
+
+    Report due in May.
+  expect:
+    text_f1:
+      value:
+      - 0.875
+      - 0.875
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.777777
+      - 0.777778

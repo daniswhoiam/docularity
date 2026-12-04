@@ -1,0 +1,50 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E20 ('A note on methods.'). Paragraph 'xenon' + reference f; paragraph
+  'A note on methods.'; note f 'note on methods.'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: xenon
+    - type: footnote_ref
+      id: f
+  - type: paragraph
+    inlines:
+    - type: text
+      text: A note on methods.
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: note on methods.
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: '''A'' is released (R7 (i)) and the occurrence claimed: 1, -, 1.'
+  output: 'xenon[^f]
+
+
+    A note on methods.
+
+
+    [^f]: note on methods.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

@@ -1,0 +1,698 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0 after Q58 option (c). Four body
+  headings, three of which hold a footnote reference, one of those inside a
+  link into the document. G = {G1 (1, "Annual Report", note fn1), G2 (2,
+  "Chapter 2", reference inside the link after "2", note fn2), G3 (2,
+  "Methods"), G4 (3, "Results 2024", note fn3)}; |G| = 4. The document has
+  three footnotes, so marker readings of output headings are open.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Annual Report"}
+        - {type: footnote_ref, id: fn1}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "This report covers the year."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Chapter "}
+        - type: link
+          href: "#ch2"
+          inlines:
+            - {type: text, text: "2"}
+            - {type: footnote_ref, id: fn2}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body of chapter two."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Methods"}
+    - type: heading
+      level: 3
+      inlines:
+        - {type: text, text: "Results 2024"}
+        - {type: footnote_ref, id: fn3}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Final words."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Audited figures."}]}]
+    - type: footnote
+      id: fn2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Second edition."}]}]
+    - type: footnote
+      id: fn3
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Provisional."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      Reference rendering: Markdown footnote references on G1 and G4 (rendered
+      as sup > a "[n]", one element), and G2 written as Q58's shape, a link
+      into the document holding a sup marker. G2 readings under (c): outer
+      "22" set apart -> "Chapter"; kept with inner set apart -> "Chapter 2"
+      (matches); all kept -> "Chapter 22". 4 of 4 matched at offset 0, 4 output
+      headings: F1 = 8/8.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^2]: Second edition.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-sup-markers-markdown-link
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as HTML sup; G2 as a Markdown link whose text holds a sup
+      ("[2<sup>2</sup>](#ch2)" renders the same a > sup nesting). Each marker
+      set apart gives the reference text. 4/4 matched, F1 = 8/8.
+    output: |
+      # Annual Report<sup>1</sup>
+
+      This report covers the year.
+
+      ## Chapter [2<sup>2</sup>](#ch2)
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024<sup>3</sup>
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-unicode-superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as Unicode superscript digits, the plain-text shape. G2's link
+      text "2²" is not a marker text (a digit followed by a superscript digit
+      is no number of the marker grammar), so the link is content and the run
+      "²" inside it is the only element; set apart -> "Chapter 2". Had the link
+      been marker-shaped, (c) would still offer the same reading. 4/4, F1 = 1.
+    output: |
+      # Annual Report¹
+
+      This report covers the year.
+
+      ## Chapter [2²](#ch2)
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-fragment-link-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as links into the document: "[[1]](#fn1)" (bracketed number),
+      "[3](#fn3)" glued to "2024", and in G2 a parenthesized sup "(2)" inside
+      the chapter link (outer text "2(2)" is not marker text, so only the
+      inner sup is an element). Every marker set apart gives the reference
+      text. 4/4, F1 = 1.
+    output: |
+      # Annual Report[[1]](#fn1)
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>(2)</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[3](#fn3)
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-markers-omitted-link-kept
+    kind: equivalence
+    policy: "2"
+    description: >-
+      No marker anywhere; the chapter link kept ("[2](#ch2)" is marker-shaped,
+      kept reading "Chapter 2" is the reference text). The marker is optional.
+      4/4, F1 = 1.
+    output: |
+      # Annual Report
+
+      This report covers the year.
+
+      ## Chapter [2](#ch2)
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-markers-omitted-plain
+    kind: equivalence
+    policy: "2"
+    description: >-
+      No marker and no link markup: link text is kept (policy 5.1), so
+      "Chapter 2" is G2's text. 4/4, F1 = 1.
+    output: |
+      # Annual Report
+
+      This report covers the year.
+
+      ## Chapter 2
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-html-headings-offset-plus-one
+    kind: equivalence
+    policy: "3"
+    description: >-
+      HTML h2..h4, every heading one level deeper (offset +1), markers as
+      sup > a (one element, since the sup's whole text is the link) and the
+      Q58 nesting in G2. At d = +1 all 4 pair; F1 = 8/8.
+    output: |
+      <h2>Annual Report<sup><a href="#fn1">1</a></sup></h2>
+
+      <p>This report covers the year.</p>
+
+      <h3>Chapter <a href="#ch2">2<sup>2</sup></a></h3>
+
+      <p>Body of chapter two.</p>
+
+      <h3>Methods</h3>
+
+      <h4>Results 2024<sup>3</sup></h4>
+
+      <p>Final words.</p>
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-inline-notes-offset-plus-two
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Each note written inline at its reference (policy 2), every heading two
+      levels deeper. G1 "Annual Report Audited figures.", G2 "Chapter 2 Second
+      edition." (note placed after "2", inside the link, which is where the
+      reference stands), G4 "Results 2024 Provisional.". At d = +2 all 4 pair;
+      F1 = 1.
+    output: |
+      ### Annual Report Audited figures.
+
+      This report covers the year.
+
+      #### Chapter [2](#ch2) Second edition.
+
+      Body of chapter two.
+
+      #### Methods
+
+      ##### Results 2024 Provisional.
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-marker-only-headings-added
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The reference rendering plus two headings that hold nothing but a marker
+      ("## ¹" and "#### [2](#fn2)"). In a document with footnotes such a heading
+      is optional, and neither reads as a reference text ("1", "2" or empty),
+      so neither is counted. matched 4, |O| = 4, |G| = 4: F1 = 1, P = 1.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## ¹
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      #### [2](#fn2)
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-setext-marker-outside-link
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Setext headings for levels 1 and 2; G2's marker placed after the link
+      instead of inside it ("[2](#ch2)<sup>2</sup>": two separate elements,
+      readings "Chapter 22", "Chapter 2" twice, "Chapter"). 4/4, F1 = 1.
+    output: |
+      Annual Report¹
+      ==============
+
+      This report covers the year.
+
+      Chapter [2](#ch2)<sup>2</sup>
+      -----------------------------
+
+      Body of chapter two.
+
+      Methods
+      -------
+
+      ### Results 2024<sup>3</sup>
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-chapter-number-superscripted
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "## Chapter <sup>2</sup>": the content "2" in superscript after a space.
+      The sup is marker-shaped, and its kept reading is "Chapter 2"
+      (superscript is formatting, not scored). 4/4, F1 = 1. The scorer cannot
+      tell this from a dropped "2" plus a marker "2"; the definition accepts it
+      by construction.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter <sup>2</sup>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-spurious-marker-on-plain-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "## Methods<sup>4</sup>": a marker on a heading that has no reference in
+      the ground truth. The definition opens marker readings for every output
+      heading in a document with footnotes, not only for headings that hold
+      references, so the set-apart reading "Methods" pairs with G3. 4/4, F1 = 1.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods<sup>4</sup>
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-superscript-parentheses
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "Annual Report⁽¹⁾" and "Results 2024⁽³⁾": superscript digits in
+      superscript parentheses are one marker-shaped run; set apart they leave
+      the reference texts. 4/4, F1 = 1.
+    output: |
+      # Annual Report⁽¹⁾
+
+      This report covers the year.
+
+      ## Chapter [2](#ch2)
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024⁽³⁾
+
+      Final words.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-four-superscript-digits
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Annual Report¹²³⁴": a marker number has one to three digits (the
+      grammar's limit for ordinary and superscript digits alike), so a run of
+      four superscript digits is no marker and is kept: "Annual Report¹²³⁴",
+      tokens [Annual, Report¹²³⁴]. G1 unmatched, counted. matched 3, |O| = 4:
+      F1 = 6/8, P = R = 3/4. (The written definition says "a run of Unicode
+      superscript digits" without a length; this expectation reads the run as
+      maximal.)
+    output: |
+      # Annual Report¹²³⁴
+
+      This report covers the year.
+
+      ## Chapter [2](#ch2)
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-glued-sup
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Chapter 2" written as "Chapter" plus a superscript 2 with no space: the
+      content number was dropped and only a marker remains. Readings
+      "Chapter2" (one token) and "Chapter"; neither is "Chapter 2" nor
+      "Chapter 2 Second edition.". The heading is counted (it has text), not
+      paired. 3 of 4 matched, 4 output headings: F1 = 6/8, P = 3/4, R = 3/4.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter<sup>2</sup>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-glued-unicode
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Chapter²": readings "Chapter²" (NFC keeps ², so one token) and
+      "Chapter". G2 unmatched, heading counted. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Annual Report¹
+
+      This report covers the year.
+
+      ## Chapter²
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-number-spaced-unicode
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Chapter ²": the kept reading is the tokens [Chapter, ²], and NFC does not
+      map ² to 2 (policy 5 applies NFC, not NFKC); the set-apart reading is
+      [Chapter]. Neither is G2. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Annual Report¹
+
+      This report covers the year.
+
+      ## Chapter ²
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-nested-outer-text-dropped-inner-kept
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Q58 (c) boundary. "## Chapter <a href="#ch2">7<sup>2</sup></a>": the
+      outer link "72" is set apart as a whole ("Chapter") or kept ("Chapter
+      72", or "Chapter 7" with the inner sup set apart). "Chapter 2" would
+      need the outer element's own text "7" dropped while its inner element is
+      kept, which (c) does not allow. G2 unmatched, counted. F1 = 6/8,
+      P = R = 3/4.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">7<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-wrong-note-inline
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G1 written with fn2's text inline ("Annual Report Second edition."). A
+      note may stand inline only at its own reference; G1 refers to fn1 only.
+      The heading spells no reference text, no region and no marker-only
+      heading, so it is counted, unpaired. F1 = 6/8, P = R = 3/4.
+    output: |
+      # Annual Report Second edition.
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-marker-only-instead-of-heading
+    kind: known-bad
+    policy: "2"
+    description: >-
+      G2 replaced by a heading holding only its marker ("## <sup>2</sup>"). It
+      is optional and reads "2" or nothing, so it pairs with nothing and is not
+      counted. matched 3, |O| = 3, |G| = 4: F1 = 6/7, P = 1, R = 3/4.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## <sup>2</sup>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+
+  - id: bad-level-shift-one-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G2 (with its nested marker) one level too deep, the rest right. d = 0:
+      G1, G3, G4 pair (3); d = +1: only G2 (1); d = -1: none. Offset 0,
+      matched 3, |O| = 4: F1 = 6/8, P = R = 3/4.
+    output: |
+      # Annual Report¹
+
+      This report covers the year.
+
+      ### Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [0.75, 0.75], precision: [0.75, 0.75], recall: [0.75, 0.75]}
+
+  - id: bad-levels-inverted
+    kind: known-bad
+    policy: "3"
+    description: >-
+      Output levels 3, 2, 2, 1 for ground-truth levels 1, 2, 2, 3, markers on
+      G1 and G4. d = 0: G2 and G3 pair (2); d = +2: G1 only; d = -2: G4 only;
+      d = +-1: none. matched 2, |O| = 4: F1 = 4/8, P = R = 1/2.
+    output: |
+      ### Annual Report¹
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      # Results 2024³
+
+      Final words.
+    expect:
+      heading_f1: {value: [0.5, 0.5], precision: [0.5, 0.5], recall: [0.5, 0.5]}
+
+  - id: bad-duplicated-heading
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G1 written twice in two marker spellings. Both read "Annual Report",
+      but G1 takes one pairing; the copy is counted. matched 4, |O| = 5,
+      |G| = 4: F1 = 8/9, P = 4/5, R = 1.
+    output: |
+      # Annual Report[^1]
+
+      # Annual Report¹
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ## Methods
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.888, 0.889], precision: [0.8, 0.8], recall: [1.0, 1.0]}
+
+  - id: bad-dropped-section
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The Methods section left out. matched 3, |O| = 3, |G| = 4: F1 = 6/7,
+      P = 1, R = 3/4.
+    output: |
+      # Annual Report[^1]
+
+      This report covers the year.
+
+      ## Chapter <a href="#ch2">2<sup>2</sup></a>
+
+      Body of chapter two.
+
+      ### Results 2024[^3]
+
+      Final words.
+
+      [^1]: Audited figures.
+      [^3]: Provisional.
+    expect:
+      heading_f1: {value: [0.857, 0.858], precision: [1.0, 1.0], recall: [0.75, 0.75]}
+
+  - id: bad-empty-output
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Empty output: no heading, matched 0, |O| = 0: F1 = 0/(0 + 4) = 0, P = 0
+      by definition, R = 0.
+    output: ""
+    expect:
+      heading_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}

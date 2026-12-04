@@ -1,0 +1,124 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E25, headings and list items, with limit L6 (X12). Heading '12' + reference
+  f; list item '1' + reference g; notes f 'Estimated.' and g 'Checked.'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: '12'
+    - type: footnote_ref
+      id: f
+  - type: list
+    ordered: false
+    items:
+    - inlines:
+      - type: text
+        text: '1'
+      - type: footnote_ref
+        id: g
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+  - type: footnote
+    id: g
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked.
+cases:
+- id: markers
+  kind: perfect
+  policy: '2.1'
+  description: 1, -, 1.
+  output: '# 12[^f]
+
+
+    - 1[^g]
+
+
+    [^f]: Estimated.
+
+
+    [^g]: Checked.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: heading-note-inline
+  kind: equivalence
+  policy: '2.1'
+  description: '`# 12 Estimated.`: l(other) = 1 releases it (pass 2): 1, -, 1.'
+  output: '# 12 Estimated.
+
+
+    - 1[^g]
+
+
+    [^g]: Checked.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: limit-l6-typed-label-equal-to-the-item
+  kind: known-bad
+  policy: '2.1'
+  description: 'Limit L6 (Q110): the note g written separately with the typed label ''1''. A2'' cannot
+    tell it from an inline item and releases its ''1'': an extra ''1''. B = 12, 1: matched 2, n_output
+    3: P 2/3, R 1, F1 4/5 (the ADR''s 2/3 is for a tree without the heading); the policy gives 1.'
+  output: '# 12[^f]
+
+
+    - 1<sup>2</sup>
+
+
+    [^f]: Estimated.
+
+
+    1 Checked.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 0.6666
+      - 0.6667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

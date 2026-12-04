@@ -1,0 +1,3 @@
+# The golden run's files are compared byte for byte (ADR 0033): never convert their
+# line endings on checkout or commit.
+/golden/** -text

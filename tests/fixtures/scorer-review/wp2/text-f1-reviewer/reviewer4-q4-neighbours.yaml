@@ -1,0 +1,220 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 4 (''Chapter 1 ends .''). R2: note ''Note .'' (2). A = 3. b = 0, ℓ = 0. No region. Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: ''Chapter 1 ends.'' with one footnote. Reference: 6 tokens = ''Chapter 1 ends .'' (4) + ''Note .'' (2). One footnote: 3 marker elements ignored. Cases write the number as a link holding a marker. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Chapter 1 ends
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: .
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Note.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. 4/4: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Marker after ''ends'': 6/6.'
+  output: |
+    Chapter 1 ends<sup>1</sup>.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: linked-number
+  kind: equivalence
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. 4/4: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. The number as a fragment link: kept, it is the word ''1''. 1.0.'
+  output: |
+    Chapter <a href="#c1">1</a> ends<sup>1</sup>.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: linked-number-holding-marker
+  kind: equivalence
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. 4/4: 1, -, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Link ''1'' holding the marker: readings ''11'', ''1'', nothing; ''1'' is the reference word. 1.0.'
+  output: |
+    Chapter <a href="#c1">1<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: q4-repro-9-dash-1
+  kind: known-bad
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. ''9-1'' (step (d), 1 match): C = ''Chapter 9 - 1 ends .'', matched 4, extra 2: n = 6, F1 = 8/10 = 4/5, P = 2/3; footnote 1. Before policy 0.2: expected text_f1 [0.857142, 0.857143], P [0.75, 0.75], R [1.0, 1.0]. The Q4 repro <a>9-<sup>1</sup></a>. Q58 readings ''9-1'', ''9-'', nothing; no reference word, so step (d): ''9-1'' matches 1 token (''1''), the others 0 -> ''9-1'' (most matches comes before fewest tokens). Running ''Chapter 9 - 1 ends . Note .'': n = 8, matched 6. F1 = 12/14 (setting the whole element apart would give 10/11, but step (d) does not rank by F1).'
+  output: |
+    Chapter <a href="#c">9-<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 0.666666
+      - 0.666667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: single-token-outer
+  kind: known-bad
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. ''9¹'' reads nothing; ''1'' missing: matched 3, n = 3, F1 = 6/7, R = 3/4; footnote 1. Before policy 0.2: expected text_f1 [0.90909, 0.909091], P [1.0, 1.0], R [0.833333, 0.833334]. <a>9<sup>1</sup></a>: readings ''91'', ''9'', nothing; none matches -> fewest tokens: nothing (set apart, 1 of 3 markers). ''1'' missing: n = 5, matched 5. F1 = 10/11.'
+  output: |
+    Chapter <a href="#c">9<sup>1</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.857142
+      - 0.857143
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.75
+      - 0.75
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: outer-kept-inner-apart
+  kind: known-bad
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. ''1-'' read; ''-'' extra: n = 5, F1 = 8/9, P = 4/5; footnote 1. Before policy 0.2: expected text_f1 [0.923076, 0.923077], P [0.857142, 0.857143], R [1.0, 1.0]. <a>1-<sup>9</sup></a>: readings ''1-9'' (1 - 9) and ''1-'' (1 -) each match 1, nothing 0; of those, fewest tokens: ''1-''. ''-'' added: n = 7, matched 6. F1 = 12/13.'
+  output: |
+    Chapter <a href="#c">1-<sup>9</sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.888888
+      - 0.888889
+      precision:
+      - 0.8
+      - 0.8
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: three-levels
+  kind: known-bad
+  policy: '2'
+  description: '''Note.'' fills its block, credited (B3). B1 need = 0. As q4-repro: ''9-1'', n = 6, F1 = 4/5; footnote 1. Before policy 0.2: expected text_f1 [0.857142, 0.857143], P [0.75, 0.75], R [1.0, 1.0]. <a>9-<sup>1<sup>2</sup></sup></a>: readings ''9-12'', ''9-1'', ''9-'', nothing; only ''9-1'' matches a token (''1''). As q4-repro: n = 8, matched 6, F1 = 12/14.'
+  output: |
+    Chapter <a href="#c">9-<sup>1<sup>2</sup></sup></a> ends.
+
+    Note.
+  expect:
+    text_f1:
+      value:
+      - 0.8
+      - 0.8
+      precision:
+      - 0.666666
+      - 0.666667
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0 on every metric that applies. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

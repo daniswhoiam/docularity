@@ -1,0 +1,327 @@
+schema_version: 1
+author: reviewer
+description: >-
+  One 7x4 table with merged cells after a paragraph; no headings, no
+  footnotes. Two header rows: Produkt (rowspan 2), "Umsatz 2024" (colspan 2),
+  Bemerkung (rowspan 2), then Q1, Q2. Body: Kirschen (rowspan 2), "nicht
+  erhoben" (rowspan 2 x colspan 2), "saisonal bedingt" (rowspan 2); row 3 has
+  no cells of its own and holds text only through spans from row 2; then
+  Äpfel/Birnen/Pflaumen rows with "stabil" (rowspan 3) in the last column,
+  reaching the last row. 18 ground-truth units (one per cell with text, merged
+  cells once): Produkt, Umsatz 2024, Bemerkung, Q1, Q2, Kirschen, nicht
+  erhoben, saisonal bedingt, Äpfel, 10, 12, stabil, Birnen, 7, 9, Pflaumen,
+  5, 6. Formula: F1 = 2m / (18 + m + w).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Ernte 2024 nach Sorte."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: Produkt}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz 2024"}], colspan: 2, is_header: true}
+            - {inlines: [{type: text, text: Bemerkung}], rowspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: Q1}], is_header: true}
+            - {inlines: [{type: text, text: Q2}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: Kirschen}], rowspan: 2}
+            - {inlines: [{type: text, text: "nicht erhoben"}], rowspan: 2, colspan: 2}
+            - {inlines: [{type: text, text: "saisonal bedingt"}], rowspan: 2}
+        - cells: []
+        - cells:
+            - {inlines: [{type: text, text: Äpfel}]}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "12"}]}
+            - {inlines: [{type: text, text: stabil}], rowspan: 3}
+        - cells:
+            - {inlines: [{type: text, text: Birnen}]}
+            - {inlines: [{type: text, text: "7"}]}
+            - {inlines: [{type: text, text: "9"}]}
+        - cells:
+            - {inlines: [{type: text, text: Pflaumen}]}
+            - {inlines: [{type: text, text: "5"}]}
+            - {inlines: [{type: text, text: "6"}]}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: >-
+      Policy 4.1 form 1: HTML with rowspan/colspan, an empty <tr></tr> for the
+      row that is entirely covered by spans. 18/18.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      <table>
+      <tr><th rowspan="2">Produkt</th><th colspan="2">Umsatz 2024</th><th rowspan="2">Bemerkung</th></tr>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td rowspan="2">Kirschen</td><td rowspan="2" colspan="2">nicht erhoben</td><td rowspan="2">saisonal bedingt</td></tr>
+      <tr></tr>
+      <tr><td>Äpfel</td><td>10</td><td>12</td><td rowspan="3">stabil</td></tr>
+      <tr><td>Birnen</td><td>7</td><td>9</td></tr>
+      <tr><td>Pflaumen</td><td>5</td><td>6</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      heading_f1: {applicable: false}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: anchor-only-pipe
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Policy 4.1 form 2: values in the top-left cell of each span, covered
+      cells empty. Row 3 is therefore entirely blank in the output, but it is
+      a row of the ground truth (it holds text through spans), so it must stay
+      in place or every row below would shift. 18/18.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | | Bemerkung |
+      |---|---|---|---|
+      | | Q1 | Q2 | |
+      | Kirschen | nicht erhoben | | saisonal bedingt |
+      | | | | |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | |
+      | Pflaumen | 5 | 6 | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-pipe
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Policy 4.1 form 3: every covered cell repeats its merged value ("nicht
+      erhoben" four times, "stabil" three times). Repetitions in covered
+      positions count as nothing: 18/18. text_f1: every repetition is within
+      the k-1 allowance of its merged cell, so it is absorbed: 1.0.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | Umsatz 2024 | Bemerkung |
+      |---|---|---|---|
+      | Produkt | Q1 | Q2 | Bemerkung |
+      | Kirschen | nicht erhoben | nicht erhoben | saisonal bedingt |
+      | Kirschen | nicht erhoben | nicht erhoben | saisonal bedingt |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | stabil |
+      | Pflaumen | 5 | 6 | stabil |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: mixed-conventions-html
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      All three forms mixed in one HTML table (policy 4.1, "mixing
+      conventions within one table is accepted"): Produkt with a rowspan,
+      "Umsatz 2024" duplicated, Bemerkung anchor-only, "nicht erhoben" with a
+      colspan in row 2 and a duplicate plus an empty cell in row 3,
+      "saisonal bedingt" with a rowspan, "stabil" with rowspan="0" (to the
+      end of its tbody). Header rows in <thead> written with <td>. 18/18.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      <table>
+      <thead>
+      <tr><td rowspan="2">Produkt</td><td>Umsatz 2024</td><td>Umsatz 2024</td><td>Bemerkung</td></tr>
+      <tr><td>Q1</td><td>Q2</td><td></td></tr>
+      </thead>
+      <tbody>
+      <tr><td>Kirschen</td><td colspan="2">nicht erhoben</td><td rowspan="2">saisonal bedingt</td></tr>
+      <tr><td></td><td>nicht erhoben</td><td></td></tr>
+      <tr><td>Äpfel</td><td>10</td><td>12</td><td rowspan="0">stabil</td></tr>
+      <tr><td>Birnen</td><td>7</td><td>9</td></tr>
+      <tr><td>Pflaumen</td><td>5</td><td>6</td></tr>
+      </tbody>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: anchor-only-with-extra-blank-rows
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Anchor-only pipe table (as in anchor-only-pipe, with the blank row that
+      stands for the covered row 3) plus two blank rows the ground truth does
+      not have: a blank pipe header row on top and a blank row at the end.
+      Entirely empty rows are ignored (decision 2), the span row must still be
+      kept in its place: 18/18.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | | | | |
+      |---|---|---|---|
+      | Produkt | Umsatz 2024 | | Bemerkung |
+      | | Q1 | Q2 | |
+      | Kirschen | nicht erhoben | | saisonal bedingt |
+      | | | | |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | |
+      | Pflaumen | 5 | 6 | |
+      | | | | |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: different-value-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Duplicated form, but the covered cell below Kirschen says "Quitten".
+      "A covered cell containing a different value is an error": 1 wrong, all
+      18 units matched. P = 18/19 = 0.947368, R = 1, F1 = 36/37 = 0.972973.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | Umsatz 2024 | Bemerkung |
+      |---|---|---|---|
+      | Produkt | Q1 | Q2 | Bemerkung |
+      | Kirschen | nicht erhoben | nicht erhoben | saisonal bedingt |
+      | Quitten | nicht erhoben | nicht erhoben | saisonal bedingt |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | stabil |
+      | Pflaumen | 5 | 6 | stabil |
+    expect:
+      table_cell_f1: {value: [0.9729, 0.9730], precision: [0.9473, 0.9474], recall: [1.0, 1.0]}
+
+  - id: value-only-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Anchor-only form, but "stabil" is written in the last covered cell
+      (Pflaumen row) instead of its anchor (Äpfel row). "The anchor cell must
+      contain the value": the unit is unmatched; the covered cell holds the
+      merged value, which is never wrong. m = 17, w = 0: P = 1,
+      R = 17/18 = 0.944444, F1 = 34/35 = 0.971429. text_f1 = 1.0 (every token
+      present once).
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | | Bemerkung |
+      |---|---|---|---|
+      | | Q1 | Q2 | |
+      | Kirschen | nicht erhoben | | saisonal bedingt |
+      | | | | |
+      | Äpfel | 10 | 12 | |
+      | Birnen | 7 | 9 | |
+      | Pflaumen | 5 | 6 | stabil |
+    expect:
+      table_cell_f1: {value: [0.9714, 0.9715], precision: [1.0, 1.0], recall: [0.9444, 0.9445]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: merged-value-split-over-covered-cells
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The multi-token merged value is split: "nicht" on the anchor (a partial
+      value, wrong) and "erhoben" in the covered cell to its right (a
+      different value in a covered cell, wrong). m = 17, w = 2:
+      P = 17/19 = 0.894737, R = 17/18 = 0.944444, F1 = 34/37 = 0.918919.
+      text_f1 = 1.0.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | | Bemerkung |
+      |---|---|---|---|
+      | | Q1 | Q2 | |
+      | Kirschen | nicht | erhoben | saisonal bedingt |
+      | | | | |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | |
+      | Pflaumen | 5 | 6 | |
+    expect:
+      table_cell_f1: {value: [0.9189, 0.9190], precision: [0.8947, 0.8948], recall: [0.9444, 0.9445]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: span-row-dropped-in-anchor-only-form
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Anchor-only form without the blank row that stands for the covered row
+      3, so the Äpfel/Birnen/Pflaumen rows move up by one. Rows 0-2 match
+      (8 units). Row 3: Äpfel, 10, 12, stabil fall on positions covered by
+      Kirschen, "nicht erhoben" (twice) and "saisonal bedingt" with different
+      values: 4 wrong. Row 4: Birnen, 7, 9 on the anchors of Äpfel, 10, 12:
+      3 wrong; the stabil anchor is empty. Row 5: Pflaumen, 5, 6 on Birnen,
+      7, 9: 3 wrong. m = 8, w = 10: P = R = F1 = 8/18 = 0.444444. text_f1 =
+      1.0.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      | Produkt | Umsatz 2024 | | Bemerkung |
+      |---|---|---|---|
+      | | Q1 | Q2 | |
+      | Kirschen | nicht erhoben | | saisonal bedingt |
+      | Äpfel | 10 | 12 | stabil |
+      | Birnen | 7 | 9 | |
+      | Pflaumen | 5 | 6 | |
+    expect:
+      table_cell_f1: {value: [0.4444, 0.4445], precision: [0.4444, 0.4445], recall: [0.4444, 0.4445]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: rowspan-cut-by-thead
+    kind: known-bad
+    policy: "4"
+    description: >-
+      HTML where only the first header row is in <thead> and Q1/Q2 open the
+      <tbody>. A span never leaves its row group, so Produkt and Bemerkung
+      are cut to one row and Q1, Q2 move to columns 0 and 1 of row 1, the way
+      a browser shows it. Q1 lands on a position covered by Produkt (different
+      value: wrong), Q2 on the anchor of Q1 (wrong); Q2's anchor stays empty.
+      m = 16, w = 2: P = R = F1 = 16/18 = 0.888889.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      <table>
+      <thead>
+      <tr><th rowspan="2">Produkt</th><th colspan="2">Umsatz 2024</th><th rowspan="2">Bemerkung</th></tr>
+      </thead>
+      <tbody>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td rowspan="2">Kirschen</td><td rowspan="2" colspan="2">nicht erhoben</td><td rowspan="2">saisonal bedingt</td></tr>
+      <tr></tr>
+      <tr><td>Äpfel</td><td>10</td><td>12</td><td rowspan="3">stabil</td></tr>
+      <tr><td>Birnen</td><td>7</td><td>9</td></tr>
+      <tr><td>Pflaumen</td><td>5</td><td>6</td></tr>
+      </tbody>
+      </table>
+    expect:
+      table_cell_f1: {value: [0.8888, 0.8889], precision: [0.8888, 0.8889], recall: [0.8888, 0.8889]}
+
+  - id: whole-table-duplicated
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The HTML table written twice. Both copies are equally similar to the
+      ground-truth table; one is paired (18/18), the other is unpaired and its
+      18 cells with text are false positives. m = 18, w = 18: P = 0.5, R = 1,
+      F1 = 36/54 = 0.666667.
+    output: |
+      Ernte 2024 nach Sorte.
+
+      <table>
+      <tr><th rowspan="2">Produkt</th><th colspan="2">Umsatz 2024</th><th rowspan="2">Bemerkung</th></tr>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td rowspan="2">Kirschen</td><td rowspan="2" colspan="2">nicht erhoben</td><td rowspan="2">saisonal bedingt</td></tr>
+      <tr></tr>
+      <tr><td>Äpfel</td><td>10</td><td>12</td><td rowspan="3">stabil</td></tr>
+      <tr><td>Birnen</td><td>7</td><td>9</td></tr>
+      <tr><td>Pflaumen</td><td>5</td><td>6</td></tr>
+      </table>
+
+      <table>
+      <tr><th rowspan="2">Produkt</th><th colspan="2">Umsatz 2024</th><th rowspan="2">Bemerkung</th></tr>
+      <tr><th>Q1</th><th>Q2</th></tr>
+      <tr><td rowspan="2">Kirschen</td><td rowspan="2" colspan="2">nicht erhoben</td><td rowspan="2">saisonal bedingt</td></tr>
+      <tr></tr>
+      <tr><td>Äpfel</td><td>10</td><td>12</td><td rowspan="3">stabil</td></tr>
+      <tr><td>Birnen</td><td>7</td><td>9</td></tr>
+      <tr><td>Pflaumen</td><td>5</td><td>6</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [0.6666, 0.6667], precision: [0.5, 0.5], recall: [1.0, 1.0]}

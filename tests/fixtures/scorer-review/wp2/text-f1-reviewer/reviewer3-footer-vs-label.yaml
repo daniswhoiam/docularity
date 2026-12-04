@@ -1,0 +1,357 @@
+schema_version: 1
+author: reviewer
+description: 'Policy 0.2, ADR 0028 (derived on version 4.1 at 886348c): text_f1 reads the body alone; furniture goes to region_recall and footnote_recall. R1: B = 8 (''Results are final .'' 4, ''Second page text .'' 4). R2: note ''Checked twice .'' (3), footer ''Page 1'' (2). O_F: note, footer. A = 3. b = 0; ℓ = 0 (''Results'', ''Second'' are not label-shaped). Version 4.2 (3e7b78e) checked: no region line begins with a label-shaped word or a content link before a footnote''s first line, so no block is two-way (A3, E26) and B3''s new first preference never acts; every header or footer text is written in one split, so B3b and the C4 and C2 exceptions for copy lines (E27) do not act. No value changes from version 4.1. Before policy 0.2: Two paragraphs, one footnote, and a footer ''Page 1'' whose number is a link into the document. In an output the footer''s ''1'' and the note''s label ''1'' are both marker-shaped and both spell the reference word ''1''. Reference: 13 tokens = ''Results are final .'' (4) + ''Second page text .'' (4) + ''Checked twice .'' (3) + ''Page 1'' (2). Multiset: ''.'' 3, every other token 1. Repeatable: ''Page 1'', any number of extra times. One footnote: 3 marker elements ignored. Checked against ADR 0028 version 4.3 (9873634): B1''s set-apart count, B2''s kept-elements order, O3''s cut on the read reading, the wider Q102 and R6''s mirror, A4 and the Q101 rules change no value here except as the cases below say. Last checked against ADR 0028 version 4.5 (b2d946c), with 4.4: no merged value, so A4''s fill rule, B5, T-i, C1 and C4 of 4.4 and 4.5 do not act. No value changes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Results
+    - type: footnote_ref
+      id: f
+    - type: text
+      text: ' are final.'
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Second page text.
+  regions:
+  - type: region
+    kind: footer
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: 'Page '
+      - type: link
+        href: '#p1'
+        inlines:
+        - type: text
+          text: '1'
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Checked twice.
+cases:
+- id: perfect
+  kind: perfect
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. Body 8/8, counted 1 <= 3. 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Marker glued to ''Results'', labelled note, footer once. 13/13.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-last
+  kind: equivalence
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer written on both pages, note with its label at the end. The footer counts once, the label is a marker: 13/13.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. As footer-twice-label-last with the note between the two footers (end of page 2, before its footer). 13/13. Reading the label as content and the footer copy as a second ''1'' would count one ''1'' too many (F1 26/27).'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-label-first
+  kind: equivalence
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Notes block first, then the text with the footer twice. 13/13.'
+  output: |
+    <sup>1</sup> Checked twice.
+
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-separate-body-marker
+  kind: equivalence
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. ''<sup>1</sup>'' alone in the body: step (e), no ''1'' in B, set apart, counted 1 <= 3. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Body marker as a word of its own (''Results <sup>1</sup> are''), footer twice, label at the end: three marker-shaped ''1''s besides the footers. 13/13.'
+  output: |
+    Results <sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-md
+  kind: equivalence
+  policy: '2'
+  description: 'The definition is unlabelled and credited (B2: b = 0, plain). Reference and back-link counted, 2 <= 3. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Markdown footnote (reference glued to ''Results'', back-link), footer twice. 13/13.'
+  output: |
+    Results[^f] are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    [^f]: Checked twice.
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-thrice-label-between
+  kind: equivalence
+  policy: '2'
+  description: 'A2: ''<sup>1</sup>'' labels the note. All furniture blocks; B2 claims nothing (labelled: never, Q100; footer: b = 0 and ''Page'' is not needed). B3 credits the note and the first footer. C4 absorbs the held footer copies (K = 0). 1, 1, 1. Before policy 0.2: expected text_f1 [1.0, 1.0], P [1.0, 1.0], R [1.0, 1.0]. Footer three times, the labelled note between the second and the third. 13/13.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Second page text.
+
+    Page [1](#p1)
+
+    <sup>1</sup> Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: spurious-markers-beyond-cap
+  kind: known-bad
+  policy: '2'
+  description: 'The note is unlabelled and credited. C5: body elements in output order ''1'', ''2'', ''3'', ''4'': the first A = 3 free, ''4'' counts: +1. n = 9, F1 = 16/17, P = 8/9; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.962962, 0.962963], P [0.928571, 0.928572], R [1.0, 1.0]. Four superscript markers on body words for a document with one footnote; each word spells its reference word with the marker set apart. The first 3 marker elements are ignored, the 4th (''4'') counts: output 14, matched 13. P = 13/14, F1 = 26/27.'
+  output: |
+    Results<sup>1</sup> are<sup>2</sup> final.<sup>3</sup>
+
+    Second<sup>4</sup> page text.
+
+    Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 0.941176
+      - 0.941177
+      precision:
+      - 0.888888
+      - 0.888889
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: footer-twice-drops-sentence
+  kind: known-bad
+  policy: '1'
+  description: '''Second page text .'' missing. C4 absorbs the held footer (need 0). matched 4, n = 4, F1 = 8/12 = 2/3, R = 1/2; region 1, footnote 1. Before policy 0.2: expected text_f1 [0.818181, 0.818182], P [1.0, 1.0], R [0.692307, 0.692308]. Footer twice, note without label, ''Second page text.'' missing. 11 running tokens, one footer copy absorbed: 9; matched 9. R = 9/13, F1 = 18/22.'
+  output: |
+    Results<sup>1</sup> are final.
+
+    Page [1](#p1)
+
+    Checked twice.
+
+    Page [1](#p1)
+  expect:
+    text_f1:
+      value:
+      - 0.666666
+      - 0.666667
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 0.5
+      - 0.5
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: empty
+  kind: known-bad
+  policy: '1'
+  description: 'Empty output: 0, 0, 0. Before policy 0.2: expected text_f1 [0.0, 0.0], P [0.0, 0.0], R [0.0, 0.0]. Empty output: 0.'
+  output: ''
+  expect:
+    text_f1:
+      value:
+      - 0.0
+      - 0.0
+      precision:
+      - 0.0
+      - 0.0
+      recall:
+      - 0.0
+      - 0.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      value:
+      - 0.0
+      - 0.0

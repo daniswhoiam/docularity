@@ -1,0 +1,103 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E25, the merged rows. Cells 'Cost' / 'Tax' beside '12' + reference
+  f (rowspan 2); note f 'Estimated.'. B = Cost, Tax, 12.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - inlines:
+        - type: text
+          text: Cost
+      - inlines:
+        - type: text
+          text: '12'
+        - type: footnote_ref
+          id: f
+        rowspan: 2
+    - cells:
+      - inlines:
+        - type: text
+          text: Tax
+  footnotes:
+  - type: footnote
+    id: f
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Estimated.
+cases:
+- id: duplicated-inline-in-both
+  kind: equivalence
+  policy: '2.1'
+  description: 'l(cell) = 2 (once per covered cell): both released; B3 credits cell 1''s occurrence; cell
+    2''s is held and a hole; C3 absorbs the second ''12'' with the held note beside it: 1, -, 1.'
+  output: '| Cost | 12 Estimated. |
+
+    |---|---|
+
+    | Tax | 12 Estimated. |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: duplicated-markers-in-both
+  kind: equivalence
+  policy: '2.1'
+  description: 'No labels; C3 absorbs the copy; its reference and that reference''s back-link are free
+    (Q65 (b)): 1, -, 1.'
+  output: '| Cost | 12[^f] |
+
+    |---|---|
+
+    | Tax | 12[^f] |
+
+
+    [^f]: Estimated.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+- id: inline-first-marker-second
+  kind: equivalence
+  policy: '2.1'
+  description: 'One release, then as above: 1, -, 1.'
+  output: '| Cost | 12 Estimated. |
+
+    |---|---|
+
+    | Tax | 12<sup>1</sup> |
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0

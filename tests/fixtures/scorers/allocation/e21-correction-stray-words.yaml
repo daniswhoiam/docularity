@@ -1,0 +1,88 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, E21 (c), D1's shape in a tree of my own. Heading 'Annual Report', paragraph
+  'Sales rose.', header 'Annual Report'. B = 5.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales rose.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+cases:
+- id: rendering
+  kind: perfect
+  policy: '2.1'
+  description: 1, 1.
+  output: 'Annual Report
+
+
+    # Annual Report
+
+
+    Sales rose.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: heading-as-two-stray-words
+  kind: known-bad
+  policy: '2.1'
+  description: 'The heading written as two stray blocks and a third copy of the line: `Annual Report`
+    | `Annual Report` | `Sales rose.` | `Annual` | `Report`. The stray words supply the title''s tokens,
+    need = 0 after B2, o = 0, so K = 1: the held copy is the body''s text read again and its two tokens
+    are extra: matched 5, n_output 7: P 5/7, R 1, F1 5/6; region_recall 1.'
+  output: 'Annual Report
+
+
+    Annual Report
+
+
+    Sales rose.
+
+
+    Annual
+
+
+    Report
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.8333
+      - 0.8334
+      precision:
+      - 0.7142
+      - 0.7143
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

@@ -1,0 +1,88 @@
+schema_version: 1
+author: reviewer
+description: 'Round 1, review 2, finding 2 (b): a table cell with two paragraphs ''Gross'' and ''Revenue'',
+  a cell ''500'', header ''Gross Revenue''. A cell is one unit (R1), so R6 finds the header line in it:
+  b = 1. |B| = 3. No footnotes.'
+tree:
+  schema_version: '1'
+  blocks:
+  - type: table
+    rows:
+    - cells:
+      - blocks:
+        - type: paragraph
+          inlines:
+          - type: text
+            text: Gross
+        - type: paragraph
+          inlines:
+          - type: text
+            text: Revenue
+      - inlines:
+        - type: text
+          text: '500'
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Gross Revenue
+cases:
+- id: pipe-with-br
+  kind: equivalence
+  policy: '4'
+  description: 'Pipe table, the two paragraphs joined by <br> (whitespace, policy 4): the cell block is
+    ''Gross Revenue'', a furniture block in a cell. B1 need {Gross, Revenue}; B2 (b) claims it; B3 credits
+    the header block. 3/3, 2/2.'
+  output: |
+    Gross Revenue
+
+    | Gross<br>Revenue | 500 |
+    |---|---|
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false
+- id: html-paragraphs
+  kind: equivalence
+  policy: '4'
+  description: 'HTML table with two <p> in the cell: two blocks, no occurrence in the table; B1 need 0;
+    header credited. 3/3, 2/2.'
+  output: |
+    Gross Revenue
+
+    <table>
+    <tr><td><p>Gross</p><p>Revenue</p></td><td>500</td></tr>
+    </table>
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    footnote_recall:
+      applicable: false

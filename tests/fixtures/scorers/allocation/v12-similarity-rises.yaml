@@ -1,0 +1,71 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, section 3, P3 counterexample V12 (clause 4). Body 'zinc', note 'amber
+  bronze copper denim ember walnut'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: paragraph
+    inlines:
+    - type: text
+      text: zinc
+    - type: footnote_ref
+      id: n
+  footnotes:
+  - type: footnote
+    id: n
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: amber bronze copper denim ember walnut
+cases:
+- id: before
+  kind: known-bad
+  policy: '2.1'
+  description: '`zinc` | `amber bronze xenon copper denim ember`: NL 2/6, five available, weight min(5,
+    4) = 4: footnote_recall 2/3. Five leave P, ''xenon'' stays: precision 1/2, F1 2/3.'
+  output: 'zinc
+
+
+    amber bronze xenon copper denim ember
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 0.6666
+      - 0.6667
+      precision:
+      - 0.5
+      - 0.5
+      recall:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.6666
+      - 0.6667
+- id: after-deleting-xenon
+  kind: known-bad
+  policy: '2.1'
+  description: '`amber bronze copper denim ember`: NL 1/6, weight 5: footnote_recall 5/6; text_f1 1.'
+  output: 'zinc
+
+
+    amber bronze copper denim ember
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      applicable: false
+    footnote_recall:
+      value:
+      - 0.8333
+      - 0.8334

@@ -1,0 +1,542 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Reviewer round 3 for heading_f1 1.2.0: heading content that has the shape of
+  a footnote marker, in a document with one footnote (referenced from a
+  paragraph, not from any heading), so marker readings of output headings are
+  open. G = {G1 (1, "Survey 2024"), G2 (2, "Section 3"), G3 (2, "Notes [b]"),
+  G4 (2, "Step 7", the 7 a link into the document), G5 (3, "Annex iv"), G6 (2,
+  "12")}; |G| = 6. No heading holds a reference. A case with one heading lost:
+  matched 5, |O| = 6, F1 = 10/12.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Survey 2024"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "We asked everyone."}
+        - {type: footnote_ref, id: fn1}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Section 3"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body one."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Notes [b]"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body two."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Step "}
+        - type: link
+          href: "#s7"
+          inlines:
+            - {type: text, text: "7"}
+    - type: heading
+      level: 3
+      inlines:
+        - {type: text, text: "Annex iv"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Body three."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "12"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "End."}
+  footnotes:
+    - type: footnote
+      id: fn1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Source: survey."}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "3"
+    description: >-
+      Reference rendering; "[b]" has no link definition and stays literal;
+      "[7](#s7)" is marker-shaped and its kept reading is "Step 7". 6/6 at
+      d = 0: F1 = 12/12.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-content-in-marker-markup
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Every content number or term in superscript or as a fragment link
+      (formatting is not scored, link text is kept). "<sup>2024</sup>" is not
+      marker-shaped (four digits); "<sup>3</sup>", "<sup>[b]</sup>",
+      "<a href="#s7">7</a>", "<sup>iv</sup>" and "<sup>12</sup>" are, and
+      their kept readings are the reference texts. "## <sup>12</sup>" holds
+      only a marker-shaped element, so it is optional, but it pairs with G6 and
+      therefore counts. 6/6, |O| = 6: F1 = 1.
+    output: |
+      # Survey <sup>2024</sup>
+
+      We asked everyone.<sup>1</sup>
+
+      ## Section <sup>3</sup>
+
+      Body one.
+
+      ## Notes <sup>[b]</sup>
+
+      Body two.
+
+      ## Step <a href="#s7">7</a>
+
+      ### Annex <sup>iv</sup>
+
+      Body three.
+
+      ## <sup>12</sup>
+
+      End.
+
+      1. Source: survey.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-bracketed-term-glued
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "## Notes<sup>[b]</sup>": kept reading "Notes[b]", and since every
+      punctuation character is a token of its own, its tokens are [Notes, [, b,
+      ]], those of "Notes [b]" (tokenizer v1). 6/6, F1 = 1.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes<sup>[b]</sup>
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-spurious-marker-on-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "## Section 3<sup>1</sup>": a marker on a heading that holds no
+      reference. Readings "Section 31" and "Section 3" (G2): marker readings are
+      open on every heading of a document with footnotes. 6/6, F1 = 1.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3<sup>1</sup>
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: eq-marker-shaped-duplicate-of-number-heading
+    kind: equivalence
+    policy: "2"
+    description: >-
+      G6 written twice, once as "## 12" and once as "## <sup>12</sup>". The
+      plain copy is required and pairs with G6; the sup copy holds nothing but
+      a marker-shaped element, so it is optional, finds G6 taken, and is not
+      counted. Per the definition: matched 6, |O| = 6: F1 = 1. (Its contrast in
+      a document without footnotes is reviewer3-heading-no-footnotes, case
+      bad-number-heading-and-sup-copy. Raised as a question in the report.)
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      ## <sup>12</sup>
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: bad-section-number-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section<sup>3</sup>": readings "Section3" (one token) and "Section";
+      neither is G2. Counted, unpaired. matched 5, |O| = 6: F1 = 10/12,
+      P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section<sup>3</sup>
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-year-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "# Survey<sup>2024</sup>": four digits are no marker text, so the sup is
+      content and the only reading is "Survey2024", one token. G1 unmatched.
+      F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey<sup>2024</sup>
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-linked-number-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Step<a href="#s7">7</a>": readings "Step7" and "Step"; neither is G4.
+      F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step<a href="#s7">7</a>
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-roman-numeral-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "### Annex<sup>iv</sup>": readings "Annexiv" and "Annex"; neither is G5.
+      F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex<sup>iv</sup>
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-section-number-unicode-superscript
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "## Section ³": kept reading [Section, ³] (NFC keeps ³), set apart
+      [Section]; neither is G2. F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section ³
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-section-number-wrong
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section <sup>4</sup>": readings "Section 4" and "Section"; neither is
+      G2. F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section <sup>4</sup>
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-note-inline-at-foreign-heading
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "## Section 3 Source: survey.": fn1's text placed in a heading, but fn1 is
+      referenced from a paragraph, so no reading of G2 holds it. Not a region
+      or marker-only text either, so counted, unpaired. F1 = 10/12, P = R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.
+
+      ## Section 3 Source: survey.
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      End.
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+
+  - id: bad-number-heading-as-unicode-superscript
+    kind: known-bad
+    policy: "5"
+    description: >-
+      G6 as "## ¹²": kept reading "¹²" is not "12" (NFC); with the run set apart
+      the heading has no tokens, so in a document with footnotes it is optional,
+      and unpaired it is not counted. matched 5, |O| = 5, |G| = 6: F1 = 10/11,
+      P = 1, R = 5/6.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## ¹²
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.909, 0.910], precision: [1.0, 1.0], recall: [0.833, 0.834]}
+
+  - id: bad-number-heading-duplicated-plain
+    kind: known-bad
+    policy: "3"
+    description: >-
+      G6 written twice as plain "## 12": both are required, one pairs. matched
+      6, |O| = 7, |G| = 6: F1 = 12/13, P = 6/7, R = 1.
+    output: |
+      # Survey 2024
+
+      We asked everyone.[^1]
+
+      ## Section 3
+
+      Body one.
+
+      ## Notes [b]
+
+      Body two.
+
+      ## Step [7](#s7)
+
+      ### Annex iv
+
+      Body three.
+
+      ## 12
+
+      ## 12
+
+      End.
+
+      [^1]: Source: survey.
+    expect:
+      heading_f1: {value: [0.923, 0.924], precision: [0.857, 0.858], recall: [1.0, 1.0]}

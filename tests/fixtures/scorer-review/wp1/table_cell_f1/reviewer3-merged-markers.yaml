@@ -1,0 +1,429 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Third independent review of table_cell_f1 (scorer 1.2.0, after Q58/Q59).
+  Merged cells that carry footnote references, in a document with two notes.
+  Grid 5 x 3. "Nord" + n1 spans rows 1-2 of column 0; "Süd" spans rows 3-4 of
+  column 0; "50" + n2 (inside a link into the document, "#t50") spans rows 3-4
+  and columns 1-2. Row 4 holds text only through spans (a spanned row).
+  Covered positions: (2,0) by Nord; (4,0) by Süd; (3,2), (4,1), (4,2) by 50.
+  Units U = 10: Region, Q1, Q2, Nord, 40, 41, 42, 43, Süd, 50.
+  Notation: M matched, W wrong; F1 = 2M / (U + M + W), P = M / (M + W), R = M / U.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Region"}]
+            - inlines: [{type: text, text: "Q1"}]
+            - inlines: [{type: text, text: "Q2"}]
+        - cells:
+            - inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: n1}]
+              rowspan: 2
+            - inlines: [{type: text, text: "40"}]
+            - inlines: [{type: text, text: "41"}]
+        - cells:
+            - inlines: [{type: text, text: "42"}]
+            - inlines: [{type: text, text: "43"}]
+        - cells:
+            - inlines: [{type: text, text: "Süd"}]
+              rowspan: 2
+            - inlines:
+                - type: link
+                  href: "#t50"
+                  inlines: [{type: text, text: "50"}, {type: footnote_ref, id: n2}]
+              rowspan: 2
+              colspan: 2
+        - cells: []
+  footnotes:
+    - type: footnote
+      id: n1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Ohne Inseln"}]}]
+    - type: footnote
+      id: n2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Geschätzt"}]}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4.1"
+    description: >-
+      HTML with the ground truth's spans and an empty last row for the spans to
+      reach. Markers as <sup>; 50 as a link into the document holding its marker,
+      <a href="#t50">50<sup>2</sup></a>, which reads "502", "50" or nothing (Q58,
+      option c). M = 10, W = 0, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td rowspan="2">Nord<sup>1</sup></td><td>40</td><td>41</td></tr>
+      <tr><td>42</td><td>43</td></tr>
+      <tr><td rowspan="2">Süd</td><td rowspan="2" colspan="2"><a href="#t50">50<sup>2</sup></a></td></tr>
+      <tr></tr>
+      </table>
+
+      <sup>1</sup> Ohne Inseln
+
+      <sup>2</sup> Geschätzt
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: spans-without-markers
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      HTML spans, markers left out (the link around 50 kept). M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td rowspan="2">Nord</td><td>40</td><td>41</td></tr>
+      <tr><td>42</td><td>43</td></tr>
+      <tr><td rowspan="2">Süd</td><td rowspan="2" colspan="2"><a href="#t50">50</a></td></tr>
+      <tr></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: spans-with-notes-inline
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      HTML spans, each note's text inline at its reference: "Nord Ohne Inseln",
+      "50 Geschätzt". M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td rowspan="2">Nord Ohne Inseln</td><td>40</td><td>41</td></tr>
+      <tr><td>42</td><td>43</td></tr>
+      <tr><td rowspan="2">Süd</td><td rowspan="2" colspan="2"><a href="#t50">50</a> Geschätzt</td></tr>
+      <tr></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: anchor-only-pipe-md-footnotes
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Pipe table, anchor-only (covered cells empty, the spanned last row written
+      as empty cells), Markdown footnote syntax (each note referenced once, so the
+      markers render "[1]" and "[2]"). M = 10, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord[^1] | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd | 50[^2] |  |
+      |  |  |  |
+
+      [^1]: Ohne Inseln
+      [^2]: Geschätzt
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: anchor-only-pipe-spanned-row-left-out
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Pipe table, anchor-only, the spanned last row not written at all (it has no
+      anchor, so nothing is missed and nothing follows it), markers as Unicode
+      superscripts. M = 10, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord¹ | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd | 50² |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-sup-marker-in-every-copy
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Duplicated form: every covered cell repeats its merged value with the
+      marker kept (the case behind Q59). Each copy reads the value with the
+      marker set apart: a sanctioned repetition. M = 10, repeated 5, W = 0, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | Nord<sup>1</sup> | 42 | 43 |
+      | Süd | 50<sup>2</sup> | 50<sup>2</sup> |
+      | Süd | 50<sup>2</sup> | 50<sup>2</sup> |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-md-footnote-in-every-copy
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Duplicated form with the marker kept in every copy, in Markdown footnote
+      syntax. The footnote extension renders the k-th further reference of a note
+      as "[1:k]" (<sup><a href="#fn1" id="fnref1:1">[1:1]</a></sup>), so the copies
+      carry markers "[1:1]", "[2:1]", "[2:2]", "[2:3]". These are the Markdown
+      spelling of the same optional marker, and Q59's case written in Markdown:
+      every copy must read as its value. M = 10, repeated 5, W = 0, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord[^1] | 40 | 41 |
+      | Nord[^1] | 42 | 43 |
+      | Süd | 50[^2] | 50[^2] |
+      | Süd | 50[^2] | 50[^2] |
+
+      [^1]: Ohne Inseln
+      [^2]: Geschätzt
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-unicode-superscript-in-every-copy
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Duplicated form, Unicode superscript marker glued to every copy. M = 10, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord¹ | 40 | 41 |
+      | Nord¹ | 42 | 43 |
+      | Süd | 50² | 50² |
+      | Süd | 50² | 50² |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-marker-only-in-anchor
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      HTML without spans, duplicated form, the marker only on the anchor copy;
+      the covered copies are the plain value. M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td>Nord<sup>1</sup></td><td>40</td><td>41</td></tr>
+      <tr><td>Nord</td><td>42</td><td>43</td></tr>
+      <tr><td>Süd</td><td>50<sup>2</sup></td><td>50</td></tr>
+      <tr><td>Süd</td><td>50</td><td>50</td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-marker-only-in-copies
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Duplicated form, the anchor copy plain and the marker only on the covered
+      copies. M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td>Nord</td><td>40</td><td>41</td></tr>
+      <tr><td>Nord<sup>1</sup></td><td>42</td><td>43</td></tr>
+      <tr><td>Süd</td><td>50</td><td>50<sup>2</sup></td></tr>
+      <tr><td>Süd</td><td>50<sup>2</sup></td><td>50<sup>2</sup></td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: duplicated-nested-link-marker-in-every-copy
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Duplicated form, every copy of 50 written as the ground truth's link
+      holding the marker, <a href="#t50">50<sup>2</sup></a> (Q58: reads "50" with
+      the link kept and the inner marker set apart). M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td>Nord<sup>1</sup></td><td>40</td><td>41</td></tr>
+      <tr><td>Nord<sup>1</sup></td><td>42</td><td>43</td></tr>
+      <tr><td>Süd</td><td><a href="#t50">50<sup>2</sup></a></td><td><a href="#t50">50<sup>2</sup></a></td></tr>
+      <tr><td>Süd</td><td><a href="#t50">50<sup>2</sup></a></td><td><a href="#t50">50<sup>2</sup></a></td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: mixed-spans-and-duplicates
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      Mixed conventions in one table: Nord with rowspan and marker; 50 as
+      colspan=2 in row 3 with marker, then duplicated (plain) in row 4 column 1
+      with (4,2) empty; Süd anchor plus a plain copy in row 4. (4,0) and (4,1) are
+      covered positions holding their value: repeated. M = 10, F1 = 1.
+    output: |
+      <table>
+      <tr><td>Region</td><td>Q1</td><td>Q2</td></tr>
+      <tr><td rowspan="2">Nord<sup>1</sup></td><td>40</td><td>41</td></tr>
+      <tr><td>42</td><td>43</td></tr>
+      <tr><td>Süd</td><td colspan="2">50<sup>2</sup></td></tr>
+      <tr><td>Süd</td><td>50</td><td></td></tr>
+      </table>
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: mixed-note-inline-and-copies
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Pipe table, mixed: Nord's anchor with its marker and its covered copy with
+      the note inline ("Nord Ohne Inseln", a text the merged cell accepts); Süd
+      and 50 anchor-only, 50 with its note inline. M = 10, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | Nord Ohne Inseln | 42 | 43 |
+      | Süd | 50 Geschätzt |  |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: covered-cells-hold-only-markers
+    kind: equivalence
+    policy: "4.1, 2"
+    description: >-
+      Anchor-only, but the covered cells (2,0) and (3,2) hold a bare marker
+      (<sup>1</sup>, ²). Such a cell is "empty" plus an optional marker: not a
+      repetition, no content, counted as nothing. M = 10, W = 0, F1 = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | <sup>1</sup> | 42 | 43 |
+      | Süd | 50<sup>2</sup> | ² |
+    expect:
+      table_cell_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+
+  - id: covered-digit-replaced-by-marker
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The covered cell (3,2) holds "5<sup>2</sup>": a different value that
+      differs from "50" only by its marker-shaped part. Readings "52" and "5";
+      neither is a text the merged cell accepts; content "5": wrong. M = 10,
+      W = 1: F1 = 20/21, P = 10/11, R = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd | 50<sup>2</sup> | 5<sup>2</sup> |
+    expect:
+      table_cell_f1: {value: [0.952380, 0.952381], precision: [0.909090, 0.909091], recall: [1.0, 1.0]}
+
+  - id: covered-cell-other-value-with-marker
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The covered cell (2,0) holds "Süd<sup>1</sup>": with the marker set apart
+      it reads "Süd", not "Nord": a different value, wrong. M = 10, W = 1:
+      F1 = 20/21, P = 10/11, R = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | Süd<sup>1</sup> | 42 | 43 |
+      | Süd | 50<sup>2</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.952380, 0.952381], precision: [0.909090, 0.909091], recall: [1.0, 1.0]}
+
+  - id: covered-cell-wrong-note-inline
+    kind: known-bad
+    policy: "4.1, 2"
+    description: >-
+      The covered cell (2,0) holds "Nord Geschätzt", Nord with the text of the
+      note it does not refer to. The merged cell accepts "Nord" and "Nord Ohne
+      Inseln" only: a different value, wrong. M = 10, W = 1: F1 = 20/21,
+      P = 10/11, R = 1.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | Nord Geschätzt | 42 | 43 |
+      | Süd | 50<sup>2</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.952380, 0.952381], precision: [0.909090, 0.909091], recall: [1.0, 1.0]}
+
+  - id: value-only-in-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The anchor (1,0) holds only the marker and the value "Nord" stands in the
+      covered cell (2,0). The anchor must contain the value: the unit is missed;
+      the marker has no content; the covered "Nord" is a repetition, counted as
+      nothing. M = 9, W = 0: F1 = 18/19, P = 1, R = 9/10.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | <sup>1</sup> | 40 | 41 |
+      | Nord | 42 | 43 |
+      | Süd | 50<sup>2</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.947368, 0.947369], precision: [1.0, 1.0], recall: [0.899999, 0.900001]}
+
+  - id: merged-value-and-marker-in-one-superscript
+    kind: known-bad
+    policy: "4.1, 2"
+    description: >-
+      The anchor of 50 written "<sup>502</sup>": decided as a whole, "502" or
+      nothing, never "50"; no content. M = 9, W = 0: F1 = 18/19, P = 1, R = 9/10.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd | <sup>502</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.947368, 0.947369], precision: [1.0, 1.0], recall: [0.899999, 0.900001]}
+
+  - id: merged-value-shifted-into-covered-cell
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Row 3 written "Süd | (empty) | 50<sup>2</sup>": the value of the merged
+      cell only in its covered position (3,2). It is a repetition there (nothing);
+      the anchor (3,1) is empty, so the unit is missed. M = 9, W = 0:
+      F1 = 18/19, P = 1, R = 9/10.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd |  | 50<sup>2</sup> |
+    expect:
+      table_cell_f1: {value: [0.947368, 0.947369], precision: [1.0, 1.0], recall: [0.899999, 0.900001]}
+
+  - id: covered-cell-left-out
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Row 2 written with the covered cell left out ("| 42 | 43 |"), so it moves
+      left (Q45: scored as it stands). (2,0) "42" on a position covered by Nord:
+      a different value, wrong. (2,1) "43" on "42": wrong. "43" missed. M = 8
+      (Region, Q1, Q2, Nord, 40, 41, Süd, 50), W = 2: F1 = 16/20, P = 8/10, R = 8/10.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      | 42 | 43 |
+      | Süd | 50<sup>2</sup> |  |
+    expect:
+      table_cell_f1: {value: [0.799999, 0.800001], precision: [0.799999, 0.800001], recall: [0.799999, 0.800001]}
+
+  - id: nested-marker-replaces-value-digit
+    kind: known-bad
+    policy: "4.1, 2"
+    description: >-
+      The anchor of 50 written "<a href="#t50">5<sup>2</sup></a>": readings
+      "52", "5" and nothing (Q58: the link kept or set apart, the inner marker
+      decided only if the link is kept); none is "50". With every marker-shaped
+      element taken for a marker the cell has no content, so it is missed, not
+      wrong. M = 9, W = 0: F1 = 18/19, P = 1, R = 9/10.
+    output: |
+      | Region | Q1 | Q2 |
+      |---|---|---|
+      | Nord<sup>1</sup> | 40 | 41 |
+      |  | 42 | 43 |
+      | Süd | <a href="#t50">5<sup>2</sup></a> |  |
+    expect:
+      table_cell_f1: {value: [0.947368, 0.947369], precision: [1.0, 1.0], recall: [0.899999, 0.900001]}

@@ -1,0 +1,97 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Project report rendered with the word processor's Title style
+  (render.title_style): one level-1 title, sections at level 2, subsections at
+  level 3, so in the DOCX the sections carry "Heading 1" and the subsections
+  "Heading 2". Levels [1, 2, 3, 2, 3, 3], |G| = 6. Render hints are never
+  scored. Tests the title conventions an engine may follow.
+tree:
+  schema_version: "1"
+  render: {title_style: true}
+  blocks:
+    - {type: heading, level: 1, inlines: [{type: text, text: "Projektbericht „Grünes Dach“"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Kurzfassung des Projekts."}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Ausgangslage"}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Standort"}]}
+    - {type: heading, level: 2, inlines: [{type: text, text: "Umsetzung"}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Zeitplan"}]}
+    - {type: heading, level: 3, inlines: [{type: text, text: "Kosten"}]}
+cases:
+  - id: title-h1-sections-h2
+    kind: perfect
+    policy: "3"
+    description: >-
+      Policy 3's own example: "An engine that maps the title to H1 and every
+      'Heading 1' to H2 consistently is not penalized." That is exactly the
+      ground-truth levels: 6 of 6 at offset 0, F1 = 1. text_f1 = 1.
+    output: |
+      # Projektbericht „Grünes Dach“
+
+      Kurzfassung des Projekts.
+
+      ## Ausgangslage
+
+      ### Standort
+
+      ## Umsetzung
+
+      ### Zeitplan
+
+      ### Kosten
+    expect:
+      heading_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: title-and-sections-both-h1
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The engine maps both Title and "Heading 1" to H1 and "Heading 2" to H2:
+      output levels [1, 1, 2, 1, 2, 2]. Offset -1 matches the five sections and
+      subsections, offset 0 only the title; one global offset cannot serve both.
+      matched 5, |O| = |G| = 6: F1 = 10/12 = 0.8333, P = R = 5/6. text_f1 = 1.
+    output: |
+      # Projektbericht „Grünes Dach“
+
+      Kurzfassung des Projekts.
+
+      # Ausgangslage
+
+      ## Standort
+
+      # Umsetzung
+
+      ## Zeitplan
+
+      ## Kosten
+    expect:
+      heading_f1: {value: [0.833, 0.834], precision: [0.833, 0.834], recall: [0.833, 0.834]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: title-as-plain-paragraph
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The engine does not treat the Title style as a heading (title is a plain
+      paragraph) and maps "Heading 1" to H1, "Heading 2" to H2. Offset -1 matches
+      all 5 output headings; the title is missing. matched 5, |O| = 5, |G| = 6:
+      F1 = 10/11 = 0.9091, P = 1, R = 5/6. The title text is still there:
+      text_f1 = 1.
+    output: |
+      Projektbericht „Grünes Dach“
+
+      Kurzfassung des Projekts.
+
+      # Ausgangslage
+
+      ## Standort
+
+      # Umsetzung
+
+      ## Zeitplan
+
+      ## Kosten
+    expect:
+      heading_f1: {value: [0.909, 0.910], precision: [1.0, 1.0], recall: [0.833, 0.834]}
+      text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}

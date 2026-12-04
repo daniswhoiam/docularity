@@ -1,0 +1,47 @@
+schema_version: 1
+author: implementer
+description: ADR 0028 version 4.1, P2 exceptions X1 and X2 (Q90, Q103). Heading 'Annual Report', paragraph
+  'Sales rose.', header 'Annual Report'.
+tree:
+  schema_version: '1'
+  blocks:
+  - type: heading
+    level: 1
+    inlines:
+    - type: text
+      text: Annual Report
+  - type: paragraph
+    inlines:
+    - type: text
+      text: Sales rose.
+  regions:
+  - type: region
+    kind: header
+    blocks:
+    - type: paragraph
+      inlines:
+      - type: text
+        text: Annual Report
+cases:
+- id: x1-title-lost-header-once
+  kind: known-bad
+  policy: '2.1'
+  description: 'X1: the title lost, the header written once. B2 (b) claims the header copy for the body
+    (b = 1): 1, 0 where the policy gives a body loss and 1.'
+  output: 'Annual Report
+
+
+    Sales rose.
+
+    '
+  expect:
+    text_f1:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 0.0
+      - 0.0
+    footnote_recall:
+      applicable: false

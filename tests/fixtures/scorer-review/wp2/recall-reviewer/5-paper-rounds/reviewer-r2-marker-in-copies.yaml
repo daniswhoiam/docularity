@@ -1,0 +1,81 @@
+author: reviewer
+cases:
+- description: 'Duplicated with ''<sup>1</sup>'' in both copies, header first. B2 (b) claims cell 1''s
+    ''Draft''; B3 credits the header block; cell 2''s ''Draft'' is held and stays visible (T-ii: a region
+    line). Step T then finds ''Draft Report<sup>1</sup>'' in cell 2 as a surplus copy, gives the marker
+    word its copy slot and reads ''Report''. C3 absorbs it; its reference is free (Q65 (b)). Counted:
+    cell 1''s reference (1). 4/4, 1/1, 2/2 (version 2: 0.8, 1, 1).'
+  expect:
+    footnote_recall:
+      value:
+      - 1.0
+      - 1.0
+    region_recall:
+      value:
+      - 1.0
+      - 1.0
+    text_f1:
+      precision:
+      - 1.0
+      - 1.0
+      recall:
+      - 1.0
+      - 1.0
+      value:
+      - 1.0
+      - 1.0
+  id: marker-in-both-copies
+  kind: equivalence
+  output: |
+    Draft
+
+    | Draft Report<sup>1</sup> | 2023 |
+    |---|---|
+    | Draft Report<sup>1</sup> | 2024 |
+
+    <sup>1</sup> Estimated.
+  policy: '4.1'
+description: 'Round 2, review 2, finding 4 (E16): merged ''Draft Report'' plus a reference (rowspan 2),
+  header ''Draft'', table note ''Estimated.''. |B| = 4. v = ''Draft Report'', extra 1, own 1; b(Draft)
+  = 1; n = 1, A = 3. Last checked against ADR 0028 v4.5 (b2d946c): the duplicated copies are settled by
+  A4, not C3 as the case descriptions (written under v4.1) say. A copy fills its cell (inline notes read
+  as holes, markers set apart); the first own^fill_v such cells are the value''s own, the next up to extra_v
+  are surplus copies: not outside words, never claimed, out of the body stream (B5), neutral, their markers
+  and back-links free, an intact occurrence in a copy''s cell part of the copy (Q109 (a)), T-i''s allowance
+  own_v + extra_v - cop_v. Every value is unchanged.'
+schema_version: 1
+tree:
+  blocks:
+  - rows:
+    - cells:
+      - inlines:
+        - text: Draft Report
+          type: text
+        - id: '1'
+          type: footnote_ref
+        rowspan: 2
+      - inlines:
+        - text: '2023'
+          type: text
+    - cells:
+      - inlines:
+        - text: '2024'
+          type: text
+    type: table
+  footnotes:
+  - blocks:
+    - inlines:
+      - text: Estimated.
+        type: text
+      type: paragraph
+    id: '1'
+    type: footnote
+  regions:
+  - blocks:
+    - inlines:
+      - text: Draft
+        type: text
+      type: paragraph
+    kind: header
+    type: region
+  schema_version: '1'
