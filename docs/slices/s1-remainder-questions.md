@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04. For the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -54,7 +54,7 @@ and `M2.md` end at Q62).
 | Q96–Q103 | D1 draft, version 2 | Eight further choices: plain-text labels, labels with punctuation, differently split headers, partial credit, a labelled sentence the body needs, three known limits | **all decided 2026-12-03** (table below) | — |
 | Q105 | Q99 | The value of the partial-credit threshold | **decided 2026-12-03: the ANLS rule at 0.5** | — |
 | Q106 | Q89 | The new wording of the property in SPEC §3.6 | **decided 2026-12-03: (b)** | — |
-| Q107 | Q63, Q98 | Two sentences owed to SPEC §3.3 and policy §2 | open, wording to be proposed | — |
+| Q107 | Q63, Q98 | Sentences owed to the SPEC and the policy | open, at the checkpoint; fifteen items of wording proposed 2026-12-04, versions to stay 0.2 | — |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
@@ -75,6 +75,8 @@ and `M2.md` end at Q62).
 | Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | **decided 2026-12-04: (b)**, the frozen run is made from a clone at a neutral path | — |
 | Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
 | Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b), to be confirmed | — |
+| Q130 | maintainer's note | One place that lists every rule with its decision, its code and its check | open, at the checkpoint; recommendation (a), a checked rule index, built in S1.5 | — |
+| Q131 | Q118, Q110, Q82 | When to revisit the design of the body and furniture allocation | open, at the checkpoint; recommendation (b), measure on real documents first | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -645,6 +647,37 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
   NFC is applied again after the ignorable characters are removed.
 - **State:** all wording is put to the maintainer together at the slice's checkpoint, when
   SPEC v0.2 is closed.
+- **The wording proposed, 2026-12-04.** Every sentence states a decision already taken or what
+  the code already does; none changes behaviour. Nothing is applied until approved.
+
+  | # | Where | Proposed text | States |
+  |---|---|---|---|
+  | 1 | SPEC §3.3, Packaging, after the list | "The image is built from the files of the adapter's directory without `adapter.yaml`, `README.md` and `tests/`." | Q63, ADR 0026 |
+  | 2 | SPEC §3.3, Output limits, added | "They are defined in `src/docularity/adapters/limits.py` and published in `docs/adapter-contract.md`; their version is recorded in every scoring receipt." | ADR 0029 |
+  | 3 | SPEC §3.3, No retries, added | "The runner runs each attempt identity once; only running the same run spec again on the run directory, after an infrastructure failure, executes an attempt that has no record." | ADR 0029 |
+  | 4 | SPEC §3.3, after the outcome rules | "`docularity run` refuses to start when an adapter's pinned image does not carry the revision of the adapter's current build inputs." | Q104 |
+  | 5 | SPEC §3.4, run spec, added | "A mapping that repeats a key is an error." | ADR 0029 |
+  | 6 | SPEC §3.5, Aggregation, second item | "resample trees (a tree brings every document rendered from it)" in place of "resample documents" | D4, ADR 0031 |
+  | 7 | SPEC §3.7, row `raw-text`, added | "`region_recall` ≥ 0.9; `footnote_recall` ≥ 0.9" | D2 |
+  | 8 | SPEC §3.7, below the table, added | "The oracle row (§3.9) must score at least 0.99 on every metric that applies. A baseline attempt that failed or is unscorable fails the check as well: the bounds were not judged." | D3, Q114 |
+  | 9 | SPEC §3.8, V4 | "…reproduces the report, failures included, for every group the report shows: engines, categories, producers and the oracle row." | Q121 |
+  | 10 | SPEC §3.8, V10, added | "The manifest is exactly what the generator writes for one seed, one size and its producers." | Q122 |
+  | 11 | SPEC §3.8, V11, added | "The revision label of each image equals the hash of its adapter's build inputs in the verifying checkout." | Q104 (d2) |
+  | 12 | SPEC §3.9, per-engine table | "failure rate and unscorable rate" in place of "failure rate" | D8, ADR 0029 |
+  | 13 | Policy §2, row "Headers / footers", added | "A header and a footer with the same words are the same text, however the words are split into paragraphs." | Q98 |
+  | 14 | Policy §5, step 4, added | "NFC is then applied once more, so that a letter and a combining mark that such a character separated compose." | Q116 |
+  | 15 | Policy §2, layout only | The rows "Images" and "Comments / tracked changes" stand below §2.1 and no longer belong to a table; they move back into the table of §2. No word changes. | found 2026-12-04 |
+
+- **Versions.** Options: (a) SPEC and policy stay 0.2, with a dated line in the policy's
+  changelog ("0.2, clarified 2026-12-04: …"); (b) policy 0.3 and SPEC 0.3. The policy version
+  is part of every tree's provenance and of the receipt, so (b) changes the corpus manifest
+  hash and needs the S1 run and the golden run to be made again, for sentences that change no
+  score. Recommendation: (a).
+- **Field practice (for the version question):** Semantic Versioning asks for a new version
+  for any change to a released version's contents ("Once a versioned package has been released,
+  the contents of that version MUST NOT be modified", https://semver.org, item 3). Nothing of
+  docularity is released yet (no remote, no published run), which is why (a) is open at all;
+  after the first published run the same change would be a new version.
 - **Decision:**
 
 ### Q108. How to go on with ADR 0028 after version 3 failed on paper
@@ -1689,8 +1722,81 @@ findings, scripts `g*.py` beside the others:
   the checkpoint.
 - **Decision:**
 
+## For the checkpoint
+
+### Q130. One place that lists every rule with its decision, its code and its check
+
+- **From:** the maintainer's note of 2026-12-03 (below): the rules and decision records "should
+  be easy to inspect and verify all across the codebase". Not to be built unasked; this is the
+  proposal.
+- **Today:** a rule is found by reading. The policy and SPEC state it, one of 32 decision
+  records and this log say why, and code and tests name the record in comments (165 mentions of
+  a record under `src/docularity/`, 474 under `tests/`). Nothing lists the rules, and nothing
+  fails when a comment names a record or a rule that no longer exists.
+- **Options:**
+  - (a) **A rule index kept by hand and checked by a test.** One file, `docs/rules.yaml`, with
+    one entry per rule: an id, the rule in one sentence, where it was decided (SPEC or policy
+    section, decision record, question), the code that implements it (module and function), and
+    what holds it (fixture file, test, or verify check). A test fails when an entry names a
+    file, function, test or record that does not exist, when a verify check, a metric, a
+    published limit or a decision record has no entry, and when the readable copy
+    (`docs/rules.md`, generated) is out of date. About 150 entries to start with: policy §2 to
+    §5, the outcome rules, V1 to V12, the bounds, ADR 0022's decisions, ADR 0028's rules and
+    limits, D1 to D11, and the questions of this log that changed behaviour.
+  - (b) **Tags in the code and tests, and the index generated from them.** A comment such as
+    `# rule: policy-4.1` at the implementing function and at each test; a tool collects them
+    and reports rules without code or without a test. The list cannot go stale, but several
+    hundred files get tags, and a tag says less than a sentence does.
+  - (c) **An index of the decision records only** (`docs/decisions/README.md`: number, title,
+    status, what it replaces), and no link to code.
+- **Field practice (checked 2026-12-04):**
+  - Requirements tracing is the established form of this. Doorstop stores "each linkable item
+    (requirement, test case, etc.) … as a YAML file" in version control and provides
+    "validating item traceability" (https://github.com/doorstop-dev/doorstop, README): the
+    shape of (a). OpenFastTrace "keeps track of whether you actually implemented everything
+    you planned to in your specifications" (https://github.com/itsallcode/openfasttrace,
+    README); that it does so through tags in source files is my recollection of its user
+    guide, which I could not read today: the shape of (b).
+  - Decision records by themselves stop at (c): "The collection of ADRs created and maintained
+    in a project constitute its decision log" (https://adr.github.io/); the page says nothing
+    about links to code.
+  - No document benchmark I have read keeps such an index.
+- **Recommendation:** (a), as its own small package at the start of S1.5, with the index of
+  decision records of (c) generated from the same file. It gives one page to read, costs no
+  change to the code, and the test keeps it true. A tool such as Doorstop is not needed for
+  150 entries.
+- **Decision:**
+
+### Q131. When to revisit the design of the body and furniture allocation
+
+- **From:** Q118 (b), Q110 and Q82: the limits L1 to L18 of ADR 0028 §8 "come back at the
+  slice's checkpoint"; which of them occur in real documents "is measured then, not argued
+  now".
+- **Where it stands:** no corpus tree is inside any limit (all 50,400 pairs of tree and accepted
+  form score 1.0), and the S1 report's oracle row is 1.0 everywhere. The widest limit is L16:
+  any document whose text holds a superscript digit or a marker-shaped link and which has a
+  header, footer or footnote. A real document with "m²" and a page header is inside its scope,
+  and so is one with numbered citation links; most trees inside the scope still score 1.0. The
+  limits share one cause: the output is matched as tokens, and a token cannot tell a reference
+  from content. Matching whole output blocks to tree blocks first (the "block-matching" design)
+  would remove that cause and bring its own limits; it is a new definition of three metrics.
+- **Options:**
+  - (a) Redesign now, before S1.5.
+  - (b) Measure first. When the first real documents are scored (S2's corpus, or a sample
+    before it), count how many are inside each limit's scope and how many of those score below
+    what the policy gives; decide on a redesign from those counts.
+  - (c) Keep the design and the list of limits; do not revisit.
+- **Field practice:** OmniDocBench matches output blocks to annotated blocks before scoring
+  and leaves headers and footers out of the metrics (ADR 0022's research, cited under D1); no
+  benchmark I have read scores furniture apart from the body as this policy does, so there is
+  no practice for the allocation itself.
+- **Recommendation:** (b). It follows the reasoning the maintainer gave for Q118, and S1.5's
+  comparison with the field uses the body metric on documents chosen by others, which is where
+  a real effect would first show.
+- **Decision:**
+
 ## Notes from the maintainer, not yet acted on
 
 | Date | Note | Where it is taken up |
 |---|---|---|
-| 2026-12-03 | "All these rules that we set up, together with the ADRs, should be easy to inspect and verify all across the codebase, ideally." Not to be acted on immediately. | A proposal at WP11 (definition of done and README), or earlier if the maintainer asks: one place that lists each rule with its decision record, the code that implements it and the fixture or test that checks it, and a test that keeps that list true. |
+| 2026-12-03 | "All these rules that we set up, together with the ADRs, should be easy to inspect and verify all across the codebase, ideally." Not to be acted on immediately. | Proposed as **Q130** on 2026-12-04, for the checkpoint: one place that lists each rule with its decision record, the code that implements it and the fixture or test that checks it, and a test that keeps that list true. |
