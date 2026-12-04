@@ -104,6 +104,13 @@ mean per metric, with an aggregation written in this check: a document's score i
 its repetitions, the mean is over the documents the metric applies to. A metric that applies to
 no document has nothing to judge. A report that calls a violated bound kept is a finding here
 too.
+*Added 2026-12-04 (question Q114, decided (b); audit finding 9):* an `unscorable` attempt of a
+baseline is treated as a failed one, with a finding of the same form: like a failure it scores
+0 without its output being compared, and its zeros could pull a mean back under an "at most" bound
+(a `raw-text` heading bound left on two of ten documents held once one of them was made
+unscorable). V6 reads the status from the score records; that `scores.jsonl` states it rightly
+is V4's (it scores the stored outputs again). An unscorable attempt of any other engine is
+unchanged: scored 0, kept, counted in its own rate. No bound and no other rule changed.
 
 **V9, receipt and report.** `receipt.json` is written in its canonical form. It pins this run:
 run id, run spec hash, manifest hash, policy and spec version. The harness is pinned to a

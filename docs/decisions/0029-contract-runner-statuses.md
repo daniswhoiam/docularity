@@ -238,6 +238,9 @@ exactly what is not offered here.
    - (a) Leave V6 as it is.
    - (b) V6 also refuses a run with an `unscorable` baseline attempt, with its own finding.
    - *Recommendation:* (b), as a change to a verify check; it needs your approval.
+   - *Decided (b), 2026-12-04* (question Q114, after audit finding 9). V6 rule 3 now lists the
+     unscorable attempts of a baseline next to its failed ones, in the same form, read from the
+     score records; V4 is the check that shows those records are right. See ADR 0020, V6.
 
 ## Proposed wording for SPEC
 
