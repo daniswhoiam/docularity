@@ -1,0 +1,6087 @@
+{
+  "baselines": [
+    {
+      "adapter": "empty",
+      "checks": [
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "text_f1",
+          "n_docs": 400,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "region_recall",
+          "n_docs": 100,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "footnote_recall",
+          "n_docs": 100,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "heading_f1",
+          "n_docs": 362,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "table_cell_f1",
+          "n_docs": 150,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.01,
+          "metric": "teds_policy",
+          "n_docs": 150,
+          "observed": 0.0,
+          "within": true
+        }
+      ],
+      "config": "default"
+    },
+    {
+      "adapter": "raw-text",
+      "checks": [
+        {
+          "kind": "at least",
+          "limit": 0.9,
+          "metric": "text_f1",
+          "n_docs": 400,
+          "observed": 0.9996022309239782,
+          "within": true
+        },
+        {
+          "kind": "at least",
+          "limit": 0.9,
+          "metric": "region_recall",
+          "n_docs": 100,
+          "observed": 1.0,
+          "within": true
+        },
+        {
+          "kind": "at least",
+          "limit": 0.9,
+          "metric": "footnote_recall",
+          "n_docs": 100,
+          "observed": 1.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.1,
+          "metric": "heading_f1",
+          "n_docs": 362,
+          "observed": 0.0,
+          "within": true
+        },
+        {
+          "kind": "at most",
+          "limit": 0.0,
+          "metric": "table_cell_f1",
+          "n_docs": 150,
+          "observed": 0.0,
+          "within": true
+        }
+      ],
+      "config": "default"
+    }
+  ],
+  "bootstrap": {
+    "confidence": 0.95,
+    "resamples": 10000,
+    "seed": 20260101,
+    "version": "2"
+  },
+  "corpus": {
+    "categories": {
+      "deep-headings": 50,
+      "footnotes": 50,
+      "header-footer": 50,
+      "mixed-long": 50,
+      "nested-lists": 50,
+      "prose": 50,
+      "tables-merged": 50,
+      "tables-simple": 50
+    },
+    "manifest_sha256": "c9799d2f236bff069cbb911d417dd6c1bc0f633f78fe2aec9aeebafdb66b18fb",
+    "n_documents": 400,
+    "producers": {
+      "libreoffice": 200,
+      "python-docx": 200
+    }
+  },
+  "engines": [
+    {
+      "adapter": "markitdown",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9972074058664449,
+                "low": 0.9860264326987968
+              },
+              "mean": 0.9922518792053691,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999912463070357,
+                "low": 0.9996608368704953
+              },
+              "mean": 0.9998655850676732,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9086566766566767,
+                "low": 0.6631448551448551
+              },
+              "mean": 0.7978581418581419,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9996559059831643
+              },
+              "mean": 0.9998480733026589,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9191409897292251,
+                "low": 0.4634920634920635
+              },
+              "mean": 0.7188068209740036,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999829823441821,
+                "low": 0.9998481735659674
+              },
+              "mean": 0.9999234548430681,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.99479338634564,
+                "low": 0.9855358335200832
+              },
+              "mean": 0.9902437219049663,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9463002522808207,
+                "low": 0.807095120213333
+              },
+              "mean": 0.8838783552453395,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9689744480401464,
+                "low": 0.9318931914261315
+              },
+              "mean": 0.9516285532403969,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.99956990751316,
+                "low": 0.9991733668586944
+              },
+              "mean": 0.9993905327768602,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.990909090909091,
+                "low": 0.8181818181818182
+              },
+              "mean": 0.9231404958677686,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9527151211361737,
+                "low": 0.8322472848788639
+              },
+              "mean": 0.895405179615706,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9352380952380952,
+                "low": 0.6552380952380952
+              },
+              "mean": 0.8057142857142857,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9411122331731946,
+                "low": 0.8539308407048981
+              },
+              "mean": 0.9007839927154342,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9532425314928963,
+                "low": 0.9122452654822709
+              },
+              "mean": 0.9330420868955788,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999414654541654,
+                "low": 0.9964863798580477
+              },
+              "mean": 0.9986790561063777,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9541169941169941,
+                "low": 0.8033699633699634
+              },
+              "mean": 0.8926859806859807,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.999622641509434,
+                "low": 0.9912972570318614
+              },
+              "mean": 0.995945494167612,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9999014778325123,
+                "low": 0.9980211008702388
+              },
+              "mean": 0.9991208180360879,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9996955590461231,
+                "low": 0.9979790190426319
+              },
+              "mean": 0.998918306438669,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9206606175521775,
+                "low": 0.8437854176824836
+              },
+              "mean": 0.8843041063009999,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.953789311597514,
+                "low": 0.8948373586074175
+              },
+              "mean": 0.9267889594243212,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9718225815671404,
+                "low": 0.9497001534003772
+              },
+              "mean": 0.9612095715945046,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9997888924001915,
+                "low": 0.9992396007943201
+              },
+              "mean": 0.9995643403056659,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9208439087998697,
+                "low": 0.8438587018724277
+              },
+              "mean": 0.8844554723798616,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.954027076410643,
+                "low": 0.8949105500355305
+              },
+              "mean": 0.9269496019946024,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9719609827505081,
+                "low": 0.9497829270282231
+              },
+              "mean": 0.9613180671868711,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998143770841768,
+                "low": 0.9992672798648613
+              },
+              "mean": 0.999591911828161,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "MarkItDown",
+      "engine_version": "0.1.9",
+      "image_digest": "sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+      "license": "MIT",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.9207827725545064,
+              "low": 0.8438465736243734
+            },
+            "mean": 0.8843797893404307,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.9539030587941352,
+              "low": 0.8948373586074175
+            },
+            "mean": 0.9268692807094618,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.971902869063826,
+              "low": 0.949746218050049
+            },
+            "mean": 0.9612638193906878,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.9998021263009049,
+              "low": 0.9992538919138652
+            },
+            "mean": 0.9995781260669133,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    {
+      "adapter": "docling",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9881052259541199,
+                "low": 0.9345558526440879
+              },
+              "mean": 0.9646302598148315,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998374659692476,
+                "low": 0.9994389721540764
+              },
+              "mean": 0.9996581511288908,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9676190476190476,
+                "low": 0.8966666666666667
+              },
+              "mean": 0.9338095238095238,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998447494175062,
+                "low": 0.9993945923323682
+              },
+              "mean": 0.9996376265217625,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9982456140350877,
+                "low": 0.9762183235867447
+              },
+              "mean": 0.9878079035973772,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998719891411393,
+                "low": 0.999480769411429
+              },
+              "mean": 0.999701245369323,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.00021505376344086024,
+                "low": 0.0
+              },
+              "mean": 7.168458781362007e-05,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9959824091252663,
+                "low": 0.9884074746673518
+              },
+              "mean": 0.9923248544090092,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9929973582605162
+              },
+              "mean": 0.9968332994648784,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9980563208120856
+              },
+              "mean": 0.9990703712322536,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9995000095190396,
+                "low": 0.9991171635095591
+              },
+              "mean": 0.9993377982109461,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9971590909090909,
+                "low": 0.9441287878787878
+              },
+              "mean": 0.9744318181818182,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999697911434056,
+                "low": 0.9856858470972192
+              },
+              "mean": 0.995009468396318,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9618421052631578,
+                "low": 0.8701754385964913
+              },
+              "mean": 0.9179824561403509,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9994904190839955
+              },
+              "mean": 0.9998197901729169,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9925,
+                "low": 0.945
+              },
+              "mean": 0.9713888888888889,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9908725356236581
+              },
+              "mean": 0.9965326833763296,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9978862433862434
+              },
+              "mean": 0.9991763668430335,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998704471737377,
+                "low": 0.9964327717699585
+              },
+              "mean": 0.998611907200593,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9676190476190476,
+                "low": 0.9141428571428571
+              },
+              "mean": 0.9422857142857143,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.999622641509434,
+                "low": 0.9912972570318614
+              },
+              "mean": 0.995945494167612,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9999014778325123,
+                "low": 0.9980211008702388
+              },
+              "mean": 0.9991208180360879,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9996955590461231,
+                "low": 0.9979790190426319
+              },
+              "mean": 0.998918306438669,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.00010752688172043012,
+                "low": 0.0
+              },
+              "mean": 3.5842293906810036e-05,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9440817547444964,
+                "low": 0.9035093739622672
+              },
+              "mean": 0.9243725417046994,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9986654544452711,
+                "low": 0.9937584484011027
+              },
+              "mean": 0.9964371590029399,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9996635191968526,
+                "low": 0.9984866369915782
+              },
+              "mean": 0.9991225187037917,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9995900782591072,
+                "low": 0.9957818057386405
+              },
+              "mean": 0.9982276040998421,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.00010752688172043012,
+                "low": 0.0
+              },
+              "mean": 3.5842293906810036e-05,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9994080505130228,
+                "low": 0.9915576443200753
+              },
+              "mean": 0.9961497373099583,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9986654544452711,
+                "low": 0.9937584484011027
+              },
+              "mean": 0.9964371590029399,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9996635191968526,
+                "low": 0.9984866369915782
+              },
+              "mean": 0.9991225187037917,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.999674119582004,
+                "low": 0.9991206476549138
+              },
+              "mean": 0.9994459692600125,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "Docling",
+      "engine_version": "2.155.0",
+      "image_digest": "sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+      "license": "MIT",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 0.00010752688172043012,
+              "low": 0.0
+            },
+            "mean": 3.5842293906810036e-05,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.9704791443946351,
+              "low": 0.949532173312236
+            },
+            "mean": 0.9602611395073289,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.9986654544452711,
+              "low": 0.9937584484011027
+            },
+            "mean": 0.9964371590029399,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.9996635191968526,
+              "low": 0.9984866369915782
+            },
+            "mean": 0.9991225187037917,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.9996032979628318,
+              "low": 0.9975327886224532
+            },
+            "mean": 0.9988367866799274,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    {
+      "adapter": "tika",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.983625601503022,
+                "low": 0.9616899111428506
+              },
+              "mean": 0.9733135804524048,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9950310788691725,
+                "low": 0.9905237958156333
+              },
+              "mean": 0.9928533536878631,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9982564078525489,
+                "low": 0.988026322567604
+              },
+              "mean": 0.9937705054127838,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9352380952380952,
+                "low": 0.7933333333333333
+              },
+              "mean": 0.8676190476190476,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9944409633713838,
+                "low": 0.9904777504248814
+              },
+              "mean": 0.9924603311939427,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9964912280701754,
+                "low": 0.9524366471734892
+              },
+              "mean": 0.9756158071947546,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.996545682424588,
+                "low": 0.9920861619160886
+              },
+              "mean": 0.9944607284409976,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9975232899304944,
+                "low": 0.9924010872934613
+              },
+              "mean": 0.9951109707239122,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9739376451635239,
+                "low": 0.9413997987872227
+              },
+              "mean": 0.9582490101135442,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9867444878757357,
+                "low": 0.971094401824601
+              },
+              "mean": 0.9796722489923536,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9859632049637969,
+                "low": 0.9672921493228119
+              },
+              "mean": 0.977389475403066,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9887705514980664,
+                "low": 0.9850109978425401
+              },
+              "mean": 0.9869480672214714,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9943181818181818,
+                "low": 0.8882575757575758
+              },
+              "mean": 0.9488636363636364,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9089508975371434,
+                "low": 0.8918602636192225
+              },
+              "mean": 0.9004877596413562,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9236842105263158,
+                "low": 0.7403508771929824
+              },
+              "mean": 0.8359649122807017,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9973473132110297,
+                "low": 0.9941867064131944
+              },
+              "mean": 0.9957963059293413,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.985,
+                "low": 0.89
+              },
+              "mean": 0.9427777777777777,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.992413868940182,
+                "low": 0.9733631492533041
+              },
+              "mean": 0.9839515311905387,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.988885877053524,
+                "low": 0.9642197624420072
+              },
+              "mean": 0.9773730813404395,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9984733123740742,
+                "low": 0.9935573788712558
+              },
+              "mean": 0.9963681511432912,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9352380952380952,
+                "low": 0.8282857142857142
+              },
+              "mean": 0.8845714285714286,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.999622641509434,
+                "low": 0.9912972570318614
+              },
+              "mean": 0.995945494167612,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9999014778325123,
+                "low": 0.9980211008702388
+              },
+              "mean": 0.9991208180360879,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9976618505069346,
+                "low": 0.9941638151163342
+              },
+              "mean": 0.9960573578930857,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9970346434800308,
+                "low": 0.9913075899200501
+              },
+              "mean": 0.994440738068348,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9423347161803811,
+                "low": 0.9023240742464582
+              },
+              "mean": 0.9229604505779542,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9908727591582539,
+                "low": 0.9815049720216619
+              },
+              "mean": 0.9865230914501681,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9899243879106693,
+                "low": 0.9785585878867364
+              },
+              "mean": 0.9846277915931978,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9862485382985338,
+                "low": 0.9773348350217996
+              },
+              "mean": 0.9819290068939186,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9970346434800308,
+                "low": 0.9913075899200501
+              },
+              "mean": 0.994440738068348,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9423347161803811,
+                "low": 0.9023240742464582
+              },
+              "mean": 0.9229604505779542,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9908727591582539,
+                "low": 0.9815049720216619
+              },
+              "mean": 0.9865230914501681,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9899243879106693,
+                "low": 0.9785585878867364
+              },
+              "mean": 0.9846277915931978,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9862485382985338,
+                "low": 0.9773348350217996
+              },
+              "mean": 0.9819290068939186,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "Apache Tika",
+      "engine_version": "4.2.0",
+      "image_digest": "sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+      "license": "Apache-2.0",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 0.9970346434800308,
+              "low": 0.9913075899200501
+            },
+            "mean": 0.994440738068348,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.9423347161803811,
+              "low": 0.9023240742464582
+            },
+            "mean": 0.9229604505779542,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.9908727591582539,
+              "low": 0.9815049720216619
+            },
+            "mean": 0.9865230914501681,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.9899243879106693,
+              "low": 0.9785585878867364
+            },
+            "mean": 0.9846277915931978,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.9862485382985338,
+              "low": 0.9773348350217996
+            },
+            "mean": 0.9819290068939186,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    {
+      "adapter": "xberg",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9945099891144266,
+                "low": 0.9731509788436515
+              },
+              "mean": 0.9850123233814668,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999047567059699,
+                "low": 0.9996579515558051
+              },
+              "mean": 0.9997925684265371,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9918076767818846,
+                "low": 0.9717593188778841
+              },
+              "mean": 0.9831128591608023,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9352380952380952,
+                "low": 0.7933333333333333
+              },
+              "mean": 0.8676190476190476,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9993034091991468,
+                "low": 0.9980974026293531
+              },
+              "mean": 0.9987425491151847,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9964912280701754,
+                "low": 0.9524366471734892
+              },
+              "mean": 0.9756158071947546,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999375476979182,
+                "low": 0.9995596847880539
+              },
+              "mean": 0.9997777995142713,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9887906634220677,
+                "low": 0.979717789453987
+              },
+              "mean": 0.9843037326226265,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9919648182505325,
+                "low": 0.9768149493347035
+              },
+              "mean": 0.9846497088180182,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.192825311942959,
+                "low": 0.019882352941176473
+              },
+              "mean": 0.09394295900178254,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9959542166191713,
+                "low": 0.9852416671398708
+              },
+              "mean": 0.9911374554331925,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.9967914266835527,
+                "low": 0.9913517832416956
+              },
+              "mean": 0.9942149896631716,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9993685381436006,
+                "low": 0.9988278868208288
+              },
+              "mean": 0.9991067837387867,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9943181818181818,
+                "low": 0.8882575757575758
+              },
+              "mean": 0.9488636363636364,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9999746085484554
+              },
+              "mean": 0.9999915361828183,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9236842105263158,
+                "low": 0.7403508771929824
+              },
+              "mean": 0.8359649122807017,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9999267795844655
+              },
+              "mean": 0.9999739327548052,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.985,
+                "low": 0.89
+              },
+              "mean": 0.9427777777777777,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9965170068027212
+              },
+              "mean": 0.9987029478458049,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9971796536796537
+              },
+              "mean": 0.9989588744588744,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9999608300753011,
+                "low": 0.9971757602839654
+              },
+              "mean": 0.9989190659417901,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9352380952380952,
+                "low": 0.8282857142857142
+              },
+              "mean": 0.8845714285714286,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9893769470404985
+              },
+              "mean": 0.9959034267912773,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9912602352033931
+              },
+              "mean": 0.9966189088104878,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9930640222190571
+              },
+              "mean": 0.9976244480843185,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.9970346434800308,
+                "low": 0.9913075899200501
+              },
+              "mean": 0.994440738068348,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9477181299871881,
+                "low": 0.9073292749120228
+              },
+              "mean": 0.928222804394741,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.07833333333333332,
+                "low": 0.0
+              },
+              "mean": 0.029166666666666664,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998876199829182,
+                "low": 0.9997527078047503
+              },
+              "mean": 0.9998259172797893,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.981510679687104,
+                "low": 0.9627833592922683
+              },
+              "mean": 0.9729758537150807,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.9477181299871881,
+                "low": 0.9073292749120228
+              },
+              "mean": 0.928222804394741,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.12806060606060607,
+                "low": 0.014491978609625669
+              },
+              "mean": 0.06477629233511586,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.9954635147445451,
+                "low": 0.9845038114525964
+              },
+              "mean": 0.9904958867135165,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.996622832324719,
+                "low": 0.9890505698069468
+              },
+              "mean": 0.9931951819550225,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9994993186801086,
+                "low": 0.997323885207817
+              },
+              "mean": 0.9986562536598388,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "Xberg",
+      "engine_version": "1.5.4",
+      "image_digest": "sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+      "license": "MIT",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 0.9887313629532326,
+              "low": 0.9775600150934395
+            },
+            "mean": 0.9837082958917144,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.9477181299871881,
+              "low": 0.9073292749120228
+            },
+            "mean": 0.928222804394741,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 0.09916666666666667,
+              "low": 0.0078048128342245995
+            },
+            "mean": 0.04697147950089127,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.9977317573722725,
+              "low": 0.9922519057262982
+            },
+            "mean": 0.9952479433567584,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.9983114161623596,
+              "low": 0.9945252849034735
+            },
+            "mean": 0.9965975909775113,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.9996708041534099,
+              "low": 0.9985735812190704
+            },
+            "mean": 0.999241085469814,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    {
+      "adapter": "empty",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "docularity empty baseline",
+      "engine_version": "1.0.0",
+      "image_digest": "sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+      "license": "MIT",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    {
+      "adapter": "raw-text",
+      "by_category": {
+        "deep-headings": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998374506438188,
+                "low": 0.999438964491362
+              },
+              "mean": 0.9996581434661763,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "footnotes": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998238248706113,
+                "low": 0.998687874932078
+              },
+              "mean": 0.9993762713828451,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "header-footer": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 30
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998719891411393,
+                "low": 0.999480769411429
+              },
+              "mean": 0.999701245369323,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "mixed-long": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9995304304842602,
+                "low": 0.9991987585797578
+              },
+              "mean": 0.9993929328686489,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "nested-lists": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 44
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9999746085484554
+              },
+              "mean": 0.9999915361828183,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "prose": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 38
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "teds_policy": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9999267795844655
+              },
+              "mean": 0.9999739327548052,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-merged": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9998889567911883,
+                "low": 0.9974394761902354
+              },
+              "mean": 0.9990207261077277,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "tables-simple": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "region_recall": {
+              "interval": null,
+              "mean": null,
+              "n_docs": 0
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 50
+            },
+            "text_f1": {
+              "interval": {
+                "high": 1.0,
+                "low": 0.9993330525916011
+              },
+              "mean": 0.9997030592594801,
+              "n_docs": 50
+            }
+          },
+          "n_attempts": 50,
+          "n_docs": 50,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 50,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "by_producer": {
+        "libreoffice": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9997640413595432,
+                "low": 0.9993684061498798
+              },
+              "mean": 0.9996022309239782,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        },
+        "python-docx": {
+          "failure_rate": 0.0,
+          "metrics": {
+            "footnote_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "heading_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 181
+            },
+            "region_recall": {
+              "interval": {
+                "high": 1.0,
+                "low": 1.0
+              },
+              "mean": 1.0,
+              "n_docs": 50
+            },
+            "table_cell_f1": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "teds_policy": {
+              "interval": {
+                "high": 0.0,
+                "low": 0.0
+              },
+              "mean": 0.0,
+              "n_docs": 75
+            },
+            "text_f1": {
+              "interval": {
+                "high": 0.9997640413595432,
+                "low": 0.9993684061498798
+              },
+              "mean": 0.9996022309239782,
+              "n_docs": 200
+            }
+          },
+          "n_attempts": 200,
+          "n_docs": 200,
+          "n_failed": 0,
+          "n_unscorable": 0,
+          "status_counts": {
+            "error": 0,
+            "malformed": 0,
+            "ok": 200,
+            "timeout": 0,
+            "unscorable": 0,
+            "unsupported": 0
+          },
+          "unscorable_rate": 0.0
+        }
+      },
+      "config": "default",
+      "engine": "docularity raw-text baseline",
+      "engine_version": "1.0.0",
+      "image_digest": "sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+      "license": "MIT",
+      "nondeterministic": false,
+      "overall": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 100
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 362
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 100
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 150
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0,
+            "n_docs": 150
+          },
+          "text_f1": {
+            "interval": {
+              "high": 0.9997640413595432,
+              "low": 0.9993684061498798
+            },
+            "mean": 0.9996022309239782,
+            "n_docs": 400
+          }
+        },
+        "n_attempts": 400,
+        "n_docs": 400,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 400,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    }
+  ],
+  "known_limitations": [
+    "The documents LibreOffice wrote depend on the architecture of the machine that generated the corpus: the producer image is built for one architecture, and LibreOffice writes the platform into every document (ADR 0025, question Q69). The slice-1 corpus manifest hash is the one of the arm64 documents, so a slice-1 run cannot be reproduced byte for byte on amd64.",
+    "Engines run with their documented default configuration only. No engine was tuned.",
+    "`table_cell_f1` compares cells at fixed positions: a row or column an engine drops or adds shifts every cell after it.",
+    "`teds_policy` measures tables by edit distance. It is a secondary metric and nothing should be ranked by it.",
+    "Scope is DOCX input and Markdown output. Other formats, scanned documents and OCR are not covered.",
+    "Generated documents only. Results say how engines handle documents built from the generator's templates, not how they handle documents found in the wild.",
+    "One language pair: the documents mix German and English text, and no other language.",
+    "No field-standard metric yet. `teds_policy` is not the TEDS of the literature, `table_cell_f1` is not GriTS, and there is no NED; standard TEDS, TEDS-S, GriTS and NED come in slice 1.5. Scores here are not comparable with the published results of other benchmarks.",
+    "The scorers have named limits: shapes of output, listed in ADR 0028 section 8, on which a faithful rendering scores below 1.0. None of them occurs in the slice-1 corpus (generator 0.3.0, seed 2026, 200 trees), where every tree's reference rendering scores 1.0 in every accepted form (question Q118). A corpus of other documents can hold them.",
+    "Quality only: latency, throughput and memory are not measured. Wall times in the attempt log are informational.",
+    "Confidence intervals describe one thing: how a mean would vary if other trees were drawn from the same generator, each with its renderings by every producer. They say nothing about documents of another kind, and they do not include run-to-run variation of an engine.",
+    "Reading order is not scored. Text is compared as a multiset of tokens.",
+    "Adapter images are built locally and pinned to the digest of that local build. They are not published, so another machine has to rebuild and re-pin them, which yields different digests."
+  ],
+  "metrics": [
+    "text_f1",
+    "region_recall",
+    "footnote_recall",
+    "heading_f1",
+    "table_cell_f1",
+    "teds_policy"
+  ],
+  "oracle": {
+    "by_category": {
+      "deep-headings": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "teds_policy": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "footnotes": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "teds_policy": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "header-footer": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 30
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "table_cell_f1": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "teds_policy": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "mixed-long": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "nested-lists": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 44
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "teds_policy": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "prose": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 38
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "teds_policy": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "tables-merged": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "tables-simple": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "region_recall": {
+            "interval": null,
+            "mean": null,
+            "n_docs": 0
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          }
+        },
+        "n_attempts": 50,
+        "n_docs": 50,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 50,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    "by_producer": {
+      "libreoffice": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 181
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 75
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 75
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 200
+          }
+        },
+        "n_attempts": 200,
+        "n_docs": 200,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 200,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      },
+      "python-docx": {
+        "failure_rate": 0.0,
+        "metrics": {
+          "footnote_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "heading_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 181
+          },
+          "region_recall": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 50
+          },
+          "table_cell_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 75
+          },
+          "teds_policy": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 75
+          },
+          "text_f1": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0,
+            "n_docs": 200
+          }
+        },
+        "n_attempts": 200,
+        "n_docs": 200,
+        "n_failed": 0,
+        "n_unscorable": 0,
+        "status_counts": {
+          "error": 0,
+          "malformed": 0,
+          "ok": 200,
+          "timeout": 0,
+          "unscorable": 0,
+          "unsupported": 0
+        },
+        "unscorable_rate": 0.0
+      }
+    },
+    "checks": [
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "text_f1",
+        "n_docs": 400,
+        "observed": 1.0,
+        "within": true
+      },
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "region_recall",
+        "n_docs": 100,
+        "observed": 1.0,
+        "within": true
+      },
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "footnote_recall",
+        "n_docs": 100,
+        "observed": 1.0,
+        "within": true
+      },
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "heading_f1",
+        "n_docs": 362,
+        "observed": 1.0,
+        "within": true
+      },
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "table_cell_f1",
+        "n_docs": 150,
+        "observed": 1.0,
+        "within": true
+      },
+      {
+        "kind": "at least",
+        "limit": 0.99,
+        "metric": "teds_policy",
+        "n_docs": 150,
+        "observed": 1.0,
+        "within": true
+      }
+    ],
+    "overall": {
+      "failure_rate": 0.0,
+      "metrics": {
+        "footnote_recall": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 362
+        },
+        "region_recall": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 150
+        },
+        "text_f1": {
+          "interval": {
+            "high": 1.0,
+            "low": 1.0
+          },
+          "mean": 1.0,
+          "n_docs": 400
+        }
+      },
+      "n_attempts": 400,
+      "n_docs": 400,
+      "n_failed": 0,
+      "n_unscorable": 0,
+      "status_counts": {
+        "error": 0,
+        "malformed": 0,
+        "ok": 400,
+        "timeout": 0,
+        "unscorable": 0,
+        "unsupported": 0
+      },
+      "unscorable_rate": 0.0
+    }
+  },
+  "pairwise": [
+    {
+      "config": "default",
+      "engine": "markitdown",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 1.0,
+              "low": 0.9998924731182796
+            },
+            "mean": 0.9999641577060931
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.03981176034194467,
+              "low": -0.11645707810603989
+            },
+            "mean": -0.07588135016689823
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.04266414219448411,
+              "low": -0.1012904842084964
+            },
+            "mean": -0.0695678782934781
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": -0.02725322226604243,
+              "low": -0.04936354609164717
+            },
+            "mean": -0.037858699313103816
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0019357927125431829,
+              "low": 0.00010512683932228928
+            },
+            "mean": 0.0007413393869859508
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "docling"
+    },
+    {
+      "config": "default",
+      "engine": "markitdown",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.00869241007994992,
+              "low": 0.002965356519969209
+            },
+            "mean": 0.005559261931652015
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.001008674104843621,
+              "low": -0.08113085840148104
+            },
+            "mean": -0.03858066123752346
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.03323612692776112,
+              "low": -0.09140357347297134
+            },
+            "mean": -0.0596538107407063
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": -0.013470725888696689,
+              "low": -0.034094577152223526
+            },
+            "mean": -0.023363972202509964
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0222268055699808,
+              "low": 0.013282963546071946
+            },
+            "mean": 0.01764911917299472
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "tika"
+    },
+    {
+      "config": "default",
+      "engine": "markitdown",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.022439984906560517,
+              "low": 0.011268637046767394
+            },
+            "mean": 0.01629170410828562
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.006469170932894008,
+              "low": -0.08636343463322105
+            },
+            "mean": -0.04384301505431032
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.0078048128342245995,
+              "low": -0.09916666666666667
+            },
+            "mean": -0.04697147950089127
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.04112137182481623,
+              "low": -0.10063981985826331
+            },
+            "mean": -0.06837866264729653
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": -0.02428141808380546,
+              "low": -0.04702738003216145
+            },
+            "mean": -0.03533377158682349
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0010364601423913378,
+              "low": -0.00022902834572846587
+            },
+            "mean": 0.0003370405970992696
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "xberg"
+    },
+    {
+      "config": "default",
+      "engine": "markitdown",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9207827725545064,
+              "low": 0.8438465736243734
+            },
+            "mean": 0.8843797893404307
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9539030587941352,
+              "low": 0.8948373586074175
+            },
+            "mean": 0.9268692807094618
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.971902869063826,
+              "low": 0.949746218050049
+            },
+            "mean": 0.9612638193906878
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9998021263009049,
+              "low": 0.9992538919138652
+            },
+            "mean": 0.9995781260669133
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "empty"
+    },
+    {
+      "config": "default",
+      "engine": "markitdown",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9207827725545064,
+              "low": 0.8438465736243734
+            },
+            "mean": 0.8843797893404307
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9539030587941352,
+              "low": 0.8948373586074175
+            },
+            "mean": 0.9268692807094618
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.971902869063826,
+              "low": 0.949746218050049
+            },
+            "mean": 0.9612638193906878
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0002716519209836621,
+              "low": -0.00038120047408063407
+            },
+            "mean": -2.4104857064832785e-05
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "raw-text"
+    },
+    {
+      "config": "default",
+      "engine": "docling",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.9912875576608124,
+              "low": -0.9970010070784351
+            },
+            "mean": -0.9944048957744411
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.04833839016502328,
+              "low": 0.026542345334774065
+            },
+            "mean": 0.03730068892937477
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.014580057923359813,
+              "low": 0.006038625512793883
+            },
+            "mean": 0.0099140675527718
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.02063429228643765,
+              "low": 0.009107417708167365
+            },
+            "mean": 0.014494727110593852
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.02142671745005431,
+              "low": 0.012711115560460007
+            },
+            "mean": 0.01690777978600877
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "tika"
+    },
+    {
+      "config": "default",
+      "engine": "docling",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.9775235931288611,
+              "low": -0.9886854481101585
+            },
+            "mean": -0.9836724535978075
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0432343054453066,
+              "low": 0.02103757689034147
+            },
+            "mean": 0.03203833511258791
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.0078048128342245995,
+              "low": -0.09916666666666667
+            },
+            "mean": -0.04697147950089127
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.004984846607857585,
+              "low": -0.0025046786118585462
+            },
+            "mean": 0.001189215646181574
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.004713207829459165,
+              "low": 0.0006590811028828192
+            },
+            "mean": 0.002524927726280324
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.000715003085968613,
+              "low": -0.0018545752320942022
+            },
+            "mean": -0.0004042987898866812
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "xberg"
+    },
+    {
+      "config": "default",
+      "engine": "docling",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.00010752688172043012,
+              "low": 0.0
+            },
+            "mean": 3.5842293906810036e-05
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9704791443946351,
+              "low": 0.949532173312236
+            },
+            "mean": 0.9602611395073289
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9986654544452711,
+              "low": 0.9937584484011027
+            },
+            "mean": 0.9964371590029399
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9996635191968526,
+              "low": 0.9984866369915782
+            },
+            "mean": 0.9991225187037917
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9996032979628318,
+              "low": 0.9975327886224532
+            },
+            "mean": 0.9988367866799274
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "empty"
+    },
+    {
+      "config": "default",
+      "engine": "docling",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.9998924731182796,
+              "low": -1.0
+            },
+            "mean": -0.9999641577060931
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9704791443946351,
+              "low": 0.949532173312236
+            },
+            "mean": 0.9602611395073289
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9986654544452711,
+              "low": 0.9937584484011027
+            },
+            "mean": 0.9964371590029399
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9996635191968526,
+              "low": 0.9984866369915782
+            },
+            "mean": 0.9991225187037917
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 3.8774568688060285e-05,
+              "low": -0.002096708457733243
+            },
+            "mean": -0.0007654442440507836
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "raw-text"
+    },
+    {
+      "config": "default",
+      "engine": "tika",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.015041441961607505,
+              "low": 0.006877846923937003
+            },
+            "mean": 0.010732442176633605
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.002657312043074622,
+              "low": -0.008363900644061895
+            },
+            "mean": -0.005262353816786858
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.9921951871657754,
+              "low": 0.9008333333333334
+            },
+            "mean": 0.9530285204991087
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.003452875607174666,
+              "low": -0.01434946148595373
+            },
+            "mean": -0.008724851906590225
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": -0.006346249859477626,
+              "low": -0.018441563101058822
+            },
+            "mean": -0.011969799384313529
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.012889186369907102,
+              "low": -0.022062483083654993
+            },
+            "mean": -0.01731207857589545
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "xberg"
+    },
+    {
+      "config": "default",
+      "engine": "tika",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.9970346434800308,
+              "low": 0.9913075899200501
+            },
+            "mean": 0.994440738068348
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9423347161803811,
+              "low": 0.9023240742464582
+            },
+            "mean": 0.9229604505779542
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 1.0,
+              "low": 1.0
+            },
+            "mean": 1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9908727591582539,
+              "low": 0.9815049720216619
+            },
+            "mean": 0.9865230914501681
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9899243879106693,
+              "low": 0.9785585878867364
+            },
+            "mean": 0.9846277915931978
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9862485382985338,
+              "low": 0.9773348350217996
+            },
+            "mean": 0.9819290068939186
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "empty"
+    },
+    {
+      "config": "default",
+      "engine": "tika",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.002965356519969209,
+              "low": -0.00869241007994992
+            },
+            "mean": -0.005559261931652015
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9423347161803811,
+              "low": 0.9023240742464582
+            },
+            "mean": 0.9229604505779542
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9908727591582539,
+              "low": 0.9815049720216619
+            },
+            "mean": 0.9865230914501681
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9899243879106693,
+              "low": 0.9785585878867364
+            },
+            "mean": 0.9846277915931978
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.013320598883500012,
+              "low": -0.02228210959531951
+            },
+            "mean": -0.017673224030059553
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "raw-text"
+    },
+    {
+      "config": "default",
+      "engine": "xberg",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.9887313629532326,
+              "low": 0.9775600150934395
+            },
+            "mean": 0.9837082958917144
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9477181299871881,
+              "low": 0.9073292749120228
+            },
+            "mean": 0.928222804394741
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": 0.09916666666666667,
+              "low": 0.0078048128342245995
+            },
+            "mean": 0.04697147950089127
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9977317573722725,
+              "low": 0.9922519057262982
+            },
+            "mean": 0.9952479433567584
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9983114161623596,
+              "low": 0.9945252849034735
+            },
+            "mean": 0.9965975909775113
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9996708041534099,
+              "low": 0.9985735812190704
+            },
+            "mean": 0.999241085469814
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "empty"
+    },
+    {
+      "config": "default",
+      "engine": "xberg",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.011268637046767394,
+              "low": -0.022439984906560517
+            },
+            "mean": -0.01629170410828562
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9477181299871881,
+              "low": 0.9073292749120228
+            },
+            "mean": 0.928222804394741
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -0.9008333333333334,
+              "low": -0.9921951871657754
+            },
+            "mean": -0.9530285204991087
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.9977317573722725,
+              "low": 0.9922519057262982
+            },
+            "mean": 0.9952479433567584
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.9983114161623596,
+              "low": 0.9945252849034735
+            },
+            "mean": 0.9965975909775113
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.00014130922408328583,
+              "low": -0.0010589203517077372
+            },
+            "mean": -0.0003611454541641024
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "raw-text"
+    },
+    {
+      "config": "default",
+      "engine": "empty",
+      "metrics": {
+        "footnote_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "heading_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 362
+        },
+        "region_recall": {
+          "difference": {
+            "interval": {
+              "high": -1.0,
+              "low": -1.0
+            },
+            "mean": -1.0
+          },
+          "n_docs": 100
+        },
+        "table_cell_f1": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 150
+        },
+        "teds_policy": {
+          "difference": {
+            "interval": {
+              "high": 0.0,
+              "low": 0.0
+            },
+            "mean": 0.0
+          },
+          "n_docs": 150
+        },
+        "text_f1": {
+          "difference": {
+            "interval": {
+              "high": -0.9993684061498798,
+              "low": -0.9997640413595432
+            },
+            "mean": -0.9996022309239782
+          },
+          "n_docs": 400
+        }
+      },
+      "other_config": "default",
+      "other_engine": "raw-text"
+    }
+  ],
+  "policy_version": "0.2",
+  "receipt": {
+    "corpus_manifest_sha256": "c9799d2f236bff069cbb911d417dd6c1bc0f633f78fe2aec9aeebafdb66b18fb",
+    "engines": [
+      {
+        "adapter": "markitdown",
+        "config": "default",
+        "engine": "MarkItDown",
+        "engine_version": "0.1.9",
+        "image_declared": "docularity/adapter-markitdown@sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+        "image_digest": "sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+        "image_id": "sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+        "image_repo_digests": [
+          "docularity/adapter-markitdown@sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911"
+        ],
+        "license": "MIT",
+        "nondeterministic": false
+      },
+      {
+        "adapter": "docling",
+        "config": "default",
+        "engine": "Docling",
+        "engine_version": "2.155.0",
+        "image_declared": "docularity/adapter-docling@sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+        "image_digest": "sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+        "image_id": "sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+        "image_repo_digests": [
+          "docularity/adapter-docling@sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac"
+        ],
+        "license": "MIT",
+        "nondeterministic": false
+      },
+      {
+        "adapter": "tika",
+        "config": "default",
+        "engine": "Apache Tika",
+        "engine_version": "4.2.0",
+        "image_declared": "docularity/adapter-tika@sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+        "image_digest": "sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+        "image_id": "sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+        "image_repo_digests": [
+          "docularity/adapter-tika@sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e"
+        ],
+        "license": "Apache-2.0",
+        "nondeterministic": false
+      },
+      {
+        "adapter": "xberg",
+        "config": "default",
+        "engine": "Xberg",
+        "engine_version": "1.5.4",
+        "image_declared": "docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+        "image_digest": "sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+        "image_id": "sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+        "image_repo_digests": [
+          "docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a"
+        ],
+        "license": "MIT",
+        "nondeterministic": false
+      },
+      {
+        "adapter": "empty",
+        "config": "default",
+        "engine": "docularity empty baseline",
+        "engine_version": "1.0.0",
+        "image_declared": "docularity/adapter-empty@sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+        "image_digest": "sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+        "image_id": "sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+        "image_repo_digests": [
+          "docularity/adapter-empty@sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832"
+        ],
+        "license": "MIT",
+        "nondeterministic": false
+      },
+      {
+        "adapter": "raw-text",
+        "config": "default",
+        "engine": "docularity raw-text baseline",
+        "engine_version": "1.0.0",
+        "image_declared": "docularity/adapter-raw-text@sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+        "image_digest": "sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+        "image_id": "sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+        "image_repo_digests": [
+          "docularity/adapter-raw-text@sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30"
+        ],
+        "license": "MIT",
+        "nondeterministic": false
+      }
+    ],
+    "finished_at": "2026-12-04T12:06:32.326Z",
+    "harness": {
+      "dirty": false,
+      "git_sha": "44378fb427d0fb5daedf80d70d32b27cb09feffb",
+      "version": "0.1.0"
+    },
+    "host": {
+      "container_arch": "aarch64",
+      "container_client_version": "29.8.0",
+      "container_cpus": 10,
+      "container_mem_bytes": 18830385152,
+      "container_os": "Docker Desktop",
+      "container_runtime": "docker",
+      "container_server_version": "29.8.0",
+      "cpu": "Apple M2 Pro",
+      "cpu_count": 10,
+      "machine": "arm64",
+      "os": "macOS-26.6.2-arm64-arm-64bit",
+      "python": "3.12.12",
+      "ram_bytes": 34359738368,
+      "unicode_data": "15.0.0"
+    },
+    "policy_version": "0.2",
+    "run_id": "20261204T115022Z-bdd49e9e",
+    "run_spec_sha256": "bdd49e9e6bf2af4a1bd27446cd9fef355d463b8e53bff7697ad280a02c4907ec",
+    "schema_version": "1",
+    "scoring": {
+      "component_versions": {
+        "bootstrap": "2",
+        "list_labels": "1",
+        "markdown_projection": "5",
+        "normalizer": "2",
+        "output_limits": "1",
+        "reference_projection": "6",
+        "table_projection": "3",
+        "tokenizer": "2"
+      },
+      "environment": {
+        "packages": {
+          "html5lib": "1.1",
+          "markdown-it-py": "4.3.0",
+          "mdit-py-plugins": "0.7.0"
+        },
+        "python": "3.12.12",
+        "unicode_data": "15.0.0"
+      },
+      "harness": {
+        "dirty": false,
+        "git_sha": "44378fb427d0fb5daedf80d70d32b27cb09feffb",
+        "version": "0.1.0"
+      },
+      "policy_version": "0.2",
+      "scorer_versions": {
+        "footnote_recall": "1.0.0",
+        "heading_f1": "1.2.0",
+        "region_recall": "1.0.0",
+        "table_cell_f1": "1.3.0",
+        "teds_policy": "1.3.0",
+        "text_f1": "2.0.0"
+      }
+    },
+    "spec_version": "0.2",
+    "started_at": "2026-12-04T11:50:22.390Z"
+  },
+  "repetitions": 1,
+  "run_id": "20261204T115022Z-bdd49e9e",
+  "schema_version": "4",
+  "spec_version": "0.2",
+  "timeout_s": 60.0
+}

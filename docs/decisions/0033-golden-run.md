@@ -1,10 +1,9 @@
 # 0033 — The golden run (WP9)
 
 - **Status:** accepted for S1 (WP9), amended after the integrity audit of the golden run
-  (findings G1 to G7, ADR 0035) and the orchestrator's decisions of 2026-12-04 (V5, V1 and V10,
-  V4's entry point, processes). `golden/outcomes/` is frozen. `golden/s1/` is frozen from the
-  final S1 run, in the commit that puts it under the golden test; until then it is listed as
-  not yet frozen (section 4). Question Q128 is open (section 9).
+  (findings G1 to G7, ADR 0035) and the orchestrator's decisions of 2026-12-04 (listed under
+  "Decided"). Both golden runs are frozen. Open for the maintainer: question Q128 only
+  (section 9).
 - **Date:** 2026-12-04
 - **Spec:** `docs/slices/s1-remainder.md`, WP9, decision D7 and exit criterion 6; ADR 0022,
   row C4; ADR 0031, section 1 (`oracle.jsonl`, question Q119); ADR 0032 (scoring time); ADR
@@ -17,8 +16,8 @@
 - **Tests:** `tests/golden/test_archive.py`, `tests/golden/test_golden_machinery.py`,
   `tests/golden/test_golden_outcomes.py`, `tests/golden/test_golden_run.py` (the golden test),
   `tests/verify/test_v04_without_outputs.py`
-- **Golden runs:** `golden/outcomes/`, the run of every outcome `20261204T120000Z-b19eb37b`;
-  `golden/s1/`, to be frozen from the final S1 run
+- **Golden runs:** `golden/s1/`, the final S1 run `20261204T115022Z-bdd49e9e`;
+  `golden/outcomes/`, the run of every outcome `20261204T120000Z-b19eb37b`
 
 ## Context
 
@@ -39,6 +38,14 @@ directories that were wrong, and that the S1 run cannot show a regression in how
 counted. Sections 3 to 8 describe the golden test as it stands after those fixes. The branch was
 then rebuilt on `s1` with ADR 0036's processes; nothing frozen from the first S1 run is in its
 history, because that run's `evidence.jsonl` holds the account's paths (question Q127).
+
+`golden/s1` is frozen from the final S1 run, `20261204T115022Z-bdd49e9e`. Following Q127's
+decision (b), it was made from a clone at the neutral path `/Users/Shared/docularity`, checked
+out at `44378fb` with a clean tree, on the corpus regenerated there with the pinned hash
+(`c9799d2f…`), with the six adapters 10 of 10 each at that commit: 2,400 attempts, all `ok`, every
+`output_sha256` equal to both earlier S1 runs. It was scored with the default number of
+processes, reported and verified (12 of 12 checks), then scored and reported again in one
+process with the same bytes in every file.
 
 The audit's findings, as ADR 0035 and the questions log number them, and the names of the
 auditor's scripts:
@@ -68,9 +75,9 @@ must pass) are no findings; `g09` is the source of a test (section 5).
 | `outputs.tar.sha256` | One line, `<sha256>  outputs.tar`, as `shasum -a 256` writes it | The pin of D7; `shasum -a 256 -c outputs.tar.sha256` checks the archive by hand |
 | `outputs.tar` | The engine outputs (section 2) | D7: git-ignored for `golden/s1` (`/golden/*/outputs.tar`), committed for `golden/outcomes` (section 8) |
 
-Frozen from the first S1 run, `golden/s1` took 10.6 MB (most of it `evidence.jsonl`, 5.1 MB,
-`attempts.jsonl`, 2.6 MB, and `scores.jsonl`, 2.0 MB), and its archive 28 MB outside git; the
-final run will be about as large. `golden/outcomes` takes 595 KB in git, its archive included.
+`golden/s1` takes 10.5 MB in git, most of it `evidence.jsonl` (5.0 MB), `attempts.jsonl`
+(2.6 MB) and `scores.jsonl` (2.0 MB); its archive, outside git, has 28 MB. `golden/outcomes`
+takes 595 KB in git, its archive included.
 A golden directory is laid out as a run directory without `inputs/` and `outputs/`, so the
 harness's own `load_run` reads it, pointed at `corpus.json`.
 
@@ -208,9 +215,11 @@ without prior inspection".
 
    A failing check fails every comparison, with the check's findings and any byte difference
    named; a byte difference names the file, the first line that differs and, for a score log,
-   whose record it is. The work runs once per golden run per test session (a session-scoped
-   fixture); four tests, one per file, read its result. Nothing is written into `golden/`: the
-   hashes of every file there are taken before and after, and a change is a failure.
+   whose record it is. The work runs once per golden run: one test per golden run compares
+   all four files and names every one that differs. (Four tests reading one session fixture
+   re-scored S1 once on each worker of `pytest -n` that ran one of them, three times over.)
+   Nothing is written into `golden/`: the hashes of every file there are taken before and
+   after, and a change is a failure.
 
 **Which checks, and why not V1, V5, V10 and V11** (decided by the orchestrator, 2026-12-04).
 Every check runs as it is (`run_check` on a `VerifyContext`), never a copy of its logic. V11
@@ -240,17 +249,15 @@ leaving out exactly the links that read outputs.
 processes (one per processor, ADR 0036); where processes cannot be started, as in the sandbox,
 the pool falls back to one by itself. The bytes do not depend on it.
 
-**Not yet frozen.** `golden/s1` is listed in `NOT_YET_FROZEN`, not in the golden test's list.
-A test asserts that its committed files are not there, so it fails as soon as they appear: the
-commit that freezes `golden/s1` has to move it into the list of golden runs, and the golden
-test then runs on it. An absent golden run is never a quiet skip: one in the list fails
-`load_golden`, and one not yet frozen is named by a passing test that turns red the moment it
-is frozen.
+**A golden run that is missing.** A golden run in the test's list whose files are missing fails
+`load_golden`; it is never a quiet skip. Until the final S1 run was frozen, `golden/s1` was
+listed apart, with a test that failed as soon as its files appeared, so that the commit that
+froze it had to put it under the golden test; that commit did, and removed the list.
 
-**Time.** `golden/outcomes`: about ten seconds. `golden/s1`, measured on the first freeze in one
-process and with V5, while other jobs ran: 78 seconds without the archive, 595 more with it (V4
-scores the outputs again, and so does the byte comparison). With several processes it takes a
-fraction of that.
+**Time.** `golden/outcomes`: about ten seconds. `golden/s1`, in one process (the sandbox lets
+the pool start none): 70 seconds without the archive, about 400 more with it (V4 scores the
+outputs again, and so does the byte comparison). Where processes can start, the scoring is
+spread over `default_jobs()` of them.
 
 ### 5. When the golden run is stale
 
@@ -361,7 +368,7 @@ fixed, the pretend runtime ticks a millisecond per call from a fixed epoch, and 
 depend on the container's name alone. A test builds it twice from one checkout into one work
 directory and gets the same bytes, and the script, run twice at `cef86c2`, gave the same 13
 files. What still enters the bytes, as for any run, is recorded with it: the absolute path of
-the work directory (in the mount sources of `evidence.jsonl`; question Q127 asks about these
+the work directory (in the mount sources of `evidence.jsonl`; question Q127 concerns these
 paths), the host facts, the interpreter and parser versions, and the commit. Built elsewhere,
 it gives other bytes in those places.
 
@@ -390,12 +397,24 @@ aggregation and shows the golden test failing on `golden/outcomes` (V9, and `rep
 
 ## Evidence
 
-- **The first freeze of the S1 run** (`20261204T021608Z-bdd49e9e`, not in the history): the
-  ten copied files and `corpus.json` equalled the originals (`cmp`); the archive held 2,400
-  members in 28,088,320 bytes (SHA-256 `125f0fb2…`), packed again from the run's outputs and
-  from the members read back with the same bytes; `bsdtar` listed every member as
-  `-rw-r--r--`, owner `0 0`, dated 1 January 1970. Its golden test with the checks of section 4
-  (V5 included, one process) passed 8 of 8 in 675 seconds.
+- **`golden/s1`, frozen from the final S1 run** `20261204T115022Z-bdd49e9e` with the script,
+  in 3 minutes 44 seconds in one process (V1 to V9 and V12 ran on the run and passed). The run
+  directory was only read: the modification times of its files are unchanged. The ten copied
+  files and `corpus.json` equal the originals (`cmp`), and the six whose SHA-256 the run's maker
+  recorded match it (`scores.jsonl` `3768a22c…`, `oracle.jsonl` `0e982ed2…`, `report.json`
+  `b0db9738…`, `report.md` `e3a5dd64…`, `receipt.json` `36a7ca30…`, `verify.json` `f2bf71f3…`).
+  The archive holds 2,400 members in 28,088,320 bytes, SHA-256
+  `70f16f0200d065c20ac3218abe2796801aaeedca33397ef673e134908fbbc9ae`. Its bytes differ from the
+  first S1 run's archive although every `output_sha256` is equal: a stored `result.json` also
+  holds the adapter's own timing. The only absolute paths in `golden/` are the 4,800 mount
+  sources under `/Users/Shared/docularity` (Q127 (b)); the account's name appears nowhere.
+- **The golden test on `golden/s1` and `golden/outcomes`:** every check of section 4 passes on
+  both, and `scores.jsonl`, `oracle.jsonl`, `report.json` and `report.md` come out byte for
+  byte as committed.
+- **The first freeze of the S1 run** (`20261204T021608Z-bdd49e9e`, not in the history), for the
+  archive's format: packed again from the run's outputs and from the members read back, the
+  archive gave the same bytes; `bsdtar` listed every member as `-rw-r--r--`, owner `0 0`, dated
+  1 January 1970.
 - **`golden/outcomes`**, built twice at `cef86c2` with the same 13 files; archive SHA-256
   `38a874618a22a8a2ae8b1d64d84f820e5f37b4f5d8fee5a63f6ed65910e9353d`. Its golden test passes in
   about ten seconds.
@@ -479,13 +498,27 @@ Read on 2026-12-04:
 
 No other benchmark harness's code was read.
 
-## For review
+## Decided
 
-- **Question Q128** (section 9): how "changes only with a version bump" is to be enforced.
-- **Freezing `golden/s1`** from the final run: the freeze runs the checks of section 6 on it;
-  the commit moves `s1` from `NOT_YET_FROZEN` into the golden test's list. The S1 archive is not
-  committed: copy it to `golden/s1/outputs.tar` in the main checkout and check it there with
-  `shasum -a 256 -c outputs.tar.sha256`. When a remote exists, it becomes a release asset (D7),
-  and the golden test will need to say where it is fetched from.
-- **Host paths in `evidence.jsonl`** (question Q127): every evidence record names the host paths
-  of its bind mounts; `golden/outcomes` holds those of the temporary directory it was built in.
+By the orchestrator, 2026-12-04, within the orchestrator's remit:
+
+- **V5 is not among the golden test's checks** and runs at the freeze (section 4): it depends on
+  the interpreter's patch release, its Unicode database and the parsers, which the suite tests
+  directly.
+- **V1, V10 and V11 do not run on a golden directory** (section 4): `verify.json` records them,
+  the freeze requires it to say they passed, and the freeze runs V1 on the run itself.
+- **V4 gets a public entry point** for the part that needs no stored outputs,
+  `check_without_outputs` (section 4); the golden code calls no private function.
+- **`golden/outcomes`' archive is committed** (section 8), the one exception to D7.
+- **The golden test's re-scoring passes `default_jobs()`** (section 4).
+
+Question Q127 was decided (b) on 2026-12-04 (questions log): the final S1 run is made from a
+clone at a neutral path, `/Users/Shared/docularity`.
+
+Open for the maintainer: **question Q128** (section 9), how "changes only with a version bump"
+is to be enforced.
+
+After the merge, copy the S1 archive to `golden/s1/outputs.tar` in the main checkout and check
+it there with `shasum -a 256 -c outputs.tar.sha256`; it is not committed (D7). When a remote
+exists, it becomes a release asset, and the golden test will need to say where it is fetched
+from.

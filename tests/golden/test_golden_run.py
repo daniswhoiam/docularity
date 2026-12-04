@@ -1,13 +1,12 @@
 """The golden test of slice 1 (WP9, exit criterion 6; ADR 0033).
 
-``golden/s1/`` will hold the S1 run frozen: its small files in git, its engine outputs in
+``golden/s1/`` holds the final S1 run frozen: its small files in git, its engine outputs in
 ``golden/s1/outputs.tar``, which git ignores (decision D7), pinned by
-``golden/s1/outputs.tar.sha256``. It is frozen from the final S1 run; until then it is listed in
-:data:`NOT_YET_FROZEN`, and a test fails as soon as its files appear, so that the commit that
-freezes it also puts it under the golden test. ``golden/outcomes/`` holds a small run of every
-outcome an attempt can have (:mod:`support.golden_outcomes`), archive included, so that what
-S1 never shows (failures, ``unscorable`` output, two repetitions) is checked in every
-checkout; its archive is never optional. For every golden run:
+``golden/s1/outputs.tar.sha256``. ``golden/outcomes/`` holds a small run of every outcome an
+attempt can have (:mod:`support.golden_outcomes`), archive included, so that what S1 never
+shows (failures, ``unscorable`` output, two repetitions) is checked in every checkout; its
+archive is never optional. A golden run listed in :data:`GOLDENS` whose files are missing
+fails. For every golden run:
 
 - The committed files must agree among themselves. This needs no archive and runs always.
 - The golden run must be current: frozen with the spec, policy, scorer, scoring component,
@@ -20,8 +19,9 @@ checkout; its archive is never optional. For every golden run:
 - With the archive: the same checks with V4 in full (each attempt record against its stored
   result), and re-scoring the archived outputs, scoring the oracle again and rebuilding the
   report must reproduce ``scores.jsonl``, ``oracle.jsonl``, ``report.json`` and ``report.md``
-  byte for byte. This runs once per golden run per test session. Without the archive these
-  tests are skipped with the reason, or fail where the archive is required
+  byte for byte, in one test per golden run, so that the re-scoring runs once per golden run
+  also on several workers of ``pytest -n``. Without the archive this test is skipped with the
+  reason, or fails where the archive is required
   (``DOCULARITY_REQUIRE_GOLDEN_ARCHIVE=1``); an archive whose hash differs from the pinned
   one is a failure.
 """
@@ -37,7 +37,6 @@ import pytest
 
 from support.golden import (
     ARCHIVE,
-    COMMITTED,
     REPOSITORY,
     REPOSITORY_ADAPTERS,
     REPRODUCED,
@@ -84,11 +83,6 @@ def outcome_adapters(work: Path) -> Path:
 
 GOLDENS: dict[str, Golden] = {
     "outcomes": Golden(GOLDEN / "outcomes", outcome_adapters, archive_always=True),
-}
-
-#: Golden runs that are not frozen yet. ``golden/s1`` is frozen from the final S1 run (ADR
-#: 0033), in the commit that moves it from here into :data:`GOLDENS`.
-NOT_YET_FROZEN: dict[str, Golden] = {
     "s1": Golden(GOLDEN / "s1", repository_adapters, archive_always=False),
 }
 
@@ -167,18 +161,6 @@ def reproduction(
         shutil.rmtree(work, ignore_errors=True)
 
 
-@pytest.mark.parametrize("name", sorted(NOT_YET_FROZEN))
-def test_a_golden_run_not_yet_frozen_has_no_files(name: str) -> None:
-    """An explicit expected state, not a skip: it fails as soon as the golden run's committed
-    files appear, so that the freeze puts the run under the golden test in the same commit."""
-    root = NOT_YET_FROZEN[name].root
-    present = [file for file in COMMITTED if (root / file).exists()]
-    assert not present, (
-        f"{root} now holds {', '.join(present)}: move {name!r} from NOT_YET_FROZEN into "
-        "GOLDENS, so that the golden test runs on it (ADR 0033)"
-    )
-
-
 def test_the_committed_files_agree(loaded: Loaded) -> None:
     assert golden_of(loaded).context.receipt.scoring is not None
 
@@ -194,16 +176,22 @@ def test_the_checks_of_verify_pass_without_the_archive(checks_without_archive: s
         pytest.fail(checks_without_archive, pytrace=False)
 
 
-@pytest.mark.parametrize("name", REPRODUCED)
-def test_rescoring_reproduces_the_committed_file(name: str, reproduction: Reproduction) -> None:
+def test_rescoring_reproduces_the_committed_files(reproduction: Reproduction) -> None:
+    """Every file of ``REPRODUCED``, in one test per golden run: a session fixture is computed
+    once per worker of ``pytest -n``, so one test is what keeps the re-scoring to once."""
     match reproduction:
         case Skipped(reason=reason):
             pytest.skip(reason)
         case Refused(message=message):
             pytest.fail(message, pytrace=False)
         case Compared(differences=differences, environment=environment):
-            if name in differences:
-                pytest.fail(difference_message(name, differences[name], environment), pytrace=False)
+            failing = [
+                difference_message(name, differences[name], environment)
+                for name in REPRODUCED
+                if name in differences
+            ]
+            if failing:
+                pytest.fail("\n".join(failing), pytrace=False)
 
 
 def test_a_tampered_copy_of_the_archive_is_refused(loaded: Loaded, tmp_path: Path) -> None:
