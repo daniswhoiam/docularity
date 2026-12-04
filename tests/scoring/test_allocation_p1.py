@@ -22,6 +22,7 @@ from docularity.corpus.generator import CATEGORY_ORDER, build_tree, plan_corpus
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.reference import build_reference
+from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
 from support.forms import Form, Merged, all_forms, render_form
 from support.overlap_trees import in_a_p1_limit, overlap_trees
@@ -276,14 +277,112 @@ def test_finding_8_a_released_word_labels_no_other_note() -> None:
         assert below_one(tree, render_form(tree, form)) == {}, form.name
 
 
+# ---------------------------------------------------------------------------
+# The limits of P1 (ADR 0028 section 8.1, Q118): each pinned at its smallest trees and the
+# scores the ADR states, so that the suite turns red if the behaviour changes
+# ---------------------------------------------------------------------------
+
+type Json = dict[str, object]
+#: text_f1, region_recall, footnote_recall (None where the metric does not apply)
+type Values = tuple[float | None, float | None, float | None]
+
+
+def _t(text: str) -> Json:
+    return {"type": "text", "text": text}
+
+
+def _ref(ident: str) -> Json:
+    return {"type": "footnote_ref", "id": ident}
+
+
+def _para(*inlines: Json) -> Json:
+    return {"type": "paragraph", "inlines": list(inlines)}
+
+
+def _link(href: str, text: str) -> Json:
+    return {"type": "link", "href": href, "inlines": [_t(text)]}
+
+
+def _note(ident: str, *inlines: Json) -> Json:
+    return {"type": "footnote", "id": ident, "blocks": [_para(*inlines)]}
+
+
+def _lines(kind: str, *lines: Json) -> Json:
+    """A header or footer whose lines are the given paragraphs."""
+    return {"type": "region", "kind": kind, "blocks": list(lines)}
+
+
+def _tree(**parts: object) -> DocTree:
+    return DocTree.model_validate({"schema_version": "1", **parts})
+
+
+def _values(tree: DocTree, markdown: str) -> Values:
+    reference = build_reference(tree)
+    candidate = project_markdown(markdown)
+    one, two, three = (
+        SCORERS[metric].score(reference, candidate).value
+        for metric in ("text_f1", "region_recall", "footnote_recall")
+    )
+    return (one, two, three)
+
+
+def _in_group(form: Form, group: str) -> bool:
+    """``group`` is "other" or "field=value,field=value" over the fields of ``Form``."""
+    return group == "other" or all(
+        str(getattr(form, field)) == value
+        for field, value in (part.split("=") for part in group.split(","))
+    )
+
+
+def _pinned(tree: DocTree, name: str, expected: dict[str, Values | None]) -> None:
+    """Each form scores what ``expected`` gives for the first group it falls in. A group given
+    None is not pinned here (the ADR states no scores for it); its forms are only required to
+    score 1 or to lie in a named limit. Every form below 1 lies in a named limit, and some form
+    lies in the limit ``name`` itself."""
+    for form in FORMS:
+        values = _values(tree, render_form(tree, form))
+        group = next(key for key in expected if _in_group(form, key))
+        pinned = expected[group]
+        if pinned is not None:
+            assert values == pytest.approx(pinned), form.name
+        if any(value is not None and value != pytest.approx(1.0) for value in values):
+            assert in_a_p1_limit(tree, form) is not None, (form.name, values)
+    assert any(in_a_p1_limit(tree, form) == name for form in FORMS)
+
+
+def test_limit_l6_a_typed_number_before_its_own_reference() -> None:
+    """L6, widened (ADR 0028 §8.1, Q118): paragraph "1" + a reference to note 1
+    "Estimated.", typed (`1¹` | `1 Estimated.`): 2/3, -, 1 (policy: 1, -, 1); the other forms
+    score 1."""
+    tree = _tree(blocks=[_para(_t("1"), _ref("n1"))], footnotes=[_note("n1", _t("Estimated."))])
+    _pinned(
+        tree,
+        "L6",
+        {"notes=end,labels=typed": (2 / 3, None, 1.0), "other": (1.0, None, 1.0)},
+    )
+
+
+def test_limit_l6_a_typed_number_before_a_note_of_equal_text() -> None:
+    """L6, widened (ADR 0028 §8.1, Q118; m != n): heading "1" + a reference to n1, paragraph
+    "Zinc" + a reference to n0, both notes "Estimated.", typed: 4/5, -, 1 (policy: 1, -, 1)."""
+    tree = _tree(
+        blocks=[
+            {"type": "heading", "level": 2, "inlines": [_t("1"), _ref("n1")]},
+            _para(_t("Zinc"), _ref("n0")),
+        ],
+        footnotes=[_note("n0", _t("Estimated.")), _note("n1", _t("Estimated."))],
+    )
+    _pinned(
+        tree,
+        "L6",
+        {"notes=end,labels=typed": (4 / 5, None, 1.0), "other": (1.0, None, 1.0)},
+    )
+
+
 @pytest.mark.parametrize(
     ("notes", "markdown", "today"),
     [
-        (
-            (("n0", "²"),),
-            "Zinc²\n",
-            {"text_f1": 1.0, "footnote_recall": 0.0},
-        ),
+        ((("n0", "²"),), "Zinc²\n", {"text_f1": 1.0, "footnote_recall": 0.0}),
         (
             (("n0", "²"), ("n1", "² ²")),
             "Annual[^n0][^n1]\n\n[^n0]: ²\n\n[^n1]: ² ²\n",
@@ -294,179 +393,260 @@ def test_finding_8_a_released_word_labels_no_other_note() -> None:
 def test_limit_l10_a_note_made_only_of_marker_shaped_content(
     notes: tuple[tuple[str, str], ...], markdown: str, today: dict[str, float]
 ) -> None:
-    """L10 (version 4.6, widened after finding 9): faithful outputs held at today's values.
-    The policy's values are 1, -, 1 for both: the note written inline ("Zinc²") is never
-    found (Q102 needs it to fill its block), and the Markdown definition "² ²" is read, by
-    A3's criterion 2, as note n0 with the label "²". A change to the limit shows here."""
+    """L10, widened (ADR 0028 §8.1, Q118): a note whose first line is made only of
+    marker-shaped content. The note written inline ("Zinc²") scores 1, -, 0 and the Markdown
+    definitions "²" and "² ²" score 2/3, -, 1/3 (policy: 1, -, 1 for both): the inline note is
+    never found (Q102), and A3's criterion 2 reads "² ²" as note n0 with the label "²"."""
     body = "Zinc" if len(notes) == 1 else "Annual"
-    tree = DocTree.model_validate(
-        {
-            "schema_version": "1",
-            "blocks": [
-                {
-                    "type": "paragraph",
-                    "inlines": [
-                        {"type": "text", "text": body},
-                        *({"type": "footnote_ref", "id": ident} for ident, _ in notes),
-                    ],
-                }
-            ],
-            "footnotes": [
-                {
-                    "type": "footnote",
-                    "id": ident,
-                    "blocks": [{"type": "paragraph", "inlines": [{"type": "text", "text": text}]}],
-                }
-                for ident, text in notes
-            ],
-        }
+    tree = _tree(
+        blocks=[_para(_t(body), *(_ref(ident) for ident, _ in notes))],
+        footnotes=[_note(ident, _t(text)) for ident, text in notes],
     )
     reference = build_reference(tree)
     candidate = project_markdown(markdown)
     scores = {metric: SCORERS[metric].score(reference, candidate).value for metric in today}
     assert scores == pytest.approx(today)
+    assert in_a_p1_limit(tree, Form(notes="inline")) == "L10"
+
+
+def test_limit_l10_a_note_made_only_of_a_marker_shaped_link() -> None:
+    """L10, widened (ADR 0028 §8.1, Q118): a note made only of the link `[2](#a)`, written
+    inline: 1, -, 0 (policy: 1, -, 1); notes at the end score 1."""
+    tree = _tree(blocks=[_para(_t("Zinc"), _ref("n0"))], footnotes=[_note("n0", _link("#a", "2"))])
+    _pinned(tree, "L10", {"notes=inline": (1.0, None, 0.0), "other": (1.0, None, 1.0)})
 
 
 def test_limit_l11_a_linked_number_line_read_without_its_link() -> None:
-    """L11 (finding 10 of WP2): A3's criterion 2 reads the header "Annual [1](#p1)." as
-    the footer "Annual.". The faithful rendering is held at today's values, text_f1 1 and
-    region_recall 2/5, in every form; the policy's values are 1, 1. A change to the limit
-    shows here."""
-    tree = DocTree.model_validate(
-        {
-            "schema_version": "1",
-            "blocks": [{"type": "paragraph", "inlines": [{"type": "text", "text": "Zinc"}]}],
-            "regions": [
-                {
-                    "type": "region",
-                    "kind": "header",
-                    "blocks": [
-                        {
-                            "type": "paragraph",
-                            "inlines": [
-                                {"type": "text", "text": "Annual "},
-                                {
-                                    "type": "link",
-                                    "href": "#p1",
-                                    "inlines": [{"type": "text", "text": "1"}],
-                                },
-                                {"type": "text", "text": "."},
-                            ],
-                        }
-                    ],
-                },
-                _region("footer", "Annual."),
-            ],
-        }
+    """L11 (ADR 0028 §8.1, Q118; finding 10 of WP2): A3's criterion 2 reads the header
+    "Annual [1](#p1)." as the footer "Annual.": every form scores 1, 2/5 (policy: 1, 1)."""
+    tree = _tree(
+        blocks=[_para(_t("Zinc"))],
+        regions=[
+            _lines("header", _para(_t("Annual "), _link("#p1", "1"), _t("."))),
+            _lines("footer", _para(_t("Annual."))),
+        ],
     )
-    for form in FORMS:
-        assert below_one(tree, render_form(tree, form)) == {"region_recall": 0.4}, form.name
+    _pinned(tree, "L11", {"other": (1.0, 2 / 5, None)})
 
 
-@pytest.mark.xfail(strict=True, reason="open finding 11 of WP2, sent to the ADR's author")
-def test_finding_11_inline_notes_cut_into_the_wrong_notes() -> None:
-    """With notes inline, "Annual" + n0 "Annual" + n1 "Annual Annual" is written
-    "Annual Annual Annual Annual"; A3's fewest occurrences reads it as n1 twice. The other
-    trees of the finding are in the docstring of ``support.overlap_trees.in_finding_11``."""
-    tree = DocTree.model_validate(
-        {
-            "schema_version": "1",
-            "blocks": [
-                {
-                    "type": "paragraph",
-                    "inlines": [
-                        {"type": "text", "text": "Annual"},
-                        {"type": "footnote_ref", "id": "n0"},
-                        {"type": "footnote_ref", "id": "n1"},
-                    ],
-                }
-            ],
-            "footnotes": [
-                {
-                    "type": "footnote",
-                    "id": ident,
-                    "blocks": [{"type": "paragraph", "inlines": [{"type": "text", "text": text}]}],
-                }
-                for ident, text in (("n0", "Annual"), ("n1", "Annual Annual"))
-            ],
-        }
+def test_limit_l12_inline_notes_running_together_with_body_text() -> None:
+    """L12 (ADR 0028 §8.1, Q118; finding 11 of WP2): written inline as "Annual Annual Annual
+    Annual", A3's fewest occurrences reads the unit as n1 twice: 0, -, 2/3 (policy: 1, -, 1).
+    Notes at the end score 1."""
+    tree = _tree(
+        blocks=[_para(_t("Annual"), _ref("n0"), _ref("n1"))],
+        footnotes=[_note("n0", _t("Annual")), _note("n1", _t("Annual Annual"))],
     )
-    assert below_one(tree, render_form(tree, Form(notes="inline"))) == {}
+    _pinned(tree, "L12", {"notes=inline": (0.0, None, 2 / 3), "other": (1.0, None, 1.0)})
 
 
-@pytest.mark.xfail(strict=True, reason="open finding 12 of WP2, sent to the ADR's author")
-def test_finding_12_a_header_block_takes_a_release_a_body_unit_needed() -> None:
-    """A2' releases in output order, so the header "1 Annual Annual" written first takes a
-    release that the body unit "1 Annual" + reference needed: text_f1 10/11."""
-    note = [
-        ("n0", "Annual"),
-        ("n1", "Annual Annual"),
-        ("n8", "Checked."),
-    ]
-    tree = DocTree.model_validate(
-        {
-            "schema_version": "1",
-            "blocks": [
-                {
-                    "type": "paragraph",
-                    "inlines": [
-                        {"type": "text", "text": "Zinc"},
-                        {"type": "footnote_ref", "id": "n0"},
-                        {"type": "footnote_ref", "id": "n1"},
-                    ],
-                },
-                {"type": "paragraph", "inlines": [{"type": "text", "text": "1 Annual Annual"}]},
-                {
-                    "type": "paragraph",
-                    "inlines": [
-                        {"type": "text", "text": "1 Annual"},
-                        {"type": "footnote_ref", "id": "n8"},
-                    ],
-                },
-            ],
-            "footnotes": [
-                {
-                    "type": "footnote",
-                    "id": ident,
-                    "blocks": [{"type": "paragraph", "inlines": [{"type": "text", "text": text}]}],
-                }
-                for ident, text in note
-            ],
-            "regions": [_region("header", "1 Annual Annual")],
-        }
+def test_limit_l13_a_header_block_takes_a_release_a_body_unit_needed() -> None:
+    """L13 (ADR 0028 §8.1, Q118; finding 12 of WP2): A2' spends the releases R7 counts for
+    body units in output order, so the header "1 Annual Annual" takes the release the unit
+    "1 Annual" needed: text_f1 8/11 to 10/11 (policy: 1), 10/11 for the reference rendering;
+    the other metrics 1."""
+    tree = _tree(
+        blocks=[
+            _para(_t("Zinc"), _ref("n0"), _ref("n1")),
+            _para(_t("1 Annual Annual")),
+            _para(_t("1 Annual"), _ref("n8")),
+        ],
+        footnotes=[
+            _note("n0", _t("Annual")),
+            _note("n1", _t("Annual Annual")),
+            _note("n8", _t("Checked.")),
+        ],
+        regions=[_lines("header", _para(_t("1 Annual Annual")))],
     )
-    assert below_one(tree, render_form(tree, Form())) == {}
-
-
-@pytest.mark.xfail(strict=True, reason="open finding 13 of WP2, held pending Q118")
-def test_finding_13_a_linked_number_cell_loses_the_claim_to_a_header() -> None:
-    """B2's fewer-kept order claims the header block "1" before the cell "[1](#t1)", whose
-    held occurrence Q101 keeps from crediting the header: region_recall 0."""
-    tree = DocTree.model_validate(
+    _pinned(
+        tree,
+        "L13",
         {
-            "schema_version": "1",
+            "refs=markdown": (10 / 11, 1.0, 1.0),
+            "notes=inline": (10 / 11, 1.0, 1.0),
+            "other": (8 / 11, 1.0, 1.0),
+        },
+    )
+    assert _values(tree, render_reference_markdown(tree)) == pytest.approx((10 / 11, 1.0, 1.0))
+
+
+def test_limit_l14_a_linked_number_cell_loses_the_claim_to_a_header() -> None:
+    """L14 (ADR 0028 §8.1, Q118; finding 13 of WP2): B2's fewer-kept order claims the header
+    block "1" before the cell "[1](#t1)", whose held occurrence Q101 keeps from crediting the
+    header. Written once: 1, 0 (policy: 1, 1); written three times: 1, 1."""
+    tree = _tree(
+        blocks=[
+            {
+                "type": "table",
+                "rows": [{"cells": [{"inlines": [_link("#t1", "1")]}, {"inlines": [_t("Zinc")]}]}],
+            }
+        ],
+        regions=[_lines("header", _para(_t("1")))],
+    )
+    _pinned(tree, "L14", {"regions=1": (1.0, 0.0, None), "other": (1.0, 1.0, None)})
+
+
+def test_limit_l15_a_body_unit_read_without_its_link() -> None:
+    """L15 (ADR 0028 §8.1, Q118; finding 14 of WP2, L11's mirror on a body unit): the body
+    block "0[1]" reads as the header "0" with its link free, so the body loses the link's
+    text: every form scores text_f1 2/5 (policy: 1)."""
+    tree = _tree(
+        blocks=[_para(_t("0"), _link("#anchor", "[1]"))],
+        regions=[_lines("header", _para(_t("0")))],
+    )
+    _pinned(tree, "L15", {"other": (2 / 5, 1.0, None)})
+
+
+_L16_TREES: dict[str, tuple[dict[str, object], dict[str, Values | None]]] = {
+    "a: footer 0² beside header 0": (
+        {
+            "blocks": [_para(_t("Zinc"))],
+            "regions": [_lines("header", _para(_t("0"))), _lines("footer", _para(_t("0²")))],
+        },
+        {"other": (1.0, 1 / 2, None)},
+    ),
+    "a: note Annual² beside header Annual": (
+        {
+            "blocks": [_para(_t("Zinc"), _ref("n0"))],
+            "footnotes": [_note("n0", _t("Annual²"))],
+            "regions": [_lines("header", _para(_t("Annual")))],
+        },
+        {"refs=markdown,notes=end": (1.0, 1.0, 0.0), "other": (1.0, 1.0, 1.0)},
+    ),
+    "a: list items 0, 0², 0 in a cell beside footer 0": (
+        {
             "blocks": [
                 {
                     "type": "table",
                     "rows": [
                         {
                             "cells": [
+                                {"inlines": []},
                                 {
-                                    "inlines": [
+                                    "blocks": [
                                         {
-                                            "type": "link",
-                                            "href": "#t1",
-                                            "inlines": [{"type": "text", "text": "1"}],
+                                            "type": "list",
+                                            "ordered": False,
+                                            "items": [
+                                                {"inlines": [_t("0")]},
+                                                {"inlines": [_t("0²")]},
+                                                {"inlines": [_t("0")]},
+                                            ],
                                         }
                                     ]
                                 },
-                                {"inlines": [{"type": "text", "text": "Zinc"}]},
                             ]
                         }
                     ],
                 }
             ],
-            "regions": [_region("header", "1")],
-        }
+            "regions": [_lines("footer", _para(_t("0")))],
+        },
+        {"other": (4 / 5, 1.0, None)},
+    ),
+    "b: footer [¹](#anchor) beside body ¹ Zinc": (
+        {
+            "blocks": [_para(_t("¹ Zinc"), _ref("n0"))],
+            "footnotes": [_note("n0", _t("Checked."))],
+            "regions": [_lines("footer", _para(_link("#anchor", "¹")))],
+        },
+        {"regions=1": (1.0, 0.0, 1.0), "other": (1.0, 1.0, 1.0)},
+    ),
+    "b: footer [1](#anchor) beside body ² and an external link 1,2": (
+        {
+            "blocks": [_para(_t("²"), _link("https://example.org", "1,2"))],
+            "regions": [_lines("footer", _para(_link("#anchor", "1")))],
+        },
+        {"other": (4 / 5, 1.0, None)},
+    ),
+}
+
+
+@pytest.mark.parametrize("shape", list(_L16_TREES))
+def test_limit_l16_a_line_or_unit_read_without_its_marker_shaped_content(shape: str) -> None:
+    """L16 (ADR 0028 §8.1, Q118; the family around L11): the smallest trees of shapes (a)
+    and (b) at the ADR's scores (policy: 1 everywhere). Two of them state the reference
+    rendering's scores: 1, 1, 0 for the note "Annual²" and text_f1 4/5 for the list items."""
+    parts, expected = _L16_TREES[shape]
+    tree = _tree(**parts)
+    _pinned(tree, "L16", expected)
+    rendering = _values(tree, render_reference_markdown(tree))
+    if shape.startswith("a: note"):
+        assert rendering == pytest.approx((1.0, 1.0, 0.0))
+    if shape.startswith("a: list"):
+        assert rendering == pytest.approx((4 / 5, 1.0, None))
+
+
+def test_limit_l17_one_text_split_differently_written_in_the_last_split() -> None:
+    """L17 (ADR 0028 §8.1, Q118): header "Annual Report" | "Annual" and footer "Annual" |
+    "Report Annual" carry one text; written in the footer's split only, once: 1/2, 1/3;
+    three times: 1/4, 1/3 (policy: 1, 1). Forms that write both splits score 1."""
+    tree = _tree(
+        blocks=[_para(_t("Zinc"))],
+        regions=[
+            _lines("header", _para(_t("Annual Report")), _para(_t("Annual"))),
+            _lines("footer", _para(_t("Annual")), _para(_t("Report Annual"))),
+        ],
     )
-    assert below_one(tree, render_form(tree, Form())) == {}
+    _pinned(
+        tree,
+        "L17",
+        {
+            "shared=last,regions=1": (1 / 2, 1 / 3, None),
+            "shared=last,regions=3": (1 / 4, 1 / 3, None),
+            "other": (1.0, 1.0, None),
+        },
+    )
+
+
+def test_limit_l17_a_line_of_the_first_split_equal_to_a_footnotes_line() -> None:
+    """L17 (ADR 0028 §8.1, Q118): paragraph "Zinc" + a reference to the note "Lime"; header
+    "Zinc" | "Lime"; footer "Zinc Lime". With Markdown notes at the end, in the footer's split
+    only: footnote_recall 0 (policy: 1). With notes inline the tree also lies in L12, whose
+    scores the ADR does not state for it; those forms are not pinned here."""
+    tree = _tree(
+        blocks=[_para(_t("Zinc"), _ref("n0"))],
+        footnotes=[_note("n0", _t("Lime"))],
+        regions=[
+            _lines("header", _para(_t("Zinc")), _para(_t("Lime"))),
+            _lines("footer", _para(_t("Zinc Lime"))),
+        ],
+    )
+    _pinned(
+        tree,
+        "L17",
+        {
+            "refs=markdown,notes=end,shared=last": (1.0, 1.0, 0.0),
+            "notes=inline": None,
+            "other": (1.0, 1.0, 1.0),
+        },
+    )
+
+
+def test_limit_l18_a_cell_equal_to_a_merged_value_after_its_first_copy() -> None:
+    """L18 (ADR 0028 §8.1, Q118): A4 takes the value's own cells in output order, so the
+    genuine cell "hold" after the merged cell's first copy is taken as the surplus copy and
+    the copy's inline note is held: text_f1 3/4 (policy: 1) in the 18 forms with notes inline
+    and merged cells duplicated; the other forms score 1."""
+    tree = _tree(
+        blocks=[
+            {
+                "type": "table",
+                "rows": [
+                    {
+                        "cells": [
+                            {"inlines": [_t("hold"), _ref("n0")], "rowspan": 2},
+                            {"inlines": [_t("Sales")]},
+                        ]
+                    },
+                    {"cells": [{"inlines": [_t("hold")]}]},
+                ],
+            }
+        ],
+        footnotes=[_note("n0", _t("Estimated."))],
+    )
+    _pinned(
+        tree,
+        "L18",
+        {"notes=inline,merged=duplicated": (3 / 4, None, 1.0), "other": (1.0, None, 1.0)},
+    )

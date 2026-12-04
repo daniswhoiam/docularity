@@ -19,7 +19,8 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
-from support.overlap_trees import in_a_rendering_limit
+from support.forms import Form
+from support.overlap_trees import in_a_p1_limit
 from support.trees import doc_trees
 
 
@@ -364,6 +365,6 @@ def test_a_trees_rendering_scores_one_when_its_header_and_footer_share_a_text(
     )
     repeatable = build_reference(shared).text.repeatable
     assume(all(item.in_reference <= 1 for item in repeatable if item.extra is None))
-    if in_a_rendering_limit(shared) is not None:  # ADR 0028 section 8, and open findings
+    if in_a_p1_limit(shared, Form()) is not None:  # ADR 0028 section 8 (4.8, Q118)
         return
     assert values(shared, render_reference_markdown(shared))["text_f1"] in (None, 1.0)

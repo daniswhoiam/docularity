@@ -397,35 +397,6 @@ def in_limit_l1(tree: DocTree, form: Form) -> bool:
     return False
 
 
-def in_limit_l6(tree: DocTree, form: Form) -> bool:
-    """L6: a heading or list item whose first word is label-shaped and directly followed by a
-    reference, while the output types that note's label with the same text."""
-    from docularity.corpus.tree import Heading, ListBlock
-
-    if form.notes != "end" or form.labels not in ("typed", "typed-dot", "parenthesised"):
-        return False
-    numbers = _numbers(tree, form)
-    for block in tree.blocks:
-        runs = []
-        if isinstance(block, Heading):
-            runs = [block.inlines]
-        elif isinstance(block, ListBlock):
-            runs = [item.inlines for item in block.items]
-        for inlines in runs:
-            if len(inlines) >= 2 and getattr(inlines[0], "type", None) == "text":
-                word = str(getattr(inlines[0], "text")).strip()  # noqa: B009
-                ref = inlines[1]
-                if " " in word or getattr(ref, "type", None) != "footnote_ref":
-                    continue
-                number = numbers[str(getattr(ref, "id"))]  # noqa: B009
-                # "the output types that note's label with that text": the label as the form
-                # writes it ("1", "1." or "(1)")
-                typed = {"typed": number, "typed-dot": f"{number}.", "parenthesised": f"({number})"}
-                if _label_shaped(word) and typed[form.labels] == word:
-                    return True
-    return False
-
-
 def in_limit_l7(tree: DocTree, form: Form) -> bool:
     """L7: a unit whose first word is label-shaped, followed by words that, with a reference
     read as its output number, spell a footnote's first line."""
@@ -451,204 +422,261 @@ def in_limit_l7(tree: DocTree, form: Form) -> bool:
 # every note, so it cannot arise in P1 and has no predicate.
 
 
-def _marker_shaped_first_line(note: object) -> bool:
-    """True if the note's first line is made only of marker-shaped content (superscript
-    digits, spaces between them)."""
-    blocks: Sequence[object] = getattr(note, "blocks", ())
-    inlines: Sequence[object] = getattr(blocks[0], "inlines", ()) if blocks else ()
-    text = "".join(getattr(i, "text", "") for i in inlines).strip()
-    return bool(text) and all(char in SUPERSCRIPT_DIGITS or char == " " for char in text)
+# ---------------------------------------------------------------------------
+# ADR 0028 version 4.8, section 8.1 (Q118): one predicate per limit, implementing the scope
+# the section states, in its terms
+# ---------------------------------------------------------------------------
 
 
-def in_limit_l10(tree: DocTree, form: Form) -> bool:
-    """L10 (version 4.6, scope widened by the coordinator after finding 9): a footnote whose
-    first line is made only of marker-shaped content. Smallest trees: paragraph "Zinc" +
-    reference, note "²", written inline ("Zinc²": 1, -, 0); paragraph "Annual" + references
-    to n0 and n1, notes n0 "²" and n1 "² ²", Markdown notes at the end (2/3, -, 1/3). A note
-    that merely contains a marker-shaped word is not excluded."""
-    del form
-    return any(_marker_shaped_first_line(note) for note in tree.footnotes)
+def _is_marker_link(inline: object) -> bool:
+    """Marker-shaped content, first kind: a link into the document ("#...") whose whole text
+    is a marker in the projection's marker grammar."""
+    from docularity.corpus.tree import inline_text
 
-
-def _line_tokens(inlines: Sequence[object], *, links: bool) -> tuple[str, ...]:
-    text = "".join(
-        getattr(i, "text", "")
-        if getattr(i, "type", "") == "text"
-        else ("".join(getattr(j, "text", "") for j in getattr(i, "inlines", ())) if links else "")
-        for i in inlines
-    )
-    return _tokens(text)
-
-
-def in_finding_11(tree: DocTree, form: Form) -> bool:
-    """Open finding 11 of WP2 (reported 2026-12-03, with the ADR's author): with notes
-    written inline, the note texts and the body text of one unit run together, and a line
-    text (a note's first line or a header or footer line) found in that run other than as one
-    inline note's own text is cut against R6's count, which reads the body unit without its
-    notes. Three trees:
-
-    * paragraph "Annual" + references to n0 and n1; notes n0 "Annual", n1 "Annual Annual":
-      A3 reads "Annual Annual Annual Annual" as n1 twice (text_f1 0, footnote_recall 2/3);
-    * the same with notes n0 to n2 "Annual" and a header and footer "Annual Annual": read as
-      the header line twice;
-    * paragraph "Annual" + reference to n1 + " Report", n1 "Annual Report", n2 "Annual": the
-      inline note splits the body's "Annual Report", whose "Annual" becomes n2's held copy
-      (text_f1 5/6).
-
-    Shape: notes written inline, and a unit holding a reference in which, as written, a line
-    text occurs that is not exactly one inline note's own text."""
-    if form.notes != "inline":
+    if getattr(inline, "type", None) != "link":
         return False
-    firsts = {
-        note.id: _tokens("".join(getattr(i, "text", "") for i in note.blocks[0].inlines))
-        for note in tree.footnotes
-    }
-    lines = [line for line in firsts.values() if line] + [
-        line
-        for region in tree.regions
-        for block in region.blocks
-        if (line := _line_tokens(block.inlines, links=True))
-    ]
-    for unit in _units_with_references(tree):
-        if all(ident is None for _, ident in unit):
+    if not str(getattr(inline, "href", "")).startswith("#"):
+        return False
+    return _label_shaped(inline_text(getattr(inline, "inlines", ())).strip())
+
+
+def _text_of(inlines: Sequence[object], *, links: bool = True, superscripts: bool = True) -> str:
+    """The visible text of inlines, references giving nothing. ``links=False`` leaves out the
+    marker-shaped links into the document; ``superscripts=False`` the superscript digits."""
+    out: list[str] = []
+    for inline in inlines:
+        kind = getattr(inline, "type", None)
+        if kind == "text":
+            text = str(getattr(inline, "text"))  # noqa: B009
+            if not superscripts:
+                text = "".join(char for char in text if char not in SUPERSCRIPT_DIGITS)
+            out.append(text)
+        elif kind == "footnote_ref" or (_is_marker_link(inline) and not links):
             continue
-        written: list[tuple[str, int, bool]] = []
-        for segment, (text, ident) in enumerate(unit):
-            tokens = _tokens(text) if ident is None else firsts.get(ident, ())
-            written.extend((token, segment, ident is not None) for token in tokens)
-        sizes: dict[int, int] = {}
-        for _, segment, _ in written:
-            sizes[segment] = sizes.get(segment, 0) + 1
-        for line in lines:
-            for start in range(len(written) - len(line) + 1):
-                window = written[start : start + len(line)]
-                if tuple(token for token, _, _ in window) != line:
-                    continue
-                segments = {segment for _, segment, _ in window}
-                own_note = len(segments) == 1 and window[0][2] and sizes[window[0][1]] == len(line)
-                if not own_note:
-                    return True
+        else:
+            children = cast("Sequence[object]", getattr(inline, "inlines", ()))
+            out.append(_text_of(children, links=links, superscripts=superscripts))
+    return "".join(out)
+
+
+def _holds_marker_link(inlines: Sequence[object]) -> bool:
+    for inline in inlines:
+        if _is_marker_link(inline):
+            return True
+        if getattr(inline, "type", None) not in ("text", "footnote_ref"):
+            children = cast("Sequence[object]", getattr(inline, "inlines", ()))
+            if _holds_marker_link(children):
+                return True
     return False
 
 
-def in_finding_12(tree: DocTree, form: Form) -> bool:
-    """Open finding 12 of WP2 (reported 2026-12-03, with the ADR's author): A2' spends the
-    releases R7 counts for body units on labelled occurrences in output order, so a header
-    or footer block written first, which spells the same label-shaped word before a note's
-    first line, takes a release that a body unit needed. Smallest tree found: paragraph
-    "Zinc" + references to n0 and n1; paragraph "1 Annual Annual"; paragraph "1 Annual" +
-    reference to n8; notes n0 "Annual", n1 "Annual Annual", n8 "Checked."; header
-    "1 Annual Annual". Every form with notes at the end scores text_f1 between 8/11 and
-    10/11. Shape: a header or footer line that is a label-shaped word followed by a
-    footnote's first line, and a body unit that begins with the same word followed by a
-    footnote's first line."""
-    del form
-    firsts = {
-        _tokens("".join(getattr(i, "text", "") for i in note.blocks[0].inlines))
+def _first_lines(tree: DocTree) -> dict[str, tuple[str, ...]]:
+    return {
+        note.id: _tokens(_text_of(note.blocks[0].inlines)) if note.blocks else ()
         for note in tree.footnotes
     }
 
-    def heads(tokens: tuple[str, ...]) -> set[tuple[str, ...]]:
-        return {
-            tokens[:size]
-            for size in range(1, len(tokens))
-            if tokens[size:][: max((len(f) for f in firsts), default=0)]
-            and any(f and tokens[size : size + len(f)] == f for f in firsts)
-            and _label_shaped("".join(tokens[:size]))
-        }
 
-    regional: set[tuple[str, ...]] = set()
-    for region in tree.regions:
-        for block in region.blocks:
-            regional |= heads(_line_tokens(block.inlines, links=True))
-    if not regional:
+def _region_inlines(tree: DocTree) -> list[Sequence[object]]:
+    return [block.inlines for region in tree.regions for block in region.blocks]
+
+
+def _note_inlines(tree: DocTree) -> list[Sequence[object]]:
+    return [block.inlines for note in tree.footnotes for block in note.blocks]
+
+
+def _body_runs(tree: DocTree, *, cells: bool) -> list[Sequence[object]]:
+    """The inline runs of the body units: paragraphs, headings, list items, and with
+    ``cells`` the table cells' units."""
+    from docularity.corpus.tree import Heading, ListBlock, Paragraph, iter_inline_runs
+
+    runs: list[Sequence[object]] = []
+    for block in tree.blocks:
+        if isinstance(block, Heading | Paragraph):
+            runs.append(block.inlines)
+        elif isinstance(block, ListBlock):
+            stack = list(block.items)
+            while stack:
+                item = stack.pop(0)
+                runs.append(item.inlines)
+                for sublist in item.sublists:
+                    stack.extend(sublist.items)
+        elif cells:
+            runs.extend(iter_inline_runs((block,)))
+    return runs
+
+
+def in_limit_l6(tree: DocTree, form: Form) -> bool:
+    """L6, widened in 4.8: notes at the end with typed labels ("k", "k." or "(k)"); a
+    paragraph, heading or list item, not a table cell, whose first inline is a text of one
+    word directly followed by a reference to a note n; and a note m whose label, as the form
+    types it, equals that word and whose first line begins with n's first line (m = n is
+    E25's case)."""
+    if form.notes != "end" or form.labels not in ("typed", "typed-dot", "parenthesised"):
         return False
-    for unit in _units_with_references(tree):
-        plain = _tokens("".join(text for text, ident in unit if ident is None))
-        if heads(plain) & regional:
+    numbers = _numbers(tree, form)
+    firsts = _first_lines(tree)
+    for inlines in _body_runs(tree, cells=False):
+        if len(inlines) < 2 or getattr(inlines[0], "type", None) != "text":
+            continue
+        word = str(getattr(inlines[0], "text")).strip()  # noqa: B009
+        ref = inlines[1]
+        if not word or " " in word or getattr(ref, "type", None) != "footnote_ref":
+            continue
+        first_n = firsts.get(str(getattr(ref, "id")), ())  # noqa: B009
+        for m, first_m in firsts.items():
+            number = numbers[m]
+            typed = {"typed": number, "typed-dot": f"{number}.", "parenthesised": f"({number})"}
+            if typed[form.labels] == word and first_m[: len(first_n)] == first_n:
+                return True
+    return False
+
+
+def in_limit_l10(tree: DocTree, form: Form) -> bool:
+    """L10, widened: a note whose first line is made only of marker-shaped content and
+    spaces (superscript digits, marker-shaped links into the document). Any form."""
+    del form
+    for note in tree.footnotes:
+        inlines = note.blocks[0].inlines if note.blocks else ()
+        if (
+            _text_of(inlines).strip()
+            and not _text_of(inlines, links=False, superscripts=False).strip()
+        ):
             return True
     return False
 
 
-def in_finding_13(tree: DocTree, form: Form) -> bool:
-    """Open finding 13 of WP2 (reported 2026-12-03, held by the coordinator pending Q118): B2
-    takes occurrences with fewer kept elements first (version 4.3), so a header or footer
-    block is claimed before a table cell whose text is a linked number, and Q101 then keeps
-    the held cell from crediting the header. Smallest tree: a cell "[1](#t1)" beside "Zinc";
-    header "1". Every form with the region written once scores region_recall 0. Shape: a
-    table cell whose whole text is a marker-shaped link into the document, and a header or
-    footer line equal to its text."""
+def in_limit_l11(tree: DocTree, form: Form) -> bool:
+    """L11 (finding 10): a header or footer line holding a marker-shaped link into the
+    document, whose tokens with that link left out are not empty, differ from its tokens, and
+    equal another header, footer or note line. Any form."""
+    del form
+    lines = [_tokens(_text_of(inlines)) for inlines in _region_inlines(tree)]
+    lines += [_tokens(_text_of(inlines)) for inlines in _note_inlines(tree)]
+    for index, inlines in enumerate(_region_inlines(tree)):
+        if not _holds_marker_link(inlines):
+            continue
+        whole = _tokens(_text_of(inlines))
+        without = _tokens(_text_of(inlines, links=False))
+        others = lines[:index] + lines[index + 1 :]
+        if without and without != whole and without in others:
+            return True
+    return False
+
+
+def in_limit_l12(tree: DocTree, form: Form) -> bool:
+    """L12 (finding 11): notes written inline and a unit holding a reference; written with
+    each referenced note's first line in place of its reference, the unit holds some line
+    text (a note's first line, or a header or footer line) a different number of times than
+    its own words do. An occurrence that is exactly one inline note's whole first line is not
+    counted."""
+    if form.notes != "inline":
+        return False
+    firsts = _first_lines(tree)
+    lines = {line for line in firsts.values() if line}
+    lines |= {line for inlines in _region_inlines(tree) if (line := _tokens(_text_of(inlines)))}
+    for unit in _units_with_references(tree):
+        if all(ident is None for _, ident in unit):
+            continue
+        segments: list[tuple[tuple[str, ...], bool]] = []
+        for is_note, group in itertools.groupby(unit, key=lambda piece: piece[1] is not None):
+            if is_note:
+                segments.extend((firsts.get(ident or "", ()), True) for _, ident in group)
+            else:
+                segments.append((_tokens("".join(text for text, _ in group)), False))
+        written = [
+            (token, segment, is_note)
+            for segment, (tokens, is_note) in enumerate(segments)
+            for token in tokens
+        ]
+        sizes = {segment: len(tokens) for segment, (tokens, _) in enumerate(segments)}
+        own = _tokens("".join(text for text, ident in unit if ident is None))
+        for line in lines:
+            size = len(line)
+            in_written = 0
+            for start in range(len(written) - size + 1):
+                window = written[start : start + size]
+                if tuple(token for token, _, _ in window) != line:
+                    continue
+                parts = {segment for _, segment, _ in window}
+                whole_note = len(parts) == 1 and window[0][2] and sizes[window[0][1]] == size
+                if not whole_note:
+                    in_written += 1
+            in_own = sum(1 for s in range(len(own) - size + 1) if own[s : s + size] == line)
+            if in_written != in_own:
+                return True
+    return False
+
+
+def in_limit_l13(tree: DocTree, form: Form) -> bool:
+    """L13 (finding 12): a header or footer line begins with a label-shaped head (one word,
+    or tokens that join into one label-shaped word) followed directly by a note's first line
+    λ, and a body unit's own words begin with the same head followed by the same λ. Any
+    form."""
+    del form
+    firsts = {first for first in _first_lines(tree).values() if first}
+    pairs: set[tuple[tuple[str, ...], tuple[str, ...]]] = set()
+    for inlines in _region_inlines(tree):
+        tokens = _tokens(_text_of(inlines))
+        for size in range(1, len(tokens)):
+            head = tokens[:size]
+            if not _label_shaped("".join(head)):
+                continue
+            pairs.update(
+                (head, first) for first in firsts if tokens[size : size + len(first)] == first
+            )
+    if not pairs:
+        return False
+    for unit in _units_with_references(tree):
+        own = _tokens("".join(text for text, ident in unit if ident is None))
+        for head, first in pairs:
+            if own[: len(head)] == head and own[len(head) : len(head) + len(first)] == first:
+                return True
+    return False
+
+
+def in_limit_l14(tree: DocTree, form: Form) -> bool:
+    """L14 (finding 13): a table cell whose whole content is one marker-shaped link into the
+    document, and a header or footer line whose tokens equal the link's text. Any form."""
     del form
     from docularity.corpus.tree import Table, cell_blocks, inline_text, iter_inline_runs
 
-    lines = {
-        _line_tokens(paragraph.inlines, links=True)
-        for region in tree.regions
-        for paragraph in region.blocks
-    }
+    lines = {_tokens(_text_of(inlines)) for inlines in _region_inlines(tree)}
     for block in tree.blocks:
         if not isinstance(block, Table):
             continue
         for placed in block.grid().cells:
-            runs = list(iter_inline_runs(cell_blocks(placed.cell)))
-            links = [i for run in runs for i in run if getattr(i, "type", "") == "link"]
-            text = [i for run in runs for i in run if getattr(i, "type", "") == "text"]
-            if len(links) == 1 and not text:
-                link = links[0]
-                if str(getattr(link, "href", "")).startswith("#") and (
-                    _tokens(inline_text(getattr(link, "inlines", ()))) in lines
-                ):
+            items = [
+                item
+                for run in iter_inline_runs(cell_blocks(placed.cell))
+                for item in run
+                if not (getattr(item, "type", None) == "text" and not _text_of((item,)).strip())
+            ]
+            if len(items) == 1 and _is_marker_link(items[0]):
+                link_text = _tokens(inline_text(getattr(items[0], "inlines", ())))
+                if link_text in lines:
                     return True
     return False
 
 
-def in_limit_l11(tree: DocTree, form: Form) -> bool:
-    """L11 (finding 10 of WP2, recorded as a limit by the coordinator): A3's criterion 2
-    (fewest kept elements) reads a header or footer line holding a marker-shaped content link
-    as the line without the link, when that is another line text. Smallest tree: paragraph
-    "Zinc"; header "Annual [1](#p1)."; footer "Annual.". Every form scores region_recall 2/5.
-    Scope: a header or footer line whose tokens, with a marker-shaped content link left out,
-    equal another line text."""
+def in_limit_l15(tree: DocTree, form: Form) -> bool:
+    """L15 (finding 14): a body unit holding a marker-shaped link into the document, whose
+    tokens with that link left out are not empty, differ from its tokens, and equal a header
+    or footer line. Any form."""
     del form
-    lines = {
-        _line_tokens(block.inlines, links=True)
-        for region in tree.regions
-        for block in region.blocks
-    } | {
-        _tokens("".join(getattr(i, "text", "") for i in block.inlines))
-        for note in tree.footnotes
-        for block in note.blocks
-    }
-    for region in tree.regions:
-        for block in region.blocks:
-            if not any(getattr(i, "type", "") == "link" for i in block.inlines):
-                continue
-            without = _line_tokens(block.inlines, links=False)
-            if without and without != _line_tokens(block.inlines, links=True) and without in lines:
-                return True
+    regional = {_tokens(_text_of(inlines)) for inlines in _region_inlines(tree)}
+    for run in _body_runs(tree, cells=True):
+        if not _holds_marker_link(run):
+            continue
+        whole = _tokens(_text_of(run))
+        without = _tokens(_text_of(run, links=False))
+        if without and without != whole and without in regional:
+            return True
     return False
 
 
-def in_finding_14(tree: DocTree) -> bool:
-    """Open finding 14 of WP2 (reported 2026-12-03): a body unit whose tokens, with a
-    marker-shaped content link left out, equal a header or footer line. Its block is then a
-    furniture block (the link reads as a glued reference); B2 (b) claims the header block,
-    which comes first, and the body block credits the header, its link free as a marker, so
-    the body loses the link's text. Smallest tree: paragraph "0" + link "#anchor" "[1]";
-    header "0". The reference rendering scores text_f1 2/5 (1 of 4 tokens matched)."""
-    from docularity.corpus.tree import iter_inline_runs
-
-    regional = {
-        _line_tokens(block.inlines, links=True)
-        for region in tree.regions
-        for block in region.blocks
-    }
-    for run in iter_inline_runs(tree.blocks):
-        if any(getattr(i, "type", "") == "link" for i in run):
-            without = _line_tokens(run, links=False)
-            if without and without in regional and without != _line_tokens(run, links=True):
-                return True
-    return False
+#: The fields under which a tree's nodes hold other nodes.
+_CHILDREN = ("blocks", "inlines", "rows", "cells", "items", "sublists", "regions", "footnotes")
 
 
 def _marker_shaped_links(node: object) -> bool:
@@ -656,69 +684,139 @@ def _marker_shaped_links(node: object) -> bool:
     if isinstance(node, list | tuple):
         items = cast("Sequence[object]", node)
         return any(_marker_shaped_links(item) for item in items)
-    kind = getattr(node, "type", None)
-    if kind == "link" and str(getattr(node, "href", "")).startswith("#"):
-        from docularity.corpus.tree import inline_text
-
-        text = inline_text(getattr(node, "inlines", ()))
-        if _label_shaped(text.strip()):
-            return True
-    return any(
-        _marker_shaped_links(getattr(node, name, ()))
-        for name in (
-            "blocks",
-            "inlines",
-            "rows",
-            "cells",
-            "items",
-            "sublists",
-            "regions",
-            "footnotes",
-        )
-    )
-
-
-def in_a_rendering_limit(tree: DocTree) -> str | None:
-    """The limit or open finding that excludes a tree's reference rendering from P1 in the
-    older property tests, whose strategy (``support.trees``) draws hostile trees (the
-    rendering's form is the reference one, so only the form-free shapes apply), or None.
-
-    "L11 family" is broader than L11's scope: any marker-shaped link into the document, or a
-    superscript digit in the tree's text. The hostile strategy draws such content beside texts
-    equal to header, footer and note lines in shapes beyond L11 and finding 14 (a body unit; a
-    footer line "0²" beside a line "0"), and no corpus tree holds a link into the document
-    (Q82). It applies only to these older tests, pending Q118."""
-    if any(_marker_shaped_first_line(note) for note in tree.footnotes):
-        return "L10"
-    if in_limit_l11(tree, Form()):
-        return "L11"
-    if in_finding_14(tree):
-        return "finding 14"
-    if _marker_shaped_links(tree) or _superscript_text(tree):
-        return "L11 family"
-    return None
+    if _is_marker_link(node):
+        return True
+    return any(_marker_shaped_links(getattr(node, name, ())) for name in _CHILDREN)
 
 
 def _superscript_text(tree: DocTree) -> bool:
-    """True if a superscript digit stands in the tree's text (marker-shaped content the
-    output writes as an element, the L11 family's other form)."""
-    return any(char in SUPERSCRIPT_DIGITS for char in tree.model_dump_json())
+    """True if a superscript digit stands in the tree's text, inside a link or not."""
+    texts: list[str] = []
+
+    def collect(node: object) -> None:
+        if isinstance(node, list | tuple):
+            for item in cast("Sequence[object]", node):
+                collect(item)
+            return
+        if getattr(node, "type", None) == "text":
+            texts.append(str(getattr(node, "text")))  # noqa: B009
+        for name in _CHILDREN:
+            collect(getattr(node, name, ()))
+
+    collect(tree)
+    return any(char in SUPERSCRIPT_DIGITS for text in texts for char in text)
+
+
+def in_limit_l16(tree: DocTree, form: Form) -> bool:
+    """L16 (the family around L11): the tree's text holds marker-shaped content anywhere,
+    references aside (a superscript digit counts inside any link too), and the tree has at
+    least one header, footer or footnote. Any form."""
+    del form
+    if not (tree.regions or tree.footnotes):
+        return False
+    return _marker_shaped_links(tree) or _superscript_text(tree)
+
+
+def in_limit_l17(tree: DocTree, form: Form) -> bool:
+    """L17: two regions have texts equal token for token but split into lines differently
+    (Q98); the form writes only the last of them; a line of the first of them equals a
+    footnote's line, or equals a line of the last that starts at another token position of
+    the common text. Lines are tokenised as ``support.forms`` does to find the shared texts;
+    with three or more such regions, each one before the last is "the first of them"."""
+    from docularity.corpus.tree import Paragraph
+    from docularity.scoring.reference import run_tokens
+
+    if form.shared != "last":
+        return False
+
+    def lines(blocks: Sequence[Paragraph]) -> list[tuple[int, tuple[str, ...]]]:
+        out: list[tuple[int, tuple[str, ...]]] = []
+        position = 0
+        for block in blocks:
+            tokens = tuple(run_tokens(block.inlines))
+            out.append((position, tokens))
+            position += len(tokens)
+        return out
+
+    note_lines = {
+        tuple(run_tokens(block.inlines)) for note in tree.footnotes for block in note.blocks
+    }
+    splits = [lines(region.blocks) for region in tree.regions]
+    texts = [tuple(token for _, line in split for token in line) for split in splits]
+    for index, first in enumerate(splits):
+        same = [other for other, text in enumerate(texts) if text == texts[index]]
+        if index == same[-1]:
+            continue
+        last = splits[same[-1]]
+        if [line for _, line in first] == [line for _, line in last]:
+            continue
+        for position, line in first:
+            if not line:
+                continue
+            if line in note_lines:
+                return True
+            if any(line == other and position != at for at, other in last):
+                return True
+    return False
+
+
+def in_limit_l18(tree: DocTree, form: Form) -> bool:
+    """L18: notes written inline and merged cells duplicated; a merged cell spanning more than
+    one row or column holds a reference, with own words v; another table cell whose own words
+    are exactly v stands, in output order (tables in order, rows top to bottom, cells left to
+    right), after the merged cell's first copy."""
+    from docularity.corpus.tree import Table, cell_blocks, iter_inline_runs
+
+    if form.notes != "inline" or form.merged != "duplicated":
+        return False
+    cells: list[tuple[int, int, int, tuple[str, ...], bool, int, int]] = []
+    for number, block in enumerate(tree.blocks):
+        if not isinstance(block, Table):
+            continue
+        for placed in block.grid().cells:
+            runs = list(iter_inline_runs(cell_blocks(placed.cell)))
+            own = _tokens(" ".join(_text_of(run) for run in runs))
+            has_ref = any(getattr(i, "type", None) == "footnote_ref" for run in runs for i in run)
+            cells.append(
+                (
+                    number,
+                    placed.row,
+                    placed.col,
+                    own,
+                    has_ref,
+                    placed.cell.rowspan,
+                    placed.cell.colspan,
+                )
+            )
+    for number, row, col, own, has_ref, rowspan, colspan in cells:
+        if (rowspan < 2 and colspan < 2) or not has_ref or not own:
+            continue
+        first_copy = (number, row, col + 1) if colspan > 1 else (number, row + 1, col)
+        for other in cells:
+            if other[:3] != (number, row, col) and other[:3] > first_copy and other[3] == own:
+                return True
+    return False
 
 
 def in_a_p1_limit(tree: DocTree, form: Form) -> str | None:
-    """The name of the ADR 0028 limit, or of the open finding, that excludes this (tree, form)
-    from P1, or None. Each open finding also has a strict expected-failure test on its
-    smallest tree (``tests/scoring/test_allocation_p1.py``), so that the suite turns red when
-    the definition is fixed and the exclusion has to go."""
+    """The limit of ADR 0028 section 8 (version 4.8, section 8.1 for L6 and L10 to L18) that
+    excludes this (tree, form) from P1, or None. The older property tests, which score a
+    tree's reference rendering, call it with ``Form()``. Each limit of section 8.1 has a test
+    that pins its smallest trees at the scores the ADR states
+    (``tests/scoring/test_allocation_p1.py``)."""
     for name, test in (
         ("L1", in_limit_l1),
         ("L6", in_limit_l6),
         ("L7", in_limit_l7),
         ("L10", in_limit_l10),
         ("L11", in_limit_l11),
-        ("finding 11", in_finding_11),
-        ("finding 12", in_finding_12),
-        ("finding 13", in_finding_13),
+        ("L12", in_limit_l12),
+        ("L13", in_limit_l13),
+        ("L14", in_limit_l14),
+        ("L15", in_limit_l15),
+        ("L16", in_limit_l16),
+        ("L17", in_limit_l17),
+        ("L18", in_limit_l18),
     ):
         if test(tree, form):
             return name

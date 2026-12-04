@@ -102,7 +102,7 @@ cases:
       [^1]: Müller 2020, S. 4.
       [^2]: Vorläufig.
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: markers-without-footnote-text
     kind: known-bad
     policy: "2"
@@ -112,7 +112,7 @@ cases:
 
       Siehe Abschnitt 2 für Details.
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}, footnote_recall: {value: [0.0, 0.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: footnote-text-twice
     kind: known-bad
     policy: "2"

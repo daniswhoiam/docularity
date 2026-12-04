@@ -120,7 +120,7 @@ def test_t3_conservation(index: int, form: Form) -> None:
     """matched + extra + neutral + credited equals all running tokens on the final readings."""
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     report = _report(index, candidate)
     total = report.matched + report.extra + report.neutral + report.credited
     assert sum(total.values()) == sum(report.running.values())
@@ -155,7 +155,7 @@ def test_t1_free_types_are_matched_as_a_multiset(index: int, form: Form) -> None
     leaves matched[t] = min(R[t], B[t])."""
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     body = Counter(_furniture(index).body.tokens)
     free = _free_types(index)
     rng = random.Random(index)
@@ -175,7 +175,7 @@ def test_t1_free_types_are_matched_as_a_multiset(index: int, form: Form) -> None
 def test_t2_deleting_free_body_words_costs_exactly_them(index: int, form: Form) -> None:
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     free = _free_types(index)
     before = _scores(index, candidate)
     blocks = list(candidate.blocks)
@@ -215,7 +215,7 @@ def test_t4_whole_foreign_blocks(index: int, form: Form) -> None:
     multiset formula."""
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     furniture = _furniture(index)
     held = {t for line in furniture.lines for t in line.tokens}
     held |= {t for value in furniture.merged for t in value.tokens}
@@ -255,7 +255,7 @@ def test_t4_whole_foreign_blocks(index: int, form: Form) -> None:
 def test_p2_added_text_costs_text_f1_precision_only(index: int, form: Form) -> None:
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     foreign = OutputBlock(words=(TextPiece(tokens=("zzqx",), sizes=(1,)),), in_cell=False)
     after = _scores(index, _with_blocks(candidate, [*candidate.blocks, foreign]))
     reference = _reference(index)
@@ -275,7 +275,7 @@ def test_p2_a_note_written_again_costs_text_f1_precision_only(index: int, form: 
     """Q93: a footnote text written again outside a sanctioned copy costs precision."""
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     furniture = _furniture(index)
     region_lines = {line.tokens for line in furniture.lines if not line.footnote_only}
     merged = {value.tokens for value in furniture.merged}
@@ -313,7 +313,7 @@ def test_p2_a_note_written_again_costs_text_f1_precision_only(index: int, form: 
 def test_p4_one_more_copy_of_a_header_line_changes_nothing(index: int, form: Form) -> None:
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     furniture = _furniture(index)
     lines = [line.tokens for line in furniture.lines if not line.footnote_only]
     if not lines:
@@ -352,7 +352,7 @@ def test_p3_deleting_a_word_where_the_allocation_is_kept_raises_no_recall(
 ) -> None:
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     rng = random.Random(1000 + index)
     before_report = _report(index, candidate)
     before = _scores(index, candidate)
@@ -394,7 +394,7 @@ def test_p3b_adding_a_word_the_body_does_not_lack_raises_no_precision(
 ) -> None:
     candidate = _faithful(index, form)
     if candidate is None:
-        pytest.skip("an ADR 0028 limit or open finding")
+        pytest.skip("a named limit of ADR 0028 section 8")
     rng = random.Random(2000 + index)
     body = Counter(_furniture(index).body.tokens)
     output = _running(candidate)

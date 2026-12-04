@@ -2,8 +2,8 @@
 
 The suite runs each corpus tree in a rotating subset of the forms
 (``test_allocation_p1.py``). This script runs every form on every tree and reports each
-(tree, form) pair that scores below 1.0 on a metric that applies, grouped by the limit or
-open finding that explains it (:func:`support.overlap_trees.in_a_p1_limit`), or as
+(tree, form) pair that scores below 1.0 on a metric that applies, grouped by the named limit of
+ADR 0028 section 8 that explains it (:func:`support.overlap_trees.in_a_p1_limit`), or as
 unexplained. Forms that give the same rendering of a tree are scored once and counted for
 each form.
 

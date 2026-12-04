@@ -94,7 +94,7 @@ cases:
     description: "Only syntax: an empty heading, a rule, an empty table, a comment and an image whose alt text is a heading of the document. All of it is stripped (step 1; alt text is not content in slice 1): no tokens, scored like empty output. Derivation: reference 30 tokens, output 0 counted, 0 matched; P = 0 (no output), R = 0/30 = 0.000000, F1 = 2*0/(0+30) = 0.000000."
     output: "# \n\n---\n\n| | |\n|---|---|\n\n<!-- Musterbericht -->\n\n![Einleitung](bild.png)\n"
     expect: {text_f1: {value: [0.0, 0.0], precision: [0.0, 0.0], recall: [0.0, 0.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: duplicated-content
     kind: known-bad
     policy: "2"
@@ -138,7 +138,7 @@ cases:
       - Dokumentation
       - Wartung
     expect: {text_f1: {value: [0.6666, 0.6667], precision: [0.5, 0.5], recall: [1.0, 1.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: dropped-section
     kind: known-bad
     policy: "1"
@@ -160,7 +160,7 @@ cases:
 
       [^1]: Stand Mai.
     expect: {text_f1: {value: [0.7906, 0.7907], precision: [1.0, 1.0], recall: [0.6538, 0.6539]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: truncated
     kind: known-bad
     policy: "1"
@@ -176,7 +176,7 @@ cases:
 
       Das Ergebnis ist gut 👍 und
     expect: {text_f1: {value: [0.7619, 0.762], precision: [1.0, 1.0], recall: [0.6153, 0.6154]}, footnote_recall: {value: [0.0, 0.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: uppercased
     kind: known-bad
     policy: "5"
@@ -202,7 +202,7 @@ cases:
 
       [^1]: STAND MAI.
     expect: {text_f1: {value: [0.25, 0.25], precision: [0.2333, 0.2334], recall: [0.2692, 0.2693]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: other-document
     kind: known-bad
     policy: "1"
@@ -212,7 +212,7 @@ cases:
 
       Die Sitzung begann um 10 Uhr. Anwesend waren A und B.
     expect: {text_f1: {value: [0.3, 0.3], precision: [0.4285, 0.4286], recall: [0.2307, 0.2308]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: glued-words
     kind: known-bad
     policy: "5"
@@ -238,7 +238,7 @@ cases:
 
       [^1]: Stand Mai.
     expect: {text_f1: {value: [0.8163, 0.8164], precision: [0.8695, 0.8696], recall: [0.7692, 0.7693]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: split-words
     kind: known-bad
     policy: "5"
@@ -264,7 +264,7 @@ cases:
 
       [^1]: Stand Mai.
     expect: {text_f1: {value: [0.8888, 0.8889], precision: [0.8571, 0.8572], recall: [0.923, 0.9231]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: hyphenation-at-line-ends
     kind: known-bad
     policy: "5"
@@ -292,7 +292,7 @@ cases:
 
       [^1]: Stand Mai.
     expect: {text_f1: {value: [0.8571, 0.8572], precision: [0.8, 0.8], recall: [0.923, 0.9231]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-03
   - id: combined-defects
     kind: known-bad
     policy: "2"
