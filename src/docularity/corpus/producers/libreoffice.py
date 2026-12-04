@@ -79,6 +79,25 @@ from docularity.yamlio import MAX_YAML_BYTES, YamlError, parse_yaml
 NAME: Final = "libreoffice"
 DESCRIPTION_FILENAME: Final = "producer.yaml"
 
+#: What a report says about this producer's documents, wherever it breaks scores down by
+#: producer (question Q70, decided (a): kept as LibreOffice writes it, and named here).
+REPORT_NOTE: Final = (
+    'LibreOffice writes every heading with outline numbering of format "none" (ADR 0025, '
+    "question Q70). No label is visible, but an engine that reads any numbered paragraph as a "
+    "list item can take these headings for list items. The corpus keeps it: it is how "
+    "LibreOffice writes DOCX, and the difference a second producer is there to expose."
+)
+
+#: What a report says about the corpus when it holds this producer's documents (question
+#: Q69, decided (a)): their bytes depend on the machine's architecture.
+ARCHITECTURE_NOTE: Final = (
+    "The documents LibreOffice wrote depend on the architecture of the machine that generated "
+    "the corpus: the producer image is built for one architecture, and LibreOffice writes the "
+    "platform into every document (ADR 0025, question Q69). The slice-1 corpus manifest hash "
+    "is the one of the arm64 documents, so a slice-1 run cannot be reproduced byte for byte "
+    "on amd64."
+)
+
 #: What the container is given and what LibreOffice writes from it.
 INPUT_NAME: Final = "input.odt"
 OUTPUT_NAME: Final = "input.docx"

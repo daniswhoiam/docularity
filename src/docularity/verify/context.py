@@ -19,7 +19,7 @@ from pydantic import BaseModel
 
 from docularity.adapters.runtime import ContainerRuntime
 from docularity.corpus.manifest import LoadedManifest
-from docularity.jsonl import describe_error
+from docularity.jsonl import describe_error, read_records
 from docularity.paths import adapters_of, core_package, scorer_fixtures_of
 from docularity.report.model import Report
 from docularity.runner.attempts import (
@@ -43,7 +43,7 @@ from docularity.runner.context import (
 from docularity.runner.layout import RunLayout, RunState
 from docularity.runner.receipt import Receipt
 from docularity.runner.spec import LoadedRunSpec
-from docularity.scoring.aggregate import DocRef, EngineKey
+from docularity.scoring.aggregate import DocRef, EngineKey, document_refs
 from docularity.scoring.records import ScoreRecord, read_scores
 
 
@@ -156,6 +156,21 @@ class VerifyContext:
         hint = "run `docularity score`"
         return self._once("scores", lambda: _jsonl(self.layout.scores, read_scores, hint))
 
+    def oracle_bytes(self) -> bytes:
+        """``oracle.jsonl`` as it is written: the oracle row (decision D3, question Q119)."""
+        missing = f"{self.layout.oracle.name} is missing: run `docularity score`"
+        return self._once(
+            "oracle_bytes", lambda: read_run_file(self.layout.oracle, missing=missing)
+        )
+
+    def oracle(self) -> list[ScoreRecord]:
+        """The oracle row's records, read strictly (decision D3, question Q119)."""
+        hint = "run `docularity score`"
+        return self._once(
+            "oracle",
+            lambda: _jsonl(self.layout.oracle, lambda path: read_records(path, ScoreRecord), hint),
+        )
+
     def receipt(self) -> Receipt:
         hint = "the run did not complete"
         return self._once("receipt", lambda: _json(self.layout.receipt, Receipt, hint))
@@ -213,9 +228,7 @@ class VerifyContext:
     # -------------------------------------------------------------- derived
 
     def docs(self) -> tuple[DocRef, ...]:
-        return tuple(
-            DocRef(entry.id, entry.category) for entry in self.manifest().manifest.documents
-        )
+        return document_refs(self.manifest().manifest.documents)
 
     def engines(self) -> tuple[EngineKey, ...]:
         return tuple(

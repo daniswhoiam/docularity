@@ -1,4 +1,4 @@
-"""Paired bootstrap confidence intervals over documents (SPEC 3.5, 3.9).
+"""Paired bootstrap confidence intervals over trees (SPEC 3.5, 3.9; decision D4).
 
 Known answers were computed once with the straightforward reference below (explicit loops over
 the same ``Rng`` draws, exact rational means) and are pinned as literals, so a change to the index
@@ -36,6 +36,8 @@ from docularity.scoring.bootstrap import (
     percentile_interval,
     resample_indexes,
     resampled_means,
+    resampled_tree_means,
+    tree_members,
 )
 
 _MODULE_PATH = Path(bootstrap.__file__).resolve()
@@ -66,7 +68,7 @@ def test_constants_are_the_spec_values() -> None:
     assert BOOTSTRAP_RESAMPLES == 10_000
     assert BOOTSTRAP_SEED == 20260101
     assert CONFIDENCE == 0.95
-    assert BOOTSTRAP_VERSION == "1"
+    assert BOOTSTRAP_VERSION == "2"  # 2: trees are the unit (decision D4)
 
 
 def test_the_module_uses_the_project_generator_only() -> None:
@@ -536,3 +538,130 @@ def test_permuting_documents_consistently_keeps_the_mean(
     permuted = paired_difference([a[i] for i in order], [b[i] for i in order])
     assert permuted.mean == forward.mean
     assert permuted.interval.low <= permuted.interval.high
+
+
+# -- trees as the unit of resampling (decision D4) ----------------------------------------------
+
+
+def _reference_tree_means(values: Sequence[float], trees: Sequence[str]) -> list[Fraction]:
+    """D4 written out: draw trees from the stream of their count, carry every document of a
+    drawn tree, and divide the exact sum by the number of documents carried."""
+    order: list[str] = []
+    for tree in trees:
+        if tree not in order:
+            order.append(tree)
+    members = [[i for i, name in enumerate(trees) if name == tree] for tree in order]
+    m = len(members)
+    rng = Rng.from_labels("docularity-bootstrap", BOOTSTRAP_SEED, m)
+    means: list[Fraction] = []
+    for _ in range(BOOTSTRAP_RESAMPLES):
+        drawn = [members[rng.below(m)] for _ in range(m)]
+        carried = [i for positions in drawn for i in positions]
+        means.append(sum((Fraction(values[i]) for i in carried), Fraction(0)) / len(carried))
+    return means
+
+
+def test_tree_members_number_trees_in_order_of_first_appearance() -> None:
+    assert tree_members(["b", "a", "b", "c", "a"]) == ((0, 2), (1, 4), (3,))
+    assert tree_members([]) == ()
+
+
+def test_one_document_per_tree_is_exactly_the_document_bootstrap() -> None:
+    """With a single producer every tree has one rendering: version 1's numbers, unchanged."""
+    values = [((i * 37) % 23) / 23 for i in range(30)]
+    other = [((i * 11) % 17) / 17 for i in range(30)]
+    names = [f"tree-{i}" for i in range(30)]
+    assert mean_interval(values, names) == mean_interval(values)
+    assert paired_difference(values, other, names) == paired_difference(values, other)
+    assert resampled_tree_means(values, tree_members(names), resample_indexes(30)) == (
+        resampled_means(values, resample_indexes(30))
+    )
+
+
+def test_tree_bootstrap_known_answer() -> None:
+    """Two renderings of each of four trees: four trees are drawn, eight documents carried."""
+    values = (0.0, 0.25, 0.5, 0.5, 1.0, 0.75, 0.25, 0.25)
+    trees = ("t0", "t0", "t1", "t1", "t2", "t2", "t3", "t3")
+    reference = _reference_interval([float(mean) for mean in _reference_tree_means(values, trees)])
+    assert reference == (0.1875, 0.71875)
+    assert mean_interval(values, trees) == Interval(low=0.1875, high=0.71875)
+    # Documents as the unit give another, narrower interval for the same scores.
+    assert mean_interval(values) == Interval(low=0.25, high=0.65625)
+
+
+def test_trees_of_unequal_size_divide_by_the_documents_carried() -> None:
+    values = (1.0, 1.0, 1.0, 0.0)
+    trees = ("big", "big", "big", "small")
+    means = resampled_tree_means(values, tree_members(trees), [(0, 0), (0, 1), (1, 1)])
+    assert means == [1.0, 0.75, 0.0]
+
+
+def test_documents_of_a_tree_need_not_be_adjacent() -> None:
+    """Manifest order lists documents tree by tree, but the definition does not rely on it."""
+    adjacent = mean_interval((0.0, 0.25, 0.5, 1.0), ("a", "a", "b", "b"))
+    interleaved = mean_interval((0.0, 0.5, 0.25, 1.0), ("a", "b", "a", "b"))
+    assert adjacent == interleaved
+
+
+def test_the_tree_bootstrap_widens_the_interval_of_correlated_renderings() -> None:
+    """Both renderings of a tree score alike: drawing them apart counts each tree twice and
+    makes the interval too narrow. Drawing trees gives the honest width (Miller 2024)."""
+    per_tree = [((i * 7) % 16) / 16 for i in range(20)]
+    values = [score for score in per_tree for _ in range(2)]
+    trees = [f"t{i}" for i in range(20) for _ in range(2)]
+    by_tree = mean_interval(values, trees)
+    by_document = mean_interval(values)
+    assert by_tree.high - by_tree.low > by_document.high - by_document.low
+    # The tree interval of the doubled corpus is the document interval of the trees alone.
+    assert by_tree == mean_interval(per_tree)
+
+
+def test_a_paired_difference_draws_the_same_trees_for_both_engines() -> None:
+    a = (1.0, 0.75, 0.5, 0.5, 0.25, 0.0)
+    b = (0.75, 0.5, 0.25, 0.25, 0.0, 0.0)
+    trees = ("x", "x", "y", "y", "z", "z")
+    expected = [
+        float(mean_a - mean_b)
+        for mean_a, mean_b in zip(
+            _reference_tree_means(a, trees), _reference_tree_means(b, trees), strict=True
+        )
+    ]
+    low, high = _reference_interval(expected)
+    difference = paired_difference(a, b, trees)
+    assert difference == PairedDifference(
+        mean=math.fsum(a) / 6 - math.fsum(b) / 6, interval=Interval(low=low, high=high)
+    )
+    # The same difference on every tree: pairing cancels everything else.
+    shifted = [value - 0.25 for value in a]
+    assert paired_difference(a, shifted, trees).interval == Interval(low=0.25, high=0.25)
+
+
+def test_resampled_tree_means_refuse_trees_that_do_not_cover_the_documents() -> None:
+    with pytest.raises(ValueError, match="exactly once"):
+        resampled_tree_means((0.5, 0.5, 0.5), ((0, 0), (2,)), [(0, 1)])
+    with pytest.raises(ValueError, match="exactly once"):
+        resampled_tree_means((0.5, 0.5, 0.5), ((0,), (1,)), [(0, 1)])
+
+
+def test_resampled_tree_means_refuse_a_resample_of_another_size() -> None:
+    with pytest.raises(ValueError, match="draw 2 trees"):
+        resampled_tree_means((0.5, 0.5, 0.5), ((0, 1), (2,)), [(0, 1, 1)])
+
+
+def test_one_tree_name_per_value_is_required() -> None:
+    with pytest.raises(ValueError, match="one tree per value"):
+        mean_interval([0.5, 0.5], ["a"])
+    with pytest.raises(ValueError, match="one tree per value"):
+        paired_difference([0.5, 0.5], [0.5, 0.5], ["a", "a", "b"])
+
+
+@given(st.lists(st.tuples(_SCORES, st.integers(min_value=0, max_value=4)), min_size=1, max_size=10))
+def test_tree_interval_is_ordered_and_within_the_extreme_resample_means(
+    scored: list[tuple[float, int]],
+) -> None:
+    values = [score for score, _ in scored]
+    trees = [f"t{tree}" for _, tree in scored]
+    interval = mean_interval(values, trees)
+    assert interval.low <= interval.high
+    assert min(values) - 1e-12 <= interval.low
+    assert interval.high <= max(values) + 1e-12

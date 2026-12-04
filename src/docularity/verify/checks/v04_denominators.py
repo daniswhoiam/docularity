@@ -40,7 +40,9 @@ failure that was dropped anywhere along the chain shows up as a difference.
 The resampling itself (:mod:`docularity.scoring.bootstrap`) and the bounds of
 SPEC 3.7 (:mod:`docularity.baselines`) are definitions, not aggregation, and are
 used as they are: what is rebuilt here is which documents and which scores go
-into them.
+into them, and which tree each document was rendered from, since the
+renderings of a tree are resampled together (decision D4; question Q120: V4
+passes the trees, and checks nothing else because of them).
 Step 4 likewise derives each value from the run spec, the manifest and the
 receipt, not from the report builder.
 
@@ -460,6 +462,13 @@ def _check_report(
             if applies[(doc.doc_id, metric)]
         ]
 
+    def document_trees(members: list[DocRef], metric: str) -> list[str]:
+        """The tree of each document :func:`document_values` gives a score for, in its order.
+
+        The bootstrap resamples trees and carries their renderings (decision D4, Q120).
+        """
+        return [doc.tree_key for doc in members if applies[(doc.doc_id, metric)]]
+
     reported = {(entry.adapter, entry.config): entry for entry in report.engines}
     categories = sorted({doc.category for doc in docs})
     differences: list[str] = []
@@ -535,7 +544,8 @@ def _check_report(
             for metric in metrics:
                 values = document_values(engine, members, metric)
                 mean = math.fsum(values) / len(values) if values else None
-                interval = mean_interval(values) if values else None
+                trees = document_trees(members, metric)
+                interval = mean_interval(values, trees) if values else None
                 shown = group.metrics[metric]
                 if shown.interval != interval:
                     differences.append(
@@ -552,7 +562,9 @@ def _check_report(
                         f"{where}: {metric} mean {shown.mean!r}, recomputed {mean!r}"
                     )
 
-    differences += _pairwise_differences(report, engines, metrics, list(docs), document_values)
+    differences += _pairwise_differences(
+        report, engines, metrics, list(docs), document_values, document_trees
+    )
     differences += _baseline_differences(report, engines, metrics, list(docs), document_values)
     bootstrap = (BOOTSTRAP_VERSION, BOOTSTRAP_RESAMPLES, BOOTSTRAP_SEED, CONFIDENCE)
     shown_bootstrap = (
@@ -574,6 +586,7 @@ def _check_report(
 
 
 type _Values = Callable[[EngineKey, list[DocRef], str], list[float]]
+type _Trees = Callable[[list[DocRef], str], list[str]]
 
 
 def _brief(value: object) -> str:
@@ -586,6 +599,7 @@ def _pairwise_differences(
     metrics: tuple[str, ...],
     docs: list[DocRef],
     document_values: _Values,
+    document_trees: _Trees,
 ) -> list[str]:
     """The pairwise table: every pair once, in run-spec order, with paired intervals."""
     expected = [
@@ -612,7 +626,8 @@ def _pairwise_differences(
                     f"{where}: {metric} compared over {shown.n_docs} documents, "
                     f"recomputed {len(ours)}"
                 )
-            difference = paired_difference(ours, theirs) if ours else None
+            trees = document_trees(docs, metric)
+            difference = paired_difference(ours, theirs, trees) if ours else None
             if shown.difference != difference:
                 differences.append(
                     f"{where}: {metric} difference {_brief(shown.difference)}, "

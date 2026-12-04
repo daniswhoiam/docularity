@@ -10,7 +10,7 @@ from docularity.verify.checks.v03_attempts import completeness
 from docularity.verify.model import summarize
 
 ENGINES = (EngineKey("alpha", "default"), EngineKey("beta", "default"))
-DOCS = tuple(DocRef(f"doc-{n}", "prose") for n in range(6))
+DOCS = tuple(DocRef(f"doc-{n}", "prose", "p") for n in range(6))
 
 
 def attempt(engine: str, doc_id: str, repetition: int = 0) -> AttemptRecord:

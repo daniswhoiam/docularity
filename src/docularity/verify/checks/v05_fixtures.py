@@ -23,11 +23,14 @@ so the check has four parts:
    expectation of every case holds for the installed scorers. A fixtures
    directory that is unknown, missing, holds no fixture file or has a
    directory in it that cannot be listed fails.
-4. **Coverage.** Every metric of the run has fixtures of every required kind
-   (perfect, equivalence, known-bad) by every required author (implementer,
-   reviewer): a metric without them is not validated
-   (:func:`docularity.scoring.fixtures.coverage_gaps`). A directory without
-   any fixture file is reported as such, not once more as a gap per metric.
+4. **Coverage.** Every metric of the run, and every scorer the receipt names,
+   has fixtures of every required kind (perfect, equivalence, known-bad) by
+   every required author (implementer, reviewer): a metric without them is not
+   validated (:func:`docularity.scoring.fixtures.coverage_gaps`). This covers
+   the two metrics of policy 0.2, ``region_recall`` and ``footnote_recall``,
+   and ``teds_policy`` like every other (S1 remainder spec, section 4). A
+   directory without any fixture file is reported as such, not once more as a
+   gap per metric.
 
 The fixtures are the harness's own files, not the run's. Each is loaded on its
 own, so that one broken file does not hide the results of the others. It is
@@ -131,8 +134,15 @@ def check(context: VerifyContext) -> Outcome:
         outcome.findings.append(
             summarize("fixture expectation(s) that the installed scorers do not meet", failed)
         )
-    if metrics is not None and n_files:
-        gaps = coverage_gaps(results, known)
+    # Section 4 of the S1 remainder spec: fixtures exist for every scorer the receipt names.
+    named = (
+        [name for name in receipt.scoring.scorer_versions if name in SCORERS]
+        if receipt is not None and receipt.scoring is not None
+        else []
+    )
+    covered = [*known, *(name for name in named if name not in known)]
+    if (metrics is not None or named) and n_files:
+        gaps = coverage_gaps(results, covered)
         if gaps:
             outcome.findings.append(
                 summarize(

@@ -31,7 +31,7 @@ from docularity.runner.attempts import AttemptKey, AttemptRecord, read_attempts
 from docularity.runner.layout import RunLayout, RunState
 from docularity.runner.receipt import Receipt
 from docularity.runner.spec import LoadedRunSpec, RunSpecError, parse_run_spec
-from docularity.scoring.aggregate import DocRef, EngineKey, expected_keys
+from docularity.scoring.aggregate import DocRef, EngineKey, document_refs, expected_keys
 
 
 class RunLoadError(Exception):
@@ -49,7 +49,7 @@ class RunContext:
 
     @property
     def docs(self) -> tuple[DocRef, ...]:
-        return tuple(DocRef(entry.id, entry.category) for entry in self.manifest.manifest.documents)
+        return document_refs(self.manifest.manifest.documents)
 
     @property
     def engines(self) -> tuple[EngineKey, ...]:

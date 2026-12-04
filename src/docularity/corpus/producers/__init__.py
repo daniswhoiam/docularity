@@ -8,9 +8,11 @@ Every tree is rendered by each of them (decision D5), in this order.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from typing import Final
 
 from docularity.adapters.runtime import ContainerRuntime
+from docularity.corpus.producers import libreoffice
 from docularity.corpus.producers.base import (
     Producer,
     ProducerImageMismatchError,
@@ -22,6 +24,8 @@ from docularity.corpus.producers.libreoffice import LibreOfficeProducer
 from docularity.corpus.producers.python_docx import PythonDocxProducer
 
 __all__ = [
+    "PRODUCER_ARCHITECTURE_NOTES",
+    "PRODUCER_NOTES",
     "REGISTERED_PRODUCERS",
     "LibreOfficeProducer",
     "Producer",
@@ -35,6 +39,16 @@ __all__ = [
 
 REGISTERED_PRODUCERS: Final[dict[str, Producer]] = {
     producer.name: producer for producer in (PythonDocxProducer(), LibreOfficeProducer())
+}
+
+
+#: Producer -> what a report's breakdown by producer says about its documents (WP5, Q70).
+PRODUCER_NOTES: Final[Mapping[str, str]] = {libreoffice.NAME: libreoffice.REPORT_NOTE}
+
+#: Producer -> what a report's known limitations say when the corpus holds its documents,
+#: whose bytes depend on the machine that generated them (WP5, Q69).
+PRODUCER_ARCHITECTURE_NOTES: Final[Mapping[str, str]] = {
+    libreoffice.NAME: libreoffice.ARCHITECTURE_NOTE
 }
 
 

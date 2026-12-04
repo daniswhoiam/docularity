@@ -1,5 +1,8 @@
 """Scoring a run: attempts, stored outputs and ground truth -> ``scores.jsonl``.
 
+It also writes the oracle row (decision D3; :mod:`docularity.scoring.oracle`) to
+``oracle.jsonl``: every document's reference rendering, scored the same way.
+
 Every attempt gets a score record, failed ones included (they score 0). Scoring
 refuses to proceed if anything it reads does not match its pin: a missing or
 duplicated attempt, a ground-truth file whose hash differs from the manifest, or
@@ -18,7 +21,7 @@ from __future__ import annotations
 import platform
 import unicodedata
 from collections import Counter
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
 from importlib import metadata
@@ -37,6 +40,7 @@ from docularity.runner.host import harness_version
 from docularity.runner.receipt import ScoringEnvironment, ScoringReceipt, write_receipt
 from docularity.scoring.candidate import Candidate, project_markdown
 from docularity.scoring.html_dom import ProjectionError
+from docularity.scoring.oracle import OracleError, compute_oracle, write_oracle
 from docularity.scoring.records import MetricScore, ScoreRecord
 from docularity.scoring.reference import Reference, build_reference
 from docularity.scoring.registry import (
@@ -71,6 +75,8 @@ class ScoreOutcome:
     """Attempts the runner recorded as failed: every status but ``ok``."""
     unscorable: tuple[Unscorable, ...] = ()
     """``ok`` attempts whose output exceeds a published output limit."""
+    oracle: tuple[ScoreRecord, ...] = ()
+    """The oracle row's records, as written to ``oracle.jsonl`` (decision D3)."""
 
     @property
     def n_unscorable(self) -> int:
@@ -110,20 +116,50 @@ def _stored(path: Path, what: str, limit: int) -> bytes:
     return data
 
 
-def load_references(context: RunContext) -> dict[str, Reference]:
-    """Build the reference views of every document, checking each ground-truth pin."""
-    references: dict[str, Reference] = {}
+def load_trees(context: RunContext) -> dict[str, DocTree]:
+    """The ground-truth tree of every document, checking each ground-truth pin."""
+    trees: dict[str, DocTree] = {}
     for entry in context.manifest.manifest.documents:
         path = context.manifest.gt_path(entry)
         data = _stored(path, f"ground truth of {entry.id}", MAX_DOCUMENT_BYTES)
         if sha256_bytes(data) != entry.gt_sha256:
             raise ScoreError(f"ground truth of {entry.id} does not match its manifest hash")
         try:
-            tree = DocTree.model_validate_json(data)
+            trees[entry.id] = DocTree.model_validate_json(data)
         except ValidationError as exc:
             raise ScoreError(f"ground truth of {entry.id} is not a valid tree: {exc}") from exc
-        references[entry.id] = build_reference(tree)
-    return references
+    return trees
+
+
+def load_references(context: RunContext) -> dict[str, Reference]:
+    """Build the reference views of every document, checking each ground-truth pin."""
+    return {doc_id: build_reference(tree) for doc_id, tree in load_trees(context).items()}
+
+
+def compute_oracle_scores(
+    context: RunContext, metrics: Sequence[str] | None = None
+) -> list[ScoreRecord]:
+    """The oracle row's records (decision D3): every document's reference rendering, wrapped
+    in a ``result.json``, read by the runner's reader and scored. Writes nothing.
+
+    ``metrics`` are those of the run spec unless given. A failure of the scorers on a
+    reference rendering is a defect of docularity, as for an attempt: scoring stops.
+    """
+    wanted = context.spec.spec.metrics if metrics is None else tuple(metrics)
+    try:
+        resolve(wanted)
+    except UnknownMetricError as exc:
+        raise ScoreError(str(exc)) from exc
+    trees = load_trees(context)
+    try:
+        return compute_oracle(context.state.run_id, context.docs, trees, wanted)
+    except OracleError as exc:
+        raise ScoreError(f"the oracle cannot be scored: {exc}") from exc
+    except Exception as exc:
+        raise ScoreError(
+            f"the scorers failed on the reference rendering of a ground truth "
+            f"({type(exc).__name__}: {exc}); this is a defect in docularity"
+        ) from exc
 
 
 def read_output(context: RunContext, attempt: AttemptRecord) -> str:
@@ -257,7 +293,10 @@ def score_run(
     except RunLoadError as exc:
         raise ScoreError(str(exc)) from exc
     records, unscorable = _score_attempts(context)
+    oracle = compute_oracle_scores(context)
     write_records(context.layout.scores, records)
+    # Question Q119, decided (a): the oracle's records go to a file of their own.
+    write_oracle(context.layout, oracle)
     receipt = context.receipt.model_copy(update={"scoring": scoring_receipt(context, repo)})
     write_receipt(context.layout.receipt, receipt)
     return ScoreOutcome(
@@ -265,4 +304,5 @@ def score_run(
         n_records=len(records),
         n_failed=sum(1 for attempt in context.attempts if attempt.status != OK_STATUS),
         unscorable=tuple(unscorable),
+        oracle=tuple(oracle),
     )

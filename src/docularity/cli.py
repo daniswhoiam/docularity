@@ -365,6 +365,20 @@ def score(
             typer.echo(
                 f"  {key.engine}/{key.config}/{key.doc_id}/rep-{key.repetition}: {item.limit}"
             )
+    # Decision D3: the oracle row, every document's reference rendering scored.
+    below = [
+        f"{record.doc_id} ({name} {score.value!r})"
+        for record in outcome.oracle
+        for name, score in record.metrics.items()
+        if score.value is not None and score.value < 1.0
+    ]
+    if below:
+        typer.echo(f"oracle: {len(below)} score(s) below 1.0: {', '.join(below)}")
+    else:
+        typer.echo(
+            f"oracle: the reference rendering of all {len(outcome.oracle)} document(s) scores "
+            "1.0 on every metric that applies"
+        )
 
 
 @app.command("report")

@@ -311,9 +311,10 @@ it would sit next to engines in every query of the datastore. EEE's own conversi
 treats a published random baseline as an exclusion rather than an evaluation, and the oracle is
 the same kind of row at the other end. Its result belongs with the report and `verify` (V6). If
 the maintainer wants ceilings in EEE, the alternative is a separate aggregate record with
-`role: oracle`, outside the attempt counts. If WP5 keeps the oracle's score records next to
-those of the attempts, the exporter must skip them explicitly. Until then it refuses any score
-record that matches no attempt, which is the loud failure wanted.
+`role: oracle`, outside the attempt counts. WP5 keeps the oracle's records in `oracle.jsonl`, a
+file of their own (question Q119, ADR 0031), which the exporter does not read; a test says so.
+The exporter still refuses any score record in `scores.jsonl` that matches no attempt, which is
+the loud failure wanted.
 
 ## 10. Checking an export
 

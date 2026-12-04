@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from docularity.adapters.contract import OK_STATUS, UNSCORABLE_STATUS
-from docularity.baselines import baseline_bounds, is_baseline
+from docularity.baselines import baseline_bounds, is_baseline, oracle_bounds
 from docularity.canonical import pretty_json, write_text_atomic
 from docularity.jsonl import JsonlError, describe_error
 from docularity.report.limitations import known_limitations
@@ -24,6 +24,7 @@ from docularity.report.model import (
     BootstrapSummary,
     CorpusSummary,
     EngineReport,
+    OracleReport,
     Report,
 )
 from docularity.runner.context import RunContext, RunLoadError, load_run
@@ -31,6 +32,7 @@ from docularity.scoring.aggregate import (
     AggregationError,
     EngineAggregate,
     aggregate,
+    check_trees,
     pairwise_differences,
 )
 from docularity.scoring.bootstrap import (
@@ -39,6 +41,7 @@ from docularity.scoring.bootstrap import (
     BOOTSTRAP_VERSION,
     CONFIDENCE,
 )
+from docularity.scoring.oracle import ORACLE_ROW, OracleError, read_oracle
 from docularity.scoring.records import ScoreRecord, read_scores
 from docularity.versions import REPORT_SCHEMA_VERSION
 
@@ -124,6 +127,42 @@ def baseline_reports(
     return tuple(reports)
 
 
+def oracle_report(context: RunContext, metrics: tuple[str, ...]) -> OracleReport:
+    """The oracle row (decision D3) from ``oracle.jsonl`` (question Q119)."""
+    try:
+        records = read_oracle(context.layout)
+    except OracleError as exc:
+        raise ReportError(str(exc)) from exc
+    except JsonlError as exc:
+        raise ReportError(str(exc)) from exc
+    foreign = [record for record in records if record.run_id != context.receipt.run_id]
+    if foreign:
+        raise ReportError(f"oracle record {tuple(foreign[0].key)} belongs to another run")
+    try:
+        (item,) = aggregate(context.docs, (ORACLE_ROW,), 1, metrics, records)
+    except AggregationError as exc:
+        raise ReportError(f"oracle.jsonl does not hold one record per document: {exc}") from exc
+    checks: list[BaselineCheck] = []
+    for bound in oracle_bounds(metrics):
+        shown = item.overall.metrics[bound.metric]
+        checks.append(
+            BaselineCheck(
+                metric=bound.metric,
+                kind=bound.kind,
+                limit=bound.limit,
+                observed=shown.mean,
+                n_docs=shown.n_docs,
+                within=None if shown.mean is None else bound.holds(shown.mean),
+            )
+        )
+    return OracleReport(
+        overall=item.overall,
+        by_category=item.by_category,
+        by_producer=item.by_producer,
+        checks=tuple(checks),
+    )
+
+
 def bootstrap_summary() -> BootstrapSummary:
     return BootstrapSummary(
         version=BOOTSTRAP_VERSION,
@@ -142,6 +181,8 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
 
     spec = context.spec.spec
     try:
+        # Decision D4: the renderings of a tree are resampled together, so they must be one tree.
+        check_trees(context.manifest.manifest.documents)
         aggregates = aggregate(
             context.docs, context.engines, spec.repetitions, spec.metrics, scores
         )
@@ -168,6 +209,7 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
                 image_digest=pinned.image_digest,
                 overall=item.overall,
                 by_category=item.by_category,
+                by_producer=item.by_producer,
             )
         )
 
@@ -184,6 +226,7 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
         engines=tuple(engines),
         pairwise=pairwise,
         baselines=baseline_reports(aggregates, spec.metrics),
+        oracle=oracle_report(context, spec.metrics),
         bootstrap=bootstrap_summary(),
         receipt=receipt,
         known_limitations=known_limitations(

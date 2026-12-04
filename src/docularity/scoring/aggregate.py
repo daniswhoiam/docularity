@@ -15,11 +15,17 @@ Definitions
   B4). They are not failures of the run and not successes either: they get a
   rate of their own next to the failure rate, and like failures they score 0
   and stay in every denominator (decision D8 of the S1 remainder spec).
+* **Producer breakdown**: the same groups by the producer that wrote each
+  document (its manifest provenance), next to the categories (S1 remainder
+  spec, WP5). With every tree rendered by every producer, each producer's group
+  holds one rendering of every tree.
 * **Confidence interval of a mean**: the 95 % percentile bootstrap interval over
-  the documents the mean is taken over (:mod:`docularity.scoring.bootstrap`).
+  the documents the mean is taken over (:mod:`docularity.scoring.bootstrap`),
+  resampling the trees they were rendered from: the renderings of one tree are
+  drawn together (decision D4).
 * **Pairwise difference**: for two engines and a metric, the difference of
   their overall means with its paired 95 % interval: both engines are resampled
-  on the same documents (SPEC 3.5).
+  on the same trees (SPEC 3.5, decision D4).
 
 The denominators come from the corpus manifest and the run spec, not from the
 score records. Aggregation refuses to run on an incomplete or inconsistent set
@@ -30,12 +36,15 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
+from functools import partial
 from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict
 
 from docularity.adapters.contract import OK_STATUS, SCORE_STATUSES, UNSCORABLE_STATUS
+from docularity.corpus.generator import tree_id
+from docularity.corpus.manifest import ManifestEntry
 from docularity.runner.attempts import AttemptKey
 from docularity.scoring.bootstrap import (
     Interval,
@@ -49,6 +58,49 @@ from docularity.scoring.records import ScoreRecord
 class DocRef(NamedTuple):
     doc_id: str
     category: str
+    producer: str
+    """The producer that wrote the document, as its manifest provenance says."""
+    tree: str | None = None
+    """The ground-truth tree the document was rendered from (``<category>-<index:03d>``,
+    :func:`docularity.corpus.generator.tree_id`); None if the generator did not name it, and
+    then the document is a tree of its own (decision D4)."""
+
+    @property
+    def tree_key(self) -> str:
+        """What the bootstrap resamples this document as: its tree, or itself (decision D4)."""
+        return self.tree if self.tree is not None else self.doc_id
+
+
+def document_refs(entries: Iterable[ManifestEntry]) -> tuple[DocRef, ...]:
+    """The documents of a corpus manifest, in manifest order, with producer and tree.
+
+    A tree is named by the generator's document id (ADR 0025, decision 5), so both
+    renderings of one tree name it; :func:`check_trees` confirms they share their ground
+    truth.
+    """
+    return tuple(
+        DocRef(entry.id, entry.category, entry.provenance.producer, tree_id(entry))
+        for entry in entries
+    )
+
+
+def check_trees(entries: Sequence[ManifestEntry]) -> None:
+    """Raise :class:`AggregationError` unless the documents of each tree share their ground truth.
+
+    The renderings of one tree are resampled together (decision D4) because they hold the same
+    content: the generator writes the same tree for each of them, byte for byte (ADR 0025). Two
+    documents that name one tree but pin different ground truths are not two renderings of it,
+    and the intervals would pair them on a guess.
+    """
+    first: dict[str, ManifestEntry] = {}
+    for entry, doc in zip(entries, document_refs(entries), strict=True):
+        seen = first.setdefault(doc.tree_key, entry)
+        if seen.gt_sha256 != entry.gt_sha256:
+            raise AggregationError(
+                f"documents {seen.id} and {entry.id} are renderings of tree {doc.tree_key}, but "
+                "their ground truths differ (gt_sha256): the renderings of a tree are resampled "
+                "together, so the corpus cannot be reported on"
+            )
 
 
 class EngineKey(NamedTuple):
@@ -92,6 +144,8 @@ class EngineAggregate(_Model):
     config: str
     overall: GroupAggregate
     by_category: dict[str, GroupAggregate]
+    by_producer: dict[str, GroupAggregate]
+    """The same groups by the producer that wrote each document (S1 remainder spec, WP5)."""
 
 
 class PairwiseMetric(_Model):
@@ -219,11 +273,15 @@ def _group(
 
     metric_aggregates: dict[str, MetricAggregate] = {}
     for metric in metrics:
-        values = [value for doc in docs if (value := per_doc[doc.doc_id][metric]) is not None]
+        applicable = [doc for doc in docs if per_doc[doc.doc_id][metric] is not None]
+        values = [_value(per_doc[doc.doc_id][metric]) for doc in applicable]
         metric_aggregates[metric] = MetricAggregate(
             mean=math.fsum(values) / len(values) if values else None,
             n_docs=len(values),
-            interval=mean_interval(values) if values else None,
+            # Decision D4: the renderings of a tree are resampled together.
+            interval=mean_interval(values, [doc.tree_key for doc in applicable])
+            if values
+            else None,
         )
 
     return GroupAggregate(
@@ -256,25 +314,30 @@ def aggregate(
     by_key = _index_scores(docs, engines, repetitions, metrics, scores)
     per_engine = document_scores(docs, engines, repetitions, metrics, scores)
     categories = sorted({doc.category for doc in docs})
+    producers = sorted({doc.producer for doc in docs})
 
     aggregates: list[EngineAggregate] = []
     for engine in engines:
-        per_doc = per_engine[engine]
+        group = partial(
+            _group,
+            engine,
+            repetitions=repetitions,
+            metrics=metrics,
+            by_key=by_key,
+            per_doc=per_engine[engine],
+        )
         aggregates.append(
             EngineAggregate(
                 engine=engine.engine,
                 config=engine.config,
-                overall=_group(engine, docs, repetitions, metrics, by_key, per_doc),
+                overall=group(docs),
                 by_category={
-                    category: _group(
-                        engine,
-                        [doc for doc in docs if doc.category == category],
-                        repetitions,
-                        metrics,
-                        by_key,
-                        per_doc,
-                    )
+                    category: group([doc for doc in docs if doc.category == category])
                     for category in categories
+                },
+                by_producer={
+                    producer: group([doc for doc in docs if doc.producer == producer])
+                    for producer in producers
                 },
             )
         )
@@ -303,13 +366,15 @@ def pairwise_differences(
             for metric in metrics:
                 # Applicability is a property of the document, so one side decides it.
                 applicable = [
-                    doc.doc_id for doc in docs if per_engine[first][doc.doc_id][metric] is not None
+                    doc for doc in docs if per_engine[first][doc.doc_id][metric] is not None
                 ]
-                ours = [_value(per_engine[first][doc_id][metric]) for doc_id in applicable]
-                theirs = [_value(per_engine[second][doc_id][metric]) for doc_id in applicable]
+                ours = [_value(per_engine[first][doc.doc_id][metric]) for doc in applicable]
+                theirs = [_value(per_engine[second][doc.doc_id][metric]) for doc in applicable]
+                # Decision D4: both engines are resampled on the same trees.
+                trees = [doc.tree_key for doc in applicable]
                 compared[metric] = PairwiseMetric(
                     n_docs=len(applicable),
-                    difference=paired_difference(ours, theirs) if applicable else None,
+                    difference=paired_difference(ours, theirs, trees) if applicable else None,
                 )
             pairs.append(
                 PairwiseAggregate(

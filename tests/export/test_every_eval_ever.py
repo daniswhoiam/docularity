@@ -46,6 +46,7 @@ from docularity.export.eee_schema import (
 from docularity.report.build import load_scores
 from docularity.runner.attempts import AttemptKey, AttemptRecord, read_attempts
 from docularity.runner.context import load_run
+from docularity.scoring.oracle import ORACLE, ORACLE_ENGINE_NAME, read_oracle
 from docularity.scoring.records import MetricScore, ScoreRecord, read_scores
 from support.factories import RunEnv, write_adapter, write_run_spec
 from support.fake_runtime import FakeRuntime
@@ -325,6 +326,18 @@ def test_counts_match_the_attempt_log(exported: tuple[ScoredRun, dict[str, bytes
             assert json.loads(shown["failure_rate"]) == n_failed / len(mine)
             counted = {status: n for status, n in json.loads(shown["status_counts"]).items() if n}
             assert counted == dict(statuses)
+
+
+def test_the_oracle_row_is_not_exported(exported: tuple[ScoredRun, dict[str, bytes]]) -> None:
+    """Decision D3 and question Q119: the oracle's records live in oracle.jsonl, next to the
+    score log, and the export reads attempts and scores only (mapping section 9, Q75)."""
+    run, files = exported
+    oracle = read_oracle(run.layout)
+    assert len(oracle) == len(run.env.corpus.manifest.documents)
+    assert {attempt_key(row).engine for row in all_rows(files)}.isdisjoint({ORACLE})
+    for record in aggregates_of(files).values():
+        assert record["model_info"]["additional_details"]["adapter"] != ORACLE
+    assert not any(ORACLE_ENGINE_NAME.encode() in data for data in files.values())
 
 
 def test_a_failed_attempt_is_present_and_scores_zero(

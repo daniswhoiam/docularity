@@ -9,13 +9,17 @@ from __future__ import annotations
 import json
 import math
 import tracemalloc
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from pathlib import Path
 
 import pytest
 
 from docularity.report.model import Report
+from docularity.scoring import aggregate as aggregate_module
+from docularity.scoring import bootstrap
+from docularity.scoring.bootstrap import Interval, PairedDifference
 from docularity.verify import checks
+from support.generated_run import make_paired_run
 from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
@@ -732,6 +736,41 @@ def test_a_misstated_number_of_compared_documents_is_caught(run: ScoredRun) -> N
     assert "text_f1 compared over 2 documents, recomputed 6" in findings(run)
 
 
+@pytest.fixture
+def paired(tmp_path: Path) -> ScoredRun:
+    """A run whose every tree is rendered by both producers (decision D4, question Q120)."""
+    healthy = make_paired_run(tmp_path / "work", size=4)
+    assert_passes(healthy.verify(), "V3", "V4")
+    return healthy
+
+
+def test_a_report_computed_with_documents_as_the_unit_is_caught(
+    paired: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Decision D4 and question Q120: V4 resamples trees, so a report whose intervals draw the
+    two renderings of a tree apart (documents as the unit, bootstrap version 1's way) differs
+    from the recomputation, although every mean and count in it is right."""
+
+    def by_documents(values: Sequence[float], trees: Sequence[str] | None = None) -> Interval:
+        del trees
+        return bootstrap.mean_interval(values)
+
+    def paired_by_documents(
+        a: Sequence[float], b: Sequence[float], trees: Sequence[str] | None = None
+    ) -> PairedDifference:
+        del trees
+        return bootstrap.paired_difference(a, b)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(aggregate_module, "mean_interval", by_documents)
+        patch.setattr(aggregate_module, "paired_difference", paired_by_documents)
+        paired.rereport()
+    text = findings(paired)
+    assert "shaky/default overall: text_f1 interval" in text
+    assert "steady/default - shaky/default: text_f1 difference" in text
+    assert " mean " not in text  # the means are the same either way
+
+
 def test_a_misdescribed_bootstrap_is_caught(run: ScoredRun) -> None:
     edit_json(run.layout.report_json, lambda report: report["bootstrap"].update(resamples=100))
     assert "the report describes its intervals as" in findings(run)
@@ -846,7 +885,14 @@ def test_a_verdict_written_as_text_is_caught(tmp_path: Path) -> None:
 def test_a_number_written_as_text_is_caught(run: ScoredRun) -> None:
     report = json.loads(run.layout.report_json.read_text(encoding="utf-8"))
     rate = shaky(report)["overall"]["failure_rate"]
-    edit_report_text(run, f'"failure_rate": {rate}', f'"failure_rate": "{rate}"')
+    # The producer breakdown of a one-producer corpus repeats the overall rate: one of its
+    # occurrences written as text is enough.
+    text = run.layout.report_json.read_text(encoding="utf-8")
+    old = f'"failure_rate": {rate}'
+    assert text.count(old) >= 1
+    run.layout.report_json.write_text(
+        text.replace(old, f'"failure_rate": "{rate}"', 1), encoding="utf-8"
+    )
     assert FORM in findings(run)
 
 
@@ -869,7 +915,7 @@ def test_a_report_in_another_layout_is_caught(run: ScoredRun) -> None:
 def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
     """The same string, spelled with an escape: equal once parsed, another text in the file."""
     backslash = chr(92)
-    edit_report_text(run, '"schema_version": "3"', f'"schema_version": "{backslash}u0033"')
+    edit_report_text(run, '"schema_version": "4"', f'"schema_version": "{backslash}u0034"')
     result = run.verify()
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1

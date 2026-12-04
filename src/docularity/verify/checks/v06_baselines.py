@@ -1,4 +1,4 @@
-"""V6, baselines (SPEC 3.8).
+"""V6, baselines and the oracle (SPEC 3.8; S1 remainder spec, section 4).
 
     "Baselines are within their bounds."
 
@@ -6,8 +6,10 @@ SPEC 3.7 adds: "If a baseline leaves its bounds, the scorers are suspect and
 verify fails." The two baselines are instruments for the scorers, with the
 bounds of :mod:`docularity.baselines`: ``empty`` outputs nothing and scores at
 most 0.01 on every metric; ``raw-text`` dumps the plain text and scores at least
-0.9 on text_f1, at most 0.1 on heading_f1 and at most 0 on table_cell_f1. The
-check:
+0.9 on text_f1, at most 0.1 on heading_f1, at most 0 on table_cell_f1, and at
+least 0.9 on region_recall and footnote_recall (decision D2). The S1 remainder
+spec (section 4, decision D3) adds the oracle row: every document's reference
+rendering, scored, at least 0.99 on every metric that applies. The check:
 
 1. **Both baselines ran.** The run spec lists ``empty`` and ``raw-text``, each
    with config ``default``.
@@ -31,22 +33,37 @@ check:
    applies to. A metric that applies to no document leaves nothing to judge.
 6. **The report agrees.** If ``report.json`` can be read, none of its baseline
    rows says that a bound holds which is found violated here.
+7. **The oracle row is there** (decision D3): ``oracle.jsonl`` exists and holds
+   exactly one record per document of the manifest (key ``oracle``, ``default``,
+   the document, repetition 0), none missing, none repeated, none unexpected.
+8. **The oracle row is what the scorers give.** ``oracle.jsonl`` is, byte for
+   byte, what scoring every document's reference rendering again with the
+   installed scorers writes (:func:`docularity.scoring.run.compute_oracle_scores`).
+   Otherwise a row edited up to its bound would pass rule 9.
+9. **The oracle keeps its bound.** On every metric of the run, the oracle's
+   mean over the documents the metric applies to, from ``oracle.jsonl`` (a
+   document without a usable record at 0), is at least 0.99
+   (:func:`docularity.baselines.oracle_bounds`).
+10. **The report agrees** on the oracle as on the baselines (rule 6).
 
 The aggregation is written here, on purpose not shared with the report builder
 or with V4: the verdict comes from the scores, not from what the report says
 about them. Only bounds on registered metrics are judged; a metric without a
 scorer cannot have been scored (V5).
 
-Not checked here: whether the stored scores are right. V6 judges the scores as
-stored, so a score edited back under its bound passes here; V4 scores the
-stored outputs again and recomputes the report's baseline rows. Nor whether the
-adapters that ran under the names ``empty`` and ``raw-text`` are the harness's
-own baselines (ADR 0009): which images ran is V2's question.
+Not checked here: whether the stored scores of the baselines are right. V6
+judges them as stored, so a score edited back under its bound passes here; V4
+scores the stored outputs again and recomputes the report's baseline rows. The
+oracle's records have no attempt behind them for V4 to re-score, so rule 8
+re-scores them here. Nor whether the adapters that ran under the names
+``empty`` and ``raw-text`` are the harness's own baselines (ADR 0009): which
+images ran is V2's question.
 """
 
 from __future__ import annotations
 
 import math
+from collections import Counter
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Final
@@ -59,13 +76,16 @@ from docularity.baselines import (
     Bound,
     baseline_bounds,
     is_baseline,
+    oracle_bounds,
 )
 from docularity.canonical import sha256_text
 from docularity.report.model import Report
 from docularity.runner.attempts import AttemptKey, AttemptRecord
 from docularity.scoring.aggregate import DocRef, EngineKey
+from docularity.scoring.oracle import ORACLE_ROW, oracle_keys, oracle_text
 from docularity.scoring.records import ScoreRecord
 from docularity.scoring.registry import SCORERS
+from docularity.scoring.run import ScoreError, compute_oracle_scores
 from docularity.verify.checks import Outcome
 from docularity.verify.context import UnavailableError, VerifyContext, describe
 from docularity.verify.model import summarize
@@ -139,10 +159,13 @@ def check(context: VerifyContext) -> Outcome:
         report = None
     if report is not None:
         outcome.findings.extend(_contradictions(report, judgement.violations))
+    oracle = _judge_oracle(context, docs, metrics, scores, report)
+    outcome.findings.extend(oracle.findings)
 
     outcome.checked = (
         f"baselines in the run: {names}; {judgement.judged} bound(s) judged on "
-        f"{len(docs)} document(s) x {repetitions} repetition(s)"
+        f"{len(docs)} document(s) x {repetitions} repetition(s); the oracle row: "
+        f"{oracle.judged} bound(s) judged"
     )
     if judgement.nothing_to_judge:
         outcome.checked += (
@@ -150,6 +173,104 @@ def check(context: VerifyContext) -> Outcome:
             f"{', '.join(judgement.nothing_to_judge)}"
         )
     return outcome
+
+
+def _judge_oracle(
+    context: VerifyContext,
+    docs: Sequence[DocRef],
+    metrics: Sequence[str],
+    scores: Sequence[ScoreRecord],
+    report: Report | None,
+) -> _Judgement:
+    """Rules 7 to 10: the oracle row (decision D3; question Q119: it lives in oracle.jsonl)."""
+    judgement = _Judgement()
+    try:
+        written = context.oracle_bytes()
+        stored = context.oracle()
+    except UnavailableError as exc:
+        judgement.findings.append(
+            f"the run has no oracle row: {exc}. Without it the scorers are not shown to give "
+            "the ground truth's own rendering its full score (decision D3)"
+        )
+        return judgement
+
+    # Rule 7: one record per document.
+    expected = oracle_keys(docs)
+    wanted = set(expected)
+    counts = Counter(record.key for record in stored)
+    missing = [describe(key) for key in expected if key not in counts]
+    repeated = [describe(key) for key in sorted(counts) if key in wanted and counts[key] > 1]
+    unexpected = [describe(key) for key in sorted(counts) if key not in wanted]
+    if missing:
+        judgement.findings.append(summarize("document(s) without an oracle record", missing))
+    if repeated:
+        judgement.findings.append(
+            summarize("document(s) with more than one oracle record", repeated)
+        )
+    if unexpected:
+        judgement.findings.append(
+            summarize("oracle record(s) that match no document of the manifest", unexpected)
+        )
+
+    # Rule 8: the records are what the installed scorers give the reference renderings.
+    try:
+        # Only metrics with a scorer: one without cannot have been scored (V5 says so).
+        fresh = compute_oracle_scores(context.run(), [m for m in metrics if m in SCORERS])
+    except (UnavailableError, ScoreError) as exc:
+        judgement.findings.append(f"the oracle row cannot be computed again: {exc}")
+    else:
+        if written != oracle_text(fresh).encode("utf-8"):
+            judgement.findings.append(
+                "oracle.jsonl is not what scoring every document's reference rendering again "
+                "with the installed scorers writes: the oracle row says nothing about these "
+                "scorers"
+            )
+
+    # Rule 9: the bound of decision D3 on the stored row.
+    by_key: dict[AttemptKey, list[ScoreRecord]] = {}
+    for record in stored:
+        by_key.setdefault(record.key, []).append(record)
+    bounds = [bound for bound in oracle_bounds(metrics) if bound.metric in SCORERS]
+    applies, _ = _applicability(docs, [bound.metric for bound in bounds], [*scores, *stored])
+    for bound in bounds:
+        values = [
+            _oracle_score(by_key.get(key, []), bound.metric)
+            for key, doc in zip(expected, docs, strict=True)
+            if applies[(doc.doc_id, bound.metric)]
+        ]
+        if not values:
+            continue
+        judgement.judged += 1
+        observed = math.fsum(values) / len(values)
+        if not bound.holds(observed):
+            judgement.violations.append(_Violation(ORACLE_ROW, bound, observed, len(values)))
+            judgement.findings.append(
+                f"the oracle row leaves its bound on {bound.metric}: its mean over "
+                f"{len(values)} document(s) is {observed!r}, decision D3 requires "
+                f"{bound.kind} {bound.limit:g}: the scorers are suspect"
+            )
+
+    # Rule 10: the report does not call a violated bound kept.
+    if report is not None:
+        for violation in judgement.violations:
+            if any(
+                check.metric == violation.bound.metric and check.within is True
+                for check in report.oracle.checks
+            ):
+                judgement.findings.append(
+                    f"report.json says the oracle row keeps its bound on "
+                    f"{violation.bound.metric}, but its scores give a mean of "
+                    f"{violation.observed!r}, which leaves it"
+                )
+    return judgement
+
+
+def _oracle_score(records: Sequence[ScoreRecord], metric: str) -> float:
+    """One document's oracle score: anything but one record with a value is 0 (rule 7 says why)."""
+    if len(records) != 1:
+        return 0.0
+    score = records[0].metrics.get(metric)
+    return score.value if score is not None and score.value is not None else 0.0
 
 
 def _bounds_text(bounds: Sequence[Bound]) -> str:

@@ -11,6 +11,8 @@
       inputs/<doc_id>/input.<format>
       outputs/<engine>/<config>/<doc_id>/rep-<n>/result.json
       scores.jsonl     one score record per attempt (written by `score`)
+      oracle.jsonl     one score record per document for the oracle row (written by
+                       `score`; decision D3, question Q119)
       report.json      report data (written by `report`)
       report.md        the same report for people
       verify.json      outcome of the last `verify`
@@ -84,6 +86,11 @@ class RunLayout:
     @property
     def scores(self) -> Path:
         return self.root / "scores.jsonl"
+
+    @property
+    def oracle(self) -> Path:
+        """The oracle row's score records (decision D3, question Q119)."""
+        return self.root / "oracle.jsonl"
 
     @property
     def report_json(self) -> Path:
