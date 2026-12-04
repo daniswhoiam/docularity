@@ -22,7 +22,9 @@ Simplifications (stated):
 
 from __future__ import annotations
 
+import functools
 import itertools
+import unicodedata
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -46,7 +48,7 @@ from docularity.scoring.metrics.text_f1 import (
     find_occurrences,
     read_pieces,
 )
-from docularity.scoring.normalize import normalize_text
+from docularity.scoring.normalize import compose_text, is_default_ignorable, normalize_text
 from docularity.scoring.pieces import TextPiece, tokens_of
 from docularity.scoring.reference import Repeatable, TextReference
 from docularity.scoring.tokens import is_punctuation
@@ -229,68 +231,84 @@ class _ReadingCut:
     """The occurrence's side holds no token of the word's own text (Q102)."""
 
 
-def _reading_cuts(index: int, word: _Word) -> tuple[_ReadingCut, ...]:
+@dataclass(frozen=True)
+class _LineEnds:
+    """The line texts by their first and their last token: what O3 needs to know of them to
+    build only the reading cuts that A1 can use (ADR 0034)."""
+
+    by_first: dict[str, list[tuple[str, ...]]]
+    by_last: dict[str, list[tuple[str, ...]]]
+    longest: int
+
+    def begins(self, tokens: tuple[str, ...]) -> bool:
+        """``tokens`` (not empty) are the first tokens of some line text."""
+        return any(line[: len(tokens)] == tokens for line in self.by_first.get(tokens[0], ()))
+
+    def ends(self, tokens: tuple[str, ...]) -> bool:
+        """``tokens`` (not empty) are the last tokens of some line text."""
+        return any(
+            len(line) >= len(tokens) and line[len(line) - len(tokens) :] == tokens
+            for line in self.by_last.get(tokens[-1], ())
+        )
+
+
+def _line_ends(lines: Sequence[tuple[str, ...]]) -> _LineEnds:
+    by_first: dict[str, list[tuple[str, ...]]] = {}
+    by_last: dict[str, list[tuple[str, ...]]] = {}
+    for line in lines:
+        if line:
+            by_first.setdefault(line[0], []).append(line)
+            by_last.setdefault(line[-1], []).append(line)
+    return _LineEnds(by_first, by_last, max((len(line) for line in lines), default=0))
+
+
+def _reading_cuts(index: int, word: _Word, ends: _LineEnds) -> tuple[_ReadingCut, ...]:
     """O3: every cut of a marker word at a token boundary of a reading that keeps an element
     on the occurrence's side, with the other side's elements set apart. A boundary that
     falls inside a token of the set-apart reading is not taken (stated simplification), nor
-    are words with nested elements or more than ``MAX_TRIED_MARKERS`` elements."""
+    are words with nested elements or more than ``MAX_TRIED_MARKERS`` elements.
+
+    Only the cuts A1 can use are built (ADR 0034). A cut is used nowhere but in A1
+    (``_find`` and ``_from``), which takes one that begins an occurrence only if its tokens
+    begin the line text sought, and one that ends an occurrence only if its tokens end it;
+    a cut that fits no line text never yields an occurrence, and leaving it out changes no
+    other cut (cuts are kept per side and tokens). A cut at size ``s`` of a reading has the
+    reading's first ``s`` tokens on its left and the rest on its right, so the sizes worth
+    trying are known from the reading before any boundary is sought. The boundary of each
+    size is the last position whose left text has that many tokens, as before; the counts
+    come from :class:`_PrefixTokens` as the scan appends characters, instead of tokenizing
+    every prefix."""
     piece = word.piece
     if not word.marker or word.label_piece or piece.n_markers > MAX_TRIED_MARKERS:
         return ()
-    if any(len(path) > 1 for path in piece.paths):
+    if any(len(path) > 1 for path in piece.paths) or not ends.by_first:
         return ()
     numbers = {key: number for number, key in enumerate(piece.elements)}
     owner = [numbers[path[0]] if path else -1 for path in piece.paths]
     texts = [part.text for part in piece.parts]
-    #: every position: (part, character offset); set-apart elements at a boundary go left,
-    #: to the token before them (O3), so the rightmost position of each boundary is used
-    positions: list[tuple[int, int]] = []
-    for part, text in enumerate(texts):
-        positions.append((part, 0))
-        if owner[part] < 0:
-            positions.extend((part, offset) for offset in range(1, len(text)))
-    positions.append((len(texts), 0))
     cuts: dict[tuple[bool, tuple[str, ...], int], _ReadingCut] = {}
     count = piece.n_markers
     for mask in itertools.product((True, False), repeat=count):
         if not any(mask):
             continue
         reading = piece.read(mask)[0]
-        boundaries: dict[int, tuple[str, str, str, str, frozenset[int]]] = {}
-        for part, offset in positions:
-            kept_left = kept_right = plain_left = plain_right = ""
-            left_elements: set[int] = set()
-            for number, text in enumerate(texts):
-                element = owner[number]
-                if number < part:
-                    before, after = text, ""
-                elif number == part and offset and element < 0:
-                    before, after = text[:offset], text[offset:]
-                else:
-                    before, after = "", text
-                if element >= 0:
-                    if before:
-                        left_elements.add(element)
-                    if mask[element]:
-                        kept_left += before
-                        kept_right += after
-                else:
-                    kept_left += before
-                    kept_right += after
-                    plain_left += before
-                    plain_right += after
-            left = tokens_of(kept_left)
-            if left and len(left) < len(reading):
-                boundaries[len(left)] = (
-                    kept_left,
-                    kept_right,
-                    plain_left,
-                    plain_right,
-                    frozenset(left_elements),
-                )
-        for size, (kept_left, kept_right, plain_left, plain_right, left_side) in sorted(
-            boundaries.items()
-        ):
+        tails = {
+            size
+            for size in range(1, min(len(reading), ends.longest + 1))
+            if ends.ends(reading[:size])
+        }
+        heads = {
+            size
+            for size in range(max(1, len(reading) - ends.longest), len(reading))
+            if ends.begins(reading[size:])
+        }
+        if not tails and not heads:
+            continue
+        boundaries = _last_positions(texts, owner, mask, tails | heads)
+        for size, (part, offset) in sorted(boundaries.items()):
+            kept_left, kept_right, plain_left, plain_right, left_side = _sides(
+                texts, owner, mask, part, offset
+            )
             left, right = tokens_of(kept_left), tokens_of(kept_right)
             if left + right != reading:
                 continue
@@ -302,6 +320,8 @@ def _reading_cuts(index: int, word: _Word) -> tuple[_ReadingCut, ...]:
                 (True, left_side, right_side),
                 (False, right_side, left_side),
             ):
+                if size not in (tails if tail else heads):
+                    continue  # A1 cannot use it
                 if not any(mask[e] for e in side) or any(mask[e] for e in other):
                     continue
                 order = sorted(side)
@@ -322,6 +342,143 @@ def _reading_cuts(index: int, word: _Word) -> tuple[_ReadingCut, ...]:
                 if known is None or (cut.apart, cut.keeps) < (known.apart, known.keeps):
                     cuts[key] = cut
     return tuple(cuts.values())
+
+
+def _last_positions(
+    texts: Sequence[str], owner: Sequence[int], mask: tuple[bool, ...], wanted: set[int]
+) -> dict[int, tuple[int, int]]:
+    """For each token count in ``wanted``, the last position (part, character offset) at
+    which the word's text left of it, elements kept as ``mask`` says, has that many tokens.
+    The positions are O3's: the start of every part, every character boundary inside a part
+    that is not an element, and the end of the word."""
+    counter = _PrefixTokens()
+    last: dict[int, tuple[int, int]] = {}
+    for part, text in enumerate(texts):
+        if counter.count in wanted:
+            last[counter.count] = (part, 0)
+        if owner[part] < 0:
+            for offset in range(1, len(text)):
+                counter.append(text[offset - 1])
+                if counter.count in wanted:
+                    last[counter.count] = (part, offset)
+            if text:
+                counter.append(text[-1])
+        elif mask[owner[part]]:
+            for char in text:
+                counter.append(char)
+    if counter.count in wanted:
+        last[counter.count] = (len(texts), 0)
+    return last
+
+
+def _sides(
+    texts: Sequence[str], owner: Sequence[int], mask: tuple[bool, ...], part: int, offset: int
+) -> tuple[str, str, str, str, frozenset[int]]:
+    """A cut of a marker word at a position: the kept text on each side (elements kept as
+    ``mask`` says), the plain text on each side, and the elements on the left. An element at
+    the position goes to the right."""
+    kept_left = kept_right = plain_left = plain_right = ""
+    left_elements: set[int] = set()
+    for number, text in enumerate(texts):
+        element = owner[number]
+        if number < part:
+            before, after = text, ""
+        elif number == part and offset and element < 0:
+            before, after = text[:offset], text[offset:]
+        else:
+            before, after = "", text
+        if element >= 0:
+            if before:
+                left_elements.add(element)
+            if mask[element]:
+                kept_left += before
+                kept_right += after
+        else:
+            kept_left += before
+            kept_right += after
+            plain_left += before
+            plain_right += after
+    return kept_left, kept_right, plain_left, plain_right, frozenset(left_elements)
+
+
+class _PrefixTokens:
+    """``len(tokens_of(text))`` of a text that grows by one character at a time (ADR 0034).
+
+    The tokens of a text depend on it only through ``compose_text``, and then only on which
+    characters are whitespace or punctuation (the tokenizer). A character that appends
+    plainly (:func:`_appends_plainly`) adds its own composed form at the end of the composed
+    text and changes nothing before it, so the count follows from the class of the last
+    composed character. After any other character the count is taken again from the whole
+    text."""
+
+    def __init__(self) -> None:
+        self._text: list[str] = []
+        self.count = 0
+        self._last = _SPACE
+
+    def append(self, char: str) -> None:
+        self._text.append(char)
+        form = _appended_form(char)
+        if form is None:
+            self.count, self._last = 0, _SPACE
+            form = compose_text("".join(self._text))
+        for composed in form:
+            if composed.isspace():
+                self._last = _SPACE
+            elif is_punctuation(composed):
+                self.count += 1
+                self._last = _PUNCTUATION
+            else:
+                if self._last != _WORD:
+                    self.count += 1
+                self._last = _WORD
+
+
+_SPACE: Final = 0
+_PUNCTUATION: Final = 1
+_WORD: Final = 2
+
+
+@functools.cache
+def _appended_form(char: str) -> str | None:
+    """``compose_text(char)`` if ``char`` appends plainly, else None."""
+    return compose_text(char) if _appends_plainly(char) else None
+
+
+def _appends_plainly(char: str) -> bool:
+    """True if ``compose_text(text + char) == compose_text(text) + compose_text(char)`` for
+    every text. ASCII does (``tests/scoring/test_allocation_speed.py`` checks the Unicode
+    database for it); any other character is decided by :func:`_plainly_by_data`."""
+    return char.isascii() or _plainly_by_data(char)
+
+
+def _plainly_by_data(char: str) -> bool:
+    """The sufficient condition of ADR 0034 for appending plainly, from the Unicode database:
+    ``char`` is not default-ignorable (removal is per character), NFC leaves it as it is, and
+    its canonical decomposition begins with a starter that is never the second character of
+    a canonical decomposition. Canonical composition joins a character only to the last
+    starter before it, as the second of a pair, so it never joins that starter to the text
+    before, and the rest of the decomposition composes onto it as in ``char`` alone; the
+    character map is per character."""
+    if is_default_ignorable(char) or unicodedata.normalize("NFC", char) != char:
+        return False
+    first = unicodedata.normalize("NFD", char)[0]
+    return unicodedata.combining(first) == 0 and first not in _second_characters()
+
+
+@functools.cache
+def _second_characters() -> frozenset[str]:
+    """Every character that comes after the first in a canonical decomposition mapping of the
+    interpreter's Unicode database, and the Hangul vowels and trailing consonants (Hangul
+    syllables compose by rule, not by mapping)."""
+    second: set[str] = set()
+    for code in range(0x110000):
+        mapping = unicodedata.decomposition(chr(code))
+        if mapping and not mapping.startswith("<"):
+            second.update(chr(int(part, 16)) for part in mapping.split()[1:])
+    second.update(chr(code) for code in range(0x1161, 0x1176))
+    second.update(chr(code) for code in range(0x11A8, 0x11C3))
+    return frozenset(second)
 
 
 #: A candidate occurrence of A1: (end key, end atom, cost, readings, kept, only, tail cut).
@@ -662,11 +819,12 @@ class _Allocator:
 
     def identify(self) -> None:
         spans = _line_spans(self.blocks, self.lines)
+        ends = _line_ends(self.lines)
         cuts = {
             block.number: {
                 index: found
                 for index, word in enumerate(block.words)
-                if (found := _reading_cuts(index, word))
+                if (found := _reading_cuts(index, word, ends))
             }
             for block in self.blocks
         }

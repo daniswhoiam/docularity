@@ -88,7 +88,13 @@ def normalize_text(text: str) -> str:
     3. Runs of spaces collapse to one; leading and trailing space is dropped
        (step 6).
     """
-    composed = unicodedata.normalize("NFC", text.translate(_REMOVE)).translate(_CHARACTER_MAP)
     # str.split() with no argument splits on every Unicode whitespace character,
     # which is exactly the set step 5 maps to a regular space.
-    return " ".join(composed.split())
+    return " ".join(compose_text(text).split())
+
+
+def compose_text(text: str) -> str:
+    """Steps 1 and 2 of :func:`normalize_text` without the whitespace: default-ignorable code
+    points removed, NFC, typographic quotes and dashes mapped. ``normalize_text`` collapses
+    the whitespace of this text, so the tokens of a text depend on it only through this one."""
+    return unicodedata.normalize("NFC", text.translate(_REMOVE)).translate(_CHARACTER_MAP)

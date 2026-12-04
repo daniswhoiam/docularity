@@ -1,30 +1,32 @@
-"""Exact speed-ups of the allocation (ADR 0034): the fast code finds what the old one did.
+"""Three exact speed-ups of the allocation (ADR 0034): the fast code finds what the old one did.
 
 ADR 0028 defines the allocation by its rules, and ``allocation.py`` computes them. ADR 0034
-makes parts of that computation faster without changing any result:
+makes three parts of that computation faster without changing any result:
 
 1. A1 (``_from``) stops reading later words once no partial occurrence can continue there.
+2. O3 (``_reading_cuts``) builds only the reading cuts that A1 can use, and finds where a
+   reading's tokens end by counting the tokens of each prefix as its characters are appended,
+   instead of tokenizing every prefix again.
 3. The occurrences are indexed once (labels, held occurrences by start) instead of being
    scanned once per block, per visible piece or per label.
 
 The code each change replaced is kept here, word for word as it stood on ``s1`` at 97301fb,
-as the definition: ``_from_by_definition`` and the three scans (and
-``_reading_cuts_by_definition``, which the tests of A1 use to make reading cuts). The tests
-compare the new code with it directly, on random and adversarial inputs, and compare whole
-allocations made with the new code against allocations made with the definitions patched in.
-Each shape that was slow has a time budget.
+as the definition: ``_reading_cuts_by_definition``, ``_from_by_definition`` and the three
+scans. The tests compare the new code with it directly, on random and adversarial inputs, and
+compare whole allocations made with the new code against allocations made with the
+definitions patched in. Each shape that was slow has a time budget.
 """
 
 from __future__ import annotations
 
 import itertools
 import time
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
-from hypothesis import HealthCheck, given, settings
+from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.generator import CATEGORY_ORDER, build_tree
@@ -35,12 +37,18 @@ from docularity.scoring.allocation import (
     Allocation,
     Occurrence,
     _Allocator,  # pyright: ignore[reportPrivateUsage]
+    _appends_plainly,  # pyright: ignore[reportPrivateUsage]
     _Block,  # pyright: ignore[reportPrivateUsage]
     _Candidate,  # pyright: ignore[reportPrivateUsage]
     _element_pieces,  # pyright: ignore[reportPrivateUsage]
     _from,  # pyright: ignore[reportPrivateUsage]
+    _line_ends,  # pyright: ignore[reportPrivateUsage]
     _line_spans,  # pyright: ignore[reportPrivateUsage]
+    _plainly_by_data,  # pyright: ignore[reportPrivateUsage]
+    _PrefixTokens,  # pyright: ignore[reportPrivateUsage]
+    _reading_cuts,  # pyright: ignore[reportPrivateUsage]
     _ReadingCut,  # pyright: ignore[reportPrivateUsage]
+    _second_characters,  # pyright: ignore[reportPrivateUsage]
     _Word,  # pyright: ignore[reportPrivateUsage]
     _word,  # pyright: ignore[reportPrivateUsage]
     allocate,
@@ -353,16 +361,30 @@ def _labelled_by_definition(self: _Allocator) -> set[tuple[int, int]]:
     }
 
 
+def _definition_cuts(index: int, word: _Word, ends: object) -> tuple[_ReadingCut, ...]:
+    del ends
+    return _reading_cuts_by_definition(index, word)
+
+
 @contextmanager
 def _definitions() -> Generator[None]:
     """The allocator with every part ADR 0034 changed put back as it was."""
     with (
         mock.patch.object(allocation, "_from", _from_by_definition),
+        mock.patch.object(allocation, "_reading_cuts", _definition_cuts),
         mock.patch.object(_Allocator, "_label_atoms", _label_atoms_by_definition),
         mock.patch.object(_Allocator, "_held_owners", _held_owners_by_definition),
         mock.patch.object(_Allocator, "_labelled", _labelled_by_definition),
     ):
         yield
+
+
+def _usable(cut: _ReadingCut, lines: Sequence[tuple[str, ...]]) -> bool:
+    """A1 can use a cut that begins an occurrence only if its tokens begin a line text, and
+    one that ends an occurrence only if its tokens end one (``_from``)."""
+    if cut.tail:
+        return any(cut.tokens == line[k:] for line in lines for k in range(len(line)))
+    return any(cut.tokens == line[: len(cut.tokens)] for line in lines)
 
 
 # ---------------------------------------------------------------------------
@@ -490,6 +512,69 @@ def _allocator(tree: DocTree, markdown: str) -> _Allocator:
 #: Pieces of marker words: plain runs, punctuation, characters that compose or vanish
 #: (a decomposed accent, a soft hyphen, a zero width space, Hangul jamo, a Tamil two-part
 #: vowel), typographic quotes and dashes, superscript digits.
+_WORD_PARTS = (
+    "a",
+    "bb",
+    "Zinc",
+    "Annual",
+    ",",
+    ".",
+    "-",
+    "1",
+    "12",
+    "\u00e9",
+    "e\u0301",
+    "\u00ad",
+    "\u200b",
+    "\uac00",
+    "\u1100\u1161",
+    "\u11a8",
+    "\u0bc6\u0bbe",
+    "\u2019",
+    "\u2013",
+    "\u01d6",
+    "\u212b",
+    "\u00b9",
+)
+_ELEMENTS = ("<sup>{n}</sup>", "<sup>[{n}](#fn{n})</sup>", "[{n}](#fn{n})", "<sup>*</sup>")
+
+
+@st.composite
+def _marker_word_cases(draw: st.DrawFn) -> tuple[str, list[tuple[str, ...]]]:
+    """A word with one to seven marker-shaped elements, and line texts made largely of its
+    readings' tokens, so that cuts A1 can use are common."""
+    parts = draw(st.lists(st.sampled_from(_WORD_PARTS), min_size=1, max_size=7))
+    elements = draw(st.lists(st.sampled_from(_ELEMENTS), min_size=1, max_size=7))
+    places = draw(
+        st.lists(st.integers(0, len(parts)), min_size=len(elements), max_size=len(elements))
+    )
+    pieces: list[str] = list(parts)
+    for number, place in sorted(enumerate(places), key=lambda item: -item[1]):
+        pieces.insert(place, elements[number].format(n=number + 1))
+    markdown = "".join(pieces)
+    # the tokens of the words' readings, every element kept or set apart
+    pool: list[str] = []
+    for _, word in _marker_words(markdown):
+        count = word.piece.n_markers
+        for mask in itertools.islice(itertools.product((True, False), repeat=count), 16):
+            pool.extend(word.piece.read(mask)[0])
+    pool.extend(["Zinc", "a", ",", "1", "x"])
+    texts: list[tuple[str, ...]] = []
+    for _ in range(draw(st.integers(0, 5))):
+        start = draw(st.integers(0, len(pool) - 1))
+        length = draw(st.integers(1, 4))
+        texts.append(tuple(pool[start : start + length]))
+    return markdown, texts
+
+
+def _marker_words(markdown: str) -> list[tuple[int, _Word]]:
+    blocks = project_markdown(markdown).blocks
+    return [
+        (index, word)
+        for block in blocks
+        for index, word in enumerate(_word(piece) for piece in block.words)
+        if word.marker
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -545,6 +630,92 @@ def test_a1_on_one_long_block_matches_the_definition() -> None:
 # ---------------------------------------------------------------------------
 
 #: Characters whose composed form depends on their neighbours, vanish, or split tokens.
+_HARD_CHARACTERS = st.sampled_from(
+    [
+        "a",
+        "e",
+        " ",
+        "\t",
+        "\u00a0",
+        ",",
+        "-",
+        "\u0301",
+        "\u0304",
+        "\u0338",
+        "<",
+        "\u00ad",
+        "\u200b",
+        "\u2060",
+        "\u1100",
+        "\u1161",
+        "\u11a8",
+        "\uac00",
+        "\u0bc6",
+        "\u0bbe",
+        "\u0f71",
+        "\u0f72",
+        "\u212b",
+        "\uf900",
+        "\u2018",
+        "\u201c",
+        "\u2014",
+        "\u2212",
+        "\u00b2",
+        "\u3099",
+        "\u304b",
+        "\u0915",
+        "\u093c",
+    ]
+)
+
+
+@settings(max_examples=600, deadline=None)
+@given(chars=st.lists(st.one_of(_HARD_CHARACTERS, st.characters()), max_size=30))
+def test_prefix_token_counts_are_the_tokens_of_each_prefix(chars: list[str]) -> None:
+    counter = _PrefixTokens()
+    text = ""
+    assert counter.count == len(tokens_of(text))
+    for char in chars:
+        counter.append(char)
+        text += char
+        assert counter.count == len(tokens_of(text)), text
+
+
+def test_ascii_never_composes_with_the_character_before() -> None:
+    """The fast path for ASCII rests on this: no canonical decomposition in the interpreter's
+    Unicode database has an ASCII character after its first, and ASCII has no decomposition,
+    no combining class and no default-ignorable code point."""
+    second = _second_characters()
+    assert not any(chr(code) in second for code in range(128))
+    assert all(_plainly_by_data(chr(code)) for code in range(128))
+    assert all(_appends_plainly(chr(code)) for code in range(128))
+
+
+def test_characters_that_compose_with_the_one_before_are_not_appended_plainly() -> None:
+    for char in ("\u0301", "\u1161", "\u11a8", "\u0bbe", "\u3099", "\u00ad", "\u212b", "\uf900"):
+        assert not _appends_plainly(char), repr(char)
+    for char in ("\u00e9", "\uac00", "\u304c", "\u4e00", "\u00b9"):
+        assert _appends_plainly(char), repr(char)
+
+
+@settings(max_examples=500, deadline=None)
+@given(case=_marker_word_cases())
+def test_reading_cuts_are_the_definitions_cuts_that_a1_can_use(
+    case: tuple[str, list[tuple[str, ...]]],
+) -> None:
+    markdown, lines = case
+    words = _marker_words(markdown)
+    assume(words)
+    ends = _line_ends(lines)
+    for index, word in words:
+        expected = [cut for cut in _reading_cuts_by_definition(index, word) if _usable(cut, lines)]
+        assert list(_reading_cuts(index, word, ends)) == expected
+
+
+def test_no_line_texts_no_reading_cuts() -> None:
+    for index, word in _marker_words("Zinc<sup>1</sup>Annual<sup>2</sup>,Report\n"):
+        assert _reading_cuts_by_definition(index, word)
+        assert _reading_cuts(index, word, _line_ends([])) == ()
 
 
 # ---------------------------------------------------------------------------
@@ -642,6 +813,32 @@ def test_one_long_paragraph_beside_footnotes_is_scored_quickly() -> None:
     tree, _ = build_tree(2026, "footnotes", 0)
     filler = " ".join(f"zz{k % 997}" for k in range(10_000))
     assert _scoring_seconds(tree, render_reference_markdown(tree) + "\n\n" + filler + "\n") < 5
+
+
+def _six_marker_word(chars: int, head: str = "") -> str:
+    part = chars // 7
+    return head + "a" * part + "".join(f"<sup>{n + 1}</sup>" + "b" * part for n in range(6))
+
+
+def test_a_long_word_with_six_markers_is_scored_quickly() -> None:
+    """ADR 0034, finding 2: a 4,000-character word with six markers took about 50 seconds."""
+    tree, _ = build_tree(2026, "footnotes", 0)
+    markdown = render_reference_markdown(tree) + "\n\n" + _six_marker_word(4_000) + "\n"
+    assert _scoring_seconds(tree, markdown) < 5
+
+
+def test_a_long_word_that_begins_with_a_line_ending_is_scored_quickly() -> None:
+    """The same word, but its readings begin with the last token of a footnote line, so that
+    some of its cuts can end an occurrence and their boundaries must be found."""
+    tree, _ = build_tree(2026, "footnotes", 0)
+    reference = build_reference(tree).furniture
+    assert reference is not None
+    last = next(line.tokens[-1] for line in reference.lines if line.tokens)
+    word = _six_marker_word(4_000, head=last + ",")
+    ((_, marker),) = _marker_words(word)
+    assert marker.apart[0] == last  # a cut after it can end an occurrence of that line
+    markdown = render_reference_markdown(tree) + "\n\n" + word + "\n"
+    assert _scoring_seconds(tree, markdown) < 5
 
 
 def test_many_header_copies_are_scored_quickly() -> None:
