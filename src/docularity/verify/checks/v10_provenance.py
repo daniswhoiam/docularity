@@ -47,6 +47,22 @@ V10 checks:
    the result of an attempt the harness recorded as ``malformed``: a result the
    runner itself could not read is why the attempt is malformed, and the run
    has no output of it.
+5. **One corpus of the generator.** The manifest as a whole is exactly what the
+   generator writes for one seed, one size and its producers (question Q122,
+   decided (a); :func:`docularity.corpus.validate.generated_corpus_problems`):
+   every entry names the same seed; the trees are those the generator plans
+   for as many trees as the manifest holds, over the categories its entries
+   name, none missing and none extra; every tree is rendered by every producer
+   the manifest names; and the entries are in the generator's order. Without
+   this, a manifest put together tree by tree from several seeds passed,
+   every entry genuine, and the same entries in another order gave other
+   bootstrap intervals (WP10 audit, findings 1 and 8). The seed, the size, the
+   categories and the producers are choices of ``docularity corpus generate``,
+   and any of them passes. Whether the corpus is the published one (for slice
+   1: seed 2026, 200 trees, every category and producer) is not judged here:
+   the run spec pins the manifest's hash, and a reader compares it with the
+   published run spec. A manifest made by another generator version is not
+   judged by this point; point 2 already fails it (``regenerate-skipped``).
 
 A stored result that does not exist (an attempt that timed out or wrote
 nothing) or is not a regular file (a link included, which the runner does not
@@ -63,8 +79,9 @@ Whether every document and ground-truth file has the hash the manifest pins is
 V1's.
 
 Findings name documents by id and attempts as V3 does. The values they quote
-from a manifest entry (a producer, a version) are cut short; nothing is quoted
-from a ground-truth file or a stored result.
+from a manifest entry (a producer, a version, a seed) are cut short, and the
+lists of point 5 stop after a few items; nothing is quoted from a ground-truth
+file or a stored result.
 """
 
 from __future__ import annotations
@@ -106,9 +123,14 @@ from docularity.verify.context import UnavailableError, VerifyContext, describe
 from docularity.verify.model import summarize
 from docularity.versions import GENERATOR_VERSION
 
+#: The problems of ``validate_corpus`` about the corpus as a whole: it is not exactly what the
+#: generator writes for one seed, one size and its producers (point 5, question Q122).
+CORPUS_CODES = ("corpus-seeds", "corpus-trees", "corpus-producers", "corpus-order")
+
 #: The problems of ``validate_corpus`` that are about provenance, and so V10's and not V1's.
 PROVENANCE_CODES = frozenset(
     {
+        *CORPUS_CODES,
         "producer-not-registered",
         "format-mismatch",
         "rerender-mismatch",
@@ -290,20 +312,31 @@ def _shown(value: str) -> str:
 def _derivation_findings(
     corpus: LoadedManifest, problems: Sequence[CorpusProblem], producers: Path
 ) -> list[str]:
-    """Points 1 and 2, from the problems ``validate_corpus`` found.
+    """Points 1, 2 and 5, from the problems ``validate_corpus`` found.
 
-    Its messages are not passed on, because some of them quote what a file
-    holds (a JSON Schema error names the offending value). Each finding is
-    built from the problem's code, the document's id and its manifest entry.
+    Its messages about documents are not passed on, because some of them quote
+    what a file holds (a JSON Schema error names the offending value). Each such
+    finding is built from the problem's code, the document's id and its manifest
+    entry. The messages about the corpus as a whole are passed on: they are built
+    from ids, registered names and seeds only, and their lists are cut short
+    (:func:`docularity.corpus.validate.generated_corpus_problems`).
     """
     entries = corpus.manifest.by_id()
     findings: list[str] = []
     grouped: dict[str, list[str]] = {}
+    corpus_findings: list[str] = []
     for problem in problems:
         if problem.code == "manifest-invalid":
             findings.append(
                 "cannot show the provenance of the ground truth: the corpus manifest fails its "
                 "JSON Schema or the manifest model (manifest-invalid)"
+            )
+            continue
+        if problem.code in CORPUS_CODES:
+            # Built from ids, registered names and seeds only, and bounded: passed on.
+            corpus_findings.append(
+                "the corpus manifest is not exactly what the generator writes for one seed, one "
+                f"size and its producers ({problem.code}): {problem.message}"
             )
             continue
         group = "not-a-tree" if problem.code in _NOT_A_TREE else problem.code
@@ -316,7 +349,7 @@ def _derivation_findings(
     findings.extend(
         summarize(label, grouped[group]) for group, label in _DERIVATION.items() if group in grouped
     )
-    return findings
+    return findings + corpus_findings
 
 
 def _detail(code: str, entry: ManifestEntry | None, producers: Path) -> str:

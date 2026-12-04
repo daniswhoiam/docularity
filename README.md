@@ -151,7 +151,7 @@ if any fails. A check never passes because something it needs is missing.
 | V7 | Every container ran without network |
 | V8 | A fresh container and output directory per attempt, and nothing writable shared between attempts |
 | V9 | The receipt is complete and pins a clean commit; the report regenerates byte for byte |
-| V10 | Ground truth comes from the registered generator and equals no engine output |
+| V10 | Ground truth comes from the registered generator and equals no engine output; the corpus is one generator output (one seed, complete, in order) |
 | V11 | Adapters declared deterministic give the same output when a sample is converted again |
 | V12 | The core contains no engine name and no engine-specific branch |
 

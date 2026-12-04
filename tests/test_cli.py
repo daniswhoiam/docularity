@@ -9,6 +9,7 @@ from typer.testing import CliRunner
 
 from docularity import __version__, cli
 from docularity.cli import EXIT_CANNOT_RUN, EXIT_NOT_OK, app
+from docularity.corpus.manifest import Manifest, write_manifest
 from docularity.paths import harness_checkout
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import Receipt
@@ -86,6 +87,25 @@ def test_corpus_generate_then_validate(tmp_path: Path) -> None:
     invalid = runner.invoke(app, ["corpus", "validate", str(out / "corpus.json")])
     assert invalid.exit_code == EXIT_NOT_OK
     assert "doc-hash-mismatch" in invalid.output
+
+
+def test_corpus_validate_reports_a_manifest_that_is_not_the_generators_corpus(
+    tmp_path: Path,
+) -> None:
+    """The entries of a generated corpus in another order (question Q122)."""
+    out = tmp_path / "corpus"
+    arguments = ["--seed", "7", "--size", "2", "--categories", "prose"]
+    arguments += ["--producers", "python-docx", "--out", str(out)]
+    assert runner.invoke(app, ["corpus", "generate", *arguments]).exit_code == 0
+    manifest = Manifest.model_validate_json((out / "corpus.json").read_bytes())
+    reversed_entries = tuple(reversed(manifest.documents))
+    write_manifest(out / "corpus.json", manifest.model_copy(update={"documents": reversed_entries}))
+    result = runner.invoke(app, ["corpus", "validate", str(out)])
+    assert result.exit_code == EXIT_NOT_OK
+    assert "error: corpus: corpus-order: the entries are not in the generator's order" in (
+        result.output
+    )
+    assert "entry 1 is prose-001-python-docx" in result.output
 
 
 def test_corpus_generate_refuses_to_overwrite_without_force(tmp_path: Path) -> None:
