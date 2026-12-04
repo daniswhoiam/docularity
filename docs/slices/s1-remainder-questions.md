@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; open: Q131, and Q115 again. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04, during the maintainer's review of the S1 checkpoint, one question at a time: Q107 decided (all fifteen sentences applied, versions stay 0.2); Q130 decided (a), built in S1.5; Q131 decided (b), measured on real documents; open: Q115 again. Before that, at the S1 checkpoint (`docs/checkpoints/S1.md`): the six questions kept "reviewed against the slice-1 run" were counted on the run, and Q115 goes back to the maintainer with what the run shows (note under Q115 to Q117). Open for the maintainer: Q107, Q130, Q131, and Q115 again. Earlier that day, for the checkpoint: the wording of Q107 is proposed, and Q130 (a rule index) and Q131 (when to revisit the allocation's design) are added, both open. Before that, the same day: the integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -76,7 +76,7 @@ and `M2.md` end at Q62).
 | Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
 | Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b), to be confirmed | — |
 | Q130 | maintainer's note | One place that lists every rule with its decision, its code and its check | **decided 2026-12-04**, at the checkpoint review: (a), a hand-kept `docs/rules.yaml` checked by a test, with the index of decision records generated from it; built as a parallel package at the start of S1.5 | S1.5 |
-| Q131 | Q118, Q110, Q82 | When to revisit the design of the body and furniture allocation | open, at the checkpoint; recommendation (b), measure on real documents first | — |
+| Q131 | Q118, Q110, Q82 | When to revisit the design of the body and furniture allocation | **decided 2026-12-04**, at the checkpoint review: (b), measure on real documents first (S2, or a sample of real DOCX files before it) | S2 |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -1817,7 +1817,13 @@ findings, scripts `g*.py` beside the others:
 - **Recommendation:** (b). It follows the reasoning the maintainer gave for Q118, and S1.5's
   comparison with the field uses the body metric on documents chosen by others, which is where
   a real effect would first show.
-- **Decision:**
+- **Correction, 2026-12-04:** S1.5 scores the same generated corpus (ROADMAP, S1.5); documents
+  chosen by others first arrive in S2. Under (b) the counts are therefore taken in S2, or
+  earlier on a small sample of real DOCX files.
+- **Decision (maintainer, 2026-12-04, at the review of the S1 checkpoint):** (b). The design and
+  the limits L1 to L18 stay as they are. When the first real documents are scored, count per
+  limit how many documents are inside its scope and how many of those score below what the
+  policy gives, and bring those counts back as a question.
 
 ## Notes from the maintainer, not yet acted on
 
