@@ -126,14 +126,14 @@ def test_not_a_run_directory_is_refused(tmp_path: Path) -> None:
 def test_an_unexpected_scorer_failure_names_the_attempt_instead_of_crashing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    from docularity.scoring import run as scoring_run
+    from docularity.scoring import pool as scoring_pool
 
     def broken(_markdown: str) -> object:
         raise RuntimeError("parser exploded")
 
     env = make_run_env(tmp_path, docs=1)
     outcome = env.execute(FakeRuntime(ok_by_doc))
-    monkeypatch.setattr(scoring_run, "project_markdown", broken)
+    monkeypatch.setattr(scoring_pool, "project_markdown", broken)
     with pytest.raises(ScoreError, match="defect in docularity, not in the engine"):
         score_run(outcome.run_dir)
 

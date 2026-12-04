@@ -21,34 +21,39 @@ from __future__ import annotations
 import platform
 import unicodedata
 from collections import Counter
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import partial
 from importlib import metadata
 from pathlib import Path
 
 from pydantic import ValidationError
 
-from docularity.adapters.contract import OK_STATUS, UNSCORABLE_STATUS, ScoreStatus, parse_result
-from docularity.canonical import sha256_bytes, sha256_text
+from docularity.adapters.contract import OK_STATUS, UNSCORABLE_STATUS, ScoreStatus
+from docularity.canonical import sha256_bytes
 from docularity.corpus.tree import DocTree
 from docularity.jsonl import MAX_DOCUMENT_BYTES, FileReadError, read_regular_file, write_records
 from docularity.runner.attempts import AttemptKey, AttemptRecord
 from docularity.runner.context import RunContext, RunLoadError, load_run
-from docularity.runner.execute import MAX_RESULT_BYTES
 from docularity.runner.host import harness_version
 from docularity.runner.receipt import ScoringEnvironment, ScoringReceipt, write_receipt
-from docularity.scoring.candidate import Candidate, project_markdown
-from docularity.scoring.html_dom import ProjectionError
-from docularity.scoring.oracle import OracleError, compute_oracle, write_oracle
-from docularity.scoring.records import MetricScore, ScoreRecord
-from docularity.scoring.reference import Reference, build_reference
+from docularity.scoring.oracle import OracleError, ScorerDefectError, compute_oracle, write_oracle
+from docularity.scoring.pool import (
+    Defect,
+    DocumentTask,
+    Outcome,
+    OutputReadError,
+    Source,
+    StoredOutput,
+    Unreadable,
+    WorkerLostError,
+    read_stored_output,
+    score_documents,
+)
+from docularity.scoring.records import ScoreRecord
 from docularity.scoring.registry import (
     UnknownMetricError,
     component_versions,
     resolve,
-    score_failure,
-    score_output,
     scorer_versions,
 )
 from docularity.versions import POLICY_VERSION
@@ -131,19 +136,16 @@ def load_trees(context: RunContext) -> dict[str, DocTree]:
     return trees
 
 
-def load_references(context: RunContext) -> dict[str, Reference]:
-    """Build the reference views of every document, checking each ground-truth pin."""
-    return {doc_id: build_reference(tree) for doc_id, tree in load_trees(context).items()}
-
-
 def compute_oracle_scores(
-    context: RunContext, metrics: Sequence[str] | None = None
+    context: RunContext, metrics: Sequence[str] | None = None, *, jobs: int = 1
 ) -> list[ScoreRecord]:
     """The oracle row's records (decision D3): every document's reference rendering, wrapped
     in a ``result.json``, read by the runner's reader and scored. Writes nothing.
 
     ``metrics`` are those of the run spec unless given. A failure of the scorers on a
     reference rendering is a defect of docularity, as for an attempt: scoring stops.
+    ``jobs`` is the number of processes that may score (:mod:`docularity.scoring.pool`);
+    the records do not depend on it.
     """
     wanted = context.spec.spec.metrics if metrics is None else tuple(metrics)
     try:
@@ -152,9 +154,16 @@ def compute_oracle_scores(
         raise ScoreError(str(exc)) from exc
     trees = load_trees(context)
     try:
-        return compute_oracle(context.state.run_id, context.docs, trees, wanted)
+        return compute_oracle(context.state.run_id, context.docs, trees, wanted, jobs=jobs)
     except OracleError as exc:
         raise ScoreError(f"the oracle cannot be scored: {exc}") from exc
+    except WorkerLostError as exc:
+        raise ScoreError(f"the oracle cannot be scored: {exc}") from exc
+    except ScorerDefectError as exc:
+        raise ScoreError(
+            f"the scorers failed on the reference rendering of a ground truth "
+            f"({exc.kind}: {exc.text}); this is a defect in docularity"
+        ) from exc
     except Exception as exc:
         raise ScoreError(
             f"the scorers failed on the reference rendering of a ground truth "
@@ -162,91 +171,99 @@ def compute_oracle_scores(
         ) from exc
 
 
+def _stored_output(context: RunContext, attempt: AttemptRecord) -> StoredOutput:
+    return StoredOutput(
+        path=context.layout.result_file(attempt.key),
+        sha256=attempt.output_sha256 or "",
+        what=f"stored output of {tuple(attempt.key)}",
+    )
+
+
 def read_output(context: RunContext, attempt: AttemptRecord) -> str:
     """The Markdown an ok attempt produced, checked against the hash in its record."""
-    path = context.layout.result_file(attempt.key)
-    data = _stored(path, f"stored output of {tuple(attempt.key)}", MAX_RESULT_BYTES)
     try:
-        result = parse_result(data)
-    except ValueError as exc:
-        raise ScoreError(f"stored output of {tuple(attempt.key)} is invalid: {exc}") from exc
-    if result.output is None or sha256_text(result.output.content) != attempt.output_sha256:
-        raise ScoreError(
-            f"stored output of {tuple(attempt.key)} does not match the hash in its attempt record"
-        )
-    return result.output.content
+        return read_stored_output(_stored_output(context, attempt))
+    except OutputReadError as exc:
+        raise ScoreError(str(exc)) from exc
 
 
-class _PastALimitError(Exception):
-    """The output exceeds a published output limit; the message says which."""
+def compute_scores(context: RunContext, *, jobs: int = 1) -> list[ScoreRecord]:
+    """Score every attempt of a run, in run-spec order. Writes nothing.
 
-
-def _guarded[T](attempt: AttemptRecord, step: Callable[[], T]) -> T:
-    """Run one step of scoring an output.
-
-    An output beyond a published output limit raises :class:`_PastALimitError`, and
-    the attempt becomes ``unscorable`` (ADR 0022, decision B4). The scorers
-    raise :class:`ProjectionError` exactly there, and nowhere else (a test
-    holds every place that raises it to a published limit). Any other failure,
-    including one nobody anticipated, is a defect in docularity: it is never
-    charged to the engine, never scored on a guess and never dropped. Scoring
-    stops, loudly and naming the attempt, until the cause is resolved.
+    ``jobs`` is the number of processes that may score; the records do not depend on it.
     """
-    try:
-        return step()
-    except ProjectionError as exc:
-        raise _PastALimitError(str(exc)) from exc
-    except Exception as exc:
-        raise ScoreError(
-            f"the scorers failed on the output of {tuple(attempt.key)} "
-            f"({type(exc).__name__}: {exc}); this is a defect in docularity, not in the engine"
-        ) from exc
+    return _score_attempts(context, jobs)[0]
 
 
-def compute_scores(context: RunContext) -> list[ScoreRecord]:
-    """Score every attempt of a run, in run-spec order. Writes nothing."""
-    return _score_attempts(context)[0]
+def _score_attempts(context: RunContext, jobs: int) -> tuple[list[ScoreRecord], list[Unscorable]]:
+    """Every attempt's score record, in the order of the run's expected attempts.
 
+    The work is handed out by document (:mod:`docularity.scoring.pool`). Every document
+    is scored before a record is made; then the attempts are gone through in their
+    order, and the first one that could not be read, or on which the scorers failed,
+    stops scoring with its name. Which attempt that is depends on the run alone, never
+    on the number of processes or on which finished first.
 
-def _score_attempts(context: RunContext) -> tuple[list[ScoreRecord], list[Unscorable]]:
+    An output beyond a published output limit is ``unscorable`` (ADR 0022, decision
+    B4). Any other failure of the scorers, including one nobody anticipated, is a
+    defect in docularity: it is never charged to the engine, never scored on a guess
+    and never dropped. Scoring stops, loudly and naming the attempt, until the cause
+    is resolved.
+    """
     metrics = context.spec.spec.metrics
     try:
         resolve(metrics)
     except UnknownMetricError as exc:
         raise ScoreError(str(exc)) from exc
     check_attempts_complete(context)
-    references = load_references(context)
+    trees = load_trees(context)
     by_key = {attempt.key: attempt for attempt in context.attempts}
 
-    #: Output hash -> its projection, or why it exceeds a limit.
-    candidates: dict[str, Candidate | _PastALimitError] = {}
+    keys_of: dict[str, list[AttemptKey]] = {doc_id: [] for doc_id in trees}
+    for key in context.expected_keys:
+        keys_of[key.doc_id].append(key)
+    tasks = [
+        DocumentTask(
+            tree=tree,
+            metrics=tuple(metrics),
+            sources=tuple(_source(context, by_key[key]) for key in keys_of[doc_id]),
+        )
+        for doc_id, tree in trees.items()
+    ]
+    try:
+        results = score_documents(tasks, jobs=jobs)
+    except WorkerLostError as exc:
+        raise ScoreError(str(exc)) from exc
+
+    outcomes: dict[AttemptKey, Outcome] = {}
+    for doc_id, result in zip(trees, results, strict=True):
+        # The reference views were once built for every document before any output was
+        # scored, so a tree they cannot be built from still stops scoring first.
+        if result.reference_defect is not None:
+            raise ScoreError(
+                f"the reference views of {doc_id} cannot be built "
+                f"({result.reference_defect.kind}: {result.reference_defect.text}); "
+                "this is a defect in docularity"
+            )
+        outcomes.update(zip(keys_of[doc_id], result.outcomes, strict=True))
+
     records: list[ScoreRecord] = []
     unscorable: list[Unscorable] = []
     for key in context.expected_keys:
         attempt = by_key[key]
-        reference = references[attempt.doc_id]
-        scores: dict[str, MetricScore]
+        outcome = outcomes[key]
+        if isinstance(outcome, Unreadable):
+            raise ScoreError(outcome.message)
+        if isinstance(outcome, Defect):
+            raise ScoreError(
+                f"the scorers failed on the output of {tuple(attempt.key)} "
+                f"({outcome.kind}: {outcome.text}); this is a defect in docularity, "
+                "not in the engine"
+            )
         status: ScoreStatus = attempt.status
-        if attempt.status == OK_STATUS:
-            content = read_output(context, attempt)
-            digest = sha256_text(content)
-            if digest not in candidates:
-                try:
-                    candidates[digest] = _guarded(attempt, partial(project_markdown, content))
-                except _PastALimitError as exc:
-                    candidates[digest] = exc
-            try:
-                candidate = candidates[digest]
-                if isinstance(candidate, _PastALimitError):
-                    raise candidate
-                scores = _guarded(attempt, partial(score_output, metrics, reference, candidate))
-            except _PastALimitError as exc:
-                # Decision B4: scored 0 wherever a metric applies, and kept.
-                status = UNSCORABLE_STATUS
-                scores = score_failure(metrics, reference)
-                unscorable.append(Unscorable(key=key, limit=str(exc)))
-        else:
-            scores = score_failure(metrics, reference)
+        if outcome.limit is not None:
+            status = UNSCORABLE_STATUS
+            unscorable.append(Unscorable(key=key, limit=outcome.limit))
         records.append(
             ScoreRecord(
                 run_id=attempt.run_id,
@@ -255,10 +272,17 @@ def _score_attempts(context: RunContext) -> tuple[list[ScoreRecord], list[Unscor
                 doc_id=attempt.doc_id,
                 repetition=attempt.repetition,
                 status=status,
-                metrics=scores,
+                metrics=outcome.scores,
             )
         )
     return records, unscorable
+
+
+def _source(context: RunContext, attempt: AttemptRecord) -> Source:
+    """What to score for an attempt: its stored output if it is ``ok``, else nothing."""
+    if attempt.status != OK_STATUS:
+        return None
+    return _stored_output(context, attempt)
 
 
 #: Distributions whose behaviour the scores depend on.
@@ -285,15 +309,25 @@ def scoring_receipt(context: RunContext, repo: Path | None) -> ScoringReceipt:
 
 
 def score_run(
-    run_dir: Path, *, corpus_manifest: Path | None = None, repo: Path | None = None
+    run_dir: Path,
+    *,
+    corpus_manifest: Path | None = None,
+    repo: Path | None = None,
+    jobs: int = 1,
 ) -> ScoreOutcome:
-    """Score a completed run. Writes ``scores.jsonl`` and the receipt's scoring part."""
+    """Score a completed run. Writes ``scores.jsonl`` and the receipt's scoring part.
+
+    ``jobs`` is the number of processes that may score. What is written does not depend
+    on it (:mod:`docularity.scoring.pool`).
+    """
+    if jobs < 1:
+        raise ScoreError(f"jobs must be at least 1, got {jobs}")
     try:
         context = load_run(run_dir, corpus_manifest=corpus_manifest)
     except RunLoadError as exc:
         raise ScoreError(str(exc)) from exc
-    records, unscorable = _score_attempts(context)
-    oracle = compute_oracle_scores(context)
+    records, unscorable = _score_attempts(context, jobs)
+    oracle = compute_oracle_scores(context, jobs=jobs)
     write_records(context.layout.scores, records)
     # Question Q119, decided (a): the oracle's records go to a file of their own.
     write_oracle(context.layout, oracle)

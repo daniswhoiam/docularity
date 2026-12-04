@@ -61,14 +61,16 @@ def verify_run(
     core_dir: Path | None = None,
     runtime: ContainerRuntime | None = None,
     sample_seed: int | None = None,
+    jobs: int = 1,
     write: bool = True,
     contain_crashes: bool = False,
 ) -> VerifyReport:
     """Run every integrity check on ``run_dir`` and return the results.
 
     The optional arguments say where the harness is (see :class:`VerifyContext`).
-    With ``write`` (the default) the results are also stored as ``verify.json``
-    in the run directory, if that directory exists.
+    ``jobs`` is the number of processes that may score the outputs again; the results
+    do not depend on it. With ``write`` (the default) the results are also stored as
+    ``verify.json`` in the run directory, if that directory exists.
     """
     context = VerifyContext(
         run_dir=run_dir,
@@ -80,6 +82,7 @@ def verify_run(
         core_dir=core_dir,
         runtime=runtime,
         sample_seed=sample_seed,
+        jobs=jobs,
     )
     results = tuple(
         run_check(check, context, contain_crashes=contain_crashes) for check in all_checks()

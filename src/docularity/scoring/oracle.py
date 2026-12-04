@@ -41,7 +41,6 @@ from docularity.adapters.contract import (
     AdapterResult,
     ResultEngine,
     ResultOutput,
-    ScoreStatus,
     parse_result,
 )
 from docularity.canonical import canonical_json, pretty_json, sha256_bytes, sha256_text
@@ -51,12 +50,15 @@ from docularity.runner.attempts import AttemptKey
 from docularity.runner.execute import classify_result
 from docularity.runner.layout import RESULT_FILENAME, RunLayout
 from docularity.scoring.aggregate import DocRef, EngineKey
-from docularity.scoring.candidate import project_markdown
-from docularity.scoring.html_dom import ProjectionError
-from docularity.scoring.records import MetricScore, ScoreRecord
-from docularity.scoring.reference import build_reference
+from docularity.scoring.pool import (
+    Defect,
+    DocumentTask,
+    GivenOutput,
+    Scored,
+    score_documents,
+)
+from docularity.scoring.records import ScoreRecord
 from docularity.scoring.reference_markdown import render_reference_markdown
-from docularity.scoring.registry import score_failure, score_output
 
 #: The name of the row (decision D3). Not an adapter: no adapter directory or run spec names it.
 ORACLE: Final = "oracle"
@@ -68,6 +70,15 @@ ORACLE_ROW: Final = EngineKey(ORACLE, DEFAULT_CONFIG)
 
 class OracleError(Exception):
     """The oracle cannot be computed, written or read as it stands."""
+
+
+class ScorerDefectError(Exception):
+    """The scorers failed on a reference rendering for a reason that is no published limit."""
+
+    def __init__(self, defect: Defect) -> None:
+        super().__init__(f"{defect.kind}: {defect.text}")
+        self.kind = defect.kind
+        self.text = defect.text
 
 
 def oracle_keys(docs: Sequence[DocRef]) -> list[AttemptKey]:
@@ -101,42 +112,82 @@ def read_oracle_output(path: Path) -> str:
 
 
 def compute_oracle(
-    run_id: str, docs: Sequence[DocRef], trees: Mapping[str, DocTree], metrics: Sequence[str]
+    run_id: str,
+    docs: Sequence[DocRef],
+    trees: Mapping[str, DocTree],
+    metrics: Sequence[str],
+    *,
+    jobs: int = 1,
 ) -> list[ScoreRecord]:
     """The oracle's score record of every document, in the order of ``docs``.
 
     ``trees`` gives each document's ground truth. Documents whose trees give the same
     ``result.json`` (the renderings of one tree, decision D4) are scored once.
+
+    ``jobs`` is the number of processes that may score (:mod:`docularity.scoring.pool`);
+    the records do not depend on it. Every rendering is scored before a record is made;
+    then the documents are gone through in order, and the first whose rendering the
+    runner's reader refused (:class:`OracleError`) or on which the scorers failed
+    (:class:`ScorerDefectError`) stops the oracle.
     """
-    scored: dict[str, tuple[ScoreStatus, dict[str, MetricScore]]] = {}
-    records: list[ScoreRecord] = []
+    #: ``result.json`` hash -> the content the runner's reader gave, or why it gave none.
+    prepared: dict[str, str | OracleError] = {}
+    #: ``result.json`` hash -> the first document that has it; its tree is scored against.
+    first: dict[str, str] = {}
+    digests: list[str] = []
     with tempfile.TemporaryDirectory(prefix="docularity-oracle-") as scratch:
         path = Path(scratch) / RESULT_FILENAME
-        for key, doc in zip(oracle_keys(docs), docs, strict=True):
-            tree = trees[doc.doc_id]
-            data = oracle_result(tree)
+        for doc in docs:
+            data = oracle_result(trees[doc.doc_id])
             digest = sha256_bytes(data)
-            if digest not in scored:
-                path.write_bytes(data)
-                content = read_oracle_output(path)
-                reference = build_reference(tree)
-                try:
-                    candidate = project_markdown(content)
-                    scored[digest] = (OK_STATUS, score_output(metrics, reference, candidate))
-                except ProjectionError:
-                    scored[digest] = (UNSCORABLE_STATUS, score_failure(metrics, reference))
-            status, scores = scored[digest]
-            records.append(
-                ScoreRecord(
-                    run_id=run_id,
-                    engine=key.engine,
-                    config=key.config,
-                    doc_id=key.doc_id,
-                    repetition=key.repetition,
-                    status=status,
-                    metrics=scores,
-                )
+            digests.append(digest)
+            if digest in prepared:
+                continue
+            first[digest] = doc.doc_id
+            path.write_bytes(data)
+            try:
+                prepared[digest] = read_oracle_output(path)
+            except OracleError as exc:
+                prepared[digest] = exc
+
+    readable = [digest for digest, content in prepared.items() if isinstance(content, str)]
+    results = score_documents(
+        [
+            DocumentTask(
+                tree=trees[first[digest]],
+                metrics=tuple(metrics),
+                sources=(GivenOutput(content=str(prepared[digest])),),
             )
+            for digest in readable
+        ],
+        jobs=jobs,
+    )
+    scored = dict(zip(readable, results, strict=True))
+
+    records: list[ScoreRecord] = []
+    for key, digest in zip(oracle_keys(docs), digests, strict=True):
+        content = prepared[digest]
+        if isinstance(content, OracleError):
+            raise content
+        result = scored[digest]
+        if result.reference_defect is not None:
+            raise ScorerDefectError(result.reference_defect)
+        (outcome,) = result.outcomes
+        if not isinstance(outcome, Scored):
+            # A given output is never read from a file, so this is a defect of the scorers.
+            assert isinstance(outcome, Defect)
+            raise ScorerDefectError(outcome)
+        records.append(
+            ScoreRecord(
+                run_id=run_id,
+                engine=key.engine,
+                config=key.config,
+                doc_id=key.doc_id,
+                repetition=key.repetition,
+                status=OK_STATUS if outcome.limit is None else UNSCORABLE_STATUS,
+                metrics=outcome.scores,
+            )
+        )
     return records
 
 

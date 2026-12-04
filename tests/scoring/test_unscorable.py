@@ -153,14 +153,14 @@ def test_a_defect_of_the_scorers_still_stops_scoring(
 ) -> None:
     """Only a published limit makes an output unscorable; anything else the scorers
     raise is a defect of docularity and is never charged to the engine."""
-    from docularity.scoring import run as scoring_run
+    from docularity.scoring import pool as scoring_pool
 
     def broken(_markdown: str) -> object:
         raise ValueError("a defect")
 
     env = make_run_env(tmp_path, docs=1)
     outcome = env.execute(FakeRuntime(lambda _request: ok_markdown("text")))
-    monkeypatch.setattr(scoring_run, "project_markdown", broken)
+    monkeypatch.setattr(scoring_pool, "project_markdown", broken)
     with pytest.raises(ScoreError, match="defect in docularity, not in the engine"):
         score_run(outcome.run_dir)
 
