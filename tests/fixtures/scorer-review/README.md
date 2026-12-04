@@ -44,7 +44,7 @@ Written by reviewers who do not see the implementation, by hand from ADR 0028
 WP2 is done when these cases pass or each disagreement is settled. The implementer does not edit
 them.
 
-- `wp2/recall-reviewer/`: 50 files, 164 cases, 352 applicable expectations for `region_recall`,
+- `wp2/recall-reviewer/`: 52 files, 168 cases, 504 expectations for `region_recall`,
   `footnote_recall` and `text_f1`, in five groups: forms that must score 1.0, losses that must
   show in the right metric, outputs that try to earn credit they should not, the recorded limits
   (L1 to L7, X3), and the cases of the three paper rounds.

@@ -1,6 +1,7 @@
 # 0030 — Policy 0.2 in the scorers, first part (WP2a)
 
-- Status: accepted for the choices below; three questions open (end of this record)
+- Status: accepted. The three questions at the end of this record were settled on 2026-12-03
+  (Q115 to Q117); Q115 and Q116 come back for confirmation at the S1 checkpoint
 - Date: 2026-12-03
 - Scope: WP2 of `docs/slices/s1-remainder.md`, everything that does not depend on the
   allocation of body and furniture (decision D1, ADR 0028)

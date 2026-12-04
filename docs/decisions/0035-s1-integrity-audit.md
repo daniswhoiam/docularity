@@ -1,7 +1,8 @@
 # 0035 — The slice-1 integrity audit: findings and what changed (WP10)
 
 - **Status:** accepted for S1. Every finding is fixed, decided by the maintainer, or recorded
-  as a limit; four items wait for confirmation at the S1 checkpoint (Q125, Q126, Q128, Q129).
+  as a limit. For confirmation at the S1 checkpoint: Q125, Q126, Q128 and Q129, and the two
+  places where a check was built stricter than the decision's wording (findings 6 and 10).
 - **Date:** 2026-12-04
 - **Spec:** `docs/slices/s1-remainder.md`, WP10 and exit criterion 7; CLAUDE.md, "Integrity red
   team"; questions Q104 (d), Q114, Q121 to Q129 in `docs/slices/s1-remainder-questions.md`

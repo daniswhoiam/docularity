@@ -1,6 +1,8 @@
 # 0028 — Body and furniture: how output text is allocated (decision D1)
 
-- **Status:** defined on paper, version 4.8.
+- **Status:** accepted, version 4.8, and implemented: WP2 part two was merged on 2026-12-03
+  (`fda08aa`), coded test-first against this definition. The version notes below are kept as
+  they were written.
   - Version 4.8 records limits only (Q118 (b), 2026-12-03): no rule, step or decided example
     changes, so no reviewer expectation moves (§1.1). P1's guarantee is stated with the scope
     the maintainer decided (§3, P1), and each known failure outside it is a named limit
@@ -27,11 +29,10 @@
     reviewers' slips.
   - Version 4.2 fixes two P1 holes that writing WP2's fixtures turned up (§1.7). Both make the
     definition meet decided rules (P1, Q98), so neither needs a new decision.
-  - It is to be coded in WP2, test-first, with the property test T-P1 (§3.6) as the check of P1.
-    Nothing here is implemented.
+  - It was coded in WP2, test-first, with the property test T-P1 (§3.6) as the check of P1.
   - The basis is Q89 (c): *body first, with an intact header, footer or footnote shielded*.
     Every rule names the decision it implements (§2.7). Every question this definition depends
-    on is decided, except Q106: the SPEC §3.6 wording of §3.7 goes to the maintainer next.
+    on is decided. Q106, the SPEC §3.6 wording of §3.7, was decided (b) on 2026-12-03.
   - The limits (§8) are deferred to the slice's checkpoint (Q110).
 - **Date:** 2026-12-03
 - **Spec:** `docs/slices/s1-remainder.md` WP2 and D1 as amended by Q89 (c); policy 0.2 §1, §2,
