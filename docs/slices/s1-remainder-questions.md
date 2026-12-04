@@ -774,6 +774,16 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
     family the older property tests skip), L17 (equal header and footer text split
     differently; needs no link), L18 (a merged cell with a reference, and a cell of the same
     words after its first copy, in forms with inline notes and duplicated merged cells).
+  - **L16 is wide, and that matters beyond slice 1** (the orchestrator's note): its scope is
+    any tree whose text holds a superscript digit or a marker-shaped link and which has a
+    header, footer or footnote. A real document with "m²" and a page header is inside it. Many
+    trees inside it score 1.0; the author could not state a narrower scope with confidence.
+    Inside L16 the deletion property can fail as well (112 of 4,500 hostile trees). No corpus
+    tree is inside it. It goes to the checkpoint first among the limits.
+  - **Merged, 2026-12-04:** WP2 part two is in `s1` at `fda08aa`. The tests exclude exactly the
+    named limits; the widest search (3,600 pairs) has no failing pair outside them; the corpus
+    run is unchanged (50,400 of 50,400 at 1.0); the scorer is byte-identical to the reviewed
+    `1c227f3`. The three expected failures for findings 11 to 13 are now limit tests.
   - The author rates L12, L13, L14, L17 and L18 fixable, and L6 inherent; L10, L11, L15 and L16
     "inherent so far". Candidate rules are noted, not applied, for L13 (step A2' spends a body
     unit's releases first on blocks that equal no header or footer line) and L14 (in B2, an
