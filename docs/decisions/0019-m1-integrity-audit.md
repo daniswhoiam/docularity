@@ -42,6 +42,10 @@ place of run files.
    that; it is the first limit of ADR 0008 in its cheapest form. Making run ids unique per
    execution was considered and not done: the token already tells executions apart, and a run id
    that people read and type stays short.
+   *Changed on 2026-12-04 (slice-1 audit, finding 5).* The token was made from where and when
+   the run started, so two executions in the same path at the same clock reading shared it,
+   and the copy described above passed again. It is now drawn at random when a run starts
+   (`secrets.token_hex(4)`), stored in `run.json` and kept on resume as before.
 2. **`report.json` compared only after lenient parsing** (confirmed). A baseline verdict written
    as the text `"false"` is false to this harness and true to nearly every other reader, and of
    two entries under one key some readers take the first.

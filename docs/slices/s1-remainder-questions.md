@@ -74,6 +74,7 @@ and `M2.md` end at Q62).
 | Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency, to be confirmed | — |
 | Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | open | merging WP9 |
 | Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
+| Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b), to be confirmed | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
 | Q110 | paper round 3 | Known limits found in round 3, for acceptance | **deferred 2026-12-03**: recorded in ADR 0028 version 4, no slice-1 dependency | — |
 
@@ -1432,10 +1433,10 @@ the checkpoint.
 | Finding | What passes `verify` although it should not, or what else is wrong | Handled as |
 |---|---|---|
 | 1 | A corpus put together tree by tree from several seeds | **Q122** |
-| 2 | Forged Markdown in `report.md` through a free-text field of the receipt | fixed by the orchestrator's agent (renderer; no check or schema changes) |
-| 3 | V10 reads the LibreOffice producer pin from the working directory | fixed (V10 reads it from the harness's own checkout) |
+| 2 | Forged Markdown in `report.md` through a free-text field of the receipt | **fixed** (`886b28b`, merged `59eda1a`): the renderer writes every value from a run's files as text that adds no structure; no check or schema changed; the S1 report regenerates byte for byte. A further check in V9 is **Q129** |
+| 3 | V10 reads the LibreOffice producer pin from the working directory | **fixed** (`2ddaeed`, merged `59eda1a`): V10 reads it from the harness's own checkout, with mutation tests for a planted directory and for `DOCULARITY_ROOT` |
 | 4 | Scoring time has no bound on some outputs inside every published limit (not a bypass: `verify` does not pass anything wrongly) | exact speed-ups under way (ADR 0034); a published limit on scoring work is **Q126**, deferred |
-| 5 | Two executions in the same path at the same clock reading share a run token, so the better outcome of each attempt can be kept without editing a byte | fixed (the token is random per execution; ADR 0019 finding 1) |
+| 5 | Two executions in the same path at the same clock reading share a run token, so the better outcome of each attempt can be kept without editing a byte | **fixed** (`9f6e115`, merged `59eda1a`): the token is drawn at random when a run starts; V3 now catches the auditor's run. Deleting a failed attempt's records and resuming still passes; that is the limit ADR 0019 records |
 | 6 | A run made on a stale adapter pin, or adapter files edited after the run | **Q104 (d)**, returned |
 | 7 | The harness commit in the receipt is never looked up | **Q123** |
 | 8 | Bootstrap intervals depend on the order of the manifest's entries | part of **Q122** |
@@ -1618,6 +1619,23 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Recommendation:** (b), together with the final run that the audit's fixes need anyway.
 - **Applied now:** the branch `s1-wp9` is built and tested but not merged, so nothing with these
   paths is in `s1` yet. The freeze is made again from the final run.
+- **Decision:**
+
+### Q129. V9 refusing control characters in the receipt's free-text values
+
+- **From:** the fix of audit finding 2.
+- **Question:** the renderer now writes every free-text value of the receipt (host facts,
+  versions, an engine's name, version and licence) on one line and escaped, so a forged value
+  can no longer add a heading, a table or a comment to `report.md`. `verify` still passes a
+  receipt that holds such a value: the report follows from it, and the value is shown as it is.
+  The runner never writes a line break, a control character or a bidirectional control into
+  these fields, so one is evidence of editing.
+- **Options:** (a) V9 refuses a receipt whose free-text values hold a line break, a control
+  character or a bidirectional control; (b) leave V9 as it is and rely on the renderer.
+- **Field practice:** not checked.
+- **Recommendation:** (b) for slice 1. The harm is closed where it arose; (a) is a second line
+  of defence that can come with the next change to V9.
+- **Applied now:** (b). No slice-1 dependency; to be confirmed at the checkpoint.
 - **Decision:**
 
 ### The audit of the golden run (WP9), 2026-12-04
