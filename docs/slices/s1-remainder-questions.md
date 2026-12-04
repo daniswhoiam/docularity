@@ -780,6 +780,10 @@ Raised by the implementer on 2026-12-03 and handled under the maintainer's rule 
     trees inside it score 1.0; the author could not state a narrower scope with confidence.
     Inside L16 the deletion property can fail as well (112 of 4,500 hostile trees). No corpus
     tree is inside it. It goes to the checkpoint first among the limits.
+  - **Part one's re-derived cases, 2026-12-04:** ten cases the implementer re-derived in WP2
+    part one (eight for normalization, two for `teds_policy`) had never been checked. The
+    `text_f1` and `teds_policy` reviewers derived them by hand and agree with all ten. No case
+    in `tests/fixtures` is marked as pending any more.
   - **Merged, 2026-12-04:** WP2 part two is in `s1` at `fda08aa`. The tests exclude exactly the
     named limits; the widest search (3,600 pairs) has no failing pair outside them; the corpus
     run is unchanged (50,400 of 50,400 at 1.0); the scorer is byte-identical to the reviewed

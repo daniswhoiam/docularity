@@ -1,8 +1,8 @@
 schema_version: 1
 # The implementer of WP2 re-derived one case of this file for decision B3 (ADR 0022,
-# 2026-12-03): it is marked 're-derived-by: implementer, pending reviewer check' and
-# keeps the reviewer's derivation after 'Before B3:'. The independent reviewer of WP2
-# checks it by hand and removes the mark.
+# 2026-12-03): it is marked 're-derived-by: implementer' and keeps the reviewer's
+# derivation after 'Before B3:'. The independent teds_policy reviewer derived it by hand
+# on 2026-12-04 and agrees.
 author: reviewer
 description: >-
   One 4 x 3 table (header row marked is_header) between two paragraphs, no
@@ -320,7 +320,7 @@ cases:
     expect:
       teds_policy: {value: [0.97058, 0.97059]}
 
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent teds_policy reviewer, 2026-12-04
   - id: unrelated-table-same-shape
     kind: known-bad
     policy: "4"

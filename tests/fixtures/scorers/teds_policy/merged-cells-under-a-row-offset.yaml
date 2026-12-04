@@ -40,7 +40,9 @@ tree:
             - {inlines: [{type: text, text: "West"}]}
             - {inlines: [{type: text, text: "offen"}]}
 cases:
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent teds_policy reviewer, 2026-12-04.
+  # The description's last sentence ("Left failing on purpose") is from before Q18 was
+  # decided; the case passes since scorer 1.3.0.
   - id: extra-row-above-anchor-only
     kind: known-bad
     policy: "4.1"

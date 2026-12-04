@@ -73,49 +73,49 @@ cases:
 
       Warte&hellip; es ist &minus;5 &deg;C, das E&#8208;Mail&#x2011;Postfach hat 25 m&sup2; und die finale Version.
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: ellipsis-as-three-dots
     kind: known-bad
     policy: "5"
     description: "Policy 0.2: 77 - 1 + 3 = 79 output tokens, 76 matched; P = 76/79 = 0.962025, R = 76/77 = 0.987013, F1 = 152/156 = 0.974359. Policy 0.1: 'Warte\u2026' written 'Warte...'. The policy maps quotes, apostrophes, en/em dashes and spaces, not the ellipsis: U+2026 is one punctuation token, '...' is three '.' tokens. The reference has 5 '.' and the output 8, so the three dots are surplus and '\u2026' is missed: 76 - 1 + 3 = 78 output tokens, 75 matched. Derivation: reference 76 tokens, output 78 counted, 75 matched; P = 75/78 = 0.961538, R = 75/76 = 0.986842, F1 = 2*75/(78+76) = 0.974026."
     output: "\u201eGrüße\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Müller trinken Café ☕ in Köln 🇩🇪 mit 👨\u200d👩\u200d👧.\n\nWarte... es ist \u22125 °C, das E\u2010Mail\u2011Postfach hat 25 m\u00b2 und die finale Version.\n"
     expect: {text_f1: {value: [0.9738, 0.9749], precision: [0.9615, 0.9626], recall: [0.9865, 0.9876]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: minus-sign-as-hyphen
     kind: equivalence
     policy: "5"
     description: "Policy 0.2 maps the minus sign to '-' (ADR 0022 A7), so '\u22125' and '-5' are both '-' '5': an equivalence, 77 of 77. Policy 0.1: '\u22125' (U+2212 MINUS SIGN) written '-5'. The minus sign is a math symbol (Sm), not punctuation, so '\u22125' is one token; '-5' is '-' and '5'. The reference's 2 '-' are already matched by P1 and P2 and it has no '5': both are surplus, '\u22125' is missed. 77 output tokens, 75 matched. Derivation: reference 76 tokens, output 77 counted, 75 matched; P = 75/77 = 0.974026, R = 75/76 = 0.986842, F1 = 2*75/(77+76) = 0.980392."
     output: "\u201eGrüße\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Müller trinken Café ☕ in Köln 🇩🇪 mit 👨\u200d👩\u200d👧.\n\nWarte\u2026 es ist -5 °C, das E\u2010Mail\u2011Postfach hat 25 m\u00b2 und die finale Version.\n"
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: unicode-hyphens-as-ascii
     kind: equivalence
     policy: "5"
     description: "Policy 0.2 maps every hyphen and dash U+2010 to U+2015 to '-' (ADR 0022 A7): an equivalence, 77 of 77. Policy 0.1: 'E\u2010Mail\u2011Postfach' (U+2010 HYPHEN, U+2011 NON-BREAKING HYPHEN) written with ASCII '-'. The policy maps en and em dashes only. Both spellings give 5 tokens, but the two extra '-' exceed the reference's 2 (already matched) and '\u2010', '\u2011' are missed: 76 output tokens, 74 matched. Derivation: reference 76 tokens, output 76 counted, 74 matched; P = 74/76 = 0.973684, R = 74/76 = 0.973684, F1 = 2*74/(76+76) = 0.973684."
     output: "\u201eGrüße\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Müller trinken Café ☕ in Köln 🇩🇪 mit 👨\u200d👩\u200d👧.\n\nWarte\u2026 es ist \u22125 °C, das E-Mail-Postfach hat 25 m\u00b2 und die finale Version.\n"
     expect: {text_f1: {value: [1.0, 1.0], precision: [1.0, 1.0], recall: [1.0, 1.0]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: superscript-digit-as-sup-tag
     kind: known-bad
     policy: "5"
     description: "Policy 0.2: 77 output tokens, 76 matched; P = R = F1 = 76/77 = 0.987013. Policy 0.1: 'm\u00b2' written 'm<sup>2</sup>'. Tags are stripped (step 1), leaving 'm2'; superscript digits are not mapped, so 'm2' does not match 'm\u00b2'. (The <sup> is marker-shaped, but the document has no footnotes: set apart, 'm' and '2' would be two unmatched counted tokens instead of one, and both readings match the same 75.) 76 output tokens, 75 matched. Derivation: reference 76 tokens, output 76 counted, 75 matched; P = 75/76 = 0.986842, R = 75/76 = 0.986842, F1 = 2*75/(76+76) = 0.986842."
     output: "\u201eGrüße\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Müller trinken Café ☕ in Köln 🇩🇪 mit 👨\u200d👩\u200d👧.\n\nWarte\u2026 es ist \u22125 °C, das E\u2010Mail\u2011Postfach hat 25 m<sup>2</sup> und die finale Version.\n"
     expect: {text_f1: {value: [0.9865, 0.9876], precision: [0.9865, 0.9876], recall: [0.9865, 0.9876]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: ligature-and-transliteration
     kind: known-bad
     policy: "5"
     description: "Policy 0.2: 77 output tokens, 73 matched; P = R = F1 = 73/77 = 0.948052. Policy 0.1: 'finale' written with the ligature U+FB01, 'Grüße' as 'Grüsse', 'Müller' as 'Mueller', 'Köln' as 'Koeln'. NFC does not decompose the ligature (only compatibility normalization would) and the policy maps no letters: four unmatched tokens, four missed. 76 output tokens, 72 matched. Derivation: reference 76 tokens, output 76 counted, 72 matched; P = 72/76 = 0.947368, R = 72/76 = 0.947368, F1 = 2*72/(76+76) = 0.947368."
     output: "\u201eGrüsse\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Mueller trinken Café ☕ in Koeln 🇩🇪 mit 👨\u200d👩\u200d👧.\n\nWarte\u2026 es ist \u22125 °C, das E\u2010Mail\u2011Postfach hat 25 m\u00b2 und die \ufb01nale Version.\n"
     expect: {text_f1: {value: [0.9475, 0.9486], precision: [0.9475, 0.9486], recall: [0.9475, 0.9486]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: emoji-damaged
     kind: known-bad
     policy: "5"
     description: "Policy 0.2 removes U+200D on both sides (ADR 0022 A8), so the family without its joiners is the same token and only '\u2615' is missed: 76 output tokens, 76 matched; P = 1, R = 76/77 = 0.987013, F1 = 152/153 = 0.993464. Policy 0.1: '☕' dropped and the family emoji written without its zero-width joiners. U+200D is a format character, neither whitespace nor punctuation, so the ZWJ sequence is one token and the three bare emoji are one different token. 75 output tokens, 74 matched. Derivation: reference 76 tokens, output 75 counted, 74 matched; P = 74/75 = 0.986667, R = 74/76 = 0.973684, F1 = 2*74/(75+76) = 0.980132."
     output: "\u201eGrüße\u201c, sagte sie \u2013 \u201abis morgen\u2018.\n\n\u201cDon\u2019t panic\u201d \u2014 he said \u2018twice\u2019.\n\n\u00ab\u202fBonjour\u202f\u00bb, \u00bbServus\u00ab und \u2039ciao\u203a: 10\u202f000\u00a0km.\n\nMax\u2002Mustermann\u2003und\u2009Erika\u3000Müller trinken Café in Köln 🇩🇪 mit 👨👩👧.\n\nWarte\u2026 es ist \u22125 °C, das E\u2010Mail\u2011Postfach hat 25 m\u00b2 und die finale Version.\n"
     expect: {text_f1: {value: [0.9929, 0.9940], precision: [1.0, 1.0], recall: [0.9865, 0.9876]}}
-  # re-derived-by: implementer, pending reviewer check
+  # re-derived-by: implementer; confirmed by the independent text_f1 reviewer, 2026-12-04
   - id: glued-at-unicode-spaces
     kind: known-bad
     policy: "5"
