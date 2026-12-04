@@ -8,7 +8,7 @@ and `M2.md` end at Q62).
   when that line is filled and the change, if any, is merged.
 - **Kept up to date by** the orchestrating agent: a new question is added here when it is raised,
   not at the end of the slice.
-- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c) and Q124 (b) on 2026-12-04; open for the maintainer: Q127 (from WP9), and Q107 at the checkpoint. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
+- **Last updated:** 2026-12-04. The integrity audit (WP10) returned Q104 (d), Q114 and Q121 with evidence and added Q122 to Q126; Q122 decided (a), Q104 (d2), Q114 (b), Q121 (a), Q123 (c), Q124 (b) and Q127 (b) on 2026-12-04; open for the maintainer: Q107, at the checkpoint, where Q125, Q126, Q128 and Q129 (deferred or kept as today) are also put for confirmation. Before that, 2026-12-03: Decided, settled or deferred: Q63 to Q78, Q82, Q83, Q85, Q87 to Q104, Q108 to Q110. Q79, Q80, Q81, Q84 and Q86 are kept as today and reviewed against the slice-1 run. Q105 decided. Q111 to Q114 (WP3) and Q115 to Q117 (WP2 part one) added and handled under the deferral rule. Q118 and Q106 decided (b). Q119 to Q121 (WP5) added: Q119 decided (a) on 2026-12-04, Q120 settled by D4, Q121 deferred. Open: Q107, at the checkpoint. Before that, 2026-12-02: field practice added per question (my own checks for Q63 and
   Q64; a research agent's findings for the marker and table questions, marked as such and not
   yet verified by me). State of the work as of 2026-12-01: WP4a, WP4b and WP7 merged, WP6 built
   and waiting, WP1 through three review rounds and waiting on Q88.
@@ -72,7 +72,7 @@ and `M2.md` end at Q62).
 | Q124 | WP10 audit | A run with a config other than `default` passes | **decided 2026-12-04: (b)**, left as it is; the config shows in the report and the receipt | — |
 | Q125 | WP10 audit | Every Eval Ever export: no `verify` gate, `unscorable` left out of the failure rate | **deferred 2026-12-04** to the S2 spec, to be confirmed | — |
 | Q126 | WP10 audit | A published limit on scoring work | **deferred 2026-12-04**: no slice-1 dependency, to be confirmed | — |
-| Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | open | merging WP9 |
+| Q127 | WP9 | The golden run's `evidence.jsonl` holds absolute paths of the machine that ran it | **decided 2026-12-04: (b)**, the frozen run is made from a clone at a neutral path | — |
 | Q128 | WP9 audit | "The golden run changes only with a version bump" is a review rule, not a check | **kept as today 2026-12-04** (c), to be confirmed | — |
 | Q129 | WP10 audit | V9 refusing control characters in the receipt's free-text values | **kept as today 2026-12-04** (b), to be confirmed | — |
 | Q109 | paper round 3 | A note written inline in every copy of a duplicated merged cell | **decided 2026-12-03: part of the copy** | — |
@@ -1631,7 +1631,8 @@ rest change what a check covers, add a check or change a schema, so they are the
 - **Recommendation:** (b), together with the final run that the audit's fixes need anyway.
 - **Applied now:** the branch `s1-wp9` is built and tested but not merged, so nothing with these
   paths is in `s1` yet. The freeze is made again from the final run.
-- **Decision:**
+- **Decision:** (b), 2026-12-04. The run that is frozen is made from a clone at a neutral path
+  (`/Users/Shared/docularity`), after the audit's check changes are merged.
 
 ### Q129. V9 refusing control characters in the receipt's free-text values
 
