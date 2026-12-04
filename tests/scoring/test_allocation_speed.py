@@ -842,10 +842,26 @@ def test_a_long_word_that_begins_with_a_line_ending_is_scored_quickly() -> None:
 
 
 def test_many_header_copies_are_scored_quickly() -> None:
-    """ADR 0034, finding 3: 16,000 paragraphs, each a header line written again."""
-    tree, _ = build_tree(2026, "mixed-long", 0)
-    reference = build_reference(tree).furniture
-    assert reference is not None
-    lines = [" ".join(line.tokens) for line in reference.lines]
-    copies = "\n\n".join(lines[k % len(lines)] for k in range(16_000))
-    assert _scoring_seconds(tree, render_reference_markdown(tree) + "\n\n" + copies + "\n") < 8
+    """ADR 0034, finding 3: 40,000 paragraphs, each the document's one header line written
+    again, took about 70 seconds, nearly all of it in the scans of every occurrence per block
+    and per visible piece. With one line text, little else is left (about a second)."""
+    tree = DocTree.model_validate(
+        {
+            "schema_version": "1",
+            "blocks": [{"type": "paragraph", "inlines": [{"type": "text", "text": "Zinc grew."}]}],
+            "regions": [
+                {
+                    "type": "region",
+                    "kind": "header",
+                    "blocks": [
+                        {
+                            "type": "paragraph",
+                            "inlines": [{"type": "text", "text": "Annual Report"}],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    copies = "\n\n".join(["Annual Report"] * 40_000)
+    assert _scoring_seconds(tree, "Annual Report\n\nZinc grew.\n\n" + copies + "\n") < 10
