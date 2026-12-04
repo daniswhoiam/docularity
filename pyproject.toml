@@ -80,7 +80,9 @@ venv = ".venv"
 [tool.pytest.ini_options]
 testpaths = ["tests", "adapters"]
 pythonpath = ["tests"]
-addopts = "-ra --strict-markers --import-mode=importlib"
+# --dist loadgroup takes effect only with workers (pytest -n 8): tests in one xdist_group
+# share a worker, and tests/conftest.py puts every Docker test into one group.
+addopts = "-ra --strict-markers --import-mode=importlib --dist loadgroup"
 markers = [
     "docker: needs a running Docker daemon; skipped (and reported) when none is reachable",
     "processes: starts worker processes; skipped (and reported) where a sandbox forbids them",

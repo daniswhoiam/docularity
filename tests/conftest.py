@@ -7,6 +7,10 @@ it did not have: the skip count is always visible in the summary (``-ra``).
 Tests marked ``processes`` start worker processes (ADR 0036). Some sandboxes forbid
 the semaphores a process pool needs; there these tests are skipped the same way.
 
+The suite can run on several workers (``pytest -n 8``, pytest-xdist; ADR 0036). Every
+test keeps to its own ``tmp_path``, so the workers share nothing but the Docker daemon,
+and the Docker tests are kept on one worker.
+
 Property tests run under a derandomized hypothesis profile by default.
 """
 
@@ -68,6 +72,12 @@ def processes_available() -> bool:
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    # On several workers (pytest -n 8) the Docker tests stay together on one of them: they
+    # build images once per session and hold their containers to time limits, and neither
+    # goes well with a copy of the same tests on the worker next door.
+    for item in items:
+        if "docker" in item.keywords:
+            item.add_marker(pytest.mark.xdist_group("docker"))
     needs = {
         "docker": (docker_available, "no reachable Docker daemon"),
         "processes": (processes_available, "worker processes cannot be started here"),
