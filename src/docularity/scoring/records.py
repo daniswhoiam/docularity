@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from pathlib import Path
 from typing import Annotated
 
@@ -33,12 +34,36 @@ class MetricScore(_Model):
     value: UnitInterval | None
     precision: UnitInterval | None = None
     recall: UnitInterval | None = None
+    per_table: tuple[UnitInterval, ...] | None = None
+    """For a metric scored per reference table (ADR 0022, decision B1; S15-Q6): one value per
+    table of the ground truth that holds text, in document order. ``value`` is their mean.
+    Null for every other metric and wherever the metric does not apply. How many tables there
+    are is decided by the ground truth alone, as applicability is: a table the output does not
+    have is here at the worst value, and so is every table of a failed attempt."""
     counts: dict[str, int] = {}
     """Raw counts behind the value (for example matched, reference and output units)."""
+
+    @model_validator(mode="after")
+    def _value_is_the_mean_of_its_tables(self) -> MetricScore:
+        if self.per_table is None:
+            return self
+        if self.value is None:
+            raise ValueError("a metric that does not apply has no values per table")
+        if not self.per_table:
+            raise ValueError("a metric scored per table needs at least one table")
+        if self.value != mean_of_tables(self.per_table):
+            raise ValueError("the value of a metric scored per table is the mean of its tables")
+        return self
 
     @property
     def applicable(self) -> bool:
         return self.value is not None
+
+
+def mean_of_tables(values: tuple[float, ...]) -> float:
+    """The value of a document on a metric scored per table: the exactly rounded sum of its
+    tables' values over their number."""
+    return math.fsum(values) / len(values)
 
 
 class ScoreRecord(_Model):
@@ -63,10 +88,25 @@ class ScoreRecord(_Model):
     def _failures_score_the_worst_value(self) -> ScoreRecord:
         if self.status != OK_STATUS:
             for name, score in self.metrics.items():
-                if score.value is not None and score.value not in _worst_values(name):
+                worst = _worst_values(name)
+                values = (score.value, *(score.per_table or ()))
+                if any(value is not None and value not in worst for value in values):
                     raise ValueError(
                         f"failed attempt has a {name} score other than the worst value"
                     )
+        return self
+
+    @model_validator(mode="after")
+    def _tables_where_the_metric_is_scored_per_table(self) -> ScoreRecord:
+        for name, score in self.metrics.items():
+            per_table = _scored_per_table(name)
+            if per_table is None or score.value is None:
+                continue
+            if per_table != (score.per_table is not None):
+                raise ValueError(
+                    f"{name} is {'' if per_table else 'not '}scored per table, but the record "
+                    f"holds {'no' if per_table else 'a'} value per table"
+                )
         return self
 
     @property
@@ -90,10 +130,30 @@ def _worst_values(metric: str) -> tuple[float, ...]:
     return tuple(direction.worst for direction in Direction)
 
 
-def failed_metric_score(applicable: bool, worst: float) -> MetricScore:
+def _scored_per_table(metric: str) -> bool | None:
+    """Whether ``metric`` is scored per reference table, as the scorer registry says; None for
+    a metric without a scorer in this harness, of which nothing is known here."""
+    # Imported here, not above: the registry imports this module for MetricScore.
+    from docularity.scoring.registry import SCORERS
+
+    scorer = SCORERS.get(metric)
+    return None if scorer is None else scorer.per_table
+
+
+def failed_metric_score(applicable: bool, worst: float, tables: int | None = None) -> MetricScore:
     """The score of a failed attempt: the metric's ``worst`` value where it applies, null where
-    it does not (S15-Q4; :func:`docularity.scoring.registry.score_failure` gives the value)."""
-    return MetricScore(value=worst if applicable else None)
+    it does not (S15-Q4; :func:`docularity.scoring.registry.score_failure` gives the value).
+
+    ``tables`` is the number of reference tables of a metric scored per table: each of them
+    gets the worst value, so a failure counts for as many tables as the ground truth has.
+    """
+    if not applicable:
+        return MetricScore(value=None)
+    if tables is None:
+        return MetricScore(value=worst)
+    if tables < 1:
+        raise ValueError("a metric scored per table applies to a document with at least one table")
+    return MetricScore(value=worst, per_table=(worst,) * tables)
 
 
 def read_scores(path: Path) -> list[ScoreRecord]:
