@@ -7,21 +7,23 @@ docularity runs document converters in isolated containers against a corpus
 with exact ground truth, scores what they return, and checks its own results
 for integrity before you rely on them.
 
-**Status:** v0.2, slice 1 (DOCX input, Markdown output), built and waiting
-for the maintainer's review (`docs/checkpoints/S1.md`). It contains the
-harness, adapters for four engines and two baselines, a generator for eight
-corpus categories with two producers, six metrics and twelve integrity checks.
-`run.yaml` is the run spec of slice 1: the four engines and the two baselines
-on the frozen corpus of 400 documents. That run was made three times with the
-same outputs, verified, and frozen under `golden/s1/` as a regression test of
-the harness itself.
+**Status:** v0.3, slices 1 and 1.5 (DOCX input, Markdown output); slice 1.5 is
+built and waiting for the maintainer's review (`docs/checkpoints/S1.5.md`). It
+contains the harness, adapters for four engines and two baselines, a generator
+for eight corpus categories with two producers, eleven metrics in two families
+and twelve integrity checks. `run.yaml` is the run spec: the four engines and
+the two baselines on the frozen corpus of 400 documents. That run was made
+with the same outputs as the three runs of slice 1, verified, and frozen under
+`golden/s1.5/` as a regression test of the harness itself.
 
 `SPEC.md` is the specification, `docs/representation-policy.md` defines what a
 faithful output is, and `ROADMAP.md` says what is claimed and what is not yet.
-In particular, the metrics of slice 1 are docularity's own: they are **not
-comparable with the published numbers of other benchmarks** (the field's
-metrics come in slice 1.5), and the corpus is generated, not collected. This
-README quotes no result. A report is something you produce, with a receipt, by
+In particular, six of the metrics are docularity's own, and five are the
+field's (normalized edit distance, TEDS, TEDS-S, GriTS-Con, GriTS-Top),
+computed as the field's code computes them. Those five are comparable with
+published numbers **in definition only**: the corpus is generated, not
+collected, and no other benchmark has scored it. `docs/metrics.md` states every
+definition and every difference. This README quotes no result. A report is something you produce, with a receipt, by
 running the commands below.
 
 ## Principles
@@ -29,7 +31,7 @@ running the commands below.
 1. **Engine-neutral.** Every engine runs through the same adapter contract. No
    engine is named or special-cased in the core, and a check enforces that.
 2. **Every attempt counts.** Crashes, timeouts, refusals and malformed output
-   score 0 and stay in every mean. The failure rate is always reported.
+   score each metric's worst value and stay in every mean. The failure rate is always reported.
 3. **Ground truth has provenance.** It is a document tree written by a
    registered generator; documents are rendered from it. An engine's output can
    never become ground truth.
@@ -88,7 +90,7 @@ generating the corpus needs Docker too. The run directory then holds:
 | `evidence.jsonl` | what the container runtime reported about each attempt's container |
 | `inputs/`, `outputs/` | the documents as the engines were given them, and each attempt's `result.json` as its adapter wrote it |
 | `receipt.json` | everything the result is pinned to |
-| `scores.jsonl` | one score record per attempt; failures score 0 |
+| `scores.jsonl` | one score record per attempt; failures score each metric's worst value |
 | `oracle.jsonl` | the scores of each ground truth's own rendering, the `oracle` row of the report |
 | `report.md`, `report.json` | the report |
 | `verify.json` | the outcome of the integrity checks |
@@ -124,11 +126,14 @@ what Docker itself reports about the container) and decides the outcome itself:
 missing or invalid, otherwise the status the adapter reported (`ok`, `error`,
 `unsupported`). `docularity score` adds one more: an output that is valid but
 exceeds a published limit on nesting or table size is `unscorable`. Every one
-of these except `ok` scores 0 and stays in every mean. Nothing is retried.
+of these except `ok` scores each metric's worst value and stays in every mean.
+Nothing is retried.
 
 **Scoring.** Engine output is parsed as Markdown with embedded HTML, the way a
 renderer would read it, and compared with the tree under the representation
-policy. Six metrics:
+policy. Eleven metrics in two families, which a report shows side by side and
+never mixes. The **docularity metrics** read an output under the policy: every
+form the policy accepts scores as the reference rendering does.
 
 | Metric | What it measures |
 |---|---|
@@ -138,6 +143,24 @@ policy. Six metrics:
 | `heading_f1` | F1 over headings matched by text, at the right level relative to each other |
 | `table_cell_f1` | tables paired by content, then F1 over cells at their grid positions, spans included |
 | `teds_policy` | tree-edit-distance similarity of table structure, tolerant of the policy's merged-cell forms; secondary, reported alongside |
+
+The **field-standard metrics** are computed as the field's own code computes
+them, on docularity's reading of which text is body and which tables there
+are. They accept none of the policy's alternative forms, except a footnote
+marker in a table cell.
+
+| Metric | What it measures |
+|---|---|
+| `ned` | character edit distance between the body text of the ground truth and of the output, over the longer length; tables left out; lower is better |
+| `teds`, `teds_s` | Tree Edit Distance-based Similarity with cell content and on structure alone, as PubTabNet's code computes it |
+| `grits_con`, `grits_top` | Grid Table Similarity of cell content and of cell topology, as the table-transformer code computes it |
+
+Each metric says whether higher or lower is better. `ned` is the one where
+lower is better: its best value is 0 and its worst 1. The four field-standard
+table metrics are averaged over ground-truth tables, not over documents; a
+table the output does not have scores 0, and a table the output adds is
+counted and not charged. `docs/metrics.md` has every definition, its source
+and each difference between the families.
 
 Headers, footers and footnotes must appear in the output, but they are scored
 by their own two metrics and are neutral in `text_f1`. Which output text
@@ -154,12 +177,13 @@ with both of its documents, because two renderings of one tree are not
 independent.
 
 **Baselines and the oracle.** Two adapters are not engines but checks on the
-scorers: `empty` outputs nothing and must score at most 0.01 everywhere;
-`raw-text` dumps the text without structure and must score at least 0.9 on
-`text_f1`, `region_recall` and `footnote_recall`, at most 0.1 on `heading_f1`
-and 0 on `table_cell_f1`. The report also has an `oracle` row: `docularity
-score` renders every ground truth by the reference renderer and scores it like
-an engine's output, and it must reach at least 0.99 on every metric that
+scorers: `empty` outputs nothing and must stay within 0.01 of every metric's
+worst value; `raw-text` dumps the text without structure and must score at
+least 0.9 on `text_f1`, `region_recall` and `footnote_recall`, at most 0.1 on
+`heading_f1`, 0 on `table_cell_f1` and at most 0.01 on the four field-standard
+table metrics. The report also has an `oracle` row: `docularity score` renders
+every ground truth by the reference renderer and scores it like an engine's
+output, and it must stay within 0.01 of the best value of every metric that
 applies. Ground truth never enters a container for this. If a baseline or the
 oracle leaves its bounds, the scorers are suspect and `verify` fails.
 
@@ -242,7 +266,8 @@ Rules for adapters:
 - The container has no network, a read-only root filesystem, and may write only
   to `/tmp` and `/out`. The image declares no volume.
 - An output is read and scored within published limits on its size, nesting and
-  table size; an output beyond them scores 0 as `unscorable`. Nothing is ever
+  table size; an output beyond them scores each metric's worst value as
+  `unscorable`. Nothing is ever
   retried. Both are stated in `docs/adapter-contract.md`.
 
 `docularity adapter build <name>` builds and pins the image.
@@ -277,10 +302,14 @@ Every report states its own. The ones that hold for slice 1 as a whole:
 - The corpus is generated, in German and English. Results say how engines
   handle documents built from the generator's templates, not documents found
   in the wild.
-- No field-standard metric yet (no NED, TEDS, TEDS-S or GriTS). Scores are not
-  comparable with the published results of other benchmarks.
-- The scorers have named limits (`docs/decisions/0028`, section 8): shapes of
-  output on which a faithful rendering scores below 1.0. None occurs in the
+- The field-standard metrics are comparable with published results in
+  definition only, not in data: no other benchmark has scored this corpus.
+  They charge the forms a Markdown pipe table needs for merged cells, which the
+  docularity metrics accept.
+- No metric scores the order of tables, and only `ned` scores reading order.
+- The scorers have named limits (`docs/decisions/0028`, section 8, and
+  `docs/metrics.md`, section 8): shapes of output on which a faithful rendering
+  does not score a metric's best value. None occurs in the
   slice-1 corpus; a corpus of other documents can hold them.
 - Quality only. Latency, throughput and memory are not measured.
 - Reading order, list nesting and emphasis are not scored.
