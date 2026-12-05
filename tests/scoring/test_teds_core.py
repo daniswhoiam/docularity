@@ -289,3 +289,13 @@ def test_the_distance_never_exceeds_deleting_and_inserting_everything(
     a: TedsNode, b: TedsNode
 ) -> None:
     assert edit_distance(a, b) <= (size(a) - 1) + (size(b) - 1)
+
+
+@settings(max_examples=200, deadline=None)
+@given(table_trees(), table_trees())
+def test_structure_only_is_never_below_the_full_value(a: TedsNode, b: TedsNode) -> None:
+    """For one pair, TEDS-S >= TEDS. Proof: emptying every cell changes only the rename cost
+    of two cells with equal spans, from a value >= 0 to 0, so every mapping costs no more
+    than before and neither does the cheapest; the element counts stay, so the divisor is
+    the same."""
+    assert teds(structure_only(plain(a)), structure_only(plain(b))) >= teds(plain(a), plain(b))

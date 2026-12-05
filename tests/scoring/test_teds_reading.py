@@ -540,6 +540,22 @@ def test_structure_only_ignores_every_text_change(tree: DocTree, data: st.DataOb
         assert content.values == (1.0,)
 
 
+@settings(max_examples=200, deadline=None)
+@given(plain_tables(), st.data())
+def test_structure_only_is_never_below_the_full_value(tree: DocTree, data: st.DataObject) -> None:
+    """Per reference table, teds_s >= teds: both use the same pairing (an unpaired table is 0
+    in both), and for a pair the structure-only distance is never larger with the same
+    divisor (tests/scoring/test_teds_core.py gives the proof)."""
+    output = data.draw(other_tables())
+    reference = build_table_reference(tree)
+    tables = tables_of(output)
+    full = teds.score(reference, written_tables(tree), tables)
+    shape = teds_s.score(reference, written_tables(tree), tables)
+    assert full is not None
+    assert shape is not None
+    assert all(s >= f for s, f in zip(shape.values, full.values, strict=True))
+
+
 @st.composite
 def other_tables(draw: st.DrawFn) -> str:
     """Any HTML table of 1-4 rows of 0-4 cells over the same words, spans 1-2."""

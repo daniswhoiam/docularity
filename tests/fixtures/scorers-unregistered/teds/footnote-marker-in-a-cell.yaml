@@ -1,0 +1,56 @@
+schema_version: 1
+author: implementer
+description: >
+  A table of 2 rows of 2 cells whose cell "Nord" holds a footnote reference: n = 6. The
+  bounds of the case with a marker depend on open point 3 of ADR 0039, as built: a
+  footnote marker in an output cell is text for teds (no policy tolerance), while the
+  reference's text has no marker. The reference rendering writes the marker as well.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}]}
+            - {inlines: [{type: text, text: "Umsatz"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: "n"}]}
+            - {inlines: [{type: text, text: "10"}]}
+  footnotes:
+    - type: footnote
+      id: "n"
+      blocks:
+        - {type: paragraph, inlines: [{type: text, text: "Geschätzt."}]}
+cases:
+  - id: without-the-marker
+    kind: perfect
+    policy: "2"
+    description: The marker left out, the note below the table.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+
+      Geschätzt.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: with-the-marker
+    kind: known-bad
+    policy: "2"
+    description: >
+      The marker written as a superscript 1: "Nord1" against "Nord", 1 insertion of 5
+      characters. TEDS = 1 - (1/5)/6 = 29/30. Structure only: 1. The policy makes the
+      marker free, so table_cell_f1 gives 1.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord<sup>1</sup> | 10 |
+
+      <sup>1</sup> Geschätzt.
+    expect:
+      teds: {value: [0.9666, 0.9667]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
