@@ -1281,6 +1281,93 @@ rules:
     note: >-
       The standard `teds` of S1.5 reports the mean per reference table beside it (ADR 0022,
       section E).
+  - id: metric-grits
+    group: metrics
+    rule: >-
+      `grits_con` and `grits_top` compute what the official GriTS code computes on two grids:
+      the standard library's matcher for text, reference first, and the intersection over the
+      enclosing box for spans; the factored alignment of rows and of columns with the
+      official tie order; F, precision, recall and the upper bound with the official
+      conventions.
+    decided:
+      - adr: "0040"
+      - question: S15-Q10
+    code:
+      - src/docularity/scoring/grits.py::align_grids
+      - src/docularity/scoring/grits.py::grits
+      - src/docularity/scoring/grits.py::text_similarity
+      - src/docularity/scoring/grits.py::box_similarity
+      - src/docularity/scoring/grits.py::fscore
+    held_by:
+      - test: tests/scoring/test_grits_official_values.py::test_the_engine_gives_the_official_values
+      - test: tests/scoring/test_grits_engine.py::test_a_tie_between_the_diagonal_and_skipping_goes_to_the_diagonal
+      - test: tests/scoring/test_grits_engine.py::test_a_long_output_makes_its_common_characters_junk
+      - test: tests/scoring/test_grits_bruteforce.py::test_the_text_alignment_is_optimal_at_both_levels
+    note: >-
+      Not yet registered (S1.5 WP4); `about: metric` is added for both names when they are.
+  - id: metrics-grits-reading
+    group: metrics
+    rule: >-
+      GriTS reads a table as written: the reference from the tree's rows, cells and spans, an
+      output by slice 1's browser layout, nothing dropped or made canonical, a position no
+      cell covers as an empty cell without spans, cell text normalized per policy section 5
+      without formatting and without policy tolerance.
+    decided:
+      - adr: "0040"
+      - question: S15-Q5
+    code:
+      - src/docularity/scoring/grits_tables.py::reference_grids
+      - src/docularity/scoring/grits_tables.py::output_grids
+      - src/docularity/scoring/grits_tables.py::TableGrids.of
+    held_by:
+      - fixture: tests/fixtures/grits/merged-cell.yaml
+      - fixture: tests/fixtures/grits/simple-table.yaml
+      - test: tests/scoring/test_grits_tables.py::test_a_position_no_cell_covers_is_an_empty_cell_without_spans
+    note: >-
+      The one tolerance is S15-Q14's, a marker-shaped element in a document with footnotes
+      (the rule metrics-grits-markers-in-cells-free).
+  - id: metrics-grits-markers-in-cells-free
+    group: metrics
+    rule: >-
+      In a document whose ground truth has footnotes, `grits_con` reads a marker-shaped
+      element in an output cell as free: a pair of positions scores the highest text
+      similarity over the output cell's readings, the readings `teds` uses (every subset of up
+      to three such elements set apart, beyond three all kept or all set apart); typed labels
+      and everything else stay text.
+    decided:
+      - adr: "0040"
+      - question: S15-Q14
+      - question: Q80
+    code:
+      - src/docularity/scoring/cell_readings.py::cell_readings
+      - src/docularity/scoring/grits_tables.py::output_grids
+      - src/docularity/scoring/grits_tables.py::closest_reading_similarity
+    held_by:
+      - test: tests/scoring/test_grits_tables.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
+      - test: tests/scoring/test_grits_tables.py::test_content_with_the_shape_of_a_marker_stays_in_a_document_with_footnotes
+      - test: tests/scoring/test_grits_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
+      - test: tests/scoring/test_grits_official_values.py::test_one_reading_per_cell_gives_the_official_values_bit_for_bit
+    note: >-
+      A cell of more than three marker-shaped elements that mixes markers and content can be
+      read in neither of its two readings (S15-Q16, deferred; ADR 0040).
+  - id: metrics-grits-document
+    group: metrics
+    rule: >-
+      A document's GriTS uses slice 1's pairing and gives one value per reference table: a
+      reference table without a partner is scored against an empty grid (F 0), and an output
+      table without a partner is counted, not scored, unless it holds nothing but
+      marker-shaped elements in a document with footnotes.
+    decided:
+      - adr: "0040"
+      - question: S15-Q6
+      - adr: "0022 B1"
+    code:
+      - src/docularity/scoring/grits_tables.py::score_tables
+      - src/docularity/scoring/grits_tables.py::table_partners
+    held_by:
+      - fixture: tests/fixtures/grits/two-tables.yaml
+      - test: tests/scoring/test_grits_tables.py::test_partners_are_found_where_the_fitted_form_is_not_the_table_itself
+      - test: tests/scoring/test_grits_tables.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
   - id: metrics-teds-official-computation
     group: metrics
     rule: >-
@@ -3855,6 +3942,10 @@ records:
     title: "`teds` and `teds_s`: the official computation on docularity's reading of a table"
     status: draft (S1.5 WP3, 2026-12-05)
     builds_on: ["0013", "0015", "0022", "0037"]
+  - number: "0040"
+    title: GriTS-Con and GriTS-Top as the official code computes them
+    status: draft (S1.5 WP4)
+    builds_on: ["0022", "0037"]
 
 gaps:
   - number: "0023"
