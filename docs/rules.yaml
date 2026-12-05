@@ -2230,6 +2230,32 @@ rules:
     about:
       - check: V4
     note: As built, V4 also fails when `oracle.jsonl` is missing (Q121).
+  - id: verify-v04-tables-from-ground-truth
+    group: verify
+    rule: >-
+      V4 takes each document's number of reference tables for a metric scored per table from
+      the ground truth, never from the score records: a record of an engine or of the oracle
+      that holds another number is a finding, and the means are recomputed over the ground
+      truth's tables, with the worst value for a table a record does not hold.
+    decided:
+      - adr: "0022 B1"
+      - question: S15-Q6
+    code:
+      - src/docularity/verify/checks/v04_denominators.py::_reference_tables
+      - src/docularity/verify/checks/v04_denominators.py::_check_table_counts
+      - src/docularity/verify/checks/v04_denominators.py::_document_samples
+    held_by:
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_failed_record_that_claims_more_tables_is_caught_without_recomputing_over_them
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_table_dropped_from_every_engines_record_is_caught_without_the_stored_outputs
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_an_oracle_record_with_another_number_of_tables_is_caught
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_ground_truth_that_cannot_be_read_leaves_the_table_means_unrecomputed
+      - check: V4
+    about:
+      - check: V4
+    note: >-
+      Finding 1 of the focused audit of slice 1.5 (docs/reviews/s15-audit): with the count
+      taken from the records, a forged record could make the check run for minutes, and a
+      table dropped from every engine's record passed without the stored outputs.
   - id: verify-v05-fixtures
     group: verify
     rule: >-

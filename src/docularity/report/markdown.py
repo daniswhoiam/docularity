@@ -356,8 +356,8 @@ def _engines_section(report: Report) -> list[str]:
             "gives the documents and the tables: the mean is taken over every table of the "
             "ground truths the metric applies to, a reference table the output does not have "
             "scores 0, and an output table without a partner is counted in the last column and "
-            "not charged. An output table in a document whose ground truth has no table is not "
-            "counted there: the metric does not apply to that document.",
+            "not charged. An output table in a document whose ground truth has no table that "
+            "holds text is not counted there: the metric does not apply to that document.",
         ]
     if SECONDARY_METRIC in report.metrics:
         notes += [

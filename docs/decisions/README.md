@@ -30,7 +30,7 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 | [0019](0019-m1-integrity-audit.md) | The M1 integrity audit: findings and what changed | accepted for M1; the three items marked for the maintainer are applied provisionally | 0004, 0008, 0018 | — | 2 |
 | [0020](0020-verify-v1-v2-v5-to-v12.md) | `verify`: V1, V2 and V5 to V12 | accepted for M2; the items marked for the maintainer go beyond what SPEC §3.8 says | 0004, 0008, 0009, 0019 | — | 12 |
 | [0021](0021-remaining-corpus-categories.md) | The seven remaining corpus categories | accepted for M2. The corpus is not frozen | 0002 | — | 3 |
-| [0022](0022-open-questions-settled.md) | The open questions of M0 to M2, settled against field practice | accepted by the maintainer on 2026-12-01 | — | the provisional answers in docs/checkpoints/M1.md §6 and M2.md §6 | 39 |
+| [0022](0022-open-questions-settled.md) | The open questions of M0 to M2, settled against field practice | accepted by the maintainer on 2026-12-01 | — | the provisional answers in docs/checkpoints/M1.md §6 and M2.md §6 | 40 |
 | [0024](0024-corpus-repairs.md) | Repairing the corpus findings of ADR 0021 | accepted (WP4, first half, of the S1 remainder; `docs/slices/s1-remainder.md`) | 0021 | — | 2 |
 | [0025](0025-libreoffice-producer.md) | LibreOffice as the second producer | accepted for S1 (WP4, the producer half) | 0003, 0004, 0020, 0022 | — | 5 |
 | [0026](0026-reproducible-image-builds.md) | Reproducible image builds | accepted for S1 (WP6) | 0004, 0005, 0009, 0010, 0016, 0017, 0020, 0022 | — | 6 |

@@ -28,9 +28,15 @@ is stored:
    the numbers of a metric without a scorer cannot be recomputed, and that is
    a finding. A metric scored per table (the registry says which; ADR 0022,
    decision B1) is averaged over reference tables: each document counts with
-   as many values as its score records give it tables, the largest number any
-   of them gives, and a repetition that holds no value for a table counts at
-   the worst value there. An ``unscorable`` attempt counts at the worst value in every
+   as many values as its ground truth has tables for the metric, read from
+   the ground truth here and never from the score records (audit of
+   2026-12-05, finding 1: a record must not say how much its document weighs,
+   nor how long this check runs). A score record, of an engine or of the
+   oracle, that holds another number of tables is a finding, and a
+   repetition that holds no value for a table counts at the worst value
+   there. If the ground truth cannot be read, the numbers of these metrics
+   are not recomputed, and that is a finding. An ``unscorable`` attempt
+   counts at the worst value in every
    denominator, exactly like a failure (ADR 0022, decision B4; the change to V4
    approved in section 4 of the S1 remainder spec): it is never left out and
    never counted as a success. The groups are
@@ -81,6 +87,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from collections.abc import Callable
+from dataclasses import dataclass
 from typing import get_args
 
 from docularity.adapters.contract import (
@@ -108,13 +115,14 @@ from docularity.scoring.bootstrap import (
 )
 from docularity.scoring.oracle import ORACLE_ROW
 from docularity.scoring.records import UNPAIRED_OUTPUT_TABLES, MetricScore, ScoreRecord
+from docularity.scoring.reference import build_reference
 from docularity.scoring.registry import (
     SCORERS,
     UnknownMetricError,
     component_versions,
     scorer_versions,
 )
-from docularity.scoring.run import ScoreError, compute_scores
+from docularity.scoring.run import ScoreError, compute_scores, load_trees
 from docularity.verify.checks import Outcome
 from docularity.verify.context import UnavailableError, VerifyContext, describe
 from docularity.verify.model import summarize
@@ -182,6 +190,9 @@ def _check(context: VerifyContext, *, stored_outputs: bool) -> Outcome:
 
     if stored_outputs:
         _check_scores(run, stored, outcome, context.jobs)
+    tables = _reference_tables(run, spec.metrics, outcome)
+    if tables is not None:
+        _check_table_counts(tables, stored, oracle, outcome)
     _check_report(
         report=report,
         docs=run.docs,
@@ -191,9 +202,79 @@ def _check(context: VerifyContext, *, stored_outputs: bool) -> Outcome:
         attempts=list(run.attempts),
         scores=stored,
         oracle=oracle,
+        tables=tables,
         outcome=outcome,
     )
     return outcome
+
+
+def _reference_tables(
+    run: RunContext, metrics: tuple[str, ...], outcome: Outcome
+) -> dict[tuple[str, str], int] | None:
+    """How many reference tables each document has for each metric scored per table, from
+    the ground truth: 0 where the metric does not apply to the document.
+
+    The scorer registry says which metrics are scored per table and counts a reference's
+    tables, as it does for a failed attempt (:func:`docularity.scoring.registry.score_failure`).
+    None, with a finding, if the ground truth cannot be read: the number is then not known
+    here, and nothing a score record says stands in for it.
+    """
+    per_table = [SCORERS[metric] for metric in metrics if metric in SCORERS]
+    per_table = [scorer for scorer in per_table if scorer.tables is not None]
+    if not per_table:
+        return {}
+    try:
+        trees = load_trees(run)
+    except ScoreError as exc:
+        reason = str(exc)
+    except (OSError, ValueError) as exc:
+        reason = describe_error(exc)
+    else:
+        counts: dict[tuple[str, str], int] = {}
+        for doc in run.docs:
+            reference = build_reference(trees[doc.doc_id])
+            for scorer in per_table:
+                assert scorer.tables is not None
+                counts[(doc.doc_id, scorer.name)] = (
+                    scorer.tables(reference) if scorer.applies(reference) else 0
+                )
+        return counts
+    names = ", ".join(scorer.name for scorer in per_table)
+    outcome.findings.append(
+        f"the ground truth cannot be read ({reason}), so the number of reference tables of each "
+        f"document is not known: the numbers of {names} are not recomputed"
+    )
+    return None
+
+
+def _check_table_counts(
+    tables: dict[tuple[str, str], int],
+    scores: list[ScoreRecord],
+    oracle: list[ScoreRecord] | None,
+    outcome: Outcome,
+) -> None:
+    """Every score record, of an engine or of the oracle, holds as many values of a metric
+    scored per table as its document's ground truth has tables (none where the metric does not
+    apply). A record with another number says its document weighs more or less in a mean
+    than it does; the recomputation below does not follow it."""
+    differing: list[str] = []
+    for record in (*scores, *(oracle or ())):
+        for metric, score in record.metrics.items():
+            expected = tables.get((record.doc_id, metric))
+            if expected is None:
+                continue
+            held = len(score.per_table) if score.per_table is not None else 0
+            if held != expected:
+                differing.append(
+                    f"{describe(record.key)} ({metric}: {held}, the ground truth has {expected})"
+                )
+    if differing:
+        outcome.findings.append(
+            summarize(
+                "score record(s) holding another number of tables than the ground truth",
+                differing,
+            )
+        )
 
 
 def _check_scorer_versions(run: RunContext, outcome: Outcome) -> None:
@@ -482,24 +563,20 @@ def _applicability(
     }
 
 
-def _table_counts(
-    docs: tuple[DocRef, ...], metrics: tuple[str, ...], scores: list[ScoreRecord]
-) -> dict[tuple[str, str], int]:
-    """How many reference tables each document has for each metric scored per table.
+@dataclass(frozen=True)
+class _TableCounts:
+    """Each document's number of reference tables for the metrics scored per table, as the
+    ground truth has it (:func:`_reference_tables`)."""
 
-    Which metrics are scored per table is the registry's to say. The number of tables is a
-    property of the document, the same for every engine: it is the largest number any record
-    of the document gives, so a single doctored record cannot shrink a document's weight in a
-    mean, and a document none of whose records holds a table counts with one value.
-    """
-    per_table = {metric for metric in metrics if metric in SCORERS and SCORERS[metric].per_table}
-    counts = {(doc.doc_id, metric): 1 for doc in docs for metric in per_table}
-    for record in scores:
-        for metric, score in record.metrics.items():
-            pair = (record.doc_id, metric)
-            if pair in counts and score.per_table is not None:
-                counts[pair] = max(counts[pair], len(score.per_table))
-    return counts
+    tables: dict[tuple[str, str], int]
+
+    def of(self, doc: DocRef, metric: str) -> int | None:
+        """How many values a document holds for a metric scored per table; None for a metric
+        with one value per document. A document the score records count as one the metric
+        applies to, while its ground truth has no table for it, counts with one value: the
+        records are a finding (:func:`_check_table_counts`), and nothing leaves a mean."""
+        count = self.tables.get((doc.doc_id, metric))
+        return None if count is None else max(count, 1)
 
 
 def _document_samples(
@@ -580,19 +657,26 @@ def _check_report(
     attempts: list[AttemptRecord],
     scores: list[ScoreRecord],
     oracle: list[ScoreRecord] | None,
+    tables: dict[tuple[str, str], int] | None,
     outcome: Outcome,
 ) -> None:
     """Link 3: the report's numbers follow from attempts, scores, oracle row, manifest and spec.
 
     A metric's numbers are recomputed only where the registry gives its worst value, which a
     repetition without a usable score counts at; a metric without a scorer is a difference.
+    ``tables`` gives each document's number of reference tables for the metrics scored per
+    table (:func:`_reference_tables`); without it those metrics are not recomputed, which the
+    caller has reported.
     """
     status_of = {attempt.key: attempt.status for attempt in attempts}
     score_of = {record.key: record for record in scores}
     applies = _applicability(docs, metrics, scores)
-    tables = _table_counts(docs, metrics, scores)
     worst = _worst_values(metrics)
-    recomputed = tuple(metric for metric in metrics if metric in worst)
+    known = tuple(metric for metric in metrics if metric in worst)
+    recomputed = tuple(
+        metric for metric in known if tables is not None or not SCORERS[metric].per_table
+    )
+    counts = _TableCounts(tables or {})
 
     def counted_as(key: AttemptKey) -> str | None:
         """What an attempt counts as: the runner's status, or ``unscorable`` where the
@@ -619,7 +703,7 @@ def _check_report(
                 repetitions,
                 score_of,
                 worst[metric],
-                tables.get((doc.doc_id, metric)),
+                counts.of(doc, metric),
             )
         ]
 
@@ -633,7 +717,7 @@ def _check_report(
             doc.tree_key
             for doc in members
             if applies[(doc.doc_id, metric)]
-            for _ in range(tables.get((doc.doc_id, metric), 1))
+            for _ in range(counts.of(doc, metric) or 1)
         ]
 
     def documents(members: list[DocRef], metric: str) -> int:
@@ -649,9 +733,9 @@ def _check_report(
         differences.append("the report does not list exactly the engines of the run spec")
     if tuple(report.metrics) != tuple(metrics):
         differences.append("the report does not list exactly the metrics of the run spec")
-    if len(recomputed) != len(metrics):
+    if len(known) != len(metrics):
         differences.append(
-            f"{len(metrics) - len(recomputed)} metric(s) of the run spec have no scorer in this "
+            f"{len(metrics) - len(known)} metric(s) of the run spec have no scorer in this "
             "harness, so what a failed attempt scores on them is not known here: their numbers "
             "are not recomputed"
         )
@@ -700,7 +784,7 @@ def _check_report(
             )
 
     if oracle is not None:
-        differences += _oracle_differences(report, docs, metrics, worst, oracle)
+        differences += _oracle_differences(report, docs, metrics, worst, oracle, counts, recomputed)
     differences += _pairwise_differences(
         report, engines, metrics, recomputed, list(docs), document_values, document_trees, documents
     )
@@ -873,6 +957,8 @@ def _oracle_differences(
     metrics: tuple[str, ...],
     worst: dict[str, float],
     oracle: list[ScoreRecord],
+    counts: _TableCounts,
+    recomputed: tuple[str, ...],
 ) -> list[str]:
     """The oracle row's groups and bound checks against those recomputed from its records.
 
@@ -886,7 +972,6 @@ def _oracle_differences(
     """
     by_key = {record.key: record for record in oracle}
     applies = _applicability(docs, metrics, oracle)
-    tables = _table_counts(docs, metrics, oracle)
 
     def counted(doc: DocRef, repetition: int) -> str | None:
         record = by_key.get(AttemptKey(ORACLE_ROW.engine, ORACLE_ROW.config, doc.doc_id, 0))
@@ -898,7 +983,7 @@ def _oracle_differences(
             for doc in members
             if applies[(doc.doc_id, metric)]
             for value in _document_samples(
-                ORACLE_ROW, doc, metric, 1, by_key, worst[metric], tables.get((doc.doc_id, metric))
+                ORACLE_ROW, doc, metric, 1, by_key, worst[metric], counts.of(doc, metric)
             )
         ]
 
@@ -907,7 +992,7 @@ def _oracle_differences(
             doc.tree_key
             for doc in members
             if applies[(doc.doc_id, metric)]
-            for _ in range(tables.get((doc.doc_id, metric), 1))
+            for _ in range(counts.of(doc, metric) or 1)
         ]
 
     def documents_of(members: list[DocRef], metric: str) -> int:
@@ -930,7 +1015,7 @@ def _oracle_differences(
             group,
             repetitions=1,
             metrics=metrics,
-            recomputed=tuple(metric for metric in metrics if metric in worst),
+            recomputed=recomputed,
             counted=counted,
             statuses_from="oracle.jsonl",
             values_of=values_of,

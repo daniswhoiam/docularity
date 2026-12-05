@@ -121,3 +121,24 @@ and `oracle.jsonl` scored again under three other hash seeds, byte for byte the 
 No V4 mutation test runs the four table metrics on documents with tables: the direction tests use
 the stand-in distance of `tests/support/directions.py`, and V6's tests use one table per
 document. The table rows of `tried.py` above are candidates.
+
+## Outcome (orchestrator, 2026-12-05)
+
+- **Finding 1: fixed.** V4 reads each document's number of reference tables from the ground
+  truth (`_reference_tables`), reports every engine or oracle record that holds another number
+  (`_check_table_counts`), and recomputes over the ground truth's tables. If the ground truth
+  cannot be read, the metrics scored per table are not recomputed and that is a finding. Four
+  mutation tests hold it (`tests/mutation/test_v04_denominator_integrity.py`, the section on
+  metrics scored per reference table); rule `verify-v04-tables-from-ground-truth` of the index.
+  `f1_table_count_from_records.py` shows the state before the fix: run on the fixed code, part
+  (a) takes the same time for any claimed number, and part (b) fails V4.
+- **The slice-1 analogue the finding names** (a metric marked not applicable in every engine's
+  records passes V4 without the stored outputs) is unchanged: V4 without outputs takes
+  applicability from the records, as ADR 0033 states for that entry point; the full V4 scores
+  the outputs again. It is listed among the limits of `verify` in the checkpoint.
+- **Question 1:** recorded as S15-Q23 and deferred to S2's mapping of the export.
+- **S15-Q22, wording:** the report's note and `docs/metrics.md` now say "no table that holds
+  text".
+- **The observation** (no V4 mutation test ran the real table metrics on documents with
+  tables) is answered by the same four tests and their healthy run of documents with no, one
+  and three tables.
