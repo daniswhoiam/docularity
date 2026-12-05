@@ -25,7 +25,6 @@ from docularity.scoring.grits_tables import (
     output_grids,
     reference_cell_text,
     reference_table_grids,
-    table_partners,
 )
 from docularity.scoring.metrics import grits_con, grits_top
 from docularity.scoring.reference import TableReference, build_table_reference
@@ -275,7 +274,7 @@ def test_partners_are_found_where_the_fitted_form_is_not_the_table_itself() -> N
     # The second reference table's pair keeps the output's empty row, so its output grid is
     # a form made for the pair, not the output table's own grid object.
     assert all(alignment.pairs[1].output is not layout.grid for layout in layouts)
-    assert table_partners(alignment, reference.tables, layouts, markers_possible=False) == (1, 0)
+    assert alignment.partners == (1, 0)
 
 
 def test_readings_that_do_not_match_the_tables_are_refused() -> None:

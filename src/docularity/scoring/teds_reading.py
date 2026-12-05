@@ -63,7 +63,6 @@ from dataclasses import dataclass
 from typing import Final
 
 from docularity.corpus.tree import (
-    DocTree,
     Table,
     TableCell,
     cell_blocks,
@@ -71,10 +70,10 @@ from docularity.corpus.tree import (
     iter_inline_runs,
 )
 from docularity.scoring.cell_readings import cell_readings
-from docularity.scoring.grid import Grid, Layout
+from docularity.scoring.grid import Layout
 from docularity.scoring.normalize import normalize_text
-from docularity.scoring.reference import TableReference, table_grid
-from docularity.scoring.tables import Alignment, compare_tables
+from docularity.scoring.reference import TableReference
+from docularity.scoring.tables import compare_tables
 from docularity.scoring.teds_core import TedsNode, TedsTree, cell, node, structure_only, teds
 
 # ---------------------------------------------------------------------------
@@ -139,20 +138,6 @@ class TableReading:
 WITHOUT_SECTIONS: Final = TableReading(reference=reference_tree, output=output_tree)
 
 
-def written_tables(tree: DocTree) -> tuple[Table, ...]:
-    """The ground truth's tables as written, one for each table of its table view
-    (:attr:`docularity.scoring.reference.TableReference.tables`), in the same order: the
-    tables that hold text, decided by the table view's own grid."""
-    # Whether a grid is blank does not depend on the text of the notes, only on which
-    # references there are.
-    notes = {footnote.id: "" for footnote in tree.footnotes}
-    return tuple(
-        block
-        for block in tree.blocks
-        if isinstance(block, Table) and not table_grid(block, notes).blank
-    )
-
-
 # ---------------------------------------------------------------------------
 # A document
 # ---------------------------------------------------------------------------
@@ -173,37 +158,6 @@ class TableValues:
         return math.fsum(self.values) / len(self.values)
 
 
-def partners(
-    reference: Sequence[Grid], output: Sequence[Layout], alignment: Alignment
-) -> tuple[int | None, ...]:
-    """For each reference table, the index of its partner among ``output``, or None.
-
-    :class:`docularity.scoring.tables.Alignment` lists the pairs in the reference's
-    order and the tables without partner, but not which output table a pair holds: its
-    output is a form of that table (:func:`docularity.scoring.tables.fit`). Every form is
-    built from the table's own cells, whose text objects it keeps, so the partner is the
-    output table whose cells hold those objects.
-    """
-    missing = {id(grid) for grid in alignment.missing}
-    paired = [index for index, grid in enumerate(reference) if id(grid) not in missing]
-    if len(paired) != len(alignment.pairs):
-        raise ValueError("the alignment does not belong to these reference tables")
-    owner = {id(item.text): index for index, layout in enumerate(output) for item in layout.cells}
-    found: list[int | None] = [None] * len(reference)
-    for index, pair in zip(paired, alignment.pairs, strict=True):
-        forms = pair.forms or ((pair.reference, pair.output),)
-        tables = {
-            owner[id(item.text)]
-            for _, form in forms
-            for item in form.cells
-            if id(item.text) in owner
-        }
-        if len(tables) != 1:
-            raise ValueError(f"reference table {index}: its pair's output is not one output table")
-        found[index] = tables.pop()
-    return tuple(found)
-
-
 def score_document(
     reference: TableReference,
     written: Sequence[Table],
@@ -215,7 +169,8 @@ def score_document(
     """TEDS, or with ``structure`` TEDS-S, of every reference table of a document; None if
     the document has no table (the metric does not apply).
 
-    ``written`` holds the ground truth's tables as written (:func:`written_tables`),
+    ``written`` holds the ground truth's tables as written
+    (:attr:`docularity.scoring.reference.TableReference.written`),
     ``tables`` the output's table view.
     """
     if not reference.tables:
@@ -227,7 +182,7 @@ def score_document(
     markers_possible = reference.n_footnotes > 0
     alignment = compare_tables(reference.tables, tables, markers_possible=markers_possible)
     values: list[float] = []
-    for index, partner in enumerate(partners(reference.tables, tables, alignment)):
+    for index, partner in enumerate(alignment.partners):
         if partner is None:
             values.append(0.0)
             continue

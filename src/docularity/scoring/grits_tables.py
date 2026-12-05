@@ -40,8 +40,7 @@ A document
   holds text, nested tables included (:attr:`docularity.scoring.candidate.Candidate.tables`),
   each in document order.
 * **The pairing** is slice 1's, computed by :func:`docularity.scoring.tables.compare_tables`
-  and not again here; :func:`table_partners` only reads off which output table each pair
-  was made with.
+  and not again here (:attr:`docularity.scoring.tables.Alignment.partners`).
 * **Every reference table is one sample.** With a partner it scores GriTS of the two grids.
   Without one it scores GriTS against an empty grid, which is what the official code gives
   an empty prediction: F 0, precision 1 (there are no output positions), recall 0.
@@ -60,7 +59,7 @@ from typing import Final
 from docularity.corpus.tree import DocTree, Table, TableCell, cell_blocks, inline_text
 from docularity.corpus.tree import iter_inline_runs as tree_runs
 from docularity.scoring.cell_readings import cell_readings
-from docularity.scoring.grid import Grid, Layout
+from docularity.scoring.grid import Layout
 from docularity.scoring.grits import (
     Box,
     GritsResult,
@@ -70,8 +69,8 @@ from docularity.scoring.grits import (
     text_similarity,
 )
 from docularity.scoring.normalize import normalize_text
-from docularity.scoring.reference import TableReference, run_tokens
-from docularity.scoring.tables import Alignment, compare_tables, fit
+from docularity.scoring.reference import TableReference, written_tables
+from docularity.scoring.tables import compare_tables
 
 _UNIT: Final[Box] = (0, 0, 1, 1)
 
@@ -178,19 +177,15 @@ def reference_grids(table: Table) -> TableGrids:
     )
 
 
-def _holds_text(table: Table) -> bool:
-    """True if a cell of the table has a token: the tables of the table view."""
-    return any(run_tokens(run) for run in tree_runs((table,)))
-
-
 def reference_table_grids(tree: DocTree) -> tuple[TableGrids, ...]:
     """The grids of every ground-truth table that holds text, in document order: one per
-    table of :func:`docularity.scoring.reference.build_table_reference`."""
-    return tuple(
-        reference_grids(block)
-        for block in tree.blocks
-        if isinstance(block, Table) and _holds_text(block)
-    )
+    table of the table view (:attr:`docularity.scoring.reference.TableReference.written`)."""
+    return written_grids(written_tables(tree))
+
+
+def written_grids(written: Sequence[Table]) -> tuple[TableGrids, ...]:
+    """The grids of ground-truth tables as written."""
+    return tuple(reference_grids(table) for table in written)
 
 
 # --------------------------------------------------------------------------- output
@@ -220,75 +215,6 @@ def output_grids(layout: Layout, *, markers_possible: bool) -> OutputGrids:
 
 
 # --------------------------------------------------------------------------- a document
-
-
-def _first_matching(candidates: Sequence[Sequence[int]]) -> list[int] | None:
-    """One distinct candidate per entry, the earliest in order that exists."""
-    chosen: list[int] = []
-
-    def search(index: int) -> bool:
-        if index == len(candidates):
-            return True
-        for option in candidates[index]:
-            if option not in chosen:
-                chosen.append(option)
-                if search(index + 1):
-                    return True
-                chosen.pop()
-        return False
-
-    return chosen if search(0) else None
-
-
-def table_partners(
-    alignment: Alignment,
-    reference: Sequence[Grid],
-    layouts: Sequence[Layout],
-    *,
-    markers_possible: bool,
-) -> tuple[int | None, ...]:
-    """For each reference table, the index in ``layouts`` of the output table slice 1's
-    pairing gave it, or None.
-
-    An :class:`~docularity.scoring.tables.Alignment` holds the pairs, not the indexes of
-    their tables, so they are read off it. The reference tables without a partner, and the
-    output tables without one, are the very objects it lists; the pairs follow the reference
-    order. A pair whose output grid is a paired output table's own grid was made with that
-    table. Otherwise the pair was made in a form of its own (an empty line kept, a span
-    extended), and the output tables whose fitting gives the same pair are its candidates.
-    The fitting is deterministic, so the partner is among them; were there several (two
-    output tables that fit alike), the earliest consistent choice is taken.
-    """
-    missing = {id(grid) for grid in alignment.missing}
-    extra = {id(grid) for grid in alignment.extra}
-    paired_refs = [index for index, grid in enumerate(reference) if id(grid) not in missing]
-    paired_outs = [index for index, layout in enumerate(layouts) if id(layout.grid) not in extra]
-    if not (len(paired_refs) == len(paired_outs) == len(alignment.pairs)):
-        raise ValueError("the alignment was not made for these tables")
-    own = {id(layouts[index].grid): index for index in paired_outs}
-    known = [own.get(id(pair.output)) for pair in alignment.pairs]
-    taken = {index for index in known if index is not None}
-    candidates: list[list[int]] = []
-    for ref_index, pair, partner in zip(paired_refs, alignment.pairs, known, strict=True):
-        if partner is not None:
-            candidates.append([partner])
-            continue
-        candidates.append(
-            [
-                index
-                for index in paired_outs
-                if index not in taken
-                and fit(reference[ref_index], layouts[index], markers_possible=markers_possible)
-                == pair
-            ]
-        )
-    chosen = _first_matching(candidates)
-    if chosen is None:
-        raise ValueError("the alignment was not made for these tables")
-    partners: list[int | None] = [None] * len(reference)
-    for ref_index, out_index in zip(paired_refs, chosen, strict=True):
-        partners[ref_index] = out_index
-    return tuple(partners)
 
 
 @dataclass(frozen=True)
@@ -341,9 +267,7 @@ def score_tables(
         raise ValueError("one reading per reference table is needed")
     markers_possible = reference.n_footnotes > 0
     alignment = compare_tables(reference.tables, layouts, markers_possible=markers_possible)
-    partners = table_partners(
-        alignment, reference.tables, layouts, markers_possible=markers_possible
-    )
+    partners = alignment.partners
     # S15-Q15 (open): no size limit of its own. GriTS costs time in proportion to the product
     # of a pair's sizes (ADR 0040, "Limits"); if a limit on that product is published, it is
     # checked here, for each pair, before ``measure`` runs.

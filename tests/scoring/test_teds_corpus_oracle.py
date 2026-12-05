@@ -16,9 +16,8 @@ from docularity.corpus.manifest import load_manifest
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.metrics import teds, teds_s
-from docularity.scoring.reference import build_table_reference
+from docularity.scoring.reference import build_table_reference, written_tables
 from docularity.scoring.reference_markdown import render_reference_markdown
-from docularity.scoring.teds_reading import written_tables
 
 MANIFEST = Path(__file__).resolve().parents[2] / "golden" / "s1" / "corpus.json"
 

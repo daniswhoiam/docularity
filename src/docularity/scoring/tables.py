@@ -138,6 +138,10 @@ class Alignment:
     """Ground-truth tables without a partner."""
     extra: tuple[Grid, ...]
     """Output tables without a partner."""
+    partners: tuple[int | None, ...] = ()
+    """For each ground-truth table, in order, the position of its partner among the output
+    tables, or None where it has none. ``pairs`` holds the pairs as they were fitted, which
+    may be a form of the output table and not the table itself; this says which table."""
 
 
 def accepts(reference: GridCell, output: GridCell, *, markers_possible: bool) -> bool:
@@ -556,7 +560,10 @@ def align(
     """Pair ground-truth tables with output tables (see the module docstring)."""
     if not reference or not output:
         return Alignment(
-            pairs=(), missing=tuple(reference), extra=tuple(layout.grid for layout in output)
+            pairs=(),
+            missing=tuple(reference),
+            extra=tuple(layout.grid for layout in output),
+            partners=(None,) * len(reference),
         )
     fitted = [
         [fit(grid, layout, markers_possible=markers_possible) for layout in output]
@@ -595,6 +602,7 @@ def align(
         ),
         missing=tuple(grid for index, grid in enumerate(reference) if index not in assigned),
         extra=tuple(layout.grid for index, layout in enumerate(output) if index not in taken),
+        partners=tuple(assigned.get(index) for index in range(len(reference))),
     )
 
 

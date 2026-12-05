@@ -25,7 +25,7 @@ from docularity.scoring.candidate import project_markdown
 from docularity.scoring.cell_readings import MAX_ELEMENTS_ONE_BY_ONE, marker_elements
 from docularity.scoring.grid import Layout
 from docularity.scoring.metrics import teds, teds_s
-from docularity.scoring.reference import build_table_reference
+from docularity.scoring.reference import build_table_reference, written_tables
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.tables import compare_tables
 from docularity.scoring.teds_core import CELL
@@ -35,7 +35,6 @@ from docularity.scoring.teds_reading import (
     output_tree,
     reference_cell_text,
     reference_tree,
-    written_tables,
 )
 from support.tables import Json, cell, document, html_table, paragraph, pipe_table, table, text
 from support.trees import doc_trees

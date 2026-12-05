@@ -17,9 +17,8 @@ from docularity.scoring import fixtures as fx
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.metrics import teds, teds_s
 from docularity.scoring.records import MetricScore
-from docularity.scoring.reference import build_reference
+from docularity.scoring.reference import build_reference, written_tables
 from docularity.scoring.registry import SCORERS
-from docularity.scoring.teds_reading import written_tables
 
 ROOT = Path(__file__).resolve().parents[1] / "fixtures" / "scorers-unregistered"
 UNREGISTERED = {teds.NAME: teds, teds_s.NAME: teds_s}
