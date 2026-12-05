@@ -359,7 +359,7 @@ def test_a_failed_attempt_given_a_score_is_caught(run: ScoredRun) -> None:
         return records
 
     edit_jsonl(run.layout.scores, credit)
-    assert "non-zero text_f1 score" in findings(run)
+    assert "failed attempt has a text_f1 score other than the worst value" in findings(run)
 
 
 def test_an_inflated_score_is_caught(run: ScoredRun) -> None:

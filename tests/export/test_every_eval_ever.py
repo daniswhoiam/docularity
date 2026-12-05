@@ -563,15 +563,16 @@ def test_a_record_with_an_unknown_status_stops_the_export(mixed_run: ScoredRun) 
         build_export(relabelled, [strange, *scores[1:]])
 
 
-def test_scores_are_proportions_where_zero_is_the_worst() -> None:
-    """The mapping declares every metric continuous on [0, 1], higher is better. That rests on
-    the score record, which holds only proportions, and on failures scoring 0 (SPEC principle 2)."""
+def test_scores_are_proportions_where_a_failure_is_at_the_worst_end() -> None:
+    """The mapping declares every metric continuous on [0, 1], in the direction the registry
+    gives it. That rests on the score record, which holds only proportions, and on failures
+    scoring their metric's worst value, one end of [0, 1] (SPEC principle 2; S15-Q4)."""
     MetricScore(value=0.0)
     MetricScore(value=1.0)
     for outside in (-0.001, 1.001):
         with pytest.raises(ValidationError):
             MetricScore(value=outside)
-    with pytest.raises(ValidationError, match="non-zero"):
+    with pytest.raises(ValidationError, match="other than the worst value"):
         ScoreRecord(
             run_id="r",
             engine="e",

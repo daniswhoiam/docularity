@@ -7,9 +7,10 @@ wrapped in a real ``result.json``, read back with the runner's own reader
 (:func:`docularity.runner.execute.classify_result`, then
 :func:`docularity.adapters.contract.parse_result`, exactly as an attempt's
 output is read), projected and scored by the scorers of the run. The row it
-gives, ``oracle``, must score at least 0.99 on every metric that applies
-(expected 1.0); V6 checks it. A ceiling next to the floors the baselines give
-(BetterBench asks for both; ADR 0022, addition D1).
+gives, ``oracle``, must score within 0.01 of the best value of every metric that
+applies (at least 0.99 where higher is better; expected: the best value); V6
+checks it. A ceiling next to the floors the baselines give (BetterBench asks for
+both; ADR 0022, addition D1).
 
 The oracle is not an engine and runs in no container: the adapter contract
 hands an adapter only the document, and ground truth never reaches a
@@ -20,9 +21,9 @@ directory, one per document in manifest order, in the score-record schema
 repetition 0. :func:`write_oracle` and :func:`read_oracle` are the only code
 that writes and reads that file.
 
-A rendering beyond a published output limit is ``unscorable`` and scores 0, as
-an attempt's would; it is kept, so that the bound fails instead of the row
-going missing. Anything else the scorers raise is left to the caller, which
+A rendering beyond a published output limit is ``unscorable`` and scores each
+metric's worst value, as an attempt's would; it is kept, so that the bound fails
+instead of the row going missing. Anything else the scorers raise is left to the caller, which
 treats it as a defect of docularity.
 """
 

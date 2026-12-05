@@ -3,7 +3,8 @@
 Definitions
 -----------
 * **Document score**: the mean of a metric over that document's repetitions.
-  Failed repetitions contribute 0.
+  Failed repetitions contribute the metric's worst value, which their score
+  records hold (question S15-Q4; 0 for the metrics of slice 1).
 * **Category / overall score**: the mean of document scores over the documents
   the metric applies to. Applicability comes from the ground truth alone, so the
   denominator is the same for every engine. It never depends on which attempts
@@ -13,8 +14,9 @@ Definitions
 * **Unscorable rate**: ``unscorable`` attempts divided by all attempts: ``ok``
   attempts whose output exceeds a published output limit (ADR 0022, decision
   B4). They are not failures of the run and not successes either: they get a
-  rate of their own next to the failure rate, and like failures they score 0
-  and stay in every denominator (decision D8 of the S1 remainder spec).
+  rate of their own next to the failure rate, and like failures they score the
+  worst value and stay in every denominator (decision D8 of the S1 remainder
+  spec).
 * **Producer breakdown**: the same groups by the producer that wrote each
   document (its manifest provenance), next to the categories (S1 remainder
   spec, WP5). With every tree rendered by every producer, each producer's group
@@ -25,7 +27,9 @@ Definitions
   drawn together (decision D4).
 * **Pairwise difference**: for two engines and a metric, the difference of
   their overall means with its paired 95 % interval: both engines are resampled
-  on the same trees (SPEC 3.5, decision D4).
+  on the same trees (SPEC 3.5, decision D4). It is the first mean minus the
+  second whichever way the metric points, so a positive difference favours the
+  first engine where higher is better and the second where lower is better.
 
 The denominators come from the corpus manifest and the run spec, not from the
 score records. Aggregation refuses to run on an incomplete or inconsistent set
