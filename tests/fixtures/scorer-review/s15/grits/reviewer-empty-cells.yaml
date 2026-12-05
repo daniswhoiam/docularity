@@ -1,0 +1,106 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree E: one 4x2 table with an empty cell and an empty spacer row. R0 = [Name,
+  Wert], R1 = [Kiel, ""], R2 = ["", ""], R3 = [Ulm, 7]; 8 positions, topology all
+  (0,0,1,1). Two empty texts have similarity 1 ("1 for two empty cells",
+  grits_con docstring), an empty text against a non-empty one 0. The reference
+  keeps its empty row ("every row and column, empty ones included", ADR 0040).
+  Cross similarities of different non-empty texts needed below: Kiel/Ulm 2/7,
+  Name/Ulm 2/7 ("m"), Kiel/Name and Kiel/Wert 1/4 ("e"), Name/Wert 1/4.
+  F = 2 x score / (n_ref + n_out).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Name"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: []}
+        - cells:
+            - {inlines: []}
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "7"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Pipe table with the empty cell and the empty row written as empty cells.
+      Every position similarity 1 (three pairs of empty texts among them): score
+      8, F = 1 on both.
+    output: |
+      | Name | Wert |
+      |---|---|
+      | Kiel |  |
+      |  |  |
+      | Ulm | 7 |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-short-and-empty-rows
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML: the Kiel row written with one td, the spacer row as <tr></tr>. A
+      browser draws the same table; the three positions no cell covers are empty
+      cells without spans ("" and (0,0,1,1)), equal to the reference's empty
+      cells. Same grids: F = 1 on both.
+    output: |
+      <table>
+      <tr><th>Name</th><th>Wert</th></tr>
+      <tr><td>Kiel</td></tr>
+      <tr></tr>
+      <tr><td>Ulm</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: dash-in-empty-cell
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The empty cell of the Kiel row written as "-". "" against "-" is 2*0/(0+1)
+      = 0. grits_con: rows identity 2 + 1 + 2 + 2 = 7 (the only four-pair
+      alignment; three pairs give at most 6); columns: [Name, Kiel, "", Ulm]
+      against itself 4, [Wert, "", "", 7] against [Wert, "-", "", 7] 3, identity
+      7 (one column gives at most 4). Score 7: F = 14/16 = 7/8 = 0.875.
+      grits_top 1.
+    output: |
+      | Name | Wert |
+      |---|---|
+      | Kiel | - |
+      |  |  |
+      | Ulm | 7 |
+    expect:
+      grits_con: {value: [0.8749, 0.8751]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: spacer-row-left-out
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The empty spacer row left out: output 3x2 [Name, Wert] / [Kiel, ""] / [Ulm,
+      7]. The slice-1 metrics drop empty rows on both sides; this family keeps the
+      reference's (S15-Q5 (b), no tolerance). grits_con row rewards: R0/O0 2,
+      R1/O1 2, R3/O2 2, R2/O1 1 (one pair of empty texts), every other pair at
+      most 2/7. Best (0,0), (1,1), (3,2) = 6 (with R2 instead of R1: 5). Columns:
+      [Name, Kiel, "", Ulm] against [Name, Kiel, Ulm] 3; [Wert, "", "", 7]
+      against [Wert, "", 7] 3; identity 6 (the crossing pair is at most 5/4).
+      Score 6: P = 6/6, R = 6/8, F = 12/14 = 6/7 = 0.857143. grits_top: no spans,
+      min(4,3) x min(2,2) = 6, F = 6/7.
+    output: |
+      | Name | Wert |
+      |---|---|
+      | Kiel |  |
+      | Ulm | 7 |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}

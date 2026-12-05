@@ -62,7 +62,9 @@ cases:
   - id: no-marker
     kind: equivalence
     policy: "2"
-    description: The marker left out ("optional", policy 2). One reading, "Nord": F = 1 on both.
+    description: >-
+      The marker left out ("optional", policy 2). One reading, "Nord": F = 1 on
+      both.
     output: |
       | Gebiet | Fläche |
       |---|---|
