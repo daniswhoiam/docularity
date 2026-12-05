@@ -98,8 +98,8 @@ receipt. No list of metrics is written into the exporter, so `teds_policy`, `reg
 | `output.reasoning_trace` | no | — | left out |
 | `messages` | no | — | left out (must be null for `single_turn`) |
 | `answer_attribution` | yes | `output_sha256` | one entry when there is an output: `source: output.raw`, `extracted_value: sha256:<output_sha256>`, `extraction_method: whole_output`, `is_terminal: true`, `turn_idx: 0`. `[]` when there is none. |
-| `evaluation.score` | yes | score record `metrics[m].value` | 0 for a failure, as recorded by `docularity score` |
-| `evaluation.is_correct` | yes | `value == 1.0` | see §7 |
+| `evaluation.score` | yes | score record `metrics[m].value` | the metric's worst value for a failure (0 for every metric of slice 1), as recorded by `docularity score` |
+| `evaluation.is_correct` | yes | `value` equals the metric's best value | 1.0 for every metric of slice 1; see §7 |
 | `evaluation.num_turns`, `tool_calls_count` | no | — | left out |
 | `token_usage` | no | — | left out. Engines use no tokens. |
 | `performance.latency_ms` | no | attempt `wall_ms` | harness wall time of the whole container run, start-up included. It is not a performance measurement (slice 5). |
@@ -178,10 +178,10 @@ receipt. No list of metrics is written into the exporter, so `teds_policy`, `reg
 | `model_info.additional_details` (other keys) | no | `role` (`engine` or `baseline`), `adapter`, `config`, `engine_version`, `license`, `nondeterministic`, `image_declared`, `image_digest`, `image_id` |
 | `evaluation_results[].evaluation_name` | yes | `docularity-corpus` |
 | `evaluation_results[].source_data` | yes | `source_type: other`, `dataset_name: docularity-corpus`, and the manifest hash and tallies in `additional_details` |
-| `metric_config.lower_is_better` | yes | `false` |
+| `metric_config.lower_is_better` | yes | the metric's direction in the scorer registry (S15-Q4): `false` for every metric of slice 1 |
 | `metric_config.score_type`, `min_score`, `max_score`, `metric_unit` | no | `continuous`, `0`, `1`, `proportion` |
-| `metric_config.metric_id`, `metric_name`, `evaluation_description` | no | `docularity.<metric>`, the metric name, and a sentence naming the scorer and policy versions and the aggregation |
-| `score_details.score` | yes | the overall mean the report shows (ADR 0007): the mean over the documents the metric applies to of each document's mean over its repetitions, with failures as 0 |
+| `metric_config.metric_id`, `metric_name`, `evaluation_description` | no | `docularity.<metric>`, the metric name, and a sentence naming the scorer and policy versions, the aggregation and the value a failure scores |
+| `score_details.score` | yes | the overall mean the report shows (ADR 0007): the mean over the documents the metric applies to of each document's mean over its repetitions, with failures at the metric's worst value |
 | `score_details.details` | no | `n_docs`, `n_attempts`, `n_failed`, `failure_rate`, `status_counts` (canonical JSON) |
 | `score_details.uncertainty.confidence_interval` | no | the report's interval: `lower`, `upper`, `confidence_level` 0.95, `method` naming the bootstrap version and seed |
 | `score_details.uncertainty.num_samples`, `num_bootstrap_samples` | no | the number of documents the mean is over; the number of resamples |
@@ -189,10 +189,12 @@ receipt. No list of metrics is written into the exporter, so `teds_policy`, `reg
 | `generation_config` | no | §4 |
 | `detailed_evaluation_results` | no | `format: jsonl`, `file_path` (the full datastore path of the samples file), `hash_algorithm: sha256`, `checksum`, `total_rows` |
 
-Every docularity metric is declared `continuous` on `[0, 1]` with higher better. The reason is
-the score record, not the metric: `MetricScore.value` only holds proportions, and a failure
-scores 0 on every metric (SPEC principle 2), so 0 is the worst value of each one. A test pins this
-assumption (`test_scores_are_proportions_where_zero_is_the_worst`). A metric that applies to no
+Every docularity metric is declared `continuous` on `[0, 1]`, in the direction the scorer registry
+gives it (question S15-Q4, decided (a) on 2026-12-05): higher better for every metric of slice 1.
+The range is the score record's: `MetricScore.value` only holds proportions, and a failure scores
+each metric's worst value (SPEC principle 2), 0 where higher is better and 1 where lower is
+better. A test pins this (`test_scores_are_proportions_where_a_failure_is_at_the_worst_end`),
+and others export a metric where lower is better, registered for the test only. A metric that applies to no
 document of the corpus has no mean, and EEE's `score` must be a number. That metric therefore has
 no result, and it is named in `source_metadata.additional_details.metrics_without_applicable_documents`
 rather than dropped silently.
@@ -205,12 +207,12 @@ parts invites double counting.
 
 **The choice.** A failed attempt is exported like any other attempt:
 
-- one record for every metric that applies to its document, scored `0.0`, with
-  `is_correct: false`;
+- one record for every metric that applies to its document, scored the metric's worst value
+  (`0.0` for every metric of slice 1), with `is_correct: false`;
 - `error` holds the status: `error`, `unsupported`, `timeout` or `malformed`;
 - `output.raw` is `[]` and `answer_attribution` is `[]`, because there was no output;
-- the aggregate counts it in `n_attempts`, `n_failed` and `status_counts`, and its zeros are in
-  the mean.
+- the aggregate counts it in `n_attempts`, `n_failed` and `status_counts`, and its worst values
+  are in the mean.
 
 **Why.** EEE 0.3.0 has a per-sample `error` field ("Information about any error that occurred
 (e.g. timeout, refusal, API error)"), but no vocabulary for it, no convention for the score of a
@@ -232,7 +234,8 @@ convention upstream is left to slice 2 (spec WP7).
 exceeds a published scoring limit. The attempt record keeps the runner's `ok`; the score record
 says `unscorable`. It is represented as a failure that has an output:
 
-- `error: "unscorable"`, score `0.0`, `is_correct: false` on every applicable metric;
+- `error: "unscorable"`, the metric's worst value as the score, `is_correct: false` on every
+  applicable metric;
 - `output.raw` holds the output and `answer_attribution` names it, because the attempt did
   produce one;
 - `metadata.attempt_status: ok`, `metadata.score_status: unscorable`;
@@ -268,8 +271,9 @@ It maps, but only by convention. These are the poor fits:
    all. `unknown` is the only honest value of the enum, and EEE's gate warns about it. The
    engine's licence is in `additional_details`.
 4. **`is_correct`** is required and binary. Every docularity metric is continuous. The export
-   sets it to `score == 1.0` (the output matched the ground truth fully under that metric). EEE
-   itself says it is meaningful only for binary metrics.
+   sets it to whether the score is the metric's best value (the output matched the ground truth
+   fully under that metric): `score == 1.0` where higher is better, `score == 0.0` where lower
+   is better. EEE itself says it is meaningful only for binary metrics.
 5. **Input and reference.** `input.raw` and `input.reference` are strings meant to hold a prompt
    and its answers. A DOCX and a document tree are referenced by their pinned hashes instead.
 6. **`answer_attribution`** assumes one answer extracted from the output. docularity's scorers

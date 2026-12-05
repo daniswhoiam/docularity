@@ -2,10 +2,20 @@
 
 A run spec names metrics; this is where those names resolve. The versions
 recorded in a receipt come from here.
+
+Every metric also states its direction here (question S15-Q4, decided (a) on
+2026-12-05): whether higher or lower is better. Every score is a proportion in
+[0, 1] (:class:`~docularity.scoring.records.MetricScore`), so the direction fixes
+the best value and the worst. A failed or unscorable attempt gets the worst value
+wherever the metric applies (:func:`score_failure`), and everything that checks or
+recomputes that, or reads a score's sense (the score records, ``verify``, the
+bounds of the baselines and the oracle, the export), asks the registry for it.
+Nothing outside this module decides a metric's direction by its name.
 """
 
 from __future__ import annotations
 
+import enum
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Final
@@ -32,6 +42,26 @@ from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
 from docularity.scoring.tokens import TOKENIZER_VERSION
 
 
+class Direction(enum.Enum):
+    """Which way a metric is better (question S15-Q4).
+
+    A score lies in [0, 1], so the direction says which end is the best value and
+    which the worst: a similarity is best at 1, a distance at 0.
+    """
+
+    HIGHER_IS_BETTER = "higher is better"
+    LOWER_IS_BETTER = "lower is better"
+
+    @property
+    def best(self) -> float:
+        return 1.0 if self is Direction.HIGHER_IS_BETTER else 0.0
+
+    @property
+    def worst(self) -> float:
+        """What a failed or unscorable attempt scores wherever the metric applies."""
+        return 0.0 if self is Direction.HIGHER_IS_BETTER else 1.0
+
+
 @dataclass(frozen=True)
 class Scorer:
     name: str
@@ -39,6 +69,20 @@ class Scorer:
     applies: Callable[[Reference], bool]
     """Whether the metric applies to a document. Decided by the reference alone."""
     score: Callable[[Reference, Candidate], MetricScore]
+    direction: Direction
+    """Which way the metric is better; its best and its worst value follow (S15-Q4)."""
+
+    @property
+    def best(self) -> float:
+        return self.direction.best
+
+    @property
+    def worst(self) -> float:
+        return self.direction.worst
+
+    @property
+    def lower_is_better(self) -> bool:
+        return self.direction is Direction.LOWER_IS_BETTER
 
 
 def _furniture(reference: Reference) -> AllocationReference:
@@ -55,6 +99,7 @@ SCORERS: Final[Mapping[str, Scorer]] = {
     text_f1.NAME: Scorer(
         name=text_f1.NAME,
         version=text_f1.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: text_f1.applies_to_body(_furniture(reference)),
         score=lambda reference, candidate: text_f1.score_body(
             _furniture(reference), _allocated(reference, candidate)
@@ -63,6 +108,7 @@ SCORERS: Final[Mapping[str, Scorer]] = {
     region_recall.NAME: Scorer(
         name=region_recall.NAME,
         version=region_recall.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: region_recall.applies(_furniture(reference)),
         score=lambda reference, candidate: region_recall.score(
             _furniture(reference), _allocated(reference, candidate)
@@ -71,6 +117,7 @@ SCORERS: Final[Mapping[str, Scorer]] = {
     footnote_recall.NAME: Scorer(
         name=footnote_recall.NAME,
         version=footnote_recall.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: footnote_recall.applies(_furniture(reference)),
         score=lambda reference, candidate: footnote_recall.score(
             _furniture(reference), _allocated(reference, candidate)
@@ -79,18 +126,21 @@ SCORERS: Final[Mapping[str, Scorer]] = {
     heading_f1.NAME: Scorer(
         name=heading_f1.NAME,
         version=heading_f1.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: heading_f1.applies(reference.headings),
         score=lambda reference, candidate: heading_f1.score(reference.headings, candidate.headings),
     ),
     table_cell_f1.NAME: Scorer(
         name=table_cell_f1.NAME,
         version=table_cell_f1.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: table_cell_f1.applies(reference.tables),
         score=lambda reference, candidate: table_cell_f1.score(reference.tables, candidate.tables),
     ),
     teds_policy.NAME: Scorer(
         name=teds_policy.NAME,
         version=teds_policy.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: teds_policy.applies(reference.tables),
         score=lambda reference, candidate: teds_policy.score(reference.tables, candidate.tables),
     ),
@@ -110,6 +160,14 @@ def resolve(metrics: Sequence[str]) -> list[Scorer]:
 
 def scorer_versions(metrics: Sequence[str]) -> dict[str, str]:
     return {scorer.name: scorer.version for scorer in resolve(metrics)}
+
+
+def worst_value(metric: str) -> float:
+    """The worst value of a registered metric: what a failed or unscorable attempt scores on it
+    wherever it applies (S15-Q4). Raises :class:`UnknownMetricError` for a metric without a
+    scorer, whose direction nobody here knows."""
+    (scorer,) = resolve((metric,))
+    return scorer.worst
 
 
 def component_versions() -> dict[str, str]:
@@ -138,7 +196,9 @@ def score_output(
 
 
 def score_failure(metrics: Sequence[str], reference: Reference) -> dict[str, MetricScore]:
-    """Scores of a failed attempt: 0 on every metric that applies (SPEC principle 2)."""
+    """Scores of a failed or unscorable attempt: each metric's worst value wherever it applies
+    (SPEC principle 2; S15-Q4), 0 for the metrics of slice 1."""
     return {
-        scorer.name: failed_metric_score(scorer.applies(reference)) for scorer in resolve(metrics)
+        scorer.name: failed_metric_score(scorer.applies(reference), scorer.worst)
+        for scorer in resolve(metrics)
     }

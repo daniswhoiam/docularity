@@ -160,7 +160,7 @@ def test_an_empty_corpus_is_refused() -> None:
 
 
 def test_a_failed_attempt_cannot_carry_a_score() -> None:
-    with pytest.raises(ValueError, match="non-zero"):
+    with pytest.raises(ValueError, match="other than the worst value"):
         record("a", 0.5, status="error")
 
 

@@ -22,14 +22,17 @@ import pytest
 from docularity.adapters.runtime import ContainerRequest
 from docularity.corpus.tree import DocTree
 from docularity.report.build import report_run
+from docularity.report.model import Report
 from docularity.runner.execute import RunError
 from docularity.runner.layout import RunLayout
 from docularity.scoring import oracle as oracle_module
 from docularity.scoring.metrics import text_f1
+from docularity.scoring.oracle import ORACLE
 from docularity.scoring.records import MetricScore
 from docularity.scoring.run import score_run
 from docularity.verify.model import CheckResult, VerifyReport
 from support import factories
+from support.directions import BACKWARDS_SCORER, DISTANCE, register
 from support.factories import EngineSpec, make_run_env
 from support.fake_runtime import (
     Behavior,
@@ -72,8 +75,8 @@ SENTINEL = "SENTINEL-ba5e11ne-b0und"
 
 SUSPECT = "the scorers are suspect"
 FAILED = (
-    "failed attempts score 0 without any scorer running, so its bounds say nothing about the "
-    "scorers"
+    "failed attempts score the worst value of every metric without any scorer running, so its "
+    "bounds say nothing about the scorers"
 )
 
 
@@ -493,8 +496,8 @@ def test_an_empty_baseline_that_outputs_whitespace_is_caught(tmp_path: Path) -> 
 # it scores 0 without being compared with the ground truth, as a failure does.
 
 UNSCORABLE = (
-    "unscorable attempts score 0 without their output being compared, so its bounds say "
-    "nothing about the scorers"
+    "unscorable attempts score the worst value of every metric without their output being "
+    "compared, so its bounds say nothing about the scorers"
 )
 
 #: Ten documents, as in the auditor's scenario: one in ten is exactly raw-text's heading bound,
@@ -1124,3 +1127,98 @@ def test_a_report_that_calls_a_violated_oracle_bound_kept_is_caught(run: ScoredR
         "report.json says the oracle row keeps its bound on text_f1, but its scores give a "
         "mean of 0.5, which leaves it"
     ) in findings(run)
+
+
+# ---------------------------------------------------------------------------
+# A metric where lower is better (question S15-Q4, decided (a) on 2026-12-05)
+#
+# SPEC 3.7 bounds `empty` on every metric and the oracle on every metric. Read in a metric's
+# direction, `empty` stays within 0.01 of the worst value and the oracle within 0.01 of the
+# best: for a distance, at least 0.99 and at most 0.01.
+# ---------------------------------------------------------------------------
+
+WITH_A_DISTANCE = (*ALL_METRICS, DISTANCE)
+
+
+@pytest.fixture
+def distance_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ScoredRun:
+    register(monkeypatch)
+    healthy = scored(tmp_path, metrics=WITH_A_DISTANCE)
+    assert_passes(healthy.verify(), "V6")
+    return healthy
+
+
+type _Shown = tuple[str, float, float | None, bool | None]
+
+
+def _checks(run: ScoredRun, adapter: str) -> dict[str, _Shown]:
+    """The bound checks the report shows for a baseline or the oracle: kind, limit, observed,
+    within."""
+    report = Report.model_validate_json(run.layout.report_json.read_bytes())
+    rows = {row.adapter: row.checks for row in report.baselines}
+    checks = report.oracle.checks if adapter == ORACLE else rows[adapter]
+    return {c.metric: (c.kind, c.limit, c.observed, c.within) for c in checks}
+
+
+def test_the_bounds_on_a_distance_are_read_in_its_direction(distance_run: ScoredRun) -> None:
+    report = distance_run.verify()
+    assert "; the oracle row: 3 bound(s) judged" in v6(report).checked
+    assert _checks(distance_run, "empty")[DISTANCE] == ("at least", 0.99, 1.0, True)
+    assert _checks(distance_run, "empty")["text_f1"] == ("at most", 0.01, 0.0, True)
+    assert _checks(distance_run, ORACLE)[DISTANCE] == ("at most", 0.01, 0.0, True)
+    assert _checks(distance_run, ORACLE)["text_f1"] == ("at least", 0.99, 1.0, True)
+    # raw-text is bounded on the metrics SPEC 3.7 and decision D2 name, and on no other.
+    assert DISTANCE not in _checks(distance_run, "raw-text")
+
+
+def test_a_distance_registered_the_wrong_way_round_leaves_both_bounds(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A similarity under a name that says lower is better: the empty output scores its best
+    value and the reference rendering its worst. Read in the registered direction, both the
+    floor and the ceiling are left."""
+    register(monkeypatch, BACKWARDS_SCORER)
+    text = findings(scored(tmp_path, metrics=WITH_A_DISTANCE))
+    assert (
+        f"the baseline empty/default leaves its bound on {DISTANCE}: its mean over 6 "
+        f"document(s) is 0.0, SPEC 3.7 requires at least 0.99: {SUSPECT}"
+    ) in text
+    assert (
+        f"the oracle row leaves its bound on {DISTANCE}: its mean over 6 document(s) is 1.0, "
+        f"decision D3 requires at most 0.01: {SUSPECT}"
+    ) in text
+
+
+def test_a_document_without_an_oracle_record_counts_at_the_distances_worst_value(
+    distance_run: ScoredRun,
+) -> None:
+    """Rule 9 counts a document without a usable oracle record at the metric's worst value. At
+    0 it would count as a perfect distance and keep the bound; at 1 it leaves it."""
+    edit_jsonl(
+        distance_run.layout.oracle,
+        lambda records: [r for r in records if r["doc_id"] != "alpha-doc-0"],
+    )
+    text = findings(distance_run)
+    for metric, mean, bound in (
+        (DISTANCE, "0.16666666666666666", "at most 0.01"),
+        ("text_f1", "0.8333333333333334", "at least 0.99"),
+    ):
+        assert (
+            f"the oracle row leaves its bound on {metric}: its mean over 6 document(s) is "
+            f"{mean}, decision D3 requires {bound}: {SUSPECT}"
+        ) in text
+
+
+def test_a_failed_empty_attempt_counts_at_each_metrics_worst_value(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A failure of `empty` keeps both its bounds, the distance's and text_f1's alike, since it
+    scores the worst value of each: rule 3 catches it, never a bound read in one direction."""
+    register(monkeypatch)
+    failing = scored(
+        tmp_path, except_for("empty", on_docs(timeout(), "beta-doc-1")), metrics=WITH_A_DISTANCE
+    )
+    text = findings(failing)
+    assert "1 failed attempt(s) of the baseline empty/default: " in text
+    assert FAILED in text
+    assert "leaves its bound" not in text

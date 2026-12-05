@@ -4,12 +4,15 @@
 
 SPEC 3.7 adds: "If a baseline leaves its bounds, the scorers are suspect and
 verify fails." The two baselines are instruments for the scorers, with the
-bounds of :mod:`docularity.baselines`: ``empty`` outputs nothing and scores at
-most 0.01 on every metric; ``raw-text`` dumps the plain text and scores at least
-0.9 on text_f1, at most 0.1 on heading_f1, at most 0 on table_cell_f1, and at
-least 0.9 on region_recall and footnote_recall (decision D2). The S1 remainder
-spec (section 4, decision D3) adds the oracle row: every document's reference
-rendering, scored, at least 0.99 on every metric that applies. The check:
+bounds of :mod:`docularity.baselines`: ``empty`` outputs nothing and scores
+within 0.01 of every metric's worst value (at most 0.01 where higher is better);
+``raw-text`` dumps the plain text and scores at least 0.9 on text_f1, at most 0.1
+on heading_f1, at most 0 on table_cell_f1, and at least 0.9 on region_recall and
+footnote_recall (decision D2). The S1 remainder spec (section 4, decision D3)
+adds the oracle row: every document's reference rendering, scored, within 0.01
+of the best value of every metric that applies (at least 0.99 where higher is
+better). Each metric's direction, and with it its best and worst value, comes
+from the scorer registry (question S15-Q4). The check:
 
 1. **Both baselines ran.** The run spec lists ``empty`` and ``raw-text``, each
    with config ``default``.
@@ -18,12 +21,13 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
    heading_f1 and table_cell_f1 for ``raw-text``.
 3. **The baselines ran cleanly.** Every attempt of every engine whose adapter
    is a baseline (in any config) is recorded once and succeeded: a failed
-   attempt scores 0 without any scorer running, so it says nothing about the
-   scorers. An ``unscorable`` attempt, an ``ok`` output beyond a published
-   output limit, is treated as a failed one, with a finding of the same form
-   (question Q114, decided (b) on 2026-12-04, audit finding 9): it too scores 0
-   without its output being compared with the ground truth, and its zeros
-   could otherwise pull a mean back under an "at most" bound. V6 learns it from
+   attempt scores the worst value of every metric without any scorer running,
+   so it says nothing about the scorers. An ``unscorable`` attempt, an ``ok``
+   output beyond a published output limit, is treated as a failed one, with a
+   finding of the same form (question Q114, decided (b) on 2026-12-04, audit
+   finding 9): it too scores the worst values without its output being
+   compared with the ground truth, and they could otherwise pull a mean back
+   inside ``empty``'s bound, which lies at the worst end. V6 learns it from
    the attempt's score record
    (its ``status`` in ``scores.jsonl``); the attempt log knows only ``ok``.
    Every attempt of ``empty`` output the empty string, which is what "outputs
@@ -33,8 +37,9 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
 5. **The bounds hold.** Each bound is judged on the baseline's overall mean,
    computed here from ``attempts.jsonl`` and ``scores.jsonl``: a document's
    score is the mean over its repetitions, with a failed attempt (and anything
-   point 3 or 4 finds) at 0; the mean is over the documents the metric applies
-   to, in manifest order, with :func:`math.fsum`. Whether a metric applies to a
+   point 3 or 4 finds) at the metric's worst value; the mean is over the
+   documents the metric applies to, in manifest order, with :func:`math.fsum`.
+   Whether a metric applies to a
    document is what the score records of all engines say; records that
    disagree are a finding, and the document then counts as one the metric
    applies to. A metric that applies to no document leaves nothing to judge.
@@ -49,8 +54,9 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
    Otherwise a row edited up to its bound would pass rule 9.
 9. **The oracle keeps its bound.** On every metric of the run, the oracle's
    mean over the documents the metric applies to, from ``oracle.jsonl`` (a
-   document without a usable record at 0), is at least 0.99
-   (:func:`docularity.baselines.oracle_bounds`).
+   document without a usable record at the metric's worst value), is within
+   0.01 of the metric's best value: at least 0.99 where higher is better, at
+   most 0.01 where lower is better (:func:`docularity.baselines.oracle_bounds`).
 10. **The report agrees** on the oracle as on the baselines (rule 6).
 
 The aggregation is written here, on purpose not shared with the report builder
@@ -277,11 +283,13 @@ def _judge_oracle(
 
 
 def _oracle_score(records: Sequence[ScoreRecord], metric: str) -> float:
-    """One document's oracle score: anything but one record with a value is 0 (rule 7 says why)."""
+    """One document's oracle score: anything but one record with a value is the metric's worst
+    value (rule 7 says why)."""
+    worst = SCORERS[metric].worst
     if len(records) != 1:
-        return 0.0
+        return worst
     score = records[0].metrics.get(metric)
-    return score.value if score is not None and score.value is not None else 0.0
+    return score.value if score is not None and score.value is not None else worst
 
 
 def _bounds_text(bounds: Sequence[Bound]) -> str:
@@ -430,17 +438,19 @@ def _repetition_score(
     attempts_of: Mapping[AttemptKey, list[AttemptRecord]],
     scores_of: Mapping[AttemptKey, list[ScoreRecord]],
 ) -> float:
-    """One repetition's score: anything but one successful attempt with one score record is 0.
+    """One repetition's score: anything but one successful attempt with one score record is the
+    metric's worst value, which a failed attempt scores (S15-Q4).
 
     Every way of not being that is a finding of its own (rules 3 and 4), so the
-    0 never decides whether the check passes.
+    worst value never decides whether the check passes.
     """
+    worst = SCORERS[metric].worst
     recorded = attempts_of.get(key, [])
     scored = scores_of.get(key, [])
     if len(recorded) != 1 or recorded[0].status != OK_STATUS or len(scored) != 1:
-        return 0.0
+        return worst
     score = scored[0].metrics.get(metric)
-    return score.value if score is not None and score.value is not None else 0.0
+    return score.value if score is not None and score.value is not None else worst
 
 
 def _cleanliness(
@@ -493,14 +503,14 @@ def _cleanliness(
     if failed:
         findings.append(
             summarize(f"failed attempt(s) of the baseline {where}", failed)
-            + ": failed attempts score 0 without any scorer running, so its bounds say nothing "
-            "about the scorers"
+            + ": failed attempts score the worst value of every metric without any scorer "
+            "running, so its bounds say nothing about the scorers"
         )
     if unscorable:
         findings.append(
             summarize(f"unscorable attempt(s) of the baseline {where}", unscorable)
-            + ": unscorable attempts score 0 without their output being compared, so its "
-            "bounds say nothing about the scorers"
+            + ": unscorable attempts score the worst value of every metric without their "
+            "output being compared, so its bounds say nothing about the scorers"
         )
     if not_empty:
         findings.append(

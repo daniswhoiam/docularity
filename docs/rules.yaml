@@ -694,18 +694,20 @@ rules:
     group: contract
     rule: >-
       A valid output that exceeds a published output limit other than the result size is
-      `unscorable`, assigned by `docularity score`; it scores 0 on every metric that applies
-      and stays in every denominator.
+      `unscorable`, assigned by `docularity score`; it scores the worst value of every metric
+      that applies (0 for the metrics of slice 1) and stays in every denominator.
     decided:
       - spec: "3.3"
       - adr: "0022 B4"
       - question: Q24
       - adr: "0029"
+      - question: S15-Q4
     code:
       - src/docularity/scoring/run.py::Unscorable
       - src/docularity/scoring/run.py::compute_scores
     held_by:
       - test: tests/scoring/test_unscorable.py::test_an_output_past_a_published_limit_is_scored_unscorable
+      - test: tests/scoring/test_direction.py::test_failed_and_unscorable_attempts_of_a_run_get_the_worst_value_of_each_metric
       - check: V4
   - id: contract-unscorable-in-score-record-only
     group: contract
@@ -737,18 +739,30 @@ rules:
   - id: contract-failures-score-zero
     group: contract
     rule: >-
-      Every status but `ok` scores 0 on every metric that applies to the document and stays
-      in every denominator.
+      Every status but `ok` scores the worst value of every metric that applies to the
+      document, as the scorer registry gives it (0 where higher is better, 1 where lower is
+      better), and stays in every denominator; a score record that gives a failed attempt
+      any other value is invalid.
     decided:
       - spec: "1"
       - spec: "3.5"
+      - question: S15-Q4
     code:
       - src/docularity/scoring/registry.py::score_failure
       - src/docularity/scoring/records.py::failed_metric_score
+      - src/docularity/scoring/records.py::ScoreRecord
+      - src/docularity/verify/checks/v04_denominators.py::_document_score
     held_by:
       - test: tests/scoring/test_aggregate.py::test_failed_attempts_score_zero_and_stay_in_the_mean
       - test: tests/mutation/test_v04_denominator_integrity.py::test_a_mean_computed_over_successful_attempts_only_is_caught
+      - test: tests/scoring/test_direction.py::test_a_failed_attempt_gets_each_metrics_worst_value_where_it_applies
+      - test: tests/scoring/test_direction.py::test_a_failed_attempt_scores_a_distance_at_one
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_failed_attempt_given_a_better_distance_is_caught
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_missing_distance_is_recomputed_at_its_worst_value
       - check: V4
+    note: >-
+      The id is slice 1's, when every metric's worst value was 0. SPEC 3.5 still says "score
+      0"; S15-Q4 has it say "the worst value" in the SPEC 0.3 text of slice 1.5.
   - id: contract-no-retries
     group: contract
     rule: >-
@@ -1269,6 +1283,28 @@ rules:
     held_by:
       - test: tests/scoring/test_metric_properties.py::test_whether_a_metric_applies_is_decided_by_the_ground_truth_alone
       - test: tests/scoring/test_unscorable.py::test_a_metric_that_does_not_apply_stays_not_applicable
+  - id: metrics-direction
+    group: metrics
+    rule: >-
+      Every metric states in the scorer registry whether higher or lower is better, and from
+      that its best and its worst value (1 and 0, or 0 and 1); the six metrics of slice 1 are
+      higher-is-better. Nothing outside the registry decides a metric's direction, and a
+      metric without a scorer has none.
+    decided:
+      - question: S15-Q4
+    code:
+      - src/docularity/scoring/registry.py::Direction
+      - src/docularity/scoring/registry.py::Scorer
+      - src/docularity/scoring/registry.py::worst_value
+    held_by:
+      - test: tests/scoring/test_direction.py::test_a_direction_fixes_the_best_and_the_worst_value
+      - test: tests/scoring/test_direction.py::test_the_metrics_of_slice_one_are_higher_is_better_from_zero_to_one
+      - test: tests/scoring/test_direction.py::test_every_registered_metric_states_its_direction
+      - test: tests/scoring/test_direction.py::test_the_worst_value_of_a_metric_without_a_scorer_is_not_guessed
+    note: >-
+      The tests register a distance for one test only (tests/support/directions.py), since no
+      metric of docularity is lower-is-better before `ned`. The report does not show a
+      direction yet: how it does is S15-Q7.
   - id: metrics-empty-output-zero
     group: metrics
     rule: >-
@@ -1770,17 +1806,25 @@ rules:
   # ------------------------------------------------------------------ baselines and oracle
   - id: bounds-empty
     group: bounds
-    rule: The `empty` baseline scores at most 0.01 on every metric.
+    rule: >-
+      The `empty` baseline scores within 0.01 of every metric's worst value: at most 0.01 where
+      higher is better (every metric of slice 1), at least 0.99 where lower is better.
     decided:
       - spec: "3.7"
       - adr: "0009"
+      - question: S15-Q4
     code:
-      - src/docularity/baselines.py::EMPTY_MAXIMUM
+      - src/docularity/baselines.py::EMPTY_MARGIN
       - src/docularity/baselines.py::baseline_bounds
     held_by:
       - test: tests/test_baselines.py::test_empty_must_score_at_most_one_hundredth_on_every_metric
+      - test: tests/test_baselines.py::test_the_bounds_on_a_distance_are_read_in_its_direction
       - test: tests/mutation/test_v06_baselines.py::test_a_lenient_scorer_lets_the_empty_baseline_leave_its_bound
+      - test: tests/mutation/test_v06_baselines.py::test_a_distance_registered_the_wrong_way_round_leaves_both_bounds
       - check: V6
+    note: >-
+      The rule covers every registered metric, so it bounds `ned` once `ned` is registered;
+      the bounds of the new metrics are S15-Q8, whose option (a) proposes the same value.
   - id: bounds-raw-text
     group: bounds
     rule: >-
@@ -1812,33 +1856,47 @@ rules:
   - id: bounds-oracle
     group: bounds
     rule: >-
-      The oracle row scores at least 0.99 on every metric that applies; 1.0 is expected.
+      The oracle row scores within 0.01 of the best value of every metric that applies: at
+      least 0.99 where higher is better (every metric of slice 1), at most 0.01 where lower is
+      better; the best value is expected. A document without a usable oracle record counts at
+      the metric's worst value.
     decided:
       - spec: "3.7"
       - slice: D3
       - adr: "0022 D1"
       - adr: "0031"
+      - question: S15-Q4
     code:
-      - src/docularity/baselines.py::ORACLE_MINIMUM
+      - src/docularity/baselines.py::ORACLE_MARGIN
       - src/docularity/baselines.py::oracle_bounds
+      - src/docularity/verify/checks/v06_baselines.py::_oracle_score
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_oracle_row_at_0_98_fails_v6
       - test: tests/scoring/test_oracle.py::test_the_oracle_scores_one_on_every_applicable_metric_of_the_run
+      - test: tests/test_baselines.py::test_the_oracle_must_score_at_least_0_99_on_every_metric
+      - test: tests/mutation/test_v06_baselines.py::test_a_distance_registered_the_wrong_way_round_leaves_both_bounds
+      - test: tests/mutation/test_v06_baselines.py::test_a_document_without_an_oracle_record_counts_at_the_distances_worst_value
       - check: V6
+    note: >-
+      `ORACLE_MINIMUM` (0.99) stays for the report's text, which states the bound for a metric
+      where higher is better; how the report words the other direction is S15-Q7.
   - id: bounds-failed-baseline-attempt
     group: bounds
     rule: >-
       A baseline attempt that failed or is unscorable fails V6 as a bound would: its bounds
-      were not judged.
+      were not judged. Its means count it at each metric's worst value.
     decided:
       - spec: "3.7"
       - question: Q114
       - adr: "0035"
+      - question: S15-Q4
     code:
       - src/docularity/verify/checks/v06_baselines.py::_cleanliness
+      - src/docularity/verify/checks/v06_baselines.py::_repetition_score
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_empty_baseline_that_always_fails_is_caught_although_it_scores_zero
       - test: tests/mutation/test_v06_baselines.py::test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught
+      - test: tests/mutation/test_v06_baselines.py::test_a_failed_empty_attempt_counts_at_each_metrics_worst_value
       - check: V6
   - id: oracle-row-computed-by-score
     group: bounds
@@ -3370,6 +3428,24 @@ rules:
     note: >-
       Deferred to the S2 spec (Q125): the export has no `verify` gate, and its failure rate
       leaves `unscorable` out.
+  - id: export-direction-from-registry
+    group: records
+    rule: >-
+      The Every Eval Ever export takes each metric's `lower_is_better`, its range and the
+      worst value a failure scores from the scorer registry; `is_correct` means the metric is
+      at its best value.
+    decided:
+      - question: S15-Q4
+      - doc: docs/every-eval-ever.md
+    code:
+      - src/docularity/export/eee.py::build_export
+    held_by:
+      - test: tests/export/test_every_eval_ever.py::test_the_direction_of_each_metric_comes_from_the_registry
+      - test: tests/export/test_every_eval_ever.py::test_is_correct_means_the_best_value_in_either_direction
+      - test: tests/export/test_every_eval_ever.py::test_a_failure_given_a_better_distance_stops_the_export
+    note: >-
+      Whether a continuous score should become `is_correct` at all is S2-Q27 (the format's
+      guidance changed on 2026-11-25); the mapping itself stays deferred to S2.
 
   # ------------------------------------------------------------------ process
   - id: process-neutral-core
