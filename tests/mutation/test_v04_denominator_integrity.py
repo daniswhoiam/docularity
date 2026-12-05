@@ -933,7 +933,7 @@ def test_a_report_in_another_layout_is_caught(run: ScoredRun) -> None:
 def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
     """The same string, spelled with an escape: equal once parsed, another text in the file."""
     backslash = chr(92)
-    edit_report_text(run, '"schema_version": "4"', f'"schema_version": "{backslash}u0034"')
+    edit_report_text(run, '"schema_version": "5"', f'"schema_version": "{backslash}u0035"')
     result = run.verify()
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1
@@ -1216,7 +1216,11 @@ def successes_only(group: GroupAggregate) -> GroupAggregate:
         name: metric
         if metric.mean is None
         else MetricAggregate(
-            mean=min(1.0, metric.mean * scale), n_docs=metric.n_docs, interval=metric.interval
+            mean=min(1.0, metric.mean * scale),
+            n_docs=metric.n_docs,
+            n_samples=metric.n_samples,
+            interval=metric.interval,
+            unpaired_output_tables=metric.unpaired_output_tables,
         )
         for name, metric in group.metrics.items()
     }

@@ -842,7 +842,12 @@ def _group_differences(
             differences.append(
                 f"{where}: {metric} averaged over {shown.n_docs} documents, recomputed {n_docs}"
             )
-        if shown.n_samples != len(values):
+        # Said only where it adds to the line above: for a metric with one value per document
+        # the two numbers are the same.
+        if shown.n_samples != len(values) and (shown.n_samples, len(values)) != (
+            shown.n_docs,
+            n_docs,
+        ):
             differences.append(
                 f"{where}: {metric} averaged over {shown.n_samples} values, "
                 f"recomputed {len(values)}"
@@ -964,9 +969,14 @@ def _oracle_differences(
 
 
 def _check_text(check: BaselineCheck) -> str:
+    over = (
+        f"{check.n_docs} documents"
+        if check.n_samples == check.n_docs
+        else f"{check.n_samples} values of {check.n_docs} documents"
+    )
     return (
-        f"{check.kind} {check.limit:g}, observed {check.observed!r} over {check.n_samples} "
-        f"values of {check.n_docs} documents, within {check.within}"
+        f"{check.kind} {check.limit:g}, observed {check.observed!r} over {over}, "
+        f"within {check.within}"
     )
 
 
@@ -1013,7 +1023,10 @@ def _pairwise_differences(
                 differences.append(
                     f"{where}: {metric} compared over {shown.n_docs} documents, recomputed {n_docs}"
                 )
-            if shown.n_samples != len(ours):
+            if shown.n_samples != len(ours) and (shown.n_samples, len(ours)) != (
+                shown.n_docs,
+                n_docs,
+            ):
                 differences.append(
                     f"{where}: {metric} compared over {shown.n_samples} values, "
                     f"recomputed {len(ours)}"
