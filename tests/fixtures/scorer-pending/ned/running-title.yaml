@@ -1,0 +1,59 @@
+schema_version: 1
+author: implementer
+description: >
+  A title equal to the running header (policy 2: "A header or footer text that equals a body
+  text counts separately from it"). Reference text "Annual Report Sales rose.", 25
+  characters.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Annual Report"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Sales rose."}]
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Annual Report"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >
+      Header, then the title. The first occurrence credits the header, the body claims the
+      second as its title (ADR 0028 B2 (b)). Distance 0.
+    output: |
+      Annual Report
+
+      # Annual Report
+
+      Sales rose.
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: stray-words-stand-in-for-the-title
+    kind: known-bad
+    policy: "2"
+    description: >
+      ADR 0028's example E21: header and title written, then "Annual" and "Report" again as two
+      stray blocks at the end. The stray words supply the body's tokens, so the body does not
+      claim the second "Annual Report"; it is held, and C4's correction K keeps it in
+      text_f1's pool as the body's own text. Here it counts where the output has it: output
+      text "Annual Report Sales rose. Annual Report", 39 characters; the reference text with
+      " Annual Report" (14 characters) inserted at the end, the length difference. Distance 14
+      over 39.
+    output: |
+      Annual Report
+
+      Annual Report
+
+      Sales rose.
+
+      Annual
+
+      Report
+    expect:
+      ned: {value: [0.358974358974359, 0.358974358974359]}
