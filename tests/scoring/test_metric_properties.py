@@ -13,10 +13,11 @@ from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree, Heading, Table
 from docularity.scoring.candidate import project_markdown
+from docularity.scoring.cell_readings import MAX_ELEMENTS_ONE_BY_ONE, marker_elements
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
-from docularity.scoring.registry import SCORERS
+from docularity.scoring.registry import SCORERS, Family
 from support.forms import Form
 from support.overlap_trees import in_a_p1_limit, in_limit_l16
 from support.tables import document, paragraph, pipe_table, table
@@ -32,14 +33,44 @@ def scores(tree: DocTree, markdown: str) -> dict[str, MetricScore]:
 
 
 def test_all_six_metrics_of_slice_1_are_registered() -> None:
-    """SPEC 3.5's four, and the two recall metrics of policy 0.2 section 2.1 (ADR 0028)."""
-    assert METRICS == (
+    """SPEC 3.5's four, and the two recall metrics of policy 0.2 section 2.1 (ADR 0028): the
+    docularity family, registered first."""
+    assert tuple(name for name in METRICS if SCORERS[name].family is Family.DOCULARITY) == (
         "text_f1",
         "region_recall",
         "footnote_recall",
         "heading_f1",
         "table_cell_f1",
         "teds_policy",
+    )
+    assert METRICS[:6] == (
+        "text_f1",
+        "region_recall",
+        "footnote_recall",
+        "heading_f1",
+        "table_cell_f1",
+        "teds_policy",
+    )
+
+
+def test_the_field_standard_metrics_of_slice_1_5_are_registered_after_them() -> None:
+    """ADR 0038 to 0040: every property below holds for them too, in each one's direction."""
+    assert METRICS[6:] == ("ned", "teds", "teds_s", "grits_con", "grits_top")
+
+
+#: The metrics whose reading of a cell tries every subset of marker-shaped elements only up
+#: to three of them (question S15-Q16, deferred; ADR 0039, ADR 0040).
+_READ_CELLS_IN_READINGS = ("teds", "grits_con")
+
+
+def beyond_the_readings(tree: DocTree, markdown: str) -> bool:
+    """The stated limit S15-Q16: in a document with footnotes, an output cell holds more than
+    three marker-shaped elements. Only all kept and all set apart are tried there, and a cell
+    that mixes markers with marker-shaped content can be read in neither."""
+    return len(tree.footnotes) > 0 and any(
+        len(marker_elements(cell.text)) > MAX_ELEMENTS_ONE_BY_ONE
+        for layout in project_markdown(markdown).tables
+        for cell in layout.cells
     )
 
 
@@ -163,16 +194,30 @@ _COUNTEREXAMPLES = [
 @example(_COUNTEREXAMPLES[3])
 def test_a_trees_own_reference_rendering_scores_one_on_every_metric(tree: DocTree) -> None:
     """ADR 0028 P1 on the reference rendering, outside exactly the named limits of section
-    8 (version 4.8, Q118), through :func:`support.overlap_trees.in_a_p1_limit`."""
+    8 (version 4.8, Q118), through :func:`support.overlap_trees.in_a_p1_limit`.
+
+    "One" is each metric's best value (S15-Q4): 1.0 for a similarity, 0.0 for ``ned``. The
+    two metrics that read cells in readings are held to it outside their stated limit
+    (S15-Q16), where they stay in [0, 1]; a metric scored per table is at its best value for
+    every table, with no output table left without a partner."""
     if in_a_p1_limit(tree, Form()) is not None:
         return
     markdown = render_reference_markdown(tree)
+    beyond = beyond_the_readings(tree, markdown)
     for name, result in scores(tree, markdown).items():
         if result.value is None:
             continue
-        assert result.value == 1.0, (name, markdown, result)
+        if beyond and name in _READ_CELLS_IN_READINGS:
+            assert 0.0 <= result.value <= 1.0, (name, markdown, result)
+            continue
+        best = SCORERS[name].best
+        assert result.value == best, (name, markdown, result)
         assert result.precision in (None, 1.0), (name, markdown, result)
         assert result.recall in (None, 1.0), (name, markdown, result)
+        if SCORERS[name].per_table:
+            assert result.per_table is not None
+            assert set(result.per_table) == {best}, (name, markdown, result)
+            assert result.counts["unpaired_output_tables"] == 0, (name, markdown, result)
 
 
 @settings(max_examples=200, deadline=None)
@@ -188,8 +233,13 @@ def test_whether_a_metric_applies_is_decided_by_the_ground_truth_alone(tree: Doc
 @settings(max_examples=200, deadline=None)
 @given(doc_trees())
 def test_empty_output_scores_zero_on_every_metric_that_applies(tree: DocTree) -> None:
+    """ "Zero" is each metric's worst value (S15-Q4): 0.0 for a similarity, 1.0 for ``ned``,
+    and for a metric scored per table the worst value for every reference table."""
     for name, result in scores(tree, "").items():
-        assert result.value in (None, 0.0), name
+        worst = SCORERS[name].worst
+        assert result.value in (None, worst), name
+        if result.per_table is not None:
+            assert set(result.per_table) == {worst}, name
 
 
 @settings(max_examples=200, deadline=None)
@@ -246,6 +296,20 @@ def test_appending_foreign_content_never_raises_precision_and_keeps_recall(tree:
     for name, result in scores(tree, faithful + foreign).items():
         if result.value is None:
             continue
+        was = before[name]
+        assert was.value is not None
+        if SCORERS[name].per_table:
+            # A field-standard table metric (S15-Q6): the foreign table shares nothing with
+            # a reference table, so it stays without a partner, is counted and costs nothing.
+            assert result.per_table == was.per_table, name
+            assert (
+                result.counts["unpaired_output_tables"] == was.counts["unpaired_output_tables"] + 1
+            ), name
+            continue
+        if SCORERS[name].lower_is_better:
+            # A distance: the foreign text makes the output longer and farther away.
+            assert result.value > was.value or was.value == 1.0, name
+            continue
         if name in ("region_recall", "footnote_recall"):
             # recall-only metrics of policy 0.2 (ADR 0028): foreign content keeps the recall
             # (the faithful value, which a limit of ADR 0028 section 8 may hold below 1.0)
@@ -253,8 +317,6 @@ def test_appending_foreign_content_never_raises_precision_and_keeps_recall(tree:
             continue
         # compared with the faithful output's own scores, which a limit of ADR 0028 section 8
         # may hold below 1.0 (P1); elsewhere they are 1.0
-        was = before[name]
-        assert was.value is not None
         if result.precision is not None:
             assert was.precision is not None
             assert result.precision < was.precision or was.precision == 0.0, name
@@ -303,6 +365,11 @@ def test_a_document_without_its_tables_scores_zero_on_the_table_metrics(tree: Do
     result = scores(tree, render_reference_markdown(stripped))
     assert result["table_cell_f1"].value in (None, 0.0)
     assert result["teds_policy"].value in (None, 0.0)
+    for name in ("teds", "teds_s", "grits_con", "grits_top"):
+        # Every reference table is without a partner and scores 0.
+        assert result[name].value in (None, 0.0), name
+        if result[name].per_table is not None:
+            assert set(result[name].per_table or ()) == {0.0}, name
 
 
 # ---------------------------------------------------------------------------

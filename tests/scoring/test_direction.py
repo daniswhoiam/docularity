@@ -23,7 +23,7 @@ from docularity.scoring.reference import build_reference
 from docularity.scoring.registry import SCORERS, Direction, score_failure, worst_value
 from support.directions import DISTANCE, register
 from support.factories import doc_tree
-from support.pipeline import ALL_METRICS, SLICE_ONE_METRICS, make_scored_run, unscorable_behavior
+from support.pipeline import SLICE_ONE_METRICS, make_scored_run, unscorable_behavior
 
 # ---------------------------------------------------------------------------
 # The registry
