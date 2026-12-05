@@ -1235,6 +1235,31 @@ rules:
       Built in S1.5 WP3 and not registered yet; its fixtures wait in
       tests/fixtures/scorers-unregistered/ and the open points of ADR 0039 are with the
       maintainer.
+  - id: metrics-teds-markers-in-cells-free
+    group: metrics
+    rule: >-
+      In a document whose ground truth has footnotes, `teds` and `teds_s` read a
+      marker-shaped element in an output cell as free: the cell is compared in the reading
+      closest to the reference cell, every subset of up to three such elements set apart,
+      beyond three all kept or all set apart; typed labels and everything else stay text.
+    decided:
+      - adr: "0039"
+      - question: S15-Q14
+      - question: Q80
+    code:
+      - src/docularity/scoring/cell_readings.py::cell_readings
+      - src/docularity/scoring/teds_core.py::rename_cost
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_cell_readings.py::test_up_to_three_elements_every_subset_is_set_apart
+      - test: tests/scoring/test_cell_readings.py::test_beyond_three_elements_all_kept_or_all_set_apart
+      - test: tests/scoring/test_teds_reading.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
+      - test: tests/scoring/test_teds_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
+      - fixture: tests/fixtures/scorers-unregistered/teds/footnote-marker-in-a-cell.yaml
+    note: >-
+      The module of the readings is shared with the GriTS metrics. A cell of more than three
+      marker-shaped elements that mixes markers and content can be read in neither of its
+      two readings (ADR 0039, the limit of the rule).
   - id: metrics-teds-per-reference-table
     group: metrics
     rule: >-
