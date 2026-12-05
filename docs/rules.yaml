@@ -3354,11 +3354,13 @@ rules:
   - id: process-first-principles
     group: process
     rule: >-
-      No code of another benchmark harness is read, ported or adapted; papers and official
-      documentation are read for definitions and cited in `docs/decisions/`.
+      Papers, official documentation and the code of other harnesses and metric
+      implementations may be read to learn definitions, protocols and behaviour; none of
+      their code is copied, ported or adapted, their architecture is not taken over, and what
+      was read is cited with repository and commit in `docs/decisions/`.
     decided:
       - doc: CLAUDE.md#Ground rules
-      - adr: "0001"
+      - adr: "0037"
     code:
       none: a working rule
     held_by:
@@ -3622,6 +3624,10 @@ records:
   - number: "0036"
     title: "Work on several processors: the test suite, scoring and verify"
     status: accepted (2026-12-04)
+  - number: "0037"
+    title: "Other harnesses' code may be read, and is not copied"
+    status: accepted (2026-12-05), decided by the maintainer
+    builds_on: ["0001"]
 
 gaps:
   - number: "0023"

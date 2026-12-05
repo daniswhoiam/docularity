@@ -9,7 +9,7 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 
 | Record | Title | Status | Builds on | Replaces | Rules |
 |---|---|---|---|---|---|
-| [0001](0001-tooling-and-dependencies.md) | Tooling and dependencies | accepted (M0) | — | — | 4 |
+| [0001](0001-tooling-and-dependencies.md) | Tooling and dependencies | accepted (M0) | — | — | 3 |
 | [0002](0002-document-tree-v1.md) | Document tree v1 | accepted for M0; items marked for the maintainer need confirmation | — | — | 1 |
 | [0003](0003-deterministic-corpus.md) | Deterministic corpus generation | accepted (M0) | — | — | 4 |
 | [0004](0004-runner-invocation-and-evidence.md) | Runner: container invocation, outcome rules and evidence | accepted for M0; items marked for the maintainer touch the adapter contract | — | — | 10 |
@@ -44,5 +44,6 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 | [0034](0034-allocation-speed.md) | Three exact speed-ups of the allocation, with the same answers (WP10 audit) | accepted. A change of speed only | 0028, 0032 | — | 1 |
 | [0035](0035-s1-integrity-audit.md) | The slice-1 integrity audit: findings and what changed (WP10) | accepted for S1 | 0019, 0020, 0026, 0029, 0031, 0033, 0034 | — | 4 |
 | [0036](0036-parallel-work.md) | Work on several processors: the test suite, scoring and verify | accepted (2026-12-04) | — | — | 1 |
+| [0037](0037-reading-other-harnesses.md) | Other harnesses' code may be read, and is not copied | accepted (2026-12-05), decided by the maintainer | 0001 | — | 1 |
 
 No record is numbered 0023: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
