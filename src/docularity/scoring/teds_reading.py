@@ -39,7 +39,9 @@ Reference and output tables are paired exactly as slice 1 pairs them
 the pair, one without a partner scores 0. An output table without a partner is not
 a sample; it is counted. Values are listed in the reference's order.
 
-The value is the official one, also where it is below 0 (open point 1 of ADR 0039).
+A pair's value is the official TEDS clamped at 0 (S15-Q13, ADR 0039): the official code
+does not clamp, and a value below 0 would let an output score worse than a failed
+attempt, which gets the metric's worst value, 0. Layer 1 stays unclamped.
 
 The metrics apply to every document whose ground truth has at least one table that
 holds text, as ``teds_policy`` does; that is decided by the ground truth alone.
@@ -239,5 +241,7 @@ def score_document(
         ours, theirs = reading.reference(written[index]), reading.output(tables[partner])
         if structure:
             ours, theirs = structure_only(ours), structure_only(theirs)
-        values.append(teds(ours, theirs))
+        # S15-Q15 (open): a published size limit for the pair would be checked here,
+        # before the distance, as teds_policy checks MAX_TABLE_NODE_PAIRS.
+        values.append(max(0.0, teds(ours, theirs)))
     return TableValues(values=tuple(values), unpaired_output=len(alignment.extra))

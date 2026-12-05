@@ -31,6 +31,7 @@ from docularity.scoring.reference import build_table_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.tables import compare_tables
 from docularity.scoring.teds_core import CELL
+from docularity.scoring.teds_core import teds as teds_value
 from docularity.scoring.teds_reading import (
     TableValues,
     output_cell_text,
@@ -405,15 +406,19 @@ def test_spans_are_read_as_laid_out() -> None:
     close(values(tree, output), (1.0,))
 
 
-def test_the_value_can_fall_below_zero() -> None:
-    """Open point 1 of ADR 0039: as in the official code, no max(0, ...). One row of seven
-    cells against a column of four that shares one cell: paired (one matched cell), and
-    8 elements each. Delete the row (1), insert four rows (4), map "a" (0) and three more
-    cells (1 each), delete three cells (3): 11. TEDS = 1 - 11/8."""
+def test_a_value_below_zero_is_clamped_at_zero() -> None:
+    """S15-Q13: one row of seven cells against a column of four that shares one cell is
+    paired (one matched cell), with 8 elements on each side. Delete the row (1), insert four
+    rows (4), map "a" (0) and three more cells (1 each), delete three cells (3): 11. The
+    official TEDS is 1 - 11/8 = -0.375 (layer 1 gives it, see test_teds_core.py); a document
+    reads it as 0, the worst value, which a failed attempt gets."""
     tree = document(table(list("abcdefg")))
     output = pipe_table(["a"], ["p"], ["q"], ["r"])
-    close(values(tree, output), (1 - 11 / 8,))
-    # Structure only: the same edits, the four mapped cells at 0: 8, so 0.
+    (written,) = written_tables(tree)
+    (layout,) = tables_of(output)
+    assert teds_value(reference_tree(written), output_tree(layout)) == 1 - 11 / 8
+    close(values(tree, output), (0.0,))
+    # Structure only: the same edits, the four mapped cells at 0: 8, so exactly 0.
     close(structure(tree, output), (0.0,))
 
 
@@ -573,7 +578,7 @@ def other_tables(draw: st.DrawFn) -> str:
 
 @settings(max_examples=300, deadline=None)
 @given(plain_tables(), other_tables())
-def test_every_value_lies_between_minus_one_and_one(tree: DocTree, output: str) -> None:
+def test_every_value_lies_between_zero_and_one(tree: DocTree, output: str) -> None:
     reference = build_table_reference(tree)
     tables = tables_of(output)
     paired = len(compare_tables(reference.tables, tables, markers_possible=False).pairs)
@@ -581,7 +586,7 @@ def test_every_value_lies_between_minus_one_and_one(tree: DocTree, output: str) 
         got = metric.score(reference, written_tables(tree), tables)
         assert got is not None
         (value,) = got.values
-        assert -1.0 <= value <= 1.0
+        assert 0.0 <= value <= 1.0
         assert got.unpaired_output == len(tables) - paired
         if not paired:
             assert value == 0.0
