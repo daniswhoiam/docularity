@@ -43,7 +43,13 @@ from docularity.scoring.metrics import (
     text_f1,
 )
 from docularity.scoring.normalize import NORMALIZER_VERSION
-from docularity.scoring.records import MetricScore, failed_metric_score, mean_of_tables
+from docularity.scoring.records import (
+    REFERENCE_TABLES,
+    UNPAIRED_OUTPUT_TABLES,
+    MetricScore,
+    failed_metric_score,
+    mean_of_tables,
+)
 from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
 from docularity.scoring.teds_reading import TableValues
 from docularity.scoring.tokens import TOKENIZER_VERSION
@@ -136,7 +142,7 @@ def _per_table(values: Sequence[float], unpaired_output: int) -> MetricScore:
     return MetricScore(
         value=mean_of_tables(per_table),
         per_table=per_table,
-        counts={"reference_tables": len(per_table), "unpaired_output_tables": unpaired_output},
+        counts={REFERENCE_TABLES: len(per_table), UNPAIRED_OUTPUT_TABLES: unpaired_output},
     )
 
 

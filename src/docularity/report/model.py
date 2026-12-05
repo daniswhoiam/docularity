@@ -80,6 +80,20 @@ class OracleReport(_Model):
     """The bound of decision D3 on every metric of the run, next to the overall mean."""
 
 
+class MetricDetail(_Model):
+    """What has to be known to read a metric's numbers (question S15-Q7), as the scorer
+    registry states it."""
+
+    family: Literal["docularity", "field-standard"]
+    """The family the report shows the metric in; the two are never mixed in one table."""
+    direction: Literal["higher is better", "lower is better"]
+    """Every score lies in [0, 1]: the best value is 1 where higher is better and 0 where
+    lower is better, and the worst value, which a failed attempt scores, is the other end."""
+    per: Literal["document", "table"]
+    """What one value is taken over, and so what a mean is a mean of: documents, or the
+    reference tables of the documents the metric applies to."""
+
+
 class BootstrapSummary(_Model):
     """How the confidence intervals of this report were computed."""
 
@@ -90,8 +104,11 @@ class BootstrapSummary(_Model):
 
 
 class Report(_Model):
-    schema_version: Literal["4"]
-    """4: every engine carries ``by_producer``, the breakdown by producer next to the one
+    schema_version: Literal["5"]
+    """5: ``metric_details`` names each metric's family, direction and unit; every aggregate
+    and bound check carries ``n_samples``, and the aggregates of a metric scored per table
+    ``unpaired_output_tables`` (slice 1.5; questions S15-Q4, S15-Q6 and S15-Q7).
+    4: every engine carries ``by_producer``, the breakdown by producer next to the one
     by category, and the report carries the ``oracle`` row (S1 remainder spec, WP5;
     decision D3). 3: every group carries ``n_unscorable`` and ``unscorable_rate``, and its
     ``status_counts`` count ``unscorable`` (decision D8)."""
@@ -99,6 +116,9 @@ class Report(_Model):
     spec_version: str
     policy_version: str
     metrics: tuple[str, ...]
+    metric_details: dict[str, MetricDetail]
+    """For every metric of the run: its family, its direction and what one value is taken
+    over."""
     repetitions: int
     timeout_s: float
     corpus: CorpusSummary

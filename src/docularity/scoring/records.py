@@ -15,6 +15,12 @@ from docularity.runner.attempts import AttemptKey
 
 UnitInterval = Annotated[float, Field(ge=0.0, le=1.0)]
 
+#: The counts a score of a metric scored per table holds (question S15-Q6): how many reference
+#: tables the document has, and how many output tables have no partner among them. The
+#: second is counted and not charged; the report shows it beside the mean.
+REFERENCE_TABLES = "reference_tables"
+UNPAIRED_OUTPUT_TABLES = "unpaired_output_tables"
+
 
 class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)

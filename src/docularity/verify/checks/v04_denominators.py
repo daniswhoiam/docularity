@@ -47,7 +47,8 @@ is stored:
    the report's aggregates and verdicts follow from them; V9 shows that the
    report step, run again, writes the same bytes;
 4. what ``report.json`` says those numbers mean follows from the run: run id,
-   spec and policy versions, repetitions, timeout, the corpus summary, each
+   spec and policy versions, each metric's family, direction and unit as the
+   scorer registry states them (question S15-Q7), repetitions, timeout, the corpus summary, each
    engine's identity as pinned in the receipt, and the receipt it embeds;
 5. ``report.json`` and every record of ``attempts.jsonl``, ``evidence.jsonl``
    and ``scores.jsonl`` are written in their one canonical form, so that no
@@ -106,7 +107,7 @@ from docularity.scoring.bootstrap import (
     paired_difference,
 )
 from docularity.scoring.oracle import ORACLE_ROW
-from docularity.scoring.records import MetricScore, ScoreRecord
+from docularity.scoring.records import UNPAIRED_OUTPUT_TABLES, MetricScore, ScoreRecord
 from docularity.scoring.registry import (
     SCORERS,
     UnknownMetricError,
@@ -363,6 +364,21 @@ def _check_statements(run: RunContext, report: Report, outcome: Outcome) -> None
     if run.receipt.scoring is not None:
         compare("policy_version", report.policy_version, run.receipt.scoring.policy_version)
     compare("repetitions", report.repetitions, spec.repetitions)
+    # S15-Q7: each metric's family, direction and unit are the registry's; a metric without a
+    # scorer has none, and link 3 says so.
+    compare(
+        "metric_details",
+        {name: detail.model_dump() for name, detail in report.metric_details.items()},
+        {
+            metric: {
+                "family": SCORERS[metric].family.value,
+                "direction": SCORERS[metric].direction.value,
+                "per": "table" if SCORERS[metric].per_table else "document",
+            }
+            for metric in spec.metrics
+            if metric in SCORERS
+        },
+    )
     compare("timeout_s", report.timeout_s, spec.timeout_s)
     compare("corpus.manifest_sha256", report.corpus.manifest_sha256, run.manifest.sha256)
     compare_counts(
@@ -525,6 +541,30 @@ def _document_samples(
     return samples
 
 
+def _unpaired_output_tables(
+    engine: EngineKey,
+    members: list[DocRef],
+    metric: str,
+    repetitions: int,
+    scores: dict[AttemptKey, ScoreRecord],
+    n_docs: int,
+) -> int | None:
+    """How many output tables without a partner the group's attempts hold for a metric scored
+    per table, as their score records count them; None for every other metric and where the
+    metric applies to none of the ``n_docs`` documents. The tables are counted, not charged
+    (S15-Q6), so nothing here enters a mean."""
+    if metric not in SCORERS or not SCORERS[metric].per_table or n_docs == 0:
+        return None
+    total = 0
+    for doc in members:
+        for repetition in range(repetitions):
+            record = scores.get(AttemptKey(engine.engine, engine.config, doc.doc_id, repetition))
+            score = record.metrics.get(metric) if record is not None else None
+            if score is not None:
+                total += score.counts.get(UNPAIRED_OUTPUT_TABLES, 0)
+    return total
+
+
 def _worst_values(metrics: tuple[str, ...]) -> dict[str, float]:
     """The worst value of each of ``metrics`` that has a scorer, from the registry (S15-Q4)."""
     return {metric: SCORERS[metric].worst for metric in metrics if metric in SCORERS}
@@ -636,6 +676,13 @@ def _check_report(
         ) -> list[float]:
             return document_values(engine, members, metric)
 
+        def unpaired_of(
+            members: list[DocRef], metric: str, engine: EngineKey = engine
+        ) -> int | None:
+            return _unpaired_output_tables(
+                engine, members, metric, repetitions, score_of, documents(members, metric)
+            )
+
         for label, members, group in groups:
             differences += _group_differences(
                 f"{engine.engine}/{engine.config} {label}",
@@ -649,6 +696,7 @@ def _check_report(
                 values_of=values_of,
                 trees_of=document_trees,
                 documents_of=documents,
+                unpaired_of=unpaired_of,
             )
 
     if oracle is not None:
@@ -734,6 +782,7 @@ def _group_differences(
     values_of: Callable[[list[DocRef], str], list[float]],
     trees_of: _Trees,
     documents_of: _Documents,
+    unpaired_of: Callable[[list[DocRef], str], int | None],
 ) -> list[str]:
     """One group of the report against the same group recomputed here.
 
@@ -800,6 +849,12 @@ def _group_differences(
             )
         if shown.mean != mean:
             differences.append(f"{where}: {metric} mean {shown.mean!r}, recomputed {mean!r}")
+        unpaired = unpaired_of(members, metric)
+        if shown.unpaired_output_tables != unpaired:
+            differences.append(
+                f"{where}: {metric} with {_brief(shown.unpaired_output_tables)} output tables "
+                f"without a partner, recomputed {_brief(unpaired)}"
+            )
     return differences
 
 
@@ -853,6 +908,11 @@ def _oracle_differences(
     def documents_of(members: list[DocRef], metric: str) -> int:
         return sum(1 for doc in members if applies[(doc.doc_id, metric)])
 
+    def unpaired_of(members: list[DocRef], metric: str) -> int | None:
+        return _unpaired_output_tables(
+            ORACLE_ROW, members, metric, 1, by_key, documents_of(members, metric)
+        )
+
     shown = report.oracle
     differences: list[str] = []
     groups = _named_groups(
@@ -871,6 +931,7 @@ def _oracle_differences(
             values_of=values_of,
             trees_of=trees_of,
             documents_of=documents_of,
+            unpaired_of=unpaired_of,
         )
 
     expected: list[BaselineCheck] = []

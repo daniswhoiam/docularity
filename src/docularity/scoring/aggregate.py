@@ -67,7 +67,7 @@ from docularity.scoring.bootstrap import (
     mean_interval,
     paired_difference,
 )
-from docularity.scoring.records import ScoreRecord
+from docularity.scoring.records import UNPAIRED_OUTPUT_TABLES, ScoreRecord
 
 
 class DocRef(NamedTuple):
@@ -141,6 +141,11 @@ class MetricAggregate(_Model):
     scored per table the number of reference tables of those documents."""
     interval: Interval | None = None
     """95 % bootstrap interval of ``mean`` over those values; null with ``mean``."""
+    unpaired_output_tables: int | None = None
+    """For a metric scored per table: how many output tables without a partner the group's
+    attempts hold, over all repetitions. They are counted and not charged (question S15-Q6),
+    so the report shows the count beside the mean. Null for every other metric and where the
+    metric applies to no document of the group."""
 
 
 class GroupAggregate(_Model):
@@ -345,12 +350,28 @@ def _group(
     metric_aggregates: dict[str, MetricAggregate] = {}
     for metric in metrics:
         n_docs, values, trees = _samples(docs, per_doc, metric)
+        per_table = [
+            score
+            for doc in docs
+            for repetition in range(repetitions)
+            if (
+                score := by_key[
+                    AttemptKey(engine.engine, engine.config, doc.doc_id, repetition)
+                ].metrics[metric]
+            ).per_table
+            is not None
+        ]
         metric_aggregates[metric] = MetricAggregate(
             mean=math.fsum(values) / len(values) if values else None,
             n_docs=n_docs,
             n_samples=len(values),
             # Decision D4: the renderings of a tree are resampled together.
             interval=mean_interval(values, trees) if values else None,
+            unpaired_output_tables=sum(
+                score.counts.get(UNPAIRED_OUTPUT_TABLES, 0) for score in per_table
+            )
+            if per_table
+            else None,
         )
 
     return GroupAggregate(

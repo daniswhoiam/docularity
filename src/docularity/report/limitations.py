@@ -19,22 +19,19 @@ from docularity.corpus.producers import PRODUCER_ARCHITECTURE_NOTES
 from docularity.report.markdown import escape_text
 from docularity.report.model import CorpusSummary
 from docularity.runner.receipt import Receipt
-from docularity.scoring.metrics import table_cell_f1, teds_policy
-from docularity.scoring.registry import SCORERS
+from docularity.scoring.metrics import ned, table_cell_f1, teds_policy
+from docularity.scoring.registry import SCORERS, Family
 
-#: Limitations of the harness at this stage of slice 1, independent of the run. The S1
-#: remainder spec (WP5) names four: no field-standard metrics yet, local image pins, one
-#: language pair, generated documents only; Q118 owes the sentence on the scorers' limits.
+#: Limitations of the harness at this stage, independent of the run. The S1 remainder spec
+#: (WP5) names local image pins, one language pair and generated documents only; Q118 owes the
+#: sentence on the scorers' limits. What the metrics of a run do and do not show is derived
+#: from the metrics it computed (:func:`_metric_notes`).
 _STANDING: tuple[str, ...] = (
     "Scope is DOCX input and Markdown output. Other formats, scanned documents and OCR "
     "are not covered.",
     "Generated documents only. Results say how engines handle documents built from the "
     "generator's templates, not how they handle documents found in the wild.",
     "One language pair: the documents mix German and English text, and no other language.",
-    "No field-standard metric yet. `teds_policy` is not the TEDS of the literature, "
-    "`table_cell_f1` is not GriTS, and there is no NED; standard TEDS, TEDS-S, GriTS and NED "
-    "come in slice 1.5. Scores here are not comparable with the published results of other "
-    "benchmarks.",
     "The scorers have named limits: shapes of output, listed in ADR 0028 section 8, on "
     "which a faithful rendering scores below 1.0. None of them occurs in the slice-1 corpus "
     "(generator 0.3.0, seed 2026, 200 trees), where every tree's reference rendering scores "
@@ -45,7 +42,6 @@ _STANDING: tuple[str, ...] = (
     "drawn from the same generator, each with its renderings by every producer. They say "
     "nothing about documents of another kind, and they do not include run-to-run variation "
     "of an engine.",
-    "Reading order is not scored. Text is compared as a multiset of tokens.",
     "Adapter images are built locally and pinned to the digest of that local build. They "
     "are not published, so another machine has to rebuild and re-pin them, which yields "
     "different digests.",
@@ -64,7 +60,7 @@ def known_limitations(
     ``metrics`` are the metrics the run computed. ``baseline_attempts`` gives,
     for each baseline adapter of the run, how many of its attempts failed and
     how many it had; ``baseline_unscorable`` how many were ``unscorable``
-    (decision D8 of the S1 remainder spec: both score 0).
+    (decision D8 of the S1 remainder spec: both score each metric's worst value).
     """
     baseline_unscorable = baseline_unscorable or {}
     derived: list[str] = []
@@ -108,16 +104,17 @@ def known_limitations(
         if failed:
             derived.append(
                 f"The baseline `{name}` failed on {failed} of its {total} attempts. A failed "
-                "attempt scores 0 without any scorer running, so what this baseline scored "
-                "says nothing about the scorers in this run, whatever its bounds show."
+                "attempt scores the worst value of every metric without any scorer running, so "
+                "what this baseline scored says nothing about the scorers in this run, whatever "
+                "its bounds show."
             )
         unscorable = baseline_unscorable.get(name, 0)
         if unscorable:
             derived.append(
                 f"The baseline `{name}` wrote {unscorable} of its {total} outputs beyond a "
-                "published output limit. An unscorable attempt scores 0 without its output "
-                "being compared, so what this baseline scored says nothing about the scorers "
-                "in this run, whatever its bounds show."
+                "published output limit. An unscorable attempt scores the worst value of every "
+                "metric without its output being compared, so what this baseline scored says "
+                "nothing about the scorers in this run, whatever its bounds show."
             )
     omitted = [name for name in SCORERS if name not in metrics]
     if omitted:
@@ -129,9 +126,54 @@ def known_limitations(
     return (*derived, *_metric_notes(metrics), *_STANDING)
 
 
+def _names(metrics: Sequence[str]) -> str:
+    return ", ".join(f"`{metric}`" for metric in metrics)
+
+
 def _metric_notes(metrics: Sequence[str]) -> list[str]:
     """What has to be known about the metrics this report shows, and only about those."""
     notes: list[str] = []
+    field = [
+        metric
+        for metric in metrics
+        if metric in SCORERS and SCORERS[metric].family is Family.FIELD_STANDARD
+    ]
+    per_table = [metric for metric in field if SCORERS[metric].per_table]
+    if field:
+        notes.append(
+            f"The field-standard metrics ({_names(field)}) follow the field's definitions, and "
+            "they are computed on docularity's own reading of a document: which text is body, "
+            "which tables there are and which output table belongs to which. Their values are "
+            "comparable with published ones in definition only: this corpus is generated, and "
+            "no other benchmark has scored it. `docs/metrics.md` states every definition, its "
+            "source and each difference from the docularity metrics."
+        )
+        notes.append(
+            "The field-standard metrics do not accept the forms the representation policy "
+            "accepts. A merged cell written without spans, or the empty header row a pipe "
+            "table gives a table that has none, costs there and not in the docularity metrics; "
+            "one form is free in both, a footnote marker in a table cell of a document that "
+            "has footnotes. They do not score headings, headers, footers or footnotes."
+        )
+    if per_table:
+        notes.append(
+            f"{_names(per_table)} are averaged over reference tables, not over documents: a "
+            "document with many tables weighs more. A reference table the output does not have "
+            "scores 0; an output table without a partner is counted and costs nothing, so an "
+            "engine that adds tables is not charged for them here."
+        )
+    if ned.NAME in metrics:
+        notes.append(
+            f"`{ned.NAME}` compares the body text as one sequence of characters, tables left "
+            "out on both sides, so it is the one metric here that scores reading order: a moved "
+            "block costs up to twice its length. Which text is body is decided by the same "
+            "allocation the docularity metrics use (ADR 0028), with its named limits. An output "
+            "that writes a list as paragraphs with a typed bullet or number keeps those labels "
+            f"as text, which costs in `{ned.NAME}` and in the precision of `text_f1` (question "
+            "Q115)."
+        )
+    else:
+        notes.append("Reading order is not scored. Text is compared as a multiset of tokens.")
     if table_cell_f1.NAME in metrics:
         notes.append(
             f"`{table_cell_f1.NAME}` compares cells at fixed positions: a row or column an "
