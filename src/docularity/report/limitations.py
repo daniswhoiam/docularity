@@ -33,9 +33,11 @@ _STANDING: tuple[str, ...] = (
     "generator's templates, not how they handle documents found in the wild.",
     "One language pair: the documents mix German and English text, and no other language.",
     "The scorers have named limits: shapes of output, listed in ADR 0028 section 8, on "
-    "which a faithful rendering scores below 1.0. None of them occurs in the slice-1 corpus "
-    "(generator 0.3.0, seed 2026, 200 trees), where every tree's reference rendering scores "
-    "1.0 in every accepted form (question Q118). A corpus of other documents can hold them.",
+    "which a faithful rendering does not score a metric's best value. None of them occurs in "
+    "the slice-1 corpus (generator 0.3.0, seed 2026, 200 trees), where every tree's reference "
+    "rendering scores the best value of every docularity metric in every accepted form "
+    "(question Q118), and of every field-standard metric as the oracle row shows. A corpus of "
+    "other documents can hold them.",
     "The order of tables is not scored. Every table metric pairs reference and output tables "
     "by their content, and the text metrics leave tables out or compare tokens, so a table "
     "written in another place costs nothing.",

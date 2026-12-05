@@ -68,7 +68,7 @@ from docularity.scoring.aggregate import (
     aggregate,
 )
 from docularity.scoring.records import ScoreRecord
-from docularity.scoring.registry import SCORERS
+from docularity.scoring.registry import SCORERS, Family, Scorer
 from docularity.scoring.run import ScoreError, read_output
 
 #: The benchmark the records describe: docularity's own corpus. It is the
@@ -374,12 +374,7 @@ def _metric_result(
         "evaluation_name": EVALUATION_NAME,
         "source_data": _source_data(context),
         "metric_config": {
-            "evaluation_description": (
-                f"docularity {metric} (scorer {version}, representation policy "
-                f"{scoring.policy_version}): the mean over the documents the metric applies "
-                f"to of each document's mean over its repetitions. A failed attempt scores "
-                f"{scorer.worst:g} and stays in the denominator."
-            ),
+            "evaluation_description": _description(scorer, version, scoring.policy_version),
             "metric_id": f"{METRIC_NAMESPACE}.{metric}",
             "metric_name": metric,
             "metric_unit": "proportion",
@@ -390,12 +385,15 @@ def _metric_result(
             "additional_details": {
                 "scorer_version": version,
                 "policy_version": scoring.policy_version,
+                "family": scorer.family.value,
+                "mean_over": "reference tables" if scorer.per_table else "documents",
             },
         },
         "score_details": {
             "score": shown.mean,
             "details": {
                 "n_docs": str(shown.n_docs),
+                "n_samples": str(shown.n_samples),
                 "n_attempts": str(overall.n_attempts),
                 "n_failed": str(overall.n_failed),
                 "failure_rate": _text(overall.failure_rate),
@@ -411,7 +409,7 @@ def _metric_result(
                         f"seed {bootstrap.seed})"
                     ),
                 },
-                "num_samples": shown.n_docs,
+                "num_samples": shown.n_samples,
                 "num_bootstrap_samples": bootstrap.resamples,
             },
         },
@@ -424,6 +422,36 @@ def _metric_result(
             },
         },
     }
+
+
+def _description(scorer: Scorer, version: str, policy_version: str) -> str:
+    """What a metric's number is, in one sentence a reader of the export can rely on: the
+    metric's family, what its mean is taken over, and what a failed attempt scores (questions
+    S15-Q4, S15-Q6 and S15-Q7)."""
+    if scorer.family is Family.DOCULARITY:
+        what = (
+            f"docularity {scorer.name} (scorer {version}, representation policy {policy_version})"
+        )
+    else:
+        what = (
+            f"{scorer.name} as docularity computes this field-standard metric (scorer "
+            f"{version}; text normalized by representation policy {policy_version}, none of the "
+            "policy's alternative forms accepted)"
+        )
+    if scorer.per_table:
+        mean = (
+            "the mean over the reference tables of the documents the metric applies to, each "
+            "table's value averaged over its document's repetitions. A reference table "
+            "without a partner in the output scores 0, and a failed attempt scores "
+            f"{scorer.worst:g} for every table of its document and stays in the denominator."
+        )
+    else:
+        mean = (
+            "the mean over the documents the metric applies to of each document's mean over "
+            f"its repetitions. A failed attempt scores {scorer.worst:g} and stays in the "
+            "denominator."
+        )
+    return f"{what}: {mean}"
 
 
 def _source_data(context: RunContext) -> dict[str, Any]:

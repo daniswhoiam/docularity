@@ -144,8 +144,9 @@ class MetricAggregate(_Model):
     unpaired_output_tables: int | None = None
     """For a metric scored per table: how many output tables without a partner the group's
     attempts hold, over all repetitions. They are counted and not charged (question S15-Q6),
-    so the report shows the count beside the mean. Null for every other metric and where the
-    metric applies to no document of the group."""
+    so the report shows the count beside the mean. Only attempts on documents the metric
+    applies to are counted: an output table in a document without a reference table is not.
+    Null for every other metric and where the metric applies to no document of the group."""
 
 
 class GroupAggregate(_Model):

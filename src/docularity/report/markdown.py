@@ -20,7 +20,7 @@ import unicodedata
 from collections.abc import Sequence
 
 from docularity.adapters.contract import SCORE_STATUSES
-from docularity.baselines import BASELINE_ADAPTERS, ORACLE_MARGIN
+from docularity.baselines import BASELINE_ADAPTERS, ORACLE_MARGIN, RAW_TEXT
 from docularity.corpus.producers import PRODUCER_NOTES
 from docularity.report.model import BaselineCheck, EngineReport, MetricDetail, Report
 from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
@@ -294,6 +294,10 @@ def _family_tables(
     return lines
 
 
+def _documents(count: int) -> str:
+    return f"{count} document{'s' if count != 1 else ''}"
+
+
 def _confidence(report: Report) -> str:
     return f"{100 * report.bootstrap.confidence:g} %"
 
@@ -337,7 +341,8 @@ def _engines_section(report: Report) -> list[str]:
         f"(`docs/adapter-contract.md`). Square brackets hold the "
         f"{_confidence(report)} confidence interval of the mean (bootstrap over trees: the "
         "documents every producer rendered from one ground-truth tree are drawn together). "
-        "`(n=...)` appears where a metric applies to fewer documents than the group has.",
+        "`(n=...)` gives the number of documents a metric applies to where that is fewer than "
+        "the group has.",
         "",
         "The metrics are shown in two families that are never mixed: the docularity metrics "
         "read an output under the representation policy, the field-standard metrics as the "
@@ -347,10 +352,12 @@ def _engines_section(report: Report) -> list[str]:
     if any(_per_table(detail) for detail in report.metric_details.values()):
         notes += [
             "",
-            "A metric shown with `tables` is scored per reference table: its mean is taken over "
-            "every table of the ground truths it applies to, a reference table the output does "
-            "not have scores 0, and an output table without a partner is counted in the last "
-            "column and not charged.",
+            "A metric shown with `tables` is scored per reference table, and its cell always "
+            "gives the documents and the tables: the mean is taken over every table of the "
+            "ground truths the metric applies to, a reference table the output does not have "
+            "scores 0, and an output table without a partner is counted in the last column and "
+            "not charged. An output table in a document whose ground truth has no table is not "
+            "counted there: the metric does not apply to that document.",
         ]
     if SECONDARY_METRIC in report.metrics:
         notes += [
@@ -373,7 +380,7 @@ def _category_section(report: Report) -> list[str]:
             )
             for engine in report.engines
         ]
-        heading = f"### {escape_text(category)} ({n_documents} documents)"
+        heading = f"### {escape_text(category)} ({_documents(n_documents)})"
         lines += ["", heading, "", *_family_tables(report, lead, rows)]
     return lines
 
@@ -397,7 +404,7 @@ def _producer_section(report: Report) -> list[str]:
             )
             for engine in report.engines
         ]
-        lines += ["", f"### {escape_text(producer)} ({n_documents} documents)", ""]
+        lines += ["", f"### {escape_text(producer)} ({_documents(n_documents)})", ""]
         note = PRODUCER_NOTES.get(producer)
         if note is not None:
             lines += [note, ""]
@@ -411,7 +418,8 @@ def _pairwise_section(report: Report) -> list[str]:
         return [*lines, "The run has a single engine, so there is nothing to compare."]
     lines += [
         "Mean of the first engine minus mean of the second, over the documents a metric "
-        f"applies to, with a paired {_confidence(report)} confidence interval: in every "
+        "applies to (over their reference tables for a metric scored per table), with a paired "
+        f"{_confidence(report)} confidence interval: in every "
         "resample both engines are judged on the same trees. An interval that contains 0 "
         "does not show a difference. A positive difference favours the first engine where "
         "higher is better (↑) and the second where lower is better (↓). Pairs are listed in "
@@ -477,6 +485,25 @@ def _baselines_section(report: Report) -> list[str]:
             if check.metric in metrics
         ]
         lines += [*([""] if index else []), f"**{title}**", "", *table(header, rows)]
+    unbounded = [
+        metric
+        for metric in report.metrics
+        if report.metric_details[metric].direction == "lower is better"
+        and not any(
+            check.metric == metric
+            for baseline in report.baselines
+            if baseline.adapter == RAW_TEXT
+            for check in baseline.checks
+        )
+    ]
+    if unbounded and RAW_TEXT in present:
+        names = " and ".join(f"`{escape_text(metric)}`" for metric in unbounded)
+        lines += [
+            "",
+            f"`{RAW_TEXT}` has no bound on {names}: its dump holds the text of the tables as "
+            "plain text, which the reference text leaves out, so its distance depends on how "
+            "much of a document is table. Its value is shown with the engines.",
+        ]
     if report.baselines:
         failed = {
             engine.adapter: engine.overall
