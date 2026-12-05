@@ -528,7 +528,7 @@ OmniDocBench's evaluator is the field relative that S2 runs in its own container
 | Formatting | `sup`, `sub`, `span`, `div` and `p` removed; bold, italics and line breaks kept as tokens | every formatting element dropped; a line break is a space |
 | Pairing | best matching on the edit distance of the normalized HTML, without a threshold | slice 1's pairing: tables that share no content stay unpaired (ADR 0022 B3) |
 | Averaging | per page on the leaderboard; a per-table mean is also written | per reference table (ADR 0022 B1) |
-| Time | a table scores 0 after 120 seconds | no time bound: docularity's limits are sizes (ADR 0029), and none applies to `teds` yet (S15-Q15) |
+| Time | by default a table whose TEDS takes longer than 120 seconds scores 0 (`src/metrics/cal_metric.py` at commit `3b9b0bb6c778`; S15-Q15) | no time bound: docularity's limits are sizes (ADR 0029), and none applies to `teds` yet (S15-Q15) |
 
 ## 6. Where the two families differ
 
