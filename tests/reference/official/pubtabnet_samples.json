@@ -1,0 +1,353 @@
+{
+  "about": "PubTabNet's 20 sample pairs and the pair of its demo notebook: the scores the notebook's saved output shows, and what the official code returns for them in the reference image (S1.5 WP1). The tables are not committed; fetch_samples.py downloads them. See README.md.",
+  "repository": "https://github.com/ibm-aur-nlp/PubTabNet",
+  "commit": "8ffde9024bd331f5a61c3c549fdf30dd3c3e43a5",
+  "files": [
+    {
+      "path": "src/sample_gt.json",
+      "sha256": "22d72df4640037f21f75440644a5deee621f129c3aab7adcc43713db731476ce"
+    },
+    {
+      "path": "src/sample_pred.json",
+      "sha256": "64b1658bc1396141554ba081a0f6de5de27eae8cfde603420dec2f58d91f3dce"
+    },
+    {
+      "path": "src/demo.ipynb",
+      "sha256": "ac76eebbc732bb300571bd68c3fe146aa1d86a22927dbba902671c4c94e69568"
+    }
+  ],
+  "notebook": "src/demo.ipynb: 'samples' are the saved output of the cell that runs TEDS(n_jobs=4).batch_evaluate on the two sample files; 'demo' is the saved output of TEDS().evaluate(pred, true) on the pair written into its first code cell",
+  "provenance": {
+    "date": "2026-12-05",
+    "image": {
+      "dockerfile": "tests/reference/official/image/Dockerfile",
+      "base": "python:3.10.9-slim@sha256:76dd18d90a3d8710e091734bf2c9dd686d68747a51908db1e1f41e9a5ed4e2c5",
+      "tag": "docularity-reference-official:wp1",
+      "id": "sha256:f9a24022be61ecc50b3bc4f8caeb3c7979c57893b4eecd3d34c44295aa9a1095",
+      "platform": "linux/arm64",
+      "docker": "29.8.0",
+      "build": "docker build --provenance=false --sbom=false --no-cache --build-arg SOURCE_DATE_EPOCH=0 --output type=image,name=docularity-reference-official:wp1,rewrite-timestamp=true,unpack=false,compatibility-version=30 tests/reference/official/image",
+      "run": "docker run --rm --pull never --network none --read-only --tmpfs /tmp -v <in>:/in:ro -v <out>:/out docularity-reference-official:wp1"
+    },
+    "environment": {
+      "python": "3.10.9",
+      "implementation": "CPython",
+      "machine": "aarch64",
+      "packages": {
+        "apted": "1.0.3",
+        "Distance": "0.1.3",
+        "lxml": "4.9.2",
+        "numpy": "1.24.2",
+        "PyMuPDF": "1.21.1",
+        "tqdm": "4.65.0"
+      },
+      "libxml2": "2.9.14",
+      "mupdf": "1.21.1",
+      "distance_levenshtein": "distance._levenshtein",
+      "sources": {
+        "metric.py": "a9aedd313678b42e55b06c4b0a365d658ef495aaf3abb7fd6012a6e9f334f9f9",
+        "grits.py": "75c13031657252c251f5d0b483aca2601e229a06d46e60d0aa3c739418f543d7"
+      }
+    }
+  },
+  "agreement": {
+    "compared": 21,
+    "equal": 21,
+    "largest_difference": 0.0
+  },
+  "samples": [
+    {
+      "id": "PMC2094709_004_00.png",
+      "notebook": 1.0,
+      "container": {
+        "teds": {
+          "value": 1.0
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC2871264_002_00.png",
+      "notebook": 1.0,
+      "container": {
+        "teds": {
+          "value": 1.0
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC2915972_003_00.png",
+      "notebook": 0.9298260149130074,
+      "container": {
+        "teds": {
+          "value": 0.9298260149130074
+        },
+        "teds_s": {
+          "value": 0.971830985915493
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC3160368_005_00.png",
+      "notebook": 0.994615695248351,
+      "container": {
+        "teds": {
+          "value": 0.994615695248351
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC3568059_003_00.png",
+      "notebook": 0.9609420535891124,
+      "container": {
+        "teds": {
+          "value": 0.9609420535891124
+        },
+        "teds_s": {
+          "value": 0.9652173913043478
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC3707453_006_00.png",
+      "notebook": 0.8538903625110521,
+      "container": {
+        "teds": {
+          "value": 0.8538903625110521
+        },
+        "teds_s": {
+          "value": 0.9010989010989011
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC3765162_003_01.png",
+      "notebook": 0.9867342100509474,
+      "container": {
+        "teds": {
+          "value": 0.9867342100509474
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC3872294_001_00.png",
+      "notebook": 0.9863636363636363,
+      "container": {
+        "teds": {
+          "value": 0.9863636363636363
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4196076_004_00.png",
+      "notebook": 0.9958653089334908,
+      "container": {
+        "teds": {
+          "value": 0.9958653089334908
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4219599_004_00.png",
+      "notebook": 0.6029978075326913,
+      "container": {
+        "teds": {
+          "value": 0.6029978075326913
+        },
+        "teds_s": {
+          "value": 0.8186046511627907
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4297392_007_00.png",
+      "notebook": 0.8070175438596492,
+      "container": {
+        "teds": {
+          "value": 0.8070175438596492
+        },
+        "teds_s": {
+          "value": 0.8070175438596492
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4311460_007_00.png",
+      "notebook": 0.6576923076923077,
+      "container": {
+        "teds": {
+          "value": 0.6576923076923077
+        },
+        "teds_s": {
+          "value": 0.9
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4357206_002_00.png",
+      "notebook": 0.9295181638546892,
+      "container": {
+        "teds": {
+          "value": 0.9295181638546892
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4445578_009_01.png",
+      "notebook": 0.6754965084868096,
+      "container": {
+        "teds": {
+          "value": 0.6754965084868096
+        },
+        "teds_s": {
+          "value": 0.7
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC4969833_016_01.png",
+      "notebook": 1.0,
+      "container": {
+        "teds": {
+          "value": 1.0
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC5303243_003_00.png",
+      "notebook": 0.6494374120956399,
+      "container": {
+        "teds": {
+          "value": 0.6494374120956399
+        },
+        "teds_s": {
+          "value": 0.6582278481012658
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC5451934_004_00.png",
+      "notebook": 0.9978213507625272,
+      "container": {
+        "teds": {
+          "value": 0.9978213507625272
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC5755158_010_01.png",
+      "notebook": 1.0,
+      "container": {
+        "teds": {
+          "value": 1.0
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC5849724_006_00.png",
+      "notebook": 0.9653439200120101,
+      "container": {
+        "teds": {
+          "value": 0.9653439200120101
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    },
+    {
+      "id": "PMC6022086_007_00.png",
+      "notebook": 1.0,
+      "container": {
+        "teds": {
+          "value": 1.0
+        },
+        "teds_s": {
+          "value": 1.0
+        }
+      },
+      "equal": true,
+      "difference": 0.0
+    }
+  ],
+  "demo": {
+    "notebook": 0.9781765018607124,
+    "container": {
+      "teds": {
+        "value": 0.9781765018607124
+      },
+      "teds_s": {
+        "value": 1.0
+      }
+    },
+    "equal": true,
+    "difference": 0.0
+  }
+}
