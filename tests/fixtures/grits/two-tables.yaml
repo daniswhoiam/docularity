@@ -1,0 +1,115 @@
+# GriTS fixtures (S1.5 WP4, layer 2; ADR 0040), written by the implementer. See
+# simple-table.yaml for the format.
+#
+# Two tables. The first is simple-table.yaml's (Ort | Menge / Ulm | 12 / Wyk | 34). The
+# second is 3 x 2: "Typ" spans rows 0 and 1 beside "Jahr" and an empty cell, then Bus | 39.
+# Its row 1 holds text only through the span. The tables share no token, so the pairing of
+# slice 1 can only pair each with its own rendering, and the texts of each table share no
+# character.
+#
+# Second table, content and topology:
+#   Typ  Jahr        (0,0,1,2)  unit
+#   Typ  ""          (0,-1,1,1) unit
+#   Bus  39          unit       unit
+description: Two tables; pairing, a missing table and an added one.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}]}
+            - {inlines: [{type: text, text: "Menge"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "12"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Wyk"}]}
+            - {inlines: [{type: text, text: "34"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Bestand"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Typ"}], rowspan: 2}
+            - {inlines: [{type: text, text: "Jahr"}]}
+        - cells:
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Bus"}]}
+            - {inlines: [{type: text, text: "39"}]}
+cases:
+  - id: both
+    description: Both tables as they are.
+    output: |
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+
+      Bestand
+
+      <table>
+      <tr><td rowspan="2">Typ</td><td>Jahr</td></tr>
+      <tr><td></td></tr>
+      <tr><td>Bus</td><td>39</td></tr>
+      </table>
+    expect:
+      grits_con: {f: [1, 1], precision: [1, 1], recall: [1, 1], upper_bound: [1, 1]}
+      grits_top: {f: [1, 1], precision: [1, 1], recall: [1, 1], upper_bound: [1, 1]}
+      unpaired_output: 0
+
+  - id: swapped-anchor-only
+    # The tables in the other order, the second anchor-only: Typ Jahr / "" "" / Bus 39.
+    # Values stay with their reference tables.
+    # Second table, content: s("", "") = 1, so row 1 scores 1 (the empty cell with an empty
+    # cell); rows and columns align as they stand (2 + 1 + 2; columns 2 + 3). Sum: Typ-""
+    # at (1,0) is the only 0: 5 of 6. Topology: unit boxes in the output; the two boxes of
+    # Typ score 1/2 each, the rest 1: 5 of 6.
+    description: The second table first, written anchor-only.
+    output: |
+      | Typ | Jahr |
+      |-----|------|
+      |     |      |
+      | Bus | 39   |
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [1, 5/6], precision: [1, 5/6], recall: [1, 5/6], upper_bound: [1, 5/6]}
+      grits_top: {f: [1, 5/6], precision: [1, 5/6], recall: [1, 5/6], upper_bound: [1, 5/6]}
+      unpaired_output: 0
+
+  - id: second-missing
+    description: Only the first table; the second scores as against an empty grid.
+    output: |
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+
+      Bestand
+    expect:
+      grits_con: {f: [1, 0], precision: [1, 1], recall: [1, 0], upper_bound: [1, 0]}
+      grits_top: {f: [1, 0], precision: [1, 1], recall: [1, 0], upper_bound: [1, 0]}
+      unpaired_output: 0
+
+  - id: first-missing-one-added
+    description: The first table left out and an unrelated one added.
+    output: |
+      Bestand
+
+      <table>
+      <tr><td rowspan="2">Typ</td><td>Jahr</td></tr>
+      <tr><td></td></tr>
+      <tr><td>Bus</td><td>39</td></tr>
+      </table>
+
+      | Xq | Fj |
+      |----|----|
+      | Vb | Zz |
+    expect:
+      grits_con: {f: [0, 1], precision: [1, 1], recall: [0, 1], upper_bound: [0, 1]}
+      grits_top: {f: [0, 1], precision: [1, 1], recall: [0, 1], upper_bound: [0, 1]}
+      unpaired_output: 1
