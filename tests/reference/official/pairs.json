@@ -1,0 +1,633 @@
+{
+  "about": "Table pairs for the official reference values of TEDS, TEDS-S, GriTS-Con and GriTS-Top (S1.5 WP1). Written by tests/reference/official/write_pairs.py; the values are in official_values.json; see README.md.",
+  "forms": {
+    "teds": "the argument of PubTabNet's TEDS.evaluate: <html><body><table>...",
+    "grits": "the argument of table-transformer's grits_from_html: <table>... as XML"
+  },
+  "pairs": [
+    {
+      "id": "identical",
+      "shows": "Two identical 3x3 tables.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "text-one-char",
+      "shows": "One cell's text differs by one character (Pear, Peer).",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Peer</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Peer</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "text-replaced",
+      "shows": "One cell's text is replaced by a text with no character in common (Pear, Kiwi).",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Kiwi</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Kiwi</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "cell-emptied",
+      "shows": "One cell of the prediction is empty where the reference has text.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td></td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td></td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "both-empty-same-position",
+      "shows": "Identical tables in which both have an empty cell at the same position.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td></td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td></td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td></td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td></td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "single-cell-text-differs",
+      "shows": "Two 1x1 tables whose one character differs; shows the divisor of TEDS.",
+      "teds": {
+        "true": "<html><body><table><tr><td>a</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>b</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>a</td></tr></table>",
+        "pred": "<table><tr><td>b</td></tr></table>"
+      }
+    },
+    {
+      "id": "structure-same-all-text-differs",
+      "shows": "The same 3x3 structure with every cell's text different.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>K</td><td>L</td><td>M</td></tr><tr><td>k1</td><td>l1</td><td>m1</td></tr><tr><td>k2</td><td>l2</td><td>m2</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>K</td><td>L</td><td>M</td></tr><tr><td>k1</td><td>l1</td><td>m1</td></tr><tr><td>k2</td><td>l2</td><td>m2</td></tr></table>"
+      }
+    },
+    {
+      "id": "row-deleted",
+      "shows": "The prediction lacks the middle row.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "row-added",
+      "shows": "The prediction has an extra row at the end.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr><tr><td>Plum</td><td>7</td><td>2.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr><tr><td>Plum</td><td>7</td><td>2.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "row-swapped",
+      "shows": "The prediction has the two data rows in the other order.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr></table>"
+      }
+    },
+    {
+      "id": "column-deleted",
+      "shows": "The prediction lacks the middle column.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Price</td></tr><tr><td>Apple</td><td>1.20</td></tr><tr><td>Pear</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Price</td></tr><tr><td>Apple</td><td>1.20</td></tr><tr><td>Pear</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "column-added",
+      "shows": "The prediction has an extra column at the end.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td><td>Origin</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td><td>Spain</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td><td>Italy</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td><td>Origin</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td><td>Spain</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td><td>Italy</td></tr></table>"
+      }
+    },
+    {
+      "id": "column-swapped",
+      "shows": "The prediction has the second and third columns in the other order.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Price</td><td>Qty</td></tr><tr><td>Apple</td><td>1.20</td><td>3</td></tr><tr><td>Pear</td><td>0.80</td><td>5</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Price</td><td>Qty</td></tr><tr><td>Apple</td><td>1.20</td><td>3</td></tr><tr><td>Pear</td><td>0.80</td><td>5</td></tr></table>"
+      }
+    },
+    {
+      "id": "repeated-rows-one-deleted",
+      "shows": "The reference repeats one row three times; the prediction has it twice.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Key</td><td>Value</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Key</td><td>Value</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Key</td><td>Value</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr></table>",
+        "pred": "<table><tr><td>Key</td><td>Value</td></tr><tr><td>x</td><td>1</td></tr><tr><td>x</td><td>1</td></tr></table>"
+      }
+    },
+    {
+      "id": "pred-sub-table",
+      "shows": "The prediction is the top-left 2x2 part of the 3x3 reference.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td></tr><tr><td>Apple</td><td>3</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td></tr><tr><td>Apple</td><td>3</td></tr></table>"
+      }
+    },
+    {
+      "id": "true-sub-table",
+      "shows": "The reference is the top-left 2x2 part of the 3x3 prediction.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td></tr><tr><td>Apple</td><td>3</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td></tr><tr><td>Apple</td><td>3</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "spans-both-sides",
+      "shows": "Identical tables, each with a colspan and a rowspan.",
+      "teds": {
+        "true": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>",
+        "pred": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "colspan-true-only",
+      "shows": "The reference spans two columns; the prediction writes the text and an empty cell.",
+      "teds": {
+        "true": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Fruit</td><td></td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>",
+        "pred": "<table><tr><td>Fruit</td><td></td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "colspan-pred-only",
+      "shows": "The prediction spans two columns; the reference has the text and an empty cell.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Fruit</td><td></td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Fruit</td><td></td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>",
+        "pred": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "rowspan-true-only",
+      "shows": "The reference spans two rows; the prediction writes the text and an empty cell.",
+      "teds": {
+        "true": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td>Apple</td><td>red</td><td>1.20</td></tr><tr><td></td><td>green</td><td>1.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>",
+        "pred": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td>Apple</td><td>red</td><td>1.20</td></tr><tr><td></td><td>green</td><td>1.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "rowspan-pred-only",
+      "shows": "The prediction spans two rows; the reference has the text and an empty cell.",
+      "teds": {
+        "true": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td>Apple</td><td>red</td><td>1.20</td></tr><tr><td></td><td>green</td><td>1.10</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td>Apple</td><td>red</td><td>1.20</td></tr><tr><td></td><td>green</td><td>1.10</td></tr></table>",
+        "pred": "<table><tr><td colspan=\"2\">Fruit</td><td>Price</td></tr><tr><td rowspan=\"2\">Apple</td><td>red</td><td>1.20</td></tr><tr><td>green</td><td>1.10</td></tr></table>"
+      }
+    },
+    {
+      "id": "colspan-vs-rowspan",
+      "shows": "At the same place the reference spans two columns and the prediction two rows.",
+      "teds": {
+        "true": "<html><body><table><tr><td colspan=\"2\">A</td></tr><tr><td>B</td><td>C</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td colspan=\"2\">A</td></tr><tr><td>B</td><td>C</td></tr></table>",
+        "pred": "<table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table>"
+      }
+    },
+    {
+      "id": "ragged-row",
+      "shows": "The prediction's last row has one cell fewer than the others.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td></tr></table>"
+      }
+    },
+    {
+      "id": "rowspan-past-last-row",
+      "shows": "The prediction's rowspan reaches one row beyond the last row.",
+      "teds": {
+        "true": "<html><body><table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td rowspan=\"3\">A</td><td>B</td></tr><tr><td>C</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td rowspan=\"2\">A</td><td>B</td></tr><tr><td>C</td></tr></table>",
+        "pred": "<table><tr><td rowspan=\"3\">A</td><td>B</td></tr><tr><td>C</td></tr></table>"
+      }
+    },
+    {
+      "id": "empty-row-middle",
+      "shows": "The prediction has a row without cells between the first and second rows.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "sections-both",
+      "shows": "Identical tables, each with a thead holding the first row and a tbody.",
+      "teds": {
+        "true": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>",
+        "pred": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>",
+        "pred": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>"
+      }
+    },
+    {
+      "id": "sections-true-only",
+      "shows": "The reference has thead and tbody; the prediction has the same rows without them.",
+      "teds": {
+        "true": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "sections-pred-only",
+      "shows": "The prediction has thead and tbody; the reference has the same rows without them.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>"
+      }
+    },
+    {
+      "id": "tbody-only-pred",
+      "shows": "The prediction wraps all rows in a tbody; the reference has no section.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tbody><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tbody><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>"
+      }
+    },
+    {
+      "id": "thead-row-count-differs",
+      "shows": "Both have sections; the prediction's thead holds two rows, the reference's one.",
+      "teds": {
+        "true": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>",
+        "pred": "<html><body><table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr></thead><tbody><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr></thead><tbody><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>",
+        "pred": "<table><thead><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr></thead><tbody><tr><td>Pear</td><td>5</td><td>0.80</td></tr></tbody></table>"
+      }
+    },
+    {
+      "id": "th-vs-td",
+      "shows": "The reference's first row is th cells; the prediction's is td cells, same text.",
+      "teds": {
+        "true": "<html><body><table><tr><th>Name</th><th>Qty</th><th>Price</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><th>Name</th><th>Qty</th><th>Price</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "th-text-differs",
+      "shows": "Both first rows are th cells; one th's text differs (Price, Cost).",
+      "teds": {
+        "true": "<html><body><table><tr><th>Name</th><th>Qty</th><th>Price</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><th>Name</th><th>Qty</th><th>Cost</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><th>Name</th><th>Qty</th><th>Price</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><th>Name</th><th>Qty</th><th>Cost</th></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "bold-pred-only",
+      "shows": "One cell of the prediction is wholly bold (b); the text is the same.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td><b>Apple</b></td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td><b>Apple</b></td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "italic-mid-word-pred-only",
+      "shows": "Part of a word in the prediction is italic (i); the text is the same.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Ap<i>pl</i>e</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Ap<i>pl</i>e</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>"
+      }
+    },
+    {
+      "id": "sup-pred-only",
+      "shows": "The prediction writes a unit's exponent as sup (12 m, sup 2); the text is the same.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Item</td><td>Size</td></tr><tr><td>Room</td><td>12 m2</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Item</td><td>Size</td></tr><tr><td>Room</td><td>12 m<sup>2</sup></td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Item</td><td>Size</td></tr><tr><td>Room</td><td>12 m2</td></tr></table>",
+        "pred": "<table><tr><td>Item</td><td>Size</td></tr><tr><td>Room</td><td>12 m<sup>2</sup></td></tr></table>"
+      }
+    },
+    {
+      "id": "line-break-in-cell",
+      "shows": "The reference has a space where the prediction has a br element.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New<br/>York</td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New<br/>York</td><td>USA</td></tr></table>"
+      }
+    },
+    {
+      "id": "pretty-printed-vs-compact",
+      "shows": "The same table, the prediction with line breaks and indentation between elements.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table>\n  <tr>\n    <td>Name</td>\n    <td>Qty</td>\n    <td>Price</td>\n  </tr>\n  <tr>\n    <td>Apple</td>\n    <td>3</td>\n    <td>1.20</td>\n  </tr>\n  <tr>\n    <td>Pear</td>\n    <td>5</td>\n    <td>0.80</td>\n  </tr>\n</table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table>\n  <tr>\n    <td>Name</td>\n    <td>Qty</td>\n    <td>Price</td>\n  </tr>\n  <tr>\n    <td>Apple</td>\n    <td>3</td>\n    <td>1.20</td>\n  </tr>\n  <tr>\n    <td>Pear</td>\n    <td>5</td>\n    <td>0.80</td>\n  </tr>\n</table>"
+      }
+    },
+    {
+      "id": "long-200-one-char",
+      "shows": "A prose cell of 200 characters, one character changed: difflib's autojunk is on.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent with the earlier findings, although the sample size remained small and further work will be needed befo</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent witX the earlier findings, although the sample size remained small and further work will be needed befo</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent with the earlier findings, although the sample size remained small and further work will be needed befo</td></tr></table>",
+        "pred": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent witX the earlier findings, although the sample size remained small and further work will be needed befo</td></tr></table>"
+      }
+    },
+    {
+      "id": "long-199-one-char",
+      "shows": "As long-200-one-char with the cell cut to 199 characters: autojunk is off.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent with the earlier findings, although the sample size remained small and further work will be needed bef</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent witX the earlier findings, although the sample size remained small and further work will be needed bef</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent with the earlier findings, although the sample size remained small and further work will be needed bef</td></tr></table>",
+        "pred": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>The committee reviewed the annual report and noted that the results of the trial were consistent witX the earlier findings, although the sample size remained small and further work will be needed bef</td></tr></table>"
+      }
+    },
+    {
+      "id": "long-200-digits-one-char",
+      "shows": "A cell of 200 digits in which every character is popular, one character changed.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>01234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789</td></tr></table>",
+        "pred": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789</td></tr></table>"
+      }
+    },
+    {
+      "id": "long-199-digits-one-char",
+      "shows": "As long-200-digits-one-char with the cell cut to 199 characters: autojunk is off.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678</td></tr></table>",
+        "pred": "<table><tr><td>Field</td><td>Text</td></tr><tr><td>Note</td><td>0123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789X12345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678</td></tr></table>"
+      }
+    },
+    {
+      "id": "empty-prediction-string",
+      "shows": "The prediction is the empty string: no table at all.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": ""
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": ""
+      }
+    },
+    {
+      "id": "empty-prediction-table",
+      "shows": "The prediction is a table element without rows.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table></body></html>",
+        "pred": "<html><body><table></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>Qty</td><td>Price</td></tr><tr><td>Apple</td><td>3</td><td>1.20</td></tr><tr><td>Pear</td><td>5</td><td>0.80</td></tr></table>",
+        "pred": "<table></table>"
+      }
+    },
+    {
+      "id": "empty-table-both",
+      "shows": "Both are a table element without rows.",
+      "teds": {
+        "true": "<html><body><table></table></body></html>",
+        "pred": "<html><body><table></table></body></html>"
+      },
+      "grits": {
+        "true": "<table></table>",
+        "pred": "<table></table>"
+      }
+    },
+    {
+      "id": "pred-not-well-formed-xml",
+      "shows": "The prediction has an HTML br without a closing tag in both forms: not XML.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New<br>York</td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New<br>York</td><td>USA</td></tr></table>"
+      }
+    },
+    {
+      "id": "non-ascii-identical",
+      "shows": "Identical tables with Latin, Greek, CJK and euro-sign text.",
+      "teds": {
+        "true": "<html><body><table><tr><td>Gr\u00f6\u00dfe</td><td>Ort</td></tr><tr><td>\u20ac 5</td><td>\u6771\u4eac</td></tr><tr><td>Stra\u00dfe</td><td>\u0395\u03bb\u03bb\u03ac\u03b4\u03b1</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Gr\u00f6\u00dfe</td><td>Ort</td></tr><tr><td>\u20ac 5</td><td>\u6771\u4eac</td></tr><tr><td>Stra\u00dfe</td><td>\u0395\u03bb\u03bb\u03ac\u03b4\u03b1</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Gr\u00f6\u00dfe</td><td>Ort</td></tr><tr><td>\u20ac 5</td><td>\u6771\u4eac</td></tr><tr><td>Stra\u00dfe</td><td>\u0395\u03bb\u03bb\u03ac\u03b4\u03b1</td></tr></table>",
+        "pred": "<table><tr><td>Gr\u00f6\u00dfe</td><td>Ort</td></tr><tr><td>\u20ac 5</td><td>\u6771\u4eac</td></tr><tr><td>Stra\u00dfe</td><td>\u0395\u03bb\u03bb\u03ac\u03b4\u03b1</td></tr></table>"
+      }
+    },
+    {
+      "id": "non-ascii-umlaut",
+      "shows": "One cell differs by one non-ASCII character (u-umlaut against u).",
+      "teds": {
+        "true": "<html><body><table><tr><td>Name</td><td>City</td></tr><tr><td>M\u00fcller</td><td>Berlin</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Name</td><td>City</td></tr><tr><td>Muller</td><td>Berlin</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Name</td><td>City</td></tr><tr><td>M\u00fcller</td><td>Berlin</td></tr></table>",
+        "pred": "<table><tr><td>Name</td><td>City</td></tr><tr><td>Muller</td><td>Berlin</td></tr></table>"
+      }
+    },
+    {
+      "id": "combining-vs-precomposed",
+      "shows": "Precomposed e-acute (U+00E9) against e and a combining acute accent (U+0301).",
+      "teds": {
+        "true": "<html><body><table><tr><td>Place</td><td>Rating</td></tr><tr><td>Caf\u00e9</td><td>4</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>Place</td><td>Rating</td></tr><tr><td>Cafe\u0301</td><td>4</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>Place</td><td>Rating</td></tr><tr><td>Caf\u00e9</td><td>4</td></tr></table>",
+        "pred": "<table><tr><td>Place</td><td>Rating</td></tr><tr><td>Cafe\u0301</td><td>4</td></tr></table>"
+      }
+    },
+    {
+      "id": "whitespace-double-space",
+      "shows": "The prediction has two spaces where the reference has one.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New  York</td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New  York</td><td>USA</td></tr></table>"
+      }
+    },
+    {
+      "id": "whitespace-leading-trailing",
+      "shows": "The prediction's cell text has a leading and a trailing space.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td> New York </td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td> New York </td><td>USA</td></tr></table>"
+      }
+    },
+    {
+      "id": "whitespace-newline",
+      "shows": "The prediction has a line break (U+000A) where the reference has a space.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New\nYork</td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New\nYork</td><td>USA</td></tr></table>"
+      }
+    },
+    {
+      "id": "nbsp-vs-space",
+      "shows": "The prediction has a no-break space (U+00A0) where the reference has a space.",
+      "teds": {
+        "true": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table></body></html>",
+        "pred": "<html><body><table><tr><td>City</td><td>Country</td></tr><tr><td>New&nbsp;York</td><td>USA</td></tr></table></body></html>"
+      },
+      "grits": {
+        "true": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New York</td><td>USA</td></tr></table>",
+        "pred": "<table><tr><td>City</td><td>Country</td></tr><tr><td>New&#160;York</td><td>USA</td></tr></table>"
+      }
+    }
+  ]
+}
