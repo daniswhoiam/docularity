@@ -751,11 +751,14 @@ rules:
       - src/docularity/scoring/registry.py::score_failure
       - src/docularity/scoring/records.py::failed_metric_score
       - src/docularity/scoring/records.py::ScoreRecord
+      - src/docularity/verify/checks/v04_denominators.py::_document_score
     held_by:
       - test: tests/scoring/test_aggregate.py::test_failed_attempts_score_zero_and_stay_in_the_mean
       - test: tests/mutation/test_v04_denominator_integrity.py::test_a_mean_computed_over_successful_attempts_only_is_caught
       - test: tests/scoring/test_direction.py::test_a_failed_attempt_gets_each_metrics_worst_value_where_it_applies
       - test: tests/scoring/test_direction.py::test_a_failed_attempt_scores_a_distance_at_one
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_failed_attempt_given_a_better_distance_is_caught
+      - test: tests/mutation/test_v04_denominator_integrity.py::test_a_missing_distance_is_recomputed_at_its_worst_value
       - check: V4
     note: >-
       The id is slice 1's, when every metric's worst value was 0. SPEC 3.5 still says "score
@@ -1743,17 +1746,25 @@ rules:
   # ------------------------------------------------------------------ baselines and oracle
   - id: bounds-empty
     group: bounds
-    rule: The `empty` baseline scores at most 0.01 on every metric.
+    rule: >-
+      The `empty` baseline scores within 0.01 of every metric's worst value: at most 0.01 where
+      higher is better (every metric of slice 1), at least 0.99 where lower is better.
     decided:
       - spec: "3.7"
       - adr: "0009"
+      - question: S15-Q4
     code:
-      - src/docularity/baselines.py::EMPTY_MAXIMUM
+      - src/docularity/baselines.py::EMPTY_MARGIN
       - src/docularity/baselines.py::baseline_bounds
     held_by:
       - test: tests/test_baselines.py::test_empty_must_score_at_most_one_hundredth_on_every_metric
+      - test: tests/test_baselines.py::test_the_bounds_on_a_distance_are_read_in_its_direction
       - test: tests/mutation/test_v06_baselines.py::test_a_lenient_scorer_lets_the_empty_baseline_leave_its_bound
+      - test: tests/mutation/test_v06_baselines.py::test_a_distance_registered_the_wrong_way_round_leaves_both_bounds
       - check: V6
+    note: >-
+      The rule covers every registered metric, so it bounds `ned` once `ned` is registered;
+      the bounds of the new metrics are S15-Q8, whose option (a) proposes the same value.
   - id: bounds-raw-text
     group: bounds
     rule: >-
@@ -1785,33 +1796,47 @@ rules:
   - id: bounds-oracle
     group: bounds
     rule: >-
-      The oracle row scores at least 0.99 on every metric that applies; 1.0 is expected.
+      The oracle row scores within 0.01 of the best value of every metric that applies: at
+      least 0.99 where higher is better (every metric of slice 1), at most 0.01 where lower is
+      better; the best value is expected. A document without a usable oracle record counts at
+      the metric's worst value.
     decided:
       - spec: "3.7"
       - slice: D3
       - adr: "0022 D1"
       - adr: "0031"
+      - question: S15-Q4
     code:
-      - src/docularity/baselines.py::ORACLE_MINIMUM
+      - src/docularity/baselines.py::ORACLE_MARGIN
       - src/docularity/baselines.py::oracle_bounds
+      - src/docularity/verify/checks/v06_baselines.py::_oracle_score
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_oracle_row_at_0_98_fails_v6
       - test: tests/scoring/test_oracle.py::test_the_oracle_scores_one_on_every_applicable_metric_of_the_run
+      - test: tests/test_baselines.py::test_the_oracle_must_score_at_least_0_99_on_every_metric
+      - test: tests/mutation/test_v06_baselines.py::test_a_distance_registered_the_wrong_way_round_leaves_both_bounds
+      - test: tests/mutation/test_v06_baselines.py::test_a_document_without_an_oracle_record_counts_at_the_distances_worst_value
       - check: V6
+    note: >-
+      `ORACLE_MINIMUM` (0.99) stays for the report's text, which states the bound for a metric
+      where higher is better; how the report words the other direction is S15-Q7.
   - id: bounds-failed-baseline-attempt
     group: bounds
     rule: >-
       A baseline attempt that failed or is unscorable fails V6 as a bound would: its bounds
-      were not judged.
+      were not judged. Its means count it at each metric's worst value.
     decided:
       - spec: "3.7"
       - question: Q114
       - adr: "0035"
+      - question: S15-Q4
     code:
       - src/docularity/verify/checks/v06_baselines.py::_cleanliness
+      - src/docularity/verify/checks/v06_baselines.py::_repetition_score
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_empty_baseline_that_always_fails_is_caught_although_it_scores_zero
       - test: tests/mutation/test_v06_baselines.py::test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught
+      - test: tests/mutation/test_v06_baselines.py::test_a_failed_empty_attempt_counts_at_each_metrics_worst_value
       - check: V6
   - id: oracle-row-computed-by-score
     group: bounds

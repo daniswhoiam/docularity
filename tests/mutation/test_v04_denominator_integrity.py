@@ -16,8 +16,10 @@ import pytest
 
 from docularity.baselines import Bound
 from docularity.canonical import pretty_json
+from docularity.jsonl import write_records
 from docularity.report import build as report_build
 from docularity.report.model import Report
+from docularity.runner.context import load_run
 from docularity.scoring import aggregate as aggregate_module
 from docularity.scoring import bootstrap
 from docularity.scoring.aggregate import (
@@ -29,9 +31,12 @@ from docularity.scoring.aggregate import (
 )
 from docularity.scoring.bootstrap import Interval, PairedDifference
 from docularity.scoring.oracle import ORACLE_ROW
-from docularity.scoring.records import ScoreRecord
+from docularity.scoring.records import MetricScore, ScoreRecord, read_scores
 from docularity.verify import checks
+from docularity.verify.checks import v04_denominators as v04
+from docularity.verify.context import VerifyContext
 from support.checkouts import make_checkout, needs_git
+from support.directions import DISTANCE, register
 from support.generated_run import make_paired_run
 from support.pipeline import (
     ALL_METRICS,
@@ -1407,3 +1412,77 @@ def test_an_edited_producer_or_oracle_number_fails_v4_and_v9(
     result = pinned.verify()
     assert {"V4", "V9"} <= set(result.failed_ids), result.failed_ids
     assert expected in " ".join(next(c for c in result.results if c.id == "V4").findings)
+
+
+# ---------------------------------------------------------------------------
+# A metric where lower is better (question S15-Q4, decided (a) on 2026-12-05)
+# ---------------------------------------------------------------------------
+
+#: shaky's failed attempt in :func:`support.pipeline.unscorable_behavior`.
+FAILED = ("shaky", "alpha-doc-2")
+
+
+@pytest.fixture
+def distance_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ScoredRun:
+    """text_f1 and a distance on the run of the unscorable tests: one unscorable attempt, one
+    failure, the rest faithful. Both score the distance's worst value, 1."""
+    register(monkeypatch)
+    healthy = make_scored_run(tmp_path, behavior=unscorable_behavior, metrics=("text_f1", DISTANCE))
+    assert_passes(healthy.verify(), "V3", "V4")
+    return healthy
+
+
+@pytest.mark.parametrize("target", [FAILED, UNSCORABLE], ids=["failed", "unscorable"])
+def test_a_failed_attempt_given_a_better_distance_is_caught(
+    distance_run: ScoredRun, target: tuple[str, str]
+) -> None:
+    """0 is the best value of a distance: a failure that "scores" it is the dropped failure."""
+
+    def credit(records: list[Json]) -> list[Json]:
+        record = next(r for r in records if is_attempt(r, *target))
+        assert record["metrics"][DISTANCE]["value"] == 1.0
+        record["metrics"][DISTANCE]["value"] = 0.0
+        return records
+
+    edit_jsonl(distance_run.layout.scores, credit)
+    assert f"failed attempt has a {DISTANCE} score other than the worst value" in findings(
+        distance_run
+    )
+
+
+def _count_a_missing_distance_as_zero(run: ScoredRun) -> None:
+    """The forger's run: the failed attempt's distance is left out of its score record, and the
+    report counts the attempt at 0, the best value, as a recomputation that took 0 for the worst
+    value of every metric would. Every file is written the way the harness writes it."""
+    context = load_run(run.run_dir)
+    credited: list[ScoreRecord] = []
+    stripped: list[ScoreRecord] = []
+    for record in read_scores(run.layout.scores):
+        if (record.engine, record.doc_id) == FAILED:
+            # model_copy does not validate: the record a forger would hold in memory.
+            credited.append(
+                record.model_copy(
+                    update={"metrics": {**record.metrics, DISTANCE: MetricScore(value=0.0)}}
+                )
+            )
+            stripped.append(
+                record.model_copy(update={"metrics": {"text_f1": record.metrics["text_f1"]}})
+            )
+        else:
+            credited.append(record)
+            stripped.append(record)
+    write_records(run.layout.scores, stripped)
+    forged = report_build.build_report(context, credited)
+    run.layout.report_json.write_text(pretty_json(forged), encoding="utf-8")
+
+
+def test_a_missing_distance_is_recomputed_at_its_worst_value(distance_run: ScoredRun) -> None:
+    """V4's own aggregation counts a repetition without a usable score at its metric's worst
+    value. Were it 0, this run would pass link 3: the report and the recomputation would agree."""
+    _count_a_missing_distance_as_zero(distance_run)
+    expected = (
+        f"shaky/default overall: {DISTANCE} mean 0.16666666666666666, recomputed 0.3333333333333333"
+    )
+    assert expected in findings(distance_run)
+    partial = v04.check_without_outputs(VerifyContext(run_dir=distance_run.run_dir)).findings
+    assert any(expected in finding for finding in partial), partial
