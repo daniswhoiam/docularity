@@ -9,14 +9,15 @@
 
 from __future__ import annotations
 
-from hypothesis import given, settings
+import pytest
+from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree
 from docularity.scoring.candidate import project_markdown
+from docularity.scoring.cell_readings import MAX_ELEMENTS_ONE_BY_ONE, marker_elements
 from docularity.scoring.grits import Box, GritsResult, grits_con, grits_top
-from docularity.scoring.grits_tables import TableScores, output_table_grids, reference_table_grids
-from docularity.scoring.html_dom import parse_markdown
+from docularity.scoring.grits_tables import TableScores, reference_table_grids
 from docularity.scoring.metrics import grits_con as con_metric
 from docularity.scoring.metrics import grits_top as top_metric
 from docularity.scoring.reference import build_table_reference
@@ -74,9 +75,8 @@ def _document_scores(tree: DocTree, markdown: str) -> tuple[TableScores, TableSc
     reference = build_table_reference(tree)
     reference_grids = reference_table_grids(tree)
     layouts = project_markdown(markdown).tables
-    output_grids = output_table_grids(parse_markdown(markdown))
-    con = con_metric.score(reference, reference_grids, layouts, output_grids)
-    top = top_metric.score(reference, reference_grids, layouts, output_grids)
+    con = con_metric.score(reference, reference_grids, layouts)
+    top = top_metric.score(reference, reference_grids, layouts)
     if con is None or top is None:
         assert con is None
         assert top is None
@@ -85,14 +85,34 @@ def _document_scores(tree: DocTree, markdown: str) -> tuple[TableScores, TableSc
 
 
 @settings(max_examples=150)
-@given(doc_trees(with_footnotes=False))
+@given(doc_trees())
 def test_a_document_whose_tables_are_written_exactly_scores_one(tree: DocTree) -> None:
-    scores = _document_scores(tree, render_reference_markdown(tree))
+    """The reference rendering scores 1 on every table of every generated tree. The trees
+    hold every hostile shape, footnote references in cells and text with the shape of a
+    marker among them (support.trees). The one exception is the stated limit of the shared
+    readings (S15-Q16, ADR 0040): where a cell of the rendering holds more than three
+    marker-shaped elements in a document with footnotes, only all kept and all set apart are
+    tried, and a cell that mixes markers and marker-shaped content can be neither. There
+    GriTS-Con is only bounded; GriTS-Top reads no text and is 1 everywhere."""
+    reference = build_table_reference(tree)
+    rendering = render_reference_markdown(tree)
+    beyond = reference.n_footnotes > 0 and any(
+        len(marker_elements(cell.text)) > MAX_ELEMENTS_ONE_BY_ONE
+        for layout in project_markdown(rendering).tables
+        for cell in layout.cells
+    )
+    event(f"a cell beyond {MAX_ELEMENTS_ONE_BY_ONE} marker-shaped elements: {beyond}")
+    scores = _document_scores(tree, rendering)
     if scores is None:
         return
+    con, top = scores
+    assert top.f == (1.0,) * len(top.f)
     for metric in scores:
-        assert all(value == 1.0 for value in metric.f), metric
         assert metric.unpaired_output == 0
+    if not beyond:
+        assert con.f == (1.0,) * len(con.f)
+    else:
+        assert all(0.0 <= value <= 1.0 for value in con.f)
 
 
 @settings(max_examples=150)
@@ -114,17 +134,25 @@ def test_document_values_are_bounded_whatever_the_output(tree: DocTree, other: D
                 assert f <= bound + TOLERANCE
 
 
-def test_a_footnote_marker_in_a_cell_is_text_to_grits() -> None:
-    # The reference cell "Ort" holds a footnote reference; the ground truth has no text for
-    # it. The reference rendering writes the marker as <sup>1</sup>, which GriTS reads as
-    # text (no policy tolerance): s(Ort, Ort1) = 2 * 3 / (3 + 4) = 6/7 at the one position.
-    # Topology is untouched. (ADR 0040: an open point.)
-    noted = {"inlines": [*text("Ort"), {"type": "footnote_ref", "id": "n1"}]}
-    note = {"type": "footnote", "id": "n1", "blocks": [paragraph("Note")]}
-    tree = document(table([noted, cell("y")], [cell("z"), cell("w")]), footnotes=[note])
-    scores = _document_scores(tree, render_reference_markdown(tree))
+def test_the_limit_of_the_readings_beyond_three_marker_shaped_elements() -> None:
+    """S15-Q16 (deferred), with the case ADR 0039 states: the cell "120 m²" with three
+    references, written by the reference rendering as 120 m²<sup>1</sup><sup>2</sup>
+    <sup>3</sup>. Four marker-shaped elements (the superscript two among them), so the only
+    readings are all kept, "120 m²123", and all set apart, "120 m"; neither is the reference
+    text "120 m²". The closer: s(120 m², 120 m) = 2 * 5 / 11 = 10/11, against
+    s(120 m², 120 m²123) = 2 * 6 / 15 = 4/5. Over the 2 x 2 table: (3 + 10/11) / 4.
+    GriTS-Top reads no text."""
+    notes = [
+        {"type": "footnote", "id": f"n{k}", "blocks": [paragraph(f"Anm. {k}")]} for k in (1, 2, 3)
+    ]
+    references = [{"type": "footnote_ref", "id": f"n{k}"} for k in (1, 2, 3)]
+    mixed = {"inlines": [*text("120 m²"), *references]}
+    tree = document(table([mixed, cell("y")], [cell("z"), cell("w")]), footnotes=notes)
+    rendering = render_reference_markdown(tree)
+    (layout,) = project_markdown(rendering).tables
+    assert max(len(marker_elements(c.text)) for c in layout.cells) > MAX_ELEMENTS_ONE_BY_ONE
+    scores = _document_scores(tree, rendering)
     assert scores is not None
     con, top = scores
-    # 4 positions: Ort-Ort1 6/7, the other three 1: sum 3 + 6/7 over 4.
-    assert con.f[0] == (3 + 6 / 7) / 4
+    assert con.f[0] == pytest.approx((3 + 10 / 11) / 4, abs=1e-15)
     assert top.f == (1.0,)

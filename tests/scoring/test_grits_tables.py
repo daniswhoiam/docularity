@@ -20,18 +20,18 @@ from docularity.corpus.tree import DocTree, TableCell
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.grits import Box
 from docularity.scoring.grits_tables import (
-    TableGrids,
+    OutputGrids,
     TableScores,
-    output_cell_text,
-    output_table_grids,
+    output_grids,
     reference_cell_text,
     reference_table_grids,
     table_partners,
 )
-from docularity.scoring.html_dom import parse_markdown
 from docularity.scoring.metrics import grits_con, grits_top
 from docularity.scoring.reference import TableReference, build_table_reference
+from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.tables import compare_tables
+from support.tables import Json, document, html_table, paragraph, pipe_table, table, text
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "grits"
 ONE: Box = (0, 0, 1, 1)
@@ -68,11 +68,10 @@ def _number(value: object) -> float:
 def _score_document(tree: DocTree, output: str) -> tuple[TableScores | None, TableScores | None]:
     reference = build_table_reference(tree)
     reference_grids = reference_table_grids(tree)
-    candidate = project_markdown(output)
-    output_grids = output_table_grids(parse_markdown(output))
+    tables = project_markdown(output).tables
     return (
-        grits_con.score(reference, reference_grids, candidate.tables, output_grids),
-        grits_top.score(reference, reference_grids, candidate.tables, output_grids),
+        grits_con.score(reference, reference_grids, tables),
+        grits_top.score(reference, reference_grids, tables),
     )
 
 
@@ -144,10 +143,16 @@ def test_a_footnote_reference_adds_nothing_to_a_reference_cell() -> None:
     assert reference_cell_text(_cell({"inlines": []})) == ""
 
 
+def _grids(markdown: str, *, markers_possible: bool = False) -> tuple[OutputGrids, ...]:
+    """The output's tables, as slice 1's table view holds them, read for GriTS."""
+    return tuple(
+        output_grids(layout, markers_possible=markers_possible)
+        for layout in project_markdown(markdown).tables
+    )
+
+
 def _first_cell(markdown: str) -> str:
-    body = parse_markdown(markdown)
-    cell = next(element for element in body.iter() if element.tag in ("td", "th"))
-    return output_cell_text(cell)
+    return _grids(markdown)[0].content[0][0]
 
 
 def test_an_output_cell_reads_line_breaks_and_blocks_as_spaces() -> None:
@@ -158,29 +163,33 @@ def test_an_output_cell_reads_line_breaks_and_blocks_as_spaces() -> None:
 
 def test_an_output_cell_drops_formatting_and_keeps_every_visible_character() -> None:
     assert _first_cell("| **Ort** *x* |\n|---|\n") == "Ort x"
-    # No policy tolerance: a marker-shaped element and a typed list label are text here.
+    # No policy tolerance: a typed list label is text, and so is a marker-shaped element in a
+    # document without footnotes.
     assert _first_cell("<table><tr><td>Ort<sup>1</sup></td></tr></table>") == "Ort1"
     assert _first_cell("<table><tr><td>- a<br>- b</td></tr></table>") == "- a - b"
     # What a browser does not show is not there.
     assert _first_cell('<table><tr><td>a<span hidden="">b</span></td></tr></table>') == "a"
 
 
+def test_an_output_cell_carries_its_readings_where_markers_are_free() -> None:
+    # The readings are docularity.scoring.cell_readings', everything kept first.
+    (grid,) = _grids("<table><tr><td>Ort<sup>1</sup></td></tr></table>", markers_possible=True)
+    assert grid.readings == ((("Ort1", "Ort"),),)
+    assert grid.content == (("Ort1",),)
+    (grid,) = _grids("<table><tr><td>Ort<sup>1</sup></td></tr></table>")
+    assert grid.readings == ((("Ort1",),),)
+
+
 # --------------------------------------------------------------------------- output tables
 
 
-def _grids(markdown: str) -> tuple[TableGrids, ...]:
-    return output_table_grids(parse_markdown(markdown))
-
-
-def test_the_output_tables_are_the_tables_slice_1_reads_in_the_same_order() -> None:
+def test_a_nested_table_is_a_table_and_its_text_part_of_its_cell() -> None:
     markdown = (
         "<table><tr><td></td></tr></table>\n\n"  # holds no text: not a table to anyone
         "<table><tr><td>a<table><tr><td>n</td></tr></table></td><td>b</td></tr></table>\n\n"
         "| x |\n|---|\n"
     )
     grids = _grids(markdown)
-    assert len(grids) == len(project_markdown(markdown).tables) == 3
-    # A nested table is a table of its own, and its text is part of the cell it stands in.
     assert [grid.content for grid in grids] == [(("a n", "b"),), (("n",),), (("x",),)]
 
 
@@ -274,7 +283,95 @@ def test_readings_that_do_not_match_the_tables_are_refused() -> None:
     reference = build_table_reference(tree)
     candidate = project_markdown(TWO_TABLES.output)
     with pytest.raises(ValueError, match="one reading per"):
-        grits_con.score(reference, (), candidate.tables, ())
+        grits_con.score(reference, (), candidate.tables)
+
+
+# --------------------------------------------------------------------------- markers (S15-Q14)
+
+NOTE = {"type": "footnote_ref", "id": "n"}
+
+
+def _with_note(cell: list[Json], *, more: tuple[Json, ...] = ()) -> DocTree:
+    """A 2 x 2 table whose cell (1, 0) is ``cell``, and the footnote it may refer to."""
+    return document(
+        table(["Region", "Umsatz"], [{"inlines": cell}, "10"]),
+        *more,
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Geschätzt.")]}],
+    )
+
+
+def _con(tree: DocTree, output: str) -> tuple[float, ...]:
+    con, _ = _score_document(tree, output)
+    assert con is not None
+    return con.f
+
+
+def test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes() -> None:
+    # The readings of "Nord<sup>1</sup>" are "Nord1" and "Nord"; the second is exact.
+    tree = _with_note([*text("Nord"), NOTE])
+    marked = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
+    assert _con(tree, marked) == (1.0,)
+    assert _con(tree, render_reference_markdown(tree)) == (1.0,)
+    # Without the marker the cell is right too: the marker is neither rewarded nor penalized.
+    plain = pipe_table(["Region", "Umsatz"], ["Nord", "10"]) + "\nGeschätzt.\n"
+    assert _con(tree, plain) == (1.0,)
+    # A marker on a cell without a reference is free as well (Q80).
+    elsewhere = pipe_table(["Region", "Umsatz<sup>1</sup>"], ["Nord", "10"]) + "\nGeschätzt.\n"
+    assert _con(tree, elsewhere) == (1.0,)
+
+
+def test_a_marker_is_text_in_a_document_without_footnotes() -> None:
+    # s(Nord, Nord1) = 2 * 4 / 9 = 8/9; the other three positions 1, and the cross pairs too
+    # small to move any row or column off the diagonal. (3 + 8/9) / 4 = 35/36.
+    tree = document(table(["Region", "Umsatz"], ["Nord", "10"]))
+    output = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"])
+    assert _con(tree, output) == pytest.approx((35 / 36,), abs=1e-15)
+
+
+def test_content_with_the_shape_of_a_marker_stays_in_a_document_with_footnotes() -> None:
+    """The case that ruled out reading every marker-shaped element as a marker: "120 m²"
+    keeps the reading with its superscript and scores 1 against itself."""
+    tree = document(
+        table(["Fläche", "Wohnung"], ["120 m²", "Nord"]),
+        {"type": "paragraph", "inlines": [*text("Text"), NOTE]},
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Netto.")]}],
+    )
+    con, top = _score_document(tree, render_reference_markdown(tree))
+    assert con is not None
+    assert top is not None
+    assert (con.f, top.f) == ((1.0,), (1.0,))
+    # Written without the superscript the cell is wrong: s(120 m², 120 m) = 2 * 5 / 11.
+    output = pipe_table(["Fläche", "Wohnung"], ["120 m", "Nord"]) + "\nText\n\nNetto.\n"
+    assert _con(tree, output) == pytest.approx(((3 + 10 / 11) / 4,), abs=1e-15)
+
+
+def test_a_marker_that_is_the_whole_cell() -> None:
+    # The reference cell holds only a reference: its text is empty; so is the output's
+    # reading with the marker set apart.
+    tree = _with_note([NOTE])
+    output = pipe_table(["Region", "Umsatz"], ["<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
+    assert _con(tree, output) == (1.0,)
+
+
+def test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free() -> None:
+    """With footnotes in the ground truth, a table whose cells hold nothing but
+    marker-shaped elements holds no text and is left out of the unpaired count, by the
+    expression teds and teds_policy count with. The reference rendering writes a
+    ground-truth table of references only as such a table."""
+    tree = _with_note([*text("Nord")], more=(table([{"inlines": [NOTE]}]),))
+    con, _ = _score_document(tree, render_reference_markdown(tree))
+    assert con is not None
+    assert (con.f, con.unpaired_output) == ((1.0,), 0)
+    # Without footnotes in the ground truth the same table is text, and counted.
+    plain = document(table(["Region", "Umsatz"], ["Nord", "10"]))
+    output = (
+        pipe_table(["Region", "Umsatz"], ["Nord", "10"])
+        + "\n"
+        + html_table("<td><sup>1</sup></td>")
+    )
+    con, _ = _score_document(plain, output)
+    assert con is not None
+    assert (con.f, con.unpaired_output) == ((1.0,), 1)
 
 
 # --------------------------------------------------------------------------- applicability
@@ -294,7 +391,7 @@ def test_the_metrics_apply_where_the_ground_truth_has_a_table_cell_with_text() -
     assert reference == TableReference(tables=(), n_footnotes=0)
     for metric in (grits_con, grits_top):
         assert not metric.applies(reference)
-        assert metric.score(reference, (), (), ()) is None
+        assert metric.score(reference, (), ()) is None
 
 
 def test_the_metric_modules_name_themselves() -> None:

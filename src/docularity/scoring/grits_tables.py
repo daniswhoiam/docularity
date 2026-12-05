@@ -23,9 +23,15 @@ A table as a grid
 * **A cell's text** is normalized as policy section 5 says, up to and including the
   collapsing of whitespace (:func:`docularity.scoring.normalize.normalize_text`). Formatting
   is dropped, and a line break or a block boundary inside a cell is a space (policy 4). In
-  an output, every visible character counts: a marker-shaped element and a typed list label
-  are text like any other. In the reference, a footnote reference adds nothing, as the
-  ground truth holds no text for it.
+  the reference, a footnote reference adds nothing, as the ground truth holds no text for
+  it. In an output, every visible character counts, a typed list label included, with one
+  exception (S15-Q14): in a document whose ground truth has footnotes, a marker-shaped
+  element is free, as in slice 1 (Q80). An output cell then carries the readings of its text
+  with such elements kept or set apart (:func:`docularity.scoring.cell_readings.
+  cell_readings`, shared with ``teds``), and the text similarity of a pair of positions is
+  the highest over the output cell's readings: the reading closest to the reference cell
+  wins. With one reading, which is every cell's case where markers are not free, that is
+  exactly the official similarity.
 
 A document
 ----------
@@ -39,7 +45,10 @@ A document
 * **Every reference table is one sample.** With a partner it scores GriTS of the two grids.
   Without one it scores GriTS against an empty grid, which is what the official code gives
   an empty prediction: F 0, precision 1 (there are no output positions), recall 0.
-* **An output table without a partner is not a sample.** It is counted.
+* **An output table without a partner is not a sample.** It is counted, unless its cells
+  hold nothing but marker-shaped elements in a document whose ground truth has footnotes:
+  with markers free such a table holds no text, and slice 1 does not count it either (the
+  expression ``teds`` and ``teds_policy`` count with).
 """
 
 from __future__ import annotations
@@ -47,23 +56,45 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
-from xml.etree.ElementTree import Element
 
 from docularity.corpus.tree import DocTree, Table, TableCell, cell_blocks, inline_text
 from docularity.corpus.tree import iter_inline_runs as tree_runs
-from docularity.scoring.grid import (
-    Grid,
-    Layout,
-    _row_groups,  # pyright: ignore[reportPrivateUsage]
-    output_layout,
+from docularity.scoring.cell_readings import cell_readings
+from docularity.scoring.grid import Grid, Layout
+from docularity.scoring.grits import (
+    Box,
+    GritsResult,
+    grits,
+    grits_top,
+    relative_box,
+    text_similarity,
 )
-from docularity.scoring.grits import Box, GritsResult, grits_con, grits_top, relative_box
-from docularity.scoring.html_dom import extract_segments, is_invisible, shown_children, tag_of
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.reference import TableReference, run_tokens
 from docularity.scoring.tables import Alignment, compare_tables, fit
 
 _UNIT: Final[Box] = (0, 0, 1, 1)
+
+#: The readings of an output cell's text, the one that keeps everything first.
+type Readings = tuple[str, ...]
+
+
+def _spread[T](
+    n_rows: int, n_cols: int, cells: Iterable[tuple[int, int, int, int, T]], empty: T
+) -> tuple[tuple[tuple[T, ...], ...], tuple[tuple[Box, ...], ...]]:
+    """The value of each of ``n_rows`` x ``n_cols`` positions and its cell's relative box,
+    from cells (row, column, rowspan, colspan, value) that do not overlap; a position no cell
+    covers holds ``empty`` and is a cell without spans."""
+    values = [[empty] * n_cols for _ in range(n_rows)]
+    topology: list[list[Box]] = [[_UNIT] * n_cols for _ in range(n_rows)]
+    for top, left, rowspan, colspan, value in cells:
+        for row in range(top, top + rowspan):
+            for col in range(left, left + colspan):
+                values[row][col] = value
+                topology[row][col] = relative_box(
+                    row, col, top=top, left=left, rowspan=rowspan, colspan=colspan
+                )
+    return tuple(tuple(row) for row in values), tuple(tuple(row) for row in topology)
 
 
 @dataclass(frozen=True)
@@ -79,7 +110,7 @@ class SpanCell:
 
 @dataclass(frozen=True)
 class TableGrids:
-    """A table as the two grids GriTS compares."""
+    """A reference table as the two grids GriTS compares."""
 
     content: tuple[tuple[str, ...], ...]
     """The text of the cell covering each position."""
@@ -90,28 +121,33 @@ class TableGrids:
     def of(cls, n_rows: int, n_cols: int, cells: Iterable[SpanCell]) -> TableGrids:
         """The grids of ``n_rows`` x ``n_cols`` positions covered by ``cells``, which do not
         overlap; a position no cell covers is an empty cell without spans."""
-        content = [[""] * n_cols for _ in range(n_rows)]
-        topology: list[list[Box]] = [[_UNIT] * n_cols for _ in range(n_rows)]
-        for cell in cells:
-            for row in range(cell.row, cell.row + cell.rowspan):
-                for col in range(cell.col, cell.col + cell.colspan):
-                    content[row][col] = cell.text
-                    topology[row][col] = relative_box(
-                        row,
-                        col,
-                        top=cell.row,
-                        left=cell.col,
-                        rowspan=cell.rowspan,
-                        colspan=cell.colspan,
-                    )
-        return cls(
-            content=tuple(tuple(row) for row in content),
-            topology=tuple(tuple(row) for row in topology),
+        content, topology = _spread(
+            n_rows,
+            n_cols,
+            ((cell.row, cell.col, cell.rowspan, cell.colspan, cell.text) for cell in cells),
+            "",
         )
+        return cls(content=content, topology=topology)
 
 
-#: The grids of a table that is not there.
-EMPTY: Final = TableGrids(content=(), topology=())
+@dataclass(frozen=True)
+class OutputGrids:
+    """An output table as the two grids GriTS compares."""
+
+    readings: tuple[tuple[Readings, ...], ...]
+    """The readings of the cell covering each position (:func:`docularity.scoring.
+    cell_readings.cell_readings`), the one that keeps everything first."""
+    topology: tuple[tuple[Box, ...], ...]
+    """The box of the cell covering each position, relative to the position."""
+
+    @property
+    def content(self) -> tuple[tuple[str, ...], ...]:
+        """The text of the cell covering each position, everything kept."""
+        return tuple(tuple(readings[0] for readings in row) for row in self.readings)
+
+
+#: The grids of an output table that is not there.
+EMPTY: Final = OutputGrids(readings=(), topology=())
 
 
 # --------------------------------------------------------------------------- reference
@@ -160,51 +196,27 @@ def reference_table_grids(tree: DocTree) -> tuple[TableGrids, ...]:
 # --------------------------------------------------------------------------- output
 
 
-def output_cell_text(element: Element) -> str:
-    """An output cell's text: everything a browser shows in it, line breaks and block
-    boundaries as spaces, normalized."""
-    return normalize_text("".join(segment.text for segment in extract_segments(element)))
-
-
-def output_grids(table: Element) -> tuple[Layout, TableGrids]:
-    """One ``<table>``: slice 1's layout of it, and its grids."""
-    layout = output_layout(table)
-    # output_layout lays out these elements, in this order, one cell each.
-    elements = [
-        element
-        for group in _row_groups(table)
-        for row in group
-        for element in row
-        if tag_of(element) in ("td", "th") and not is_invisible(element)
-    ]
-    cells = (
-        SpanCell(cell.row, cell.col, cell.rowspan, cell.colspan, output_cell_text(element))
-        for cell, element in zip(layout.cells, elements, strict=True)
+def output_grids(layout: Layout, *, markers_possible: bool) -> OutputGrids:
+    """An output table of the table view as slice 1 laid it out, every row and column of it,
+    each cell with the readings of its text. With ``markers_possible`` (the ground truth has
+    footnotes) a marker-shaped element is free; without it every cell has one reading, its
+    whole visible text."""
+    readings, topology = _spread(
+        layout.n_rows,
+        layout.n_cols,
+        (
+            (
+                cell.row,
+                cell.col,
+                cell.rowspan,
+                cell.colspan,
+                cell_readings(cell.text, markers_possible=markers_possible),
+            )
+            for cell in layout.cells
+        ),
+        ("",),
     )
-    return layout, TableGrids.of(layout.n_rows, layout.n_cols, cells)
-
-
-def output_table_grids(body: Element) -> tuple[TableGrids, ...]:
-    """The grids of every output table that holds text, in document order: one per table of
-    :func:`docularity.scoring.grid.output_layouts`, which this walks the same way.
-
-    Tables nested deeper than the published limit are not refused here: the projection of
-    the output (:func:`docularity.scoring.candidate.project_markdown`) has refused such an
-    output before any metric reads it, and :func:`score_tables` refuses readings that do not
-    match the table view one for one.
-    """
-    found: list[TableGrids] = []
-    stack: list[Element] = [body]
-    while stack:
-        element = stack.pop()
-        if is_invisible(element):
-            continue
-        if tag_of(element) == "table":
-            layout, grids = output_grids(element)
-            if not layout.grid.blank:
-                found.append(grids)
-        stack.extend(reversed(shown_children(element)))
-    return tuple(found)
+    return OutputGrids(readings=readings, topology=topology)
 
 
 # --------------------------------------------------------------------------- a document
@@ -293,15 +305,22 @@ class TableScores:
     """Output tables without a partner: counted, not scored."""
 
 
-type Measure = Callable[[TableGrids, TableGrids], GritsResult]
+type Measure = Callable[[TableGrids, OutputGrids], GritsResult]
 
 
-def content_grits(reference: TableGrids, output: TableGrids) -> GritsResult:
+def closest_reading_similarity(reference: str, readings: Readings) -> float:
+    """The text similarity of a reference cell and an output cell: the highest over the
+    output cell's readings. With one reading it is exactly
+    :func:`docularity.scoring.grits.text_similarity`, the official similarity."""
+    return max(text_similarity(reference, reading) for reading in readings)
+
+
+def content_grits(reference: TableGrids, output: OutputGrids) -> GritsResult:
     """GriTS-Con of two tables."""
-    return grits_con(reference.content, output.content)
+    return grits(reference.content, output.readings, closest_reading_similarity)
 
 
-def topology_grits(reference: TableGrids, output: TableGrids) -> GritsResult:
+def topology_grits(reference: TableGrids, output: OutputGrids) -> GritsResult:
     """GriTS-Top of two tables."""
     return grits_top(reference.topology, output.topology)
 
@@ -310,17 +329,16 @@ def score_tables(
     reference: TableReference,
     reference_grids: Sequence[TableGrids],
     layouts: Sequence[Layout],
-    output_grids: Sequence[TableGrids],
     measure: Measure,
 ) -> TableScores:
     """Score a document's tables (see "A document" above).
 
     ``reference_grids`` are :func:`reference_table_grids` of the tree ``reference`` was built
-    from; ``layouts`` are the output's table view and ``output_grids`` its
-    :func:`output_table_grids`, one per layout.
+    from, one per reference table; ``layouts`` are the output's table view
+    (:attr:`docularity.scoring.candidate.Candidate.tables`).
     """
-    if len(reference_grids) != len(reference.tables) or len(output_grids) != len(layouts):
-        raise ValueError("one reading per table is needed, on either side")
+    if len(reference_grids) != len(reference.tables):
+        raise ValueError("one reading per reference table is needed")
     markers_possible = reference.n_footnotes > 0
     alignment = compare_tables(reference.tables, layouts, markers_possible=markers_possible)
     partners = table_partners(
@@ -330,13 +348,25 @@ def score_tables(
     # of a pair's sizes (ADR 0040, "Limits"); if a limit on that product is published, it is
     # checked here, for each pair, before ``measure`` runs.
     results = [
-        measure(grids, EMPTY if partner is None else output_grids[partner])
+        measure(
+            grids,
+            EMPTY
+            if partner is None
+            else output_grids(layouts[partner], markers_possible=markers_possible),
+        )
         for grids, partner in zip(reference_grids, partners, strict=True)
     ]
+    # Content as slice 1 reads it where nothing is compared: every marker-shaped element
+    # taken for a marker where it can be one (the expression teds and teds_policy count with).
+    unpaired = sum(
+        1
+        for grid in alignment.extra
+        if any(cell.text.content(markers_possible=markers_possible) for cell in grid.cells)
+    )
     return TableScores(
         f=tuple(result.f for result in results),
         precision=tuple(result.precision for result in results),
         recall=tuple(result.recall for result in results),
         upper_bound=tuple(result.upper_bound for result in results),
-        unpaired_output=len(alignment.extra),
+        unpaired_output=unpaired,
     )

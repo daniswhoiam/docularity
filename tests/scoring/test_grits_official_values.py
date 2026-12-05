@@ -19,15 +19,17 @@ from typing import Any, cast
 
 import pytest
 
-from docularity.scoring.grits import GritsResult, grits_con, grits_top
+from docularity.scoring.candidate import project_markdown
+from docularity.scoring.grits import GritsResult, grits, grits_con, grits_top
 from docularity.scoring.grits_tables import (
     EMPTY,
+    OutputGrids,
     TableGrids,
+    closest_reading_similarity,
     content_grits,
-    output_table_grids,
+    output_grids,
     topology_grits,
 )
-from docularity.scoring.html_dom import parse_markdown
 from support.grits_official import official_grids
 
 OFFICIAL = Path(__file__).resolve().parents[1] / "reference" / "official"
@@ -81,6 +83,24 @@ def test_the_engine_gives_the_official_values(pair: str) -> None:
             assert got == pytest.approx(wanted, abs=TOLERANCE), (variant, _numbers(result))
 
 
+@pytest.mark.parametrize("pair", RETURNED)
+def test_one_reading_per_cell_gives_the_official_values_bit_for_bit(pair: str) -> None:
+    """GriTS-Con as docularity's reading computes it (S15-Q14): an output cell carries its
+    readings and a pair scores the highest similarity over them. With a single reading per
+    cell, as wherever markers are not free, every official number comes out exactly."""
+    true_content, _ = official_grids(TABLES[pair]["true"])
+    pred_content, _ = official_grids(TABLES[pair]["pred"])
+    readings = [[(text,) for text in row] for row in pred_content]
+    result = grits(true_content, readings, closest_reading_similarity)
+    official = cast("dict[str, float]", RESULTS[pair]["value"])
+    assert _numbers(result) == (
+        official["grits_con"],
+        official["grits_precision_con"],
+        official["grits_recall_con"],
+        official["grits_con_upper_bound"],
+    )
+
+
 @pytest.mark.parametrize("pair", RAISED)
 def test_the_official_reading_refuses_what_the_official_code_fails_on(pair: str) -> None:
     # In all five the reference is well formed and the prediction is what fails.
@@ -89,11 +109,17 @@ def test_the_official_reading_refuses_what_the_official_code_fails_on(pair: str)
         official_grids(TABLES[pair]["pred"])
 
 
-def _as_output(html: str) -> TableGrids:
+def _as_output(html: str) -> OutputGrids:
     """A table string read as docularity reads an output table; no table is EMPTY."""
-    grids = output_table_grids(parse_markdown(html))
-    assert len(grids) <= 1
-    return grids[0] if grids else EMPTY
+    tables = project_markdown(html).tables
+    assert len(tables) <= 1
+    return output_grids(tables[0], markers_possible=False) if tables else EMPTY
+
+
+def _as_reference(html: str) -> TableGrids:
+    """The same reading, as the reference side of a pair (every cell's whole text)."""
+    output = _as_output(html)
+    return TableGrids(content=output.content, topology=output.topology)
 
 
 #: Docularity's own values where the official code raises: (F, precision, recall, bound) for
@@ -124,7 +150,7 @@ def test_docularity_has_a_value_of_its_own_wherever_the_official_code_raises() -
 
 @pytest.mark.parametrize("pair", RAISED)
 def test_docularitys_own_values_where_the_official_code_raises(pair: str) -> None:
-    reference = _as_output(TABLES[pair]["true"])
+    reference = _as_reference(TABLES[pair]["true"])
     output = _as_output(TABLES[pair]["pred"])
     content, topology = OURS[pair]
     for result, expected in (

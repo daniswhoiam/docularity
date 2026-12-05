@@ -42,9 +42,8 @@ def score(
     reference: TableReference,
     reference_grids: Sequence[TableGrids],
     tables: Sequence[Layout],
-    output_grids: Sequence[TableGrids],
 ) -> TableScores | None:
     """GriTS-Top of every reference table; None where the metric does not apply."""
     if not applies(reference):
         return None
-    return score_tables(reference, reference_grids, tables, output_grids, topology_grits)
+    return score_tables(reference, reference_grids, tables, topology_grits)

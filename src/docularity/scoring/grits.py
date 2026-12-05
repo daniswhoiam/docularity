@@ -205,10 +205,10 @@ def _numbered[T: Hashable](grid: Sequence[Sequence[T]]) -> tuple[list[list[int]]
     return numbered, list(numbers)
 
 
-def align_grids[T: Hashable](
-    reference: Sequence[Sequence[T]],
-    output: Sequence[Sequence[T]],
-    similarity: Callable[[T, T], float],
+def align_grids[R: Hashable, O: Hashable](
+    reference: Sequence[Sequence[R]],
+    output: Sequence[Sequence[O]],
+    similarity: Callable[[R, O], float],
 ) -> GridAlignment:
     """Align the rows and the columns of two grids (see the module docstring)."""
     n_ref_rows, n_ref_cols = _shape(reference)
@@ -241,10 +241,10 @@ def align_grids[T: Hashable](
     )
 
 
-def grits[T: Hashable](
-    reference: Sequence[Sequence[T]],
-    output: Sequence[Sequence[T]],
-    similarity: Callable[[T, T], float],
+def grits[R: Hashable, O: Hashable](
+    reference: Sequence[Sequence[R]],
+    output: Sequence[Sequence[O]],
+    similarity: Callable[[R, O], float],
 ) -> GritsResult:
     """GriTS of two grids under ``similarity`` (see the module docstring)."""
     alignment = align_grids(reference, output, similarity)
