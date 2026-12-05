@@ -18,7 +18,7 @@ from docularity.verify.model import VerifyReport
 from support.conformance_fakes import FakeAdapter, Flaw
 from support.factories import write_adapter, write_corpus
 from support.fake_runtime import FakeRuntime, runtime_failure
-from support.pipeline import make_scored_run
+from support.pipeline import ALL_METRICS, make_scored_run
 
 runner = CliRunner()
 
@@ -175,7 +175,10 @@ def test_score_report_verify_on_a_run_directory(tmp_path: Path) -> None:
     run = make_scored_run(tmp_path)
     scored = runner.invoke(app, ["score", str(run.run_dir)])
     assert scored.exit_code == 0, scored.output
-    assert "scored 12 attempt(s), 4 of them failed and score 0" in scored.output
+    assert (
+        "scored 12 attempt(s), 4 of them failed and score the worst value of every metric"
+        in scored.output
+    )
 
     reported = runner.invoke(app, ["report", str(run.run_dir)])
     assert reported.exit_code == 0, reported.output
@@ -183,6 +186,20 @@ def test_score_report_verify_on_a_run_directory(tmp_path: Path) -> None:
     verified = runner.invoke(app, ["verify", str(run.run_dir)])
     assert verified.exit_code == 0, verified.output
     assert "verify passed" in verified.output
+
+
+def test_score_judges_the_oracle_by_each_metrics_best_value(tmp_path: Path) -> None:
+    """``ned`` is a distance: the oracle's 0.0 is its best value, not a score "below 1.0"
+    (question S15-Q4). Seen on the first run of slice 1.5, where the message listed every
+    document."""
+    run = make_scored_run(tmp_path, metrics=ALL_METRICS)
+    scored = runner.invoke(app, ["score", str(run.run_dir)])
+    assert scored.exit_code == 0, scored.output
+    assert "oracle: the reference rendering of all 6 document(s) scores the best value" in (
+        scored.output
+    )
+    assert "below" not in scored.output
+    assert "short of" not in scored.output
 
 
 def test_verify_exits_non_zero_when_a_check_fails(tmp_path: Path) -> None:
