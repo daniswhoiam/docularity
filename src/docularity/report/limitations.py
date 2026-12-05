@@ -36,6 +36,9 @@ _STANDING: tuple[str, ...] = (
     "which a faithful rendering scores below 1.0. None of them occurs in the slice-1 corpus "
     "(generator 0.3.0, seed 2026, 200 trees), where every tree's reference rendering scores "
     "1.0 in every accepted form (question Q118). A corpus of other documents can hold them.",
+    "The order of tables is not scored. Every table metric pairs reference and output tables "
+    "by their content, and the text metrics leave tables out or compare tokens, so a table "
+    "written in another place costs nothing.",
     "Quality only: latency, throughput and memory are not measured. Wall times in the "
     "attempt log are informational.",
     "Confidence intervals describe one thing: how a mean would vary if other trees were "

@@ -125,6 +125,12 @@ and docularity's reading of a document's tables into such grids.
 - **Pairing** is slice 1's (`compare_tables`), computed once and reused. It names for each
   reference table the output table it was paired with (`Alignment.partners`, added at
   registration; `teds` reads the same field).
+- **`grits_top` depends on cell text through the pairing** (S15-Q20). It reads no text once
+  two tables are paired, but tables are paired by content and a pair with nothing in common is
+  not made (ADR 0022, B3): a table of the right structure that shares no cell and no token with
+  its reference table stays without a partner, and the reference table scores 0.
+- **A footnote's text written inline in a cell** is text and is charged in `grits_con`, as in
+  `teds` (S15-Q17); only the marker is free (S15-Q14).
 - **A reference table without a partner** is scored against an empty grid: F 0, precision 1,
   recall 0, bound 0, as the official code scores an empty prediction (WP1:
   `empty-prediction-table`). **An output table without a partner** is not a sample; it is
