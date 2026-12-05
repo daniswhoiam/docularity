@@ -1,0 +1,193 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Policy 5 normalization and the unit of ned (a code point). Five paragraphs, typographic as a Word
+  document would hold them: P1 with U+00FC, German quotes U+201E/U+201C, a no-break space U+00A0 and an
+  en dash U+2013; P2 with U+00E9, the hyphen U+2010 and U+00D6; P3 with three U+00DF; P4 ending in
+  U+1F44D; P5 ending in a family emoji U+1F468 U+200D U+1F469 U+200D U+1F467, whose two zero-width
+  joiners are default-ignorable and removed (policy 5.4). Normalized: P1 'Müller sagte: "Das kostet 12
+  % - oder mehr."' (44), P2 "Café-Öffnung um 9 Uhr." (22), P3 "Straße, Maß und Fuß." (20), P4 "Wir
+  freuen uns" + thumbs (16), P5 "Gruß von" + three emoji (12). |R| = 44+1+22+1+20+1+16+1+12 = 118 code
+  points. text_f1 tokens: 13 + 7 + 6 + 4 + 3 = 33 (%, ", :, - and "," are punctuation tokens; the
+  joined family is one symbol token).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Caf\u00e9\u2010\u00d6ffnung um 9 Uhr."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Stra\u00dfe, Ma\u00df und Fu\u00df."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Wir freuen uns \U0001f44d"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Gru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467"}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: The same characters as the tree. O = R, ned 0.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: ascii-typography
+    kind: equivalence
+    policy: "5"
+    description: >-
+      ASCII double quotes, a plain space before "%", hyphen-minus for the en dash and for U+2010 (policy
+      5.5 maps all of them). O = R, ned 0.
+    output: "M\u00fcller sagte: \"Das kostet 12 % - oder mehr.\"\n\nCaf\u00e9-\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: decomposed
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Letters decomposed (NFD): u + U+0308, e + U+0301, O + U+0308. NFC composes them (policy 5.3). O
+      = R, ned 0 (counted before NFC they would be three extra code points).
+    output: "Mu\u0308ller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCafe\u0301\u2010O\u0308ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: invisible-characters
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Default-ignorable code points sprinkled in: a byte order mark U+FEFF at the start, a zero-width
+      space U+200B between "u" and a combining diaeresis U+0308 (removed, then NFC once more composes
+      "ü", policy 5.4), soft hyphens U+00AD, a word joiner U+2060, a zero-width non-joiner U+200C. All
+      removed: O = R, ned 0.
+    output: "\ufeffMu\u200b\u0308ller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6f\u00adfnung um 9 Uhr.\n\nStra\u00ad\u00dfe, Ma\u2060\u00df und Fu\u200b\u00df.\n\nWir\u200c freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: html-entities
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Every special character as an HTML entity (named or numeric), the joiners as &zwj;. Entities are
+      unescaped (policy 5.2): O = R, ned 0.
+    output: "M&uuml;ller sagte: &bdquo;Das kostet 12&nbsp;% &ndash; oder mehr.&ldquo;\n\nCaf&eacute;&#x2010;&Ouml;ffnung um 9 Uhr.\n\nStra&szlig;e, Ma&szlig; und Fu&szlig;.\n\nWir freuen uns &#x1F44D;\n\nGru&szlig; von &#x1F468;&zwj;&#x1F469;&zwj;&#x1F467;\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: other-quotes-spaces-dashes
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Guillemets U+00BB/U+00AB for the German quotes (both map to '"'), a narrow no-break space U+202F
+      before "%", an em dash U+2014, a minus sign U+2212 for the hyphen, a thin space U+2009, an em space
+      U+2003 and an ideographic space U+3000 (all map to a space, policy 5.5). O = R, ned 0.
+    output: "M\u00fcller sagte: \u00bbDas kostet 12\u202f% \u2014 oder mehr.\u00ab\n\nCaf\u00e9\u2212\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe,\u2009Ma\u00df und Fu\u00df.\n\nWir\u2003freuen\u3000uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: emoji-forms
+    kind: equivalence
+    policy: "5"
+    description: >-
+      The thumbs with an emoji variation selector U+FE0F, and the family written without its zero-width
+      joiners. Both U+FE0F and U+200D are default-ignorable (policy 5.4), so the normalized texts are
+      equal: O = R, ned 0. (The joiners do change how the family is drawn; the policy's rule makes them
+      free all the same.)
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\ufe0f\n\nGru\u00df von \U0001f468\U0001f469\U0001f467\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: skin-tone-added
+    kind: known-bad
+    policy: "5"
+    description: >-
+      A skin-tone modifier U+1F3FD after the thumbs: a visible code point that is not default-ignorable.
+      One insertion, |O| = 119: ned = 1/119 = 0.008403. text_f1: the token becomes thumbs+modifier
+      (both symbols, one token), 32 matched, 33 output tokens, F1 = 64/66 = 0.969697.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\U0001f3fd\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0084, 0.0085]}
+      text_f1: {value: [0.9696, 0.9697]}
+  - id: case-changed
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Müller" written "MÜLLER". Comparisons are case-sensitive (policy 5.7). After the common prefix "M"
+      and the common suffix, "üller" against "ÜLLER" share no character: distance 5. ned = 5/118 =
+      0.042373. text_f1: one token wrong, F1 = 64/66 = 0.969697.
+    output: "M\u00dcLLER sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0423, 0.0424]}
+      text_f1: {value: [0.9696, 0.9697]}
+  - id: eszett-as-double-s
+    kind: known-bad
+    policy: "5"
+    description: >-
+      P3 written "Strasse, Mass und Fuss." (P5 keeps its ß). |O| = 121. Lower bound: O is 3 longer, so
+      insertions = deletions + 3 >= 3, and the three ß of R have no partner in O, so substitutions +
+      deletions >= 3: cost >= 6; three times "substitute ß by s, insert s" reaches it. ned = 6/121 =
+      0.049587. text_f1: three tokens wrong, 30 matched, F1 = 60/66 = 0.909091.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStrasse, Mass und Fuss.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0495, 0.0496]}
+      text_f1: {value: [0.9090, 0.9091]}
+  - id: ligature-kept
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Öffnung" with the ligature U+FB00 for "ff". The policy applies NFC, not NFKC, so the ligature
+      stays one code point: |O| = 117; O is one shorter (a deletion) and the ligature has no partner (a
+      substitution or insertion): distance 2. ned = 2/118 = 0.016949. text_f1: one token wrong, F1 =
+      64/66 = 0.969697.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6\ufb00nung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0169, 0.0170]}
+      text_f1: {value: [0.9696, 0.9697]}
+  - id: thumbs-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      The thumbs emoji dropped: delete " " and U+1F44D, two code points (in UTF-16 it would be three
+      units, in UTF-8 five bytes). |O| = 116, ned = 2/118 = 0.016949. text_f1: 32 of 33 matched, 32
+      output tokens, F1 = 64/65 = 0.984615.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0169, 0.0170]}
+      text_f1: {value: [0.9846, 0.9847]}
+  - id: family-member-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      The family written U+1F468 U+200D U+1F469 (the child missing). Normalized, the joiners go: three
+      emoji against two, one deletion. ned = 1/118 = 0.008475. text_f1: the symbol token differs, F1 =
+      64/66 = 0.969697.
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\n"
+    expect:
+      ned: {value: [0.0084, 0.0085]}
+      text_f1: {value: [0.9696, 0.9697]}
+  - id: no-break-space-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "12 %" written "12%": the space the no-break space stands for is missing, one deletion, |O| = 117.
+      ned = 1/118 = 0.008475. text_f1 1.0: "12" and "%" are separate tokens either way. ned sees
+      spacing that text_f1 cannot.
+    output: "M\u00fcller sagte: \u201eDas kostet 12% \u2013 oder mehr.\u201c\n\nCaf\u00e9\u2010\u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0084, 0.0085]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: spaces-around-hyphen
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Café-Öffnung" written "Café - Öffnung": two insertions, |O| = 120. ned = 2/120 = 0.016667.
+      text_f1 1.0 (Café, -, Öffnung either way).
+    output: "M\u00fcller sagte: \u201eDas kostet 12\u00a0% \u2013 oder mehr.\u201c\n\nCaf\u00e9 - \u00d6ffnung um 9 Uhr.\n\nStra\u00dfe, Ma\u00df und Fu\u00df.\n\nWir freuen uns \U0001f44d\n\nGru\u00df von \U0001f468\u200d\U0001f469\u200d\U0001f467\n"
+    expect:
+      ned: {value: [0.0166, 0.0167]}
+      text_f1: {value: [1.0, 1.0]}

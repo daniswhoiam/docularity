@@ -1,0 +1,270 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A council minute with everything at once: header "Gemeinde Altdorf", footer "Amtsblatt Dezember",
+  title, paragraph, section "Beschlüsse" with a two-item list and a 2x2 table, section "Nächste
+  Termine" with a paragraph carrying a footnote reference ("Januar" + reference + "."), and the note
+  "Termin unter Vorbehalt.". R = "Sitzung des Rates Der Rat tagte am Montag. Beschlüsse Haushalt
+  genehmigt Schule saniert Nächste Termine Die nächste Sitzung folgt im Januar.": units 17, 24, 10,
+  18, 14, 15, 36 (sum 134) plus 6 spaces, |R| = 140. text_f1 |B| = 27 (3 + 6 + 1 + 2 + 2 + 4 cells +
+  2 + 7). Headings: levels 1, 2, 2.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Sitzung des Rates"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Rat tagte am Montag."}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Beschlüsse"}
+    - type: list
+      ordered: false
+      items:
+        - inlines: [{type: text, text: "Haushalt genehmigt"}]
+        - inlines: [{type: text, text: "Schule saniert"}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Posten"}], is_header: true}
+            - {inlines: [{type: text, text: "Euro"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Dach"}]}
+            - {inlines: [{type: text, text: "120"}]}
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Nächste Termine"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die nächste Sitzung folgt im Januar"}
+        - {type: footnote_ref, id: f1}
+        - {type: text, text: "."}
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Gemeinde Altdorf"}
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Amtsblatt Dezember"}
+  footnotes:
+    - type: footnote
+      id: f1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Termin unter Vorbehalt."}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2.1"
+    description: >-
+      Reference rendering style: header, body (table as HTML), footer, Markdown footnote. Header,
+      footer, note, marker, label and back-link set aside, table left out: O = R, ned 0.
+    output: |
+      Gemeinde Altdorf
+
+      # Sitzung des Rates
+
+      Der Rat tagte am Montag\.
+
+      ## Beschlüsse
+
+      - Haushalt genehmigt
+      - Schule saniert
+
+      <table>
+      <tr><th>Posten</th><th>Euro</th></tr>
+      <tr><td>Dach</td><td>120</td></tr>
+      </table>
+
+      ## Nächste Termine
+
+      Die nächste Sitzung folgt im Januar[^f1]\.
+
+      Amtsblatt Dezember
+
+      [^f1]: Termin unter Vorbehalt\.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: engine-style
+    kind: equivalence
+    policy: "2"
+    description: >-
+      What a converter might write: the header on both pages (second copy held, neutral by C4), setext
+      headings, "*" bullets, a pipe table, a superscript marker (free, 1 of A = 3), the note at the end
+      with a typed label "1" (A2, set aside), the footer last. O = R, ned 0.
+    output: |
+      Gemeinde Altdorf
+
+      Sitzung des Rates
+      =================
+
+      Der Rat tagte am Montag.
+
+      Beschlüsse
+      ----------
+
+      * Haushalt genehmigt
+      * Schule saniert
+
+      | Posten | Euro |
+      |--------|------|
+      | Dach   | 120  |
+
+      Gemeinde Altdorf
+
+      Nächste Termine
+      ---------------
+
+      Die nächste Sitzung folgt im Januar<sup>1</sup>.
+
+      1 Termin unter Vorbehalt.
+
+      Amtsblatt Dezember
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: heading-levels-shuffled
+    kind: known-bad
+    policy: "3"
+    description: >-
+      Levels written 2, 1, 3 for 1, 2, 2 (SPEC 3.6 "shuffled heading levels"). ned does not see levels:
+      O = R, ned 0, text_f1 1.0. heading_f1: offsets +1, -1, +1; the best single offset +1 matches 2 of
+      3, precision = recall = 2/3, F1 = 0.666667.
+    output: |
+      Gemeinde Altdorf
+
+      ## Sitzung des Rates
+
+      Der Rat tagte am Montag.
+
+      # Beschlüsse
+
+      - Haushalt genehmigt
+      - Schule saniert
+
+      | Posten | Euro |
+      |---|---|
+      | Dach | 120 |
+
+      ### Nächste Termine
+
+      Die nächste Sitzung folgt im Januar[^f1].
+
+      Amtsblatt Dezember
+
+      [^f1]: Termin unter Vorbehalt.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {value: [0.6666, 0.6667]}
+  - id: section-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The section "Beschlüsse" (heading, list, table) dropped (SPEC 3.6 "dropped section"). Delete "
+      Beschlüsse Haushalt genehmigt Schule saniert" (1+10+1+18+1+14 = 45), |O| = 95, distance 45. ned
+      = 45/140 = 0.321429. text_f1: 9 tokens lost (5 + 4 cells), 18 matched, F1 = 36/45 = 0.8.
+      heading_f1: 2 of 3 headings, both at offset 0, precision 1, recall 2/3, F1 = 0.8.
+    output: |
+      Gemeinde Altdorf
+
+      # Sitzung des Rates
+
+      Der Rat tagte am Montag.
+
+      ## Nächste Termine
+
+      Die nächste Sitzung folgt im Januar[^f1].
+
+      Amtsblatt Dezember
+
+      [^f1]: Termin unter Vorbehalt.
+    expect:
+      ned: {value: [0.3214, 0.3215]}
+      text_f1: {value: [0.7999, 0.8001]}
+      heading_f1: {value: [0.7999, 0.8001]}
+  - id: table-flattened
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table written as the paragraph "Posten Euro Dach 120". It is body text outside tables and
+      counts: " Posten Euro Dach 120" (1+6+1+4+1+4+1+3 = 21) inserted after "saniert", |O| = 161,
+      distance 21. ned = 21/161 = 0.130435. text_f1 1.0 (same tokens).
+    output: |
+      Gemeinde Altdorf
+
+      # Sitzung des Rates
+
+      Der Rat tagte am Montag.
+
+      ## Beschlüsse
+
+      - Haushalt genehmigt
+      - Schule saniert
+
+      Posten Euro Dach 120
+
+      ## Nächste Termine
+
+      Die nächste Sitzung folgt im Januar[^f1].
+
+      Amtsblatt Dezember
+
+      [^f1]: Termin unter Vorbehalt.
+    expect:
+      ned: {value: [0.1304, 0.1305]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: note-inline-in-brackets
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The note written inline in brackets before the full stop: "Januar (Termin unter Vorbehalt.).".
+      The occurrence (Termin unter Vorbehalt .) is credited and set aside; "(" (its own word's
+      fragment) and ")." (the rest of the last word) stay, Q79 (a): O ends "Januar ( ).", " ( )"
+      inserted (4), |O| = 144. ned = 4/144 = 0.027778. text_f1: "(" and ")" extra, 29 output tokens,
+      F1 = 54/56 = 0.964286.
+    output: |
+      Gemeinde Altdorf
+
+      # Sitzung des Rates
+
+      Der Rat tagte am Montag.
+
+      ## Beschlüsse
+
+      - Haushalt genehmigt
+      - Schule saniert
+
+      | Posten | Euro |
+      |---|---|
+      | Dach | 120 |
+
+      ## Nächste Termine
+
+      Die nächste Sitzung folgt im Januar (Termin unter Vorbehalt.).
+
+      Amtsblatt Dezember
+    expect:
+      ned: {value: [0.0277, 0.0278]}
+      text_f1: {value: [0.9642, 0.9643]}
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output (SPEC 3.6). Distance 140, ned = 1.0. text_f1 0.
+    output: ""
+    expect:
+      ned: {value: [1.0, 1.0]}
+      text_f1: {value: [0.0, 0.0]}

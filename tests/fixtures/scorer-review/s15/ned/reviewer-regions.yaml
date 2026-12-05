@@ -1,0 +1,201 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Header "Stadtwerke Kiel AG" (3 tokens) and footer "Nur für den Dienstgebrauch" (4 tokens); body: a
+  heading and two paragraphs, sharing no token with either region line. Output text that the
+  allocation (ADR 0028) reads as header or footer is set aside (S15-Q3 (a); ADR 0038 section 3); what
+  text_f1 counts, ned counts where it stands. R = "Bilanz Der Gewinn wuchs kräftig. Die Schulden
+  sanken." = 6 + 1 + 25 (3+1+6+1+5+1+8) + 1 + 20 (3+1+8+1+7) = 53 characters. text_f1 |B| = 10.
+  region_recall over 7 tokens. O_F: footer before header (more tokens first). b = 0 for both lines.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Bilanz"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Gewinn wuchs kräftig."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Schulden sanken."}
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Stadtwerke Kiel AG"}
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Nur für den Dienstgebrauch"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2.1"
+    description: >-
+      Header first, body, footer last. Both region blocks are credited (B3) and set aside; O = R, ned 0.
+    output: |
+      Stadtwerke Kiel AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig\.
+
+      Die Schulden sanken\.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: every-page
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Two pages, header and footer on each. B3 credits the first copy of each line, B4 holds the
+      second, C4 makes each held copy neutral (K = 0 since b = 0; s = 1): all four are set aside. O =
+      R, ned 0.
+    output: |
+      Stadtwerke Kiel AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Nur für den Dienstgebrauch
+
+      Stadtwerke Kiel AG
+
+      Die Schulden sanken.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: marked-blocks-at-the-end
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Header in an HTML header element and footer in a block quote, both after the body (policy 2:
+      anywhere, or a marked block). O = R, ned 0.
+    output: |
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+
+      <header>Stadtwerke Kiel AG</header>
+
+      > Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: header-inside-a-paragraph
+    kind: equivalence
+    policy: "2"
+    description: >-
+      A page break inside running text: the two paragraphs merged with the header between them. A1 finds
+      the header line inside the block; the block is not a furniture block but the occurrence stays
+      intact (A3), the body needs none of it (B2), B3 credits it. Setting it aside leaves "... kräftig.
+      Die Schulden ...": O = R, ned 0.
+    output: |
+      # Bilanz
+
+      Der Gewinn wuchs kräftig. Stadtwerke Kiel AG Die Schulden sanken.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: regions-omitted
+    kind: known-bad
+    policy: "2.1"
+    description: >-
+      Header and footer dropped. The body text is whole: O = R, ned 0, text_f1 1.0. The loss shows in
+      region_recall only: 0/7.
+    output: |
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [0.0, 0.0]}
+  - id: header-with-an-added-word
+    kind: known-bad
+    policy: "2.1"
+    description: >-
+      Header written "Stadtwerke Kiel AG 2025". The line is found whole inside the block (A1), intact
+      (A3), credited (B3) and set aside; "2025" is body stream and counts. O = "2025 " + R, |O| = 58,
+      distance 5 (insertion; length difference). ned = 5/58 = 0.086207. text_f1: one extra token, 11
+      output tokens, F1 = 20/21 = 0.952381. region_recall 7/7.
+    output: |
+      Stadtwerke Kiel AG 2025
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.0862, 0.0863]}
+      text_f1: {value: [0.9523, 0.9524]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: header-misspelled
+    kind: known-bad
+    policy: "2.1"
+    description: >-
+      Header written "Stadtwerk Kiel AG": no whole occurrence. C2: the stretches [Kiel, AG] and
+      [Stadtwerk, Kiel, AG] both have NL = 1/3 < 0.5 and capped weight min(2, (2/3)*3) = 2; the shorter
+      wins. Its two tokens leave P and are set aside (ADR 0038 section 3); "Stadtwerk" stays and
+      counts where it stands. O = "Stadtwerk " + R, |O| = 63, distance 10. ned = 10/63 = 0.158730.
+      text_f1: one extra token, F1 = 20/21 = 0.952381. region_recall (2 + 4)/7 = 0.857143.
+    output: |
+      Stadtwerk Kiel AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.1587, 0.1588]}
+      text_f1: {value: [0.9523, 0.9524]}
+      region_recall: {value: [0.8571, 0.8572]}
+  - id: header-in-capitals
+    kind: known-bad
+    policy: "5"
+    description: >-
+      Header written "STADTWERKE KIEL AG". Comparisons are case-sensitive (policy 5.7): no occurrence,
+      and C2's best stretch has NL = 2/3 (only "AG" agrees), not credited. All three words count: O =
+      "STADTWERKE KIEL AG " + R, insertion of 10+1+4+1+2+1 = 19, |O| = 72. ned = 19/72 = 0.263889.
+      text_f1: 3 extra tokens, 13 output tokens, F1 = 20/23 = 0.869565. region_recall 4/7 = 0.571429.
+    output: |
+      STADTWERKE KIEL AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+
+      Nur für den Dienstgebrauch
+    expect:
+      ned: {value: [0.2638, 0.2639]}
+      text_f1: {value: [0.8695, 0.8696]}
+      region_recall: {value: [0.5714, 0.5715]}

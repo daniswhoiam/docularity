@@ -1,0 +1,74 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A document whose body, tables aside, has no character: one paragraph holding only a zero-width space
+  (U+200B, default-ignorable, removed by policy 5.4) and a footnote reference (contributes nothing,
+  ADR 0038 section 2), then a 2x2 table; one footnote. The reference text is empty, so ned does not
+  apply, whatever the output (ADR 0038 section 1: "applies to every document whose reference text has
+  a character, decided by the ground truth alone"; ADR 0007). text_f1 applies: the cells have tokens
+  Ort Zeit Kiel 8 : 00 (|B| = 6).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "\u200b"}
+        - {type: footnote_ref, id: n1}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Zeit"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: [{type: text, text: "8:00"}]}
+  footnotes:
+    - type: footnote
+      id: n1
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Siehe Anhang."}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      The marker, the table and the note. ned does not apply. text_f1 1.0 (the marker is within the
+      allowance of 3, the note is set aside).
+    output: |
+      [^n1]
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+
+      [^n1]: Siehe Anhang.
+    expect:
+      ned: {applicable: false}
+      text_f1: {value: [1.0, 1.0]}
+  - id: extra-text
+    kind: known-bad
+    policy: "1"
+    description: >-
+      A paragraph "Hallo Welt" added. The output's text does not make ned apply (applicability is the
+      ground truth's). text_f1: 2 extra tokens, 8 output tokens, 6 matched, F1 = 12/14 = 0.857143.
+    output: |
+      Hallo Welt
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+
+      [^n1]: Siehe Anhang.
+    expect:
+      ned: {applicable: false}
+      text_f1: {value: [0.8571, 0.8572]}
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output. ned still does not apply. text_f1 0.
+    output: ""
+    expect:
+      ned: {applicable: false}
+      text_f1: {value: [0.0, 0.0]}

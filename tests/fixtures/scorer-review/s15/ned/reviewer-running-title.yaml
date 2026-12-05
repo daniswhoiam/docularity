@@ -1,0 +1,122 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A running title: the header text equals the title heading, "Jahresbericht 2025" (policy 2: they
+  count separately). Body: the title and "Alles lief gut.". R = "Jahresbericht 2025 Alles lief gut." =
+  18 + 1 + 15 = 34 characters. text_f1 |B| = 6 (Jahresbericht 2025 Alles lief gut .); b = 1 for the
+  line (R6). Which whole copy of the line the body takes and which the header takes is decided by B2
+  and B3 (ADR 0028); the text the body takes stands where that copy stands.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Jahresbericht 2025"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Alles lief gut."}
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Jahresbericht 2025"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2"
+    description: >-
+      Header, title, body. B2 (b) claims the first copy (both are furniture blocks; the earlier goes
+      first), B3 credits the title copy to the header. The claimed text stands first: O = R, ned 0.
+    output: |
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Alles lief gut\.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: three-copies
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Header on two pages around the title. B2 claims the first copy, B3 credits the second, the third
+      is held and C4 makes it neutral (K = max(0, 1 - 1 - 0) = 0, s = 1). O = "Jahresbericht 2025" +
+      " Alles lief gut." = R, ned 0.
+    output: |
+      Jahresbericht 2025
+
+      # Jahresbericht 2025
+
+      Alles lief gut.
+
+      Jahresbericht 2025
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: header-omitted
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Only the title and the body. The one copy is the body's (B2 (b)): O = R, ned 0, text_f1 1.0; the
+      header has no copy left, region_recall 0/2.
+    output: |
+      # Jahresbericht 2025
+
+      Alles lief gut.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [0.0, 0.0]}
+  - id: title-damaged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Header right, title written "Jahresbericht 2024". The header copy is not claimed (the body does
+      not need "Jahresbericht": the damaged title supplies it, B2 (b) fails) and is credited and set
+      aside. O = "Jahresbericht 2024 Alles lief gut." (34), one substitution: ned = 1/34 = 0.029412.
+      text_f1: 5 matched, "2024" extra, F1 = 10/12 = 0.833333. region_recall 2/2.
+    output: |
+      Jahresbericht 2025
+
+      # Jahresbericht 2024
+
+      Alles lief gut.
+    expect:
+      ned: {value: [0.0294, 0.0295]}
+      text_f1: {value: [0.8333, 0.8334]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: stray-title-words
+    kind: known-bad
+    policy: "2"
+    description: >-
+      S15-Q12's shape (ADR 0038 section 6 example, rebuilt): output blocks "Jahresbericht 2025" /
+      "Jahresbericht 2025" / "Alles lief gut." / "Jahresbericht" / "2025" / "Jahresbericht 2025". The
+      split words supply the title's tokens, so need = 0 and nothing is claimed; B3 credits the first
+      whole copy; the second and the last are held. C4: K = max(0, b - claimed - o) = 1 - 0 - 0 = 1 (no
+      whole occurrence inside one body block), s = 2 - 1 = 1: one held copy neutral, one counted.
+      text_f1: 6 matched + 2 extra, F1 = 12/14 = 0.857143. As built and deferred (S15-Q12), the last
+      held copy in output order is the neutral one, so the second block counts where it stands: O =
+      "Jahresbericht 2025 Alles lief gut. Jahresbericht 2025" (53) = R + " Jahresbericht 2025",
+      distance 19 (length difference). ned = 19/53 = 0.358491. region_recall 2/2.
+    output: |
+      Jahresbericht 2025
+
+      Jahresbericht 2025
+
+      Alles lief gut.
+
+      Jahresbericht
+
+      2025
+
+      Jahresbericht 2025
+    expect:
+      ned: {value: [0.3584, 0.3585]}
+      text_f1: {value: [0.8571, 0.8572]}
+      region_recall: {value: [1.0, 1.0]}

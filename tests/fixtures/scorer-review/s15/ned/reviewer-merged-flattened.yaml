@@ -1,0 +1,94 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Second round. A paragraph and a table with a merged cell "Nord" (rowspan 2). R = "Umsatz je Region:"
+  = 6+1+2+1+7 = 17 characters; the table is left out. text_f1 |B| = 4 + 8 cells (Region Jahr Wert
+  Nord 2024 10 2025 20) = 12. Merged value "Nord": extra = 1, own = 1, own^fill = 1, own^out = 0 (R4).
+  A copy of a merged value written outside tables that C3 absorbs is set aside in ned (ADR 0038 section
+  3 table).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Umsatz je Region:"}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}], rowspan: 2}
+            - {inlines: [{type: text, text: "2024"}]}
+            - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "2025"}]}
+            - {inlines: [{type: text, text: "20"}]}
+cases:
+  - id: html-rowspan
+    kind: perfect
+    policy: "4.1"
+    description: HTML with the span. Table left out, O = R, ned 0.
+    output: |
+      Umsatz je Region:
+
+      <table>
+      <tr><th>Region</th><th>Jahr</th><th>Wert</th></tr>
+      <tr><td rowspan="2">Nord</td><td>2024</td><td>10</td></tr>
+      <tr><td>2025</td><td>20</td></tr>
+      </table>
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: pipe-duplicated
+    kind: equivalence
+    policy: "4.1"
+    description: Pipe table, value repeated in the covered cell (policy 4.1 form 3). O = R, ned 0.
+    output: |
+      Umsatz je Region:
+
+      | Region | Jahr | Wert |
+      |---|---|---|
+      | Nord | 2024 | 10 |
+      | Nord | 2025 | 20 |
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: flattened-duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The table written as paragraphs in the duplicated form: "Region Jahr Wert" / "Nord 2024 10" /
+      "Nord 2025 20". C3: two occurrences outside tables, own^out 0, surplus = min(1, 2) = 1, P[Nord] =
+      1: one copy absorbed and set aside. O = R + " Region Jahr Wert Nord 2024 10 2025 20" (7+5+5+5+5+3+5+3
+      = 38); R is a prefix of O (whichever "Nord" is absorbed), so the distance is 38 and |O| = 55. ned
+      = 38/55 = 0.690909 (without the absorption 43/60 = 0.716667). text_f1 1.0 (the copy is neutral).
+    output: |
+      Umsatz je Region:
+
+      Region Jahr Wert
+
+      Nord 2024 10
+
+      Nord 2025 20
+    expect:
+      ned: {value: [0.6909, 0.6910]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: flattened-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The same in the anchor-only form ("2025 20" without "Nord"): nothing to absorb, O = R + the same
+      38 characters, ned = 38/55 = 0.690909, equal to the duplicated form. text_f1 1.0.
+    output: |
+      Umsatz je Region:
+
+      Region Jahr Wert
+
+      Nord 2024 10
+
+      2025 20
+    expect:
+      ned: {value: [0.6909, 0.6910]}
+      text_f1: {value: [1.0, 1.0]}
