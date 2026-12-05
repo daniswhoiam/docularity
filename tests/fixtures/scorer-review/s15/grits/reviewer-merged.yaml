@@ -70,6 +70,28 @@ cases:
       grits_con: {value: [1.0, 1.0]}
       grits_top: {value: [1.0, 1.0]}
 
+  - id: rowspan-zero-in-thead
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      The row span written rowspan="0" in a thead of two rows. In HTML a row span
+      of 0 reaches the end of its row group (grid docstring: "rowspan="0" reaches
+      the end of the row group"), here two rows, as in the reference. Same grids:
+      F = 1 on both.
+    output: |
+      <table>
+      <thead>
+      <tr><th rowspan="0">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>Inland</th><th>Export</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </tbody>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
   - id: rowspan-past-the-last-row
     kind: equivalence
     policy: "4.1"

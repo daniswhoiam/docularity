@@ -63,6 +63,26 @@ cases:
       grits_con: {value: [1.0, 1.0]}
       grits_top: {value: [1.0, 1.0]}
 
+  - id: no-break-spaces-in-empty-cells
+    kind: equivalence
+    policy: "5"
+    description: >-
+      HTML whose empty cells hold &nbsp;, as HTML exports often write them. A
+      no-break space maps to a space and whitespace collapses (policy 5), which
+      leaves nothing: each such cell reads "", equal to the reference's empty
+      cell (similarity 1). Same grids: F = 1 on both. (Were a lone space kept, ""
+      against " " would be 0 at three positions: F = 5/8.)
+    output: |
+      <table>
+      <tr><th>Name</th><th>Wert</th></tr>
+      <tr><td>Kiel</td><td>&nbsp;</td></tr>
+      <tr><td>&nbsp;</td><td>&nbsp;</td></tr>
+      <tr><td>Ulm</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
   - id: dash-in-empty-cell
     kind: known-bad
     policy: "1"

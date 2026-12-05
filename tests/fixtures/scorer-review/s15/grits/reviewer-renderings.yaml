@@ -146,6 +146,24 @@ cases:
       grits_con: {value: [1.0, 1.0]}
       grits_top: {value: [1.0, 1.0]}
 
+  - id: html-caption-from-the-paragraph
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The paragraph before the table moved into a <caption>. A caption is not a
+      row or a cell of the table (the grid is built from rows and cells), so the
+      grid is the reference's 3x3: F = 1 on both.
+    output: |
+      <table>
+      <caption>Messwerte nach Ort.</caption>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
   - id: html-attributes-and-row-headers
     kind: equivalence
     policy: "4"
