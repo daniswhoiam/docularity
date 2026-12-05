@@ -646,3 +646,24 @@ def test_every_value_lies_between_zero_and_one(tree: DocTree, output: str) -> No
         assert got.unpaired_output == len(tables) - paired
         if not paired:
             assert value == 0.0
+
+
+def test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free() -> None:
+    """With footnotes in the ground truth, a table whose cells hold nothing but
+    marker-shaped elements holds no text (S15-Q14) and is left out of the unpaired count,
+    as teds_policy leaves it out of its count. The reference rendering writes a ground-truth
+    table of references only (not a table of the reference view) as such a table."""
+    tree = document(
+        table(["Region", "Umsatz"], ["Nord", "10"]),
+        table([{"inlines": [NOTE]}]),
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Geschätzt.")]}],
+    )
+    close(values(tree, render_reference_markdown(tree)), (1.0,), unpaired=0)
+    # Without footnotes in the ground truth the same table is text, and counted.
+    plain = document(table(["Region", "Umsatz"], ["Nord", "10"]))
+    output = (
+        pipe_table(["Region", "Umsatz"], ["Nord", "10"])
+        + "\n"
+        + html_table("<td><sup>1</sup></td>")
+    )
+    close(values(plain, output), (1.0,), unpaired=1)

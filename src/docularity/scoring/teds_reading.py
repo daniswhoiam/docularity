@@ -42,7 +42,10 @@ Reference and output tables are paired exactly as slice 1 pairs them
 (:func:`docularity.scoring.tables.compare_tables`, shared with ``table_cell_f1`` and
 ``teds_policy``). Every reference table is one sample: a paired one scores TEDS of
 the pair, one without a partner scores 0. An output table without a partner is not
-a sample; it is counted. Values are listed in the reference's order.
+a sample; it is counted, unless, in a document whose ground truth has footnotes, its
+cells hold nothing but marker-shaped elements: with markers free (S15-Q14) such a
+table holds no text, and slice 1 does not count it either (``teds_policy``). Values
+are listed in the reference's order.
 
 A pair's value is the official TEDS clamped at 0 (S15-Q13, ADR 0039): the official code
 does not clamp, and a value below 0 would let an output score worse than a failed
@@ -162,7 +165,7 @@ class TableValues:
     values: tuple[float, ...]
     """One per reference table, in the reference's order; 0 for a table without partner."""
     unpaired_output: int
-    """How many output tables have no partner. They are not samples."""
+    """How many output tables that hold content have no partner. They are not samples."""
 
     @property
     def mean(self) -> float:
@@ -235,4 +238,11 @@ def score_document(
         # S15-Q15 (open): a published size limit for the pair would be checked here,
         # before the distance, as teds_policy checks MAX_TABLE_NODE_PAIRS.
         values.append(max(0.0, teds(ours, theirs)))
-    return TableValues(values=tuple(values), unpaired_output=len(alignment.extra))
+    # Content as slice 1 reads it where nothing is compared: every marker-shaped element
+    # taken for a marker where it can be one (the expression teds_policy counts with).
+    unpaired = sum(
+        1
+        for grid in alignment.extra
+        if any(item.text.content(markers_possible=markers_possible) for item in grid.cells)
+    )
+    return TableValues(values=tuple(values), unpaired_output=unpaired)

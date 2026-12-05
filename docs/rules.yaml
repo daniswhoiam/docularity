@@ -1265,7 +1265,8 @@ rules:
     rule: >-
       A document's `teds` and `teds_s` are one value per reference table, the tables paired
       as slice 1 pairs them: a pair scores its TEDS clamped at 0, a reference table without a
-      partner scores 0, and an output table without a partner is counted, not scored.
+      partner scores 0, and an output table without a partner is counted, not scored, unless
+      it holds nothing but marker-shaped elements in a document with footnotes.
     decided:
       - adr: "0039"
       - adr: "0022 B1"
@@ -1278,6 +1279,7 @@ rules:
       - test: tests/scoring/test_teds_reading.py::test_a_missing_table_scores_zero
       - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
       - test: tests/scoring/test_teds_reading.py::test_a_value_below_zero_is_clamped_at_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
       - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
       - fixture: tests/fixtures/scorers-unregistered/teds/below-zero.yaml
   - id: metrics-applicability-from-ground-truth
