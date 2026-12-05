@@ -19,6 +19,6 @@ per-table values with their arithmetic.
   here, or something else) and adjust the bounds if it is something else.
 - Delete `tests/scoring/test_teds_fixtures.py` and this directory.
 
-`footnote-marker-in-a-cell.yaml` holds a bound that depends on open point 3 of ADR 0039
-(a footnote marker in a cell counts as text); it changes if that point is decided
-otherwise.
+`footnote-marker-in-a-cell.yaml` holds a bound of the reading as built, in which a
+footnote marker in a cell counts as text. S15-Q14 decided otherwise (ADR 0039, not built
+yet); when it is built, the case `with-the-marker` scores 1.0 on `teds`.

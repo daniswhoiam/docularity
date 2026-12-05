@@ -43,7 +43,7 @@ No ``max(0, ...)``: like the official code, the value can fall below 0 for two
 tables of very different shapes with little text in common (it never falls below
 -1, since every node but the root can be deleted and inserted). Whether docularity
 reports such a value as it is or at 0 is decided in the reading of a document, not
-here (ADR 0039, open point 1).
+here (S15-Q13: a document's reading clamps at 0; ADR 0039).
 
 Two identical trees are recognized without computing a distance: their distance
 is 0, since every cost is non-negative and the identity mapping costs nothing.

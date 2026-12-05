@@ -2,7 +2,8 @@ schema_version: 1
 author: implementer
 description: >
   A table of 2 rows of 2 cells whose cell "Nord" holds a footnote reference: n = 6. The
-  bounds of the case with a marker depend on open point 3 of ADR 0039, as built: a
+  bounds of the case with a marker are those of the reading as built (S15-Q14 changes
+  them to 1.0 when it is built, ADR 0039): a
   footnote marker in an output cell is text for teds (no policy tolerance), while the
   reference's text has no marker. The reference rendering writes the marker as well.
 tree:

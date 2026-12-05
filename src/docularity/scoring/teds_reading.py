@@ -28,7 +28,9 @@ The reading without sections (S15-Q5 (b), the default)
   italics, superscript, links) is dropped on both sides: only the text counts.
   Blocks inside a cell (paragraphs, list items, lines broken by ``<br>``) are joined
   by a space. In the output, the visible text of every element inside the cell is
-  text, a footnote marker and a typed list label included (no policy tolerance).
+  text, a footnote marker and a typed list label included (no policy tolerance). S15-Q14
+  decided that a marker slice 1 treats as free in a cell is not part of its text; that is
+  not built yet (ADR 0039, "Decisions and what is open").
 * **The element count** ``n`` of such a tree is its rows plus its cells.
 
 A document (S15-Q6 (a))

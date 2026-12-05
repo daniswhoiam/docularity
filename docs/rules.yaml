@@ -1239,19 +1239,22 @@ rules:
     group: metrics
     rule: >-
       A document's `teds` and `teds_s` are one value per reference table, the tables paired
-      as slice 1 pairs them: a reference table without a partner scores 0, and an output
-      table without a partner is counted, not scored.
+      as slice 1 pairs them: a pair scores its TEDS clamped at 0, a reference table without a
+      partner scores 0, and an output table without a partner is counted, not scored.
     decided:
       - adr: "0039"
       - adr: "0022 B1"
       - question: S15-Q6
+      - question: S15-Q13
     code:
       - src/docularity/scoring/teds_reading.py::score_document
       - src/docularity/scoring/tables.py::compare_tables
     held_by:
       - test: tests/scoring/test_teds_reading.py::test_a_missing_table_scores_zero
       - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
+      - test: tests/scoring/test_teds_reading.py::test_a_value_below_zero_is_clamped_at_zero
       - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
+      - fixture: tests/fixtures/scorers-unregistered/teds/below-zero.yaml
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-

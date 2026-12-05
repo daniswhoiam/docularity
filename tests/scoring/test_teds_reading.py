@@ -366,7 +366,7 @@ def test_a_list_in_a_cell_reads_its_items() -> None:
 
 
 def test_a_footnote_marker_in_a_cell_counts_as_text() -> None:
-    """Open point 3 of ADR 0039: a marker is text for these metrics, so the reference
+    """As built, before S15-Q14 (b) is built: a marker is text, so the reference
     rendering itself, which writes a marker in the cell, is charged for it."""
     tree = document(
         table(
@@ -387,7 +387,7 @@ def test_a_footnote_marker_in_a_cell_counts_as_text() -> None:
 
 
 def test_a_nested_table_is_text_of_its_cell_and_a_table_of_its_own() -> None:
-    """Open point 4 of ADR 0039, as built: the outer cell reads "Region x", and the
+    """A limit of ADR 0039, kept as built: the outer cell reads "Region x", and the
     nested table is an output table of its own, here without a partner."""
     output = html_table(
         "<td>Region<table><tr><td>x</td></tr></table></td><td>Umsatz</td>",
@@ -399,7 +399,7 @@ def test_a_nested_table_is_text_of_its_cell_and_a_table_of_its_own() -> None:
 
 
 def test_spans_are_read_as_laid_out() -> None:
-    """Open point 5 of ADR 0039, as built: a row span reaching past the table is cut where
+    """A limit of ADR 0039, kept as built: a row span reaching past the table is cut where
     the table ends, as a browser draws it (the official code reads the attribute)."""
     tree = document(table([cell("X", rowspan=2), "a"], ["b"]))
     output = html_table('<td rowspan="3">X</td><td>a</td>', "<td>b</td>")
