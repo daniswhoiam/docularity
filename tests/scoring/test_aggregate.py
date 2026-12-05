@@ -90,7 +90,7 @@ def test_repetitions_are_averaged_within_a_document_first() -> None:
         record("c", 0.75, repetition=1),
     ]
     per_doc = document_scores(DOCS, (ENGINE,), 2, ("m",), scores)[ENGINE]
-    assert per_doc == {"a": {"m": 0.5}, "b": {"m": 0.5}, "c": {"m": 0.5}}
+    assert per_doc == {"a": {"m": (0.5,)}, "b": {"m": (0.5,)}, "c": {"m": (0.5,)}}
     (result,) = aggregate(DOCS, (ENGINE,), 2, ("m",), scores)
     assert result.overall.metrics["m"].mean == 0.5
     assert (result.overall.n_attempts, result.overall.n_failed) == (6, 1)
@@ -403,3 +403,141 @@ def test_two_renderings_of_one_tree_with_different_ground_truths_are_refused() -
         ),
     ):
         check_trees(entries)
+
+
+# ---------------------------------------------------------------------------
+# A metric scored per table (ADR 0022, decision B1; S15-Q6)
+# ---------------------------------------------------------------------------
+
+
+def table_record(
+    doc_id: str,
+    tables: tuple[float, ...] | None,
+    *,
+    engine: EngineKey = ENGINE,
+    repetition: int = 0,
+    status: AttemptStatus = "ok",
+) -> ScoreRecord:
+    """A record of the metric "t", which holds one value per reference table."""
+    score = (
+        MetricScore(value=None)
+        if tables is None
+        else MetricScore(value=sum_of(tables) / len(tables), per_table=tables)
+    )
+    return ScoreRecord(
+        run_id="run",
+        engine=engine.engine,
+        config=engine.config,
+        doc_id=doc_id,
+        repetition=repetition,
+        status=status,
+        metrics={"t": score},
+    )
+
+
+def sum_of(values: tuple[float, ...]) -> float:
+    import math
+
+    return math.fsum(values)
+
+
+def test_a_metric_scored_per_table_is_averaged_over_tables_not_documents() -> None:
+    """Document a has three tables, c has one, b none: the mean is over the four tables."""
+    scores = [
+        table_record("a", (1.0, 1.0, 0.0)),
+        table_record("b", None),
+        table_record("c", (0.0,)),
+    ]
+    (result,) = aggregate(DOCS, (ENGINE,), 1, ("t",), scores)
+    overall = result.overall.metrics["t"]
+    assert overall.mean == 0.5  # not (2/3 + 0) / 2, the mean over documents
+    assert (overall.n_docs, overall.n_samples) == (2, 4)
+    prose = result.by_category["prose"].metrics["t"]
+    assert (prose.mean, prose.n_docs, prose.n_samples) == (pytest.approx(2 / 3), 1, 3)
+    tables = result.by_category["tables"].metrics["t"]
+    assert (tables.mean, tables.n_docs, tables.n_samples) == (0.0, 1, 1)
+
+
+def test_a_metric_with_one_value_per_document_counts_its_documents_as_samples() -> None:
+    scores = [record("a", 1.0), record("b", None), record("c", 0.0)]
+    (result,) = aggregate(DOCS, (ENGINE,), 1, ("m",), scores)
+    overall = result.overall.metrics["m"]
+    assert (overall.mean, overall.n_docs, overall.n_samples) == (0.5, 2, 2)
+
+
+def test_a_tables_repetitions_are_averaged_before_the_tables_are() -> None:
+    scores = [
+        table_record("a", (1.0, 0.0), repetition=0),
+        table_record("a", (0.0, 0.0), repetition=1, status="error"),
+        table_record("b", None, repetition=0),
+        table_record("b", None, repetition=1),
+        table_record("c", (0.5,), repetition=0),
+        table_record("c", (1.0,), repetition=1),
+    ]
+    per_engine = document_scores(DOCS, (ENGINE,), 2, ("t",), scores)
+    assert per_engine[ENGINE]["a"]["t"] == (0.5, 0.0)
+    assert per_engine[ENGINE]["b"]["t"] is None
+    assert per_engine[ENGINE]["c"]["t"] == (0.75,)
+    (result,) = aggregate(DOCS, (ENGINE,), 2, ("t",), scores)
+    assert result.overall.metrics["t"].mean == pytest.approx(1.25 / 3)
+    assert result.overall.metrics["t"].n_samples == 3
+
+
+def test_the_interval_of_a_per_table_mean_draws_a_tree_with_all_its_tables() -> None:
+    docs = (
+        DocRef("a", "prose", "p", "tree-1"),
+        DocRef("b", "prose", "q", "tree-1"),
+        DocRef("c", "tables", "p", "tree-2"),
+    )
+    scores = [
+        table_record("a", (1.0, 0.0)),
+        table_record("b", (1.0, 0.5)),
+        table_record("c", (0.25,)),
+    ]
+    (result,) = aggregate(docs, (ENGINE,), 1, ("t",), scores)
+    values = [1.0, 0.0, 1.0, 0.5, 0.25]
+    trees = ["tree-1", "tree-1", "tree-1", "tree-1", "tree-2"]
+    assert result.overall.metrics["t"].interval == mean_interval(values, trees)
+
+
+def test_records_that_disagree_on_the_number_of_tables_are_refused() -> None:
+    """The number of tables is the ground truth's: no engine can hold fewer or more."""
+    scores = [
+        *(table_record(doc, (1.0, 1.0)) for doc in ("a", "b", "c")),
+        table_record("a", (1.0,), engine=OTHER),
+        *(table_record(doc, (1.0, 1.0), engine=OTHER) for doc in ("b", "c")),
+    ]
+    with pytest.raises(AggregationError, match="how many tables t has in a"):
+        aggregate(DOCS, (ENGINE, OTHER), 1, ("t",), scores)
+
+
+def test_a_record_with_one_value_where_others_hold_tables_is_refused() -> None:
+    scores = [
+        table_record("a", (1.0, 1.0)),
+        table_record("b", (1.0,)),
+        table_record("c", (1.0,)),
+        ScoreRecord(
+            run_id="run", engine="two", config="default", doc_id="a", repetition=0, status="ok",
+            metrics={"t": MetricScore(value=1.0)},
+        ),
+        *(table_record(doc, (1.0,), engine=OTHER) for doc in ("b", "c")),
+    ]  # fmt: skip
+    with pytest.raises(AggregationError, match="how many tables"):
+        aggregate(DOCS, (ENGINE, OTHER), 1, ("t",), scores)
+
+
+def test_a_pairwise_difference_of_a_per_table_metric_is_taken_over_tables() -> None:
+    ours = [table_record("a", (1.0, 1.0, 0.0)), table_record("b", None), table_record("c", (1.0,))]
+    theirs = [
+        table_record("a", (0.0, 1.0, 0.0), engine=OTHER),
+        table_record("b", None, engine=OTHER),
+        table_record("c", (0.0,), engine=OTHER),
+    ]
+    (pair,) = pairwise_differences(DOCS, (ENGINE, OTHER), 1, ("t",), [*ours, *theirs])
+    compared = pair.metrics["t"]
+    assert (compared.n_docs, compared.n_samples) == (2, 4)
+    assert compared.difference == paired_difference(
+        [1.0, 1.0, 0.0, 1.0], [0.0, 1.0, 0.0, 0.0], ["a", "a", "a", "c"]
+    )
+    assert compared.difference is not None
+    assert compared.difference.mean == 0.5

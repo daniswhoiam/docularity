@@ -118,6 +118,7 @@ def baseline_reports(
                     limit=bound.limit,
                     observed=shown.mean,
                     n_docs=shown.n_docs,
+                    n_samples=shown.n_samples,
                     within=None if shown.mean is None else bound.holds(shown.mean),
                 )
             )
@@ -152,6 +153,7 @@ def oracle_report(context: RunContext, metrics: tuple[str, ...]) -> OracleReport
                 limit=bound.limit,
                 observed=shown.mean,
                 n_docs=shown.n_docs,
+                n_samples=shown.n_samples,
                 within=None if shown.mean is None else bound.holds(shown.mean),
             )
         )

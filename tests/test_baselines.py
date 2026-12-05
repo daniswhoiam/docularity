@@ -16,7 +16,7 @@ from docularity.baselines import (
     oracle_bounds,
 )
 from support.directions import DISTANCE, register
-from support.pipeline import ALL_METRICS
+from support.pipeline import SLICE_ONE_METRICS
 
 METRICS = ("text_f1", "heading_f1", "table_cell_f1", "teds_policy")
 
@@ -43,8 +43,8 @@ def test_empty_must_score_at_most_one_hundredth_on_every_metric() -> None:
 def test_the_oracle_must_score_at_least_0_99_on_every_metric() -> None:
     """Decision D3: within 0.01 of the best value, which is 1 for each metric of slice 1."""
     assert (ORACLE_MARGIN, ORACLE_MINIMUM) == (0.01, 0.99)
-    assert oracle_bounds(ALL_METRICS) == tuple(
-        Bound(metric=metric, kind="at least", limit=0.99) for metric in ALL_METRICS
+    assert oracle_bounds(SLICE_ONE_METRICS) == tuple(
+        Bound(metric=metric, kind="at least", limit=0.99) for metric in SLICE_ONE_METRICS
     )
 
 
@@ -100,3 +100,23 @@ def test_a_bound_holds_at_its_limit() -> None:
     assert at_least.holds(1.0)
     assert at_least.holds(0.9)
     assert not at_least.holds(0.8999999)
+
+
+def test_the_bounds_of_the_field_standard_metrics() -> None:
+    """Question S15-Q8, decided (a) on 2026-12-05."""
+    field = ("ned", "teds", "teds_s", "grits_con", "grits_top")
+    tables = field[1:]
+    # empty: at the worst value of every metric, which is 1 for the distance.
+    assert baseline_bounds("empty", field) == (
+        Bound(metric="ned", kind="at least", limit=0.99),
+        *(Bound(metric=metric, kind="at most", limit=0.01) for metric in tables),
+    )
+    # raw-text: no table, so every reference table is without a partner; no bound on ned.
+    assert baseline_bounds("raw-text", field) == tuple(
+        Bound(metric=metric, kind="at most", limit=0.01) for metric in tables
+    )
+    # The oracle: at the best value of every metric.
+    assert oracle_bounds(field) == (
+        Bound(metric="ned", kind="at most", limit=0.01),
+        *(Bound(metric=metric, kind="at least", limit=0.99) for metric in tables),
+    )

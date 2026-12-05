@@ -50,8 +50,12 @@ class BaselineCheck(_Model):
     kind: BoundKind
     limit: float
     observed: float | None
-    """The baseline's mean over the documents the metric applies to; null if there are none."""
+    """The baseline's mean over the documents the metric applies to, or over their reference
+    tables for a metric scored per table; null if there are none."""
     n_docs: int
+    n_samples: int
+    """Number of values ``observed`` is the mean of: ``n_docs``, or the number of reference
+    tables of those documents for a metric scored per table."""
     within: bool | None
     """Whether the bound holds; null if the metric applies to no document of the corpus."""
 
