@@ -23,6 +23,16 @@ on every metric.
 rendering scored, must score at least :data:`ORACLE_MINIMUM` on every metric that
 applies (:func:`oracle_bounds`).
 
+**Each metric's direction** (question S15-Q4, decided (a) on 2026-12-05). The bounds that
+hold for every metric are read in that metric's direction, which the scorer registry
+gives: ``empty`` stays within :data:`EMPTY_MARGIN` of a metric's worst value, and the
+oracle within :data:`ORACLE_MARGIN` of its best. Where higher is better (every metric of
+slice 1) that is "at most 0.01" and "at least 0.99", as SPEC 3.7 and decision D3 state
+them; where lower is better it is "at least 0.99" and "at most 0.01". ``raw-text`` is
+bounded on the metrics SPEC 3.7 and decision D2 name, each stated in that metric's own
+values. A metric without a scorer has no known direction and gets no bound; V5 fails a
+run that names one.
+
 "If a baseline leaves its bounds, the scorers are suspect." The report shows
 each baseline next to its bounds, and ``docularity verify`` (check V6) fails a
 run in which one is out of bounds.
@@ -43,11 +53,14 @@ from typing import Final, Literal
 
 from pydantic import BaseModel, ConfigDict
 
+from docularity.scoring.registry import SCORERS, Direction, Scorer
+
 EMPTY: Final = "empty"
 RAW_TEXT: Final = "raw-text"
 
-#: SPEC 3.7, ``empty``: "all metrics <= 0.01".
-EMPTY_MAXIMUM: Final = 0.01
+#: SPEC 3.7, ``empty``: "all metrics <= 0.01". In each metric's direction (S15-Q4): within
+#: this distance of its worst value.
+EMPTY_MARGIN: Final = 0.01
 
 #: ``table_cell_f1`` of a document's text without any table (see the module docstring).
 FLATTENED_TABLE_CELL_F1: Final = 0.0
@@ -84,14 +97,42 @@ _RAW_TEXT_BOUNDS: Final = (
 
 BASELINE_ADAPTERS: Final = (EMPTY, RAW_TEXT)
 
-#: Decision D3 of the S1 remainder spec: the oracle row scores at least this on every metric
-#: that applies (expected 1.0). The oracle is a ceiling, not an adapter (``scoring.oracle``).
-ORACLE_MINIMUM: Final = 0.99
+#: Decision D3 of the S1 remainder spec: the oracle row scores at least 0.99 on every metric
+#: that applies (expected 1.0). In each metric's direction (S15-Q4): within this distance of
+#: its best value. The oracle is a ceiling, not an adapter (``scoring.oracle``).
+ORACLE_MARGIN: Final = 0.01
+
+#: The oracle's bound on a metric where higher is better: 0.99, as the report's text states
+#: it. How the report words the bound of a metric where lower is better is question S15-Q7.
+ORACLE_MINIMUM: Final = Direction.HIGHER_IS_BETTER.best - ORACLE_MARGIN
+
+
+def _from(start: float, toward: float, margin: float) -> float:
+    """The value ``margin`` away from ``start`` toward ``toward``: two ends of [0, 1]."""
+    return start + margin if toward > start else start - margin
+
+
+def _no_worse_than(scorer: Scorer, limit: float) -> Bound:
+    higher = scorer.direction is Direction.HIGHER_IS_BETTER
+    return Bound(metric=scorer.name, kind="at least" if higher else "at most", limit=limit)
+
+
+def _no_better_than(scorer: Scorer, limit: float) -> Bound:
+    higher = scorer.direction is Direction.HIGHER_IS_BETTER
+    return Bound(metric=scorer.name, kind="at most" if higher else "at least", limit=limit)
+
+
+def _scorers(metrics: Sequence[str]) -> list[Scorer]:
+    """The scorers of ``metrics``, in their order, leaving out a metric without one."""
+    return [SCORERS[metric] for metric in metrics if metric in SCORERS]
 
 
 def oracle_bounds(metrics: Sequence[str]) -> tuple[Bound, ...]:
-    """The bound of decision D3 on each of ``metrics``, in metric order."""
-    return tuple(Bound(metric=metric, kind="at least", limit=ORACLE_MINIMUM) for metric in metrics)
+    """The bound of decision D3 on each of ``metrics``, in metric order and its direction."""
+    return tuple(
+        _no_worse_than(scorer, _from(scorer.best, scorer.worst, ORACLE_MARGIN))
+        for scorer in _scorers(metrics)
+    )
 
 
 def is_baseline(adapter: str) -> bool:
@@ -101,13 +142,17 @@ def is_baseline(adapter: str) -> bool:
 def baseline_bounds(adapter: str, metrics: Sequence[str]) -> tuple[Bound, ...]:
     """The bounds that apply to ``adapter`` on a run with ``metrics``, in metric order.
 
-    Empty for an adapter that is not a baseline.
+    Empty for an adapter that is not a baseline. ``empty``'s bound on each metric is read in
+    the metric's direction.
     """
     if adapter == EMPTY:
         return tuple(
-            Bound(metric=metric, kind="at most", limit=EMPTY_MAXIMUM) for metric in metrics
+            _no_better_than(scorer, _from(scorer.worst, scorer.best, EMPTY_MARGIN))
+            for scorer in _scorers(metrics)
         )
     if adapter == RAW_TEXT:
         by_metric = {bound.metric: bound for bound in _RAW_TEXT_BOUNDS}
-        return tuple(by_metric[metric] for metric in metrics if metric in by_metric)
+        return tuple(
+            by_metric[scorer.name] for scorer in _scorers(metrics) if scorer.name in by_metric
+        )
     return ()

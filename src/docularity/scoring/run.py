@@ -3,15 +3,16 @@
 It also writes the oracle row (decision D3; :mod:`docularity.scoring.oracle`) to
 ``oracle.jsonl``: every document's reference rendering, scored the same way.
 
-Every attempt gets a score record, failed ones included (they score 0). Scoring
+Every attempt gets a score record, failed ones included (they score each metric's
+worst value, which the scorer registry gives: question S15-Q4). Scoring
 refuses to proceed if anything it reads does not match its pin: a missing or
 duplicated attempt, a ground-truth file whose hash differs from the manifest, or
 a stored output whose hash differs from the attempt record.
 
 An ``ok`` output that exceeds a published output limit
 (:mod:`docularity.adapters.limits`) is ``unscorable`` (SPEC 3.3; ADR 0022,
-decision B4): its score record carries that status and 0 on every metric that
-applies, and its attempt record is left as the runner wrote it. Only a published
+decision B4): its score record carries that status and the worst value of every
+metric that applies, and its attempt record is left as the runner wrote it. Only a published
 limit does that. Anything else the scorers raise is a defect of docularity, and
 scoring stops instead of charging it to the engine.
 """

@@ -12,11 +12,15 @@ short:
 
 * one per-sample record per attempt and per metric that applies to the
   attempt's document (the schema asks for one record per aggregate result);
-  a failed attempt is there like any other, scored 0, with its status as the
-  record's ``error``;
+  a failed attempt is there like any other, scored the metric's worst value,
+  with its status as the record's ``error``;
 * one aggregate result per metric that applies to at least one document: the
   same mean and interval the report shows, with the attempt and failure
   counts beside it.
+
+Each metric's direction comes from the scorer registry (question S15-Q4): it
+gives ``lower_is_better``, the range and the worst value a failure scores, and
+``is_correct`` keeps its meaning, the metric at its best value.
 
 The export is a function of the run directory alone. Nothing reads a clock: the
 timestamps come from the receipt, and the file names are UUIDs derived from the
@@ -64,6 +68,7 @@ from docularity.scoring.aggregate import (
     aggregate,
 )
 from docularity.scoring.records import ScoreRecord
+from docularity.scoring.registry import SCORERS
 from docularity.scoring.run import ScoreError, read_output
 
 #: The benchmark the records describe: docularity's own corpus. It is the
@@ -83,8 +88,8 @@ EXTRACTION_METHOD: Final = "whole_output"
 #: Where ``export eee`` writes when no output directory is given, inside the run directory.
 DEFAULT_OUT: Final = "eee"
 
-#: The attempt outcomes that are failures. Each scores 0 on every metric that
-#: applies, stays in every denominator and is exported with its status as the
+#: The attempt outcomes that are failures. Each scores the worst value of every
+#: metric that applies, stays in every denominator and is exported with its status as the
 #: per-sample ``error``. ``unscorable`` is assigned by ``docularity score`` (spec
 #: WP3). A status that is neither this nor success stops the export: it is never
 #: guessed at and never dropped.
@@ -294,8 +299,12 @@ def _attempt_rows(
         score = record.metrics[metric]
         if score.value is None:
             continue
-        if error is not None and score.value != 0.0:
-            raise ExportError(f"failed attempt {tuple(attempt.key)} has a non-zero {metric} score")
+        scorer = SCORERS[metric]
+        if error is not None and score.value != scorer.worst:
+            raise ExportError(
+                f"failed attempt {tuple(attempt.key)} has a {metric} score other than the worst "
+                "value"
+            )
         metadata = {
             "run_id": attempt.run_id,
             "adapter": attempt.engine,
@@ -329,7 +338,7 @@ def _attempt_rows(
                 "input": {"raw": raw, "reference": reference},
                 "output": {"raw": output},
                 "answer_attribution": attribution,
-                "evaluation": {"score": score.value, "is_correct": score.value == 1.0},
+                "evaluation": {"score": score.value, "is_correct": score.value == scorer.best},
                 "performance": {"latency_ms": attempt.wall_ms},
                 "error": error,
                 "metadata": metadata,
@@ -356,6 +365,7 @@ def _metric_result(
     spec = context.spec.spec
     bootstrap = bootstrap_summary()
     version = scoring.scorer_versions[metric]
+    scorer = SCORERS[metric]
     generation_args: dict[str, Any] = {"sandbox": {"type": context.receipt.host.container_runtime}}
     if spec.timeout_s.is_integer():
         generation_args["eval_limits"] = {"time_limit": int(spec.timeout_s)}
@@ -367,16 +377,16 @@ def _metric_result(
             "evaluation_description": (
                 f"docularity {metric} (scorer {version}, representation policy "
                 f"{scoring.policy_version}): the mean over the documents the metric applies "
-                "to of each document's mean over its repetitions. A failed attempt scores 0 "
-                "and stays in the denominator."
+                f"to of each document's mean over its repetitions. A failed attempt scores "
+                f"{scorer.worst:g} and stays in the denominator."
             ),
             "metric_id": f"{METRIC_NAMESPACE}.{metric}",
             "metric_name": metric,
             "metric_unit": "proportion",
-            "lower_is_better": False,
+            "lower_is_better": scorer.lower_is_better,
             "score_type": "continuous",
-            "min_score": 0.0,
-            "max_score": 1.0,
+            "min_score": min(scorer.best, scorer.worst),
+            "max_score": max(scorer.best, scorer.worst),
             "additional_details": {
                 "scorer_version": version,
                 "policy_version": scoring.policy_version,
@@ -540,6 +550,12 @@ def build_export(context: RunContext, scores: Sequence[ScoreRecord]) -> EeeExpor
     spec = context.spec.spec
     if set(scoring.scorer_versions) != set(spec.metrics):
         raise ExportError("the receipt's scorer versions do not cover the run spec's metrics")
+    unknown = [metric for metric in spec.metrics if metric not in SCORERS]
+    if unknown:
+        raise ExportError(
+            f"the run spec names {len(unknown)} metric(s) this harness has no scorer for, so "
+            "which way they are better is not known (S15-Q4)"
+        )
     try:
         aggregates = aggregate(
             context.docs, context.engines, spec.repetitions, spec.metrics, scores
