@@ -3,17 +3,13 @@
 - **For:** slice S1.5, WP6 and exit criterion 3 (`docs/slices/s1.5.md`): every metric's
   definition, its source, and every difference between a docularity metric and its field
   relative.
-- **State:** written on 2026-12-05 from branch `s1.5` at `1762c02`.
+- **State:** written on 2026-12-05. The family, the direction and whether a metric is scored
+  per table are what `src/docularity/scoring/registry.py` registers; a test holds this page's
+  overview table to it.
 - **Sources:** SPEC §3.5 and §3.7; the docstrings under `src/docularity/scoring/`; ADRs 0006,
   0007, 0014, 0015, 0022, 0028, 0037, 0038, 0039 and 0040; questions S15-Q2 to S15-Q16 in
   `docs/slices/s1.5-questions.md`; `docs/slices/s1.5.md` §9. Each statement names its source in
   parentheses. Nothing here is taken from any other place.
-
-TODO(orchestrator): on `s1.5` at `1762c02` the five field-standard metrics are built but not
-registered (ADR 0038, 0039 and 0040 are drafts), and `registry.py` holds a direction for the six
-slice-1 metrics only, with no family and no per-table flag. The family, direction and
-aggregation given below for the five are the decided ones (S15-Q4, S15-Q7, ADR 0022 B1, S15-Q6).
-Check them against the registry once WP6 registers the metrics.
 
 ## 1. Two families
 
@@ -81,9 +77,11 @@ The versions are the `VERSION` constants of the modules in `src/docularity/scori
 - **Secondary:** `teds_policy` is reported beside the others, and nothing is ranked by it
   (SPEC §3.5).
 
-TODO(orchestrator): no decision record says how a failed or unscorable attempt is recorded for
-the four per-table metrics. S15-Q4 says it gets the worst value; the reading "0 for each
-reference table of the document" is the obvious one, but it is not written down anywhere.
+**A failed attempt on a metric scored per table** gets the worst value, 0, for every reference
+table of the document: its score record holds as many zeros as the ground truth has tables, so a
+failure counts for as many tables as a success would
+(`MetricScore.per_table`, `registry.score_failure`; approval of the plan, 2026-12-05: "the
+score record holds one value per reference table").
 
 ## 3. The docularity metrics
 

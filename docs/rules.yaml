@@ -751,7 +751,7 @@ rules:
       - src/docularity/scoring/registry.py::score_failure
       - src/docularity/scoring/records.py::failed_metric_score
       - src/docularity/scoring/records.py::ScoreRecord
-      - src/docularity/verify/checks/v04_denominators.py::_document_score
+      - src/docularity/verify/checks/v04_denominators.py::_document_samples
     held_by:
       - test: tests/scoring/test_aggregate.py::test_failed_attempts_score_zero_and_stay_in_the_mean
       - test: tests/mutation/test_v04_denominator_integrity.py::test_a_mean_computed_over_successful_attempts_only_is_caught
@@ -1100,7 +1100,7 @@ rules:
       - test: tests/scoring/test_metric_properties.py::test_all_six_metrics_of_slice_1_are_registered
     about:
       - metric: text_f1
-  - id: metric-ned-draft
+  - id: metric-ned
     group: metrics
     rule: >-
       `ned` is the character Levenshtein distance between the body's text and the output's text
@@ -1120,15 +1120,15 @@ rules:
       - src/docularity/scoring/allocation.py::StreamPiece
       - src/docularity/scoring/allocation.py::Allocation
     held_by:
-      - test: tests/scoring/test_ned.py::test_pending_fixture_expectation_holds
+      - fixture: tests/fixtures/scorers/ned
       - test: tests/scoring/test_ned.py::test_the_output_text_is_what_text_f1_counts
       - test: tests/scoring/test_ned.py::test_a_trees_own_reference_rendering_is_at_distance_zero
+    about:
+      - metric: ned
     note: >-
-      Built and not yet registered (S1.5 WP2): becomes `metric-ned`, about the metric `ned`,
-      when the registry knows lower-is-better metrics; its fixtures wait in
-      tests/fixtures/scorer-pending/ned. The allocation records where its decisions stand in
-      the output for it, without changing any decision. Two limits applied as built and
-      deferred (S15-Q11, S15-Q12; ADR 0038, section 6).
+      Registered as a field-standard metric where lower is better (S1.5 WP6). The allocation
+      records where its decisions stand in the output for it, without changing any decision.
+      Two limits applied as built and deferred (S15-Q11, S15-Q12; ADR 0038, section 6).
   - id: metric-ned-output-tables
     group: metrics
     rule: >-
@@ -1140,7 +1140,7 @@ rules:
     code:
       - src/docularity/scoring/body_text.py::output_fragments
     held_by:
-      - fixture: tests/fixtures/scorer-pending/ned/tables.yaml
+      - fixture: tests/fixtures/scorers/ned/tables.yaml
     note: Applied as the default and deferred; no slice-1 output has more tables than its ground truth.
   - id: metric-ned-header-copies
     group: metrics
@@ -1154,7 +1154,7 @@ rules:
     code:
       - src/docularity/scoring/body_text.py::_counted_held
     held_by:
-      - fixture: tests/fixtures/scorer-pending/ned/running-title.yaml
+      - fixture: tests/fixtures/scorers/ned/running-title.yaml
     note: >-
       Deferred; occurs in no slice-1 output and no agreed fixture. The fixture holds the case
       where C4 makes none neutral, in which there is nothing to choose.
@@ -1303,8 +1303,10 @@ rules:
       - test: tests/scoring/test_grits_engine.py::test_a_tie_between_the_diagonal_and_skipping_goes_to_the_diagonal
       - test: tests/scoring/test_grits_engine.py::test_a_long_output_makes_its_common_characters_junk
       - test: tests/scoring/test_grits_bruteforce.py::test_the_text_alignment_is_optimal_at_both_levels
-    note: >-
-      Not yet registered (S1.5 WP4); `about: metric` is added for both names when they are.
+      - fixture: tests/fixtures/scorers/grits
+    about:
+      - metric: grits_con
+      - metric: grits_top
   - id: metrics-grits-reading
     group: metrics
     rule: >-
@@ -1363,7 +1365,7 @@ rules:
       - adr: "0022 B1"
     code:
       - src/docularity/scoring/grits_tables.py::score_tables
-      - src/docularity/scoring/grits_tables.py::table_partners
+      - src/docularity/scoring/tables.py::Alignment
     held_by:
       - fixture: tests/fixtures/grits/two-tables.yaml
       - test: tests/scoring/test_grits_tables.py::test_partners_are_found_where_the_fitted_form_is_not_the_table_itself
@@ -1389,10 +1391,10 @@ rules:
       - test: tests/scoring/test_teds_official_values.py::test_an_official_value_is_reproduced
       - test: tests/scoring/test_teds_reading.py::test_the_reference_rendering_scores_one
       - test: tests/scoring/test_teds_core.py::test_structure_only_variants
-    note: >-
-      Built in S1.5 WP3 and not registered yet; its fixtures wait in
-      tests/fixtures/scorers-unregistered/ and the open points of ADR 0039 are with the
-      maintainer.
+      - fixture: tests/fixtures/scorers/teds
+    about:
+      - metric: teds
+      - metric: teds_s
   - id: metrics-teds-markers-in-cells-free
     group: metrics
     rule: >-
@@ -1413,7 +1415,7 @@ rules:
       - test: tests/scoring/test_cell_readings.py::test_beyond_three_elements_all_kept_or_all_set_apart
       - test: tests/scoring/test_teds_reading.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
       - test: tests/scoring/test_teds_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
-      - fixture: tests/fixtures/scorers-unregistered/teds/footnote-marker-in-a-cell.yaml
+      - fixture: tests/fixtures/scorers/teds/footnote-marker-in-a-cell.yaml
     note: >-
       The module of the readings is shared with the GriTS metrics. A cell of more than three
       marker-shaped elements that mixes markers and content can be read in neither of its
@@ -1438,8 +1440,41 @@ rules:
       - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
       - test: tests/scoring/test_teds_reading.py::test_a_value_below_zero_is_clamped_at_zero
       - test: tests/scoring/test_teds_reading.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
-      - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
-      - fixture: tests/fixtures/scorers-unregistered/teds/below-zero.yaml
+      - fixture: tests/fixtures/scorers/teds/two-tables.yaml
+      - fixture: tests/fixtures/scorers/teds/below-zero.yaml
+  - id: metrics-two-families
+    group: metrics
+    rule: >-
+      Every metric belongs to one of two families, docularity or field-standard, which the
+      scorer registry states; the report shows the families side by side and never mixes them.
+    decided:
+      - question: S15-Q7
+    code:
+      - src/docularity/scoring/registry.py::Family
+      - src/docularity/scoring/registry.py::Scorer
+    held_by:
+      - test: tests/scoring/test_per_table.py::test_the_registry_holds_the_two_families
+      - test: tests/scoring/test_metrics_page.py::test_the_overview_gives_each_metric_as_the_registry_does
+  - id: metrics-per-table-record
+    group: metrics
+    rule: >-
+      A score of `teds`, `teds_s`, `grits_con` or `grits_top` holds one value per reference
+      table and the number of output tables without a partner; the document's value is the
+      mean of its tables, and a failed or unscorable attempt holds the worst value for every
+      table.
+    decided:
+      - adr: "0022 B1"
+      - question: S15-Q6
+      - question: S15-Q4
+    code:
+      - src/docularity/scoring/records.py::MetricScore
+      - src/docularity/scoring/records.py::failed_metric_score
+      - src/docularity/scoring/registry.py::score_failure
+    held_by:
+      - test: tests/scoring/test_per_table.py::test_a_records_value_is_the_mean_of_its_tables
+      - test: tests/scoring/test_per_table.py::test_a_failed_attempt_scores_the_worst_value_for_every_table
+      - test: tests/scoring/test_per_table.py::test_a_metric_scored_per_table_cannot_be_recorded_without_its_tables
+      - test: tests/scoring/test_per_table.py::test_an_output_table_without_a_partner_is_counted_and_not_charged
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-
@@ -1615,6 +1650,27 @@ rules:
       - src/docularity/scoring/aggregate.py::aggregate
     held_by:
       - test: tests/scoring/test_aggregate.py::test_overall_is_the_mean_over_documents_not_over_categories
+      - check: V4
+  - id: aggregation-mean-over-reference-tables
+    group: aggregation
+    rule: >-
+      The mean of a metric scored per table is taken over the reference tables of the
+      documents it applies to, each table averaged over its document's repetitions first; a
+      tree is resampled with every table of every one of its renderings, and records that
+      disagree on a document's number of tables are refused.
+    decided:
+      - adr: "0022 B1"
+      - question: S15-Q6
+    code:
+      - src/docularity/scoring/aggregate.py::document_scores
+      - src/docularity/scoring/aggregate.py::_samples
+      - src/docularity/verify/checks/v04_denominators.py::_document_samples
+      - src/docularity/verify/checks/v06_baselines.py::_table_counts
+    held_by:
+      - test: tests/scoring/test_aggregate.py::test_a_metric_scored_per_table_is_averaged_over_tables_not_documents
+      - test: tests/scoring/test_aggregate.py::test_a_tables_repetitions_are_averaged_before_the_tables_are
+      - test: tests/scoring/test_aggregate.py::test_the_interval_of_a_per_table_mean_draws_a_tree_with_all_its_tables
+      - test: tests/scoring/test_aggregate.py::test_records_that_disagree_on_the_number_of_tables_are_refused
       - check: V4
   - id: aggregation-repetitions-first
     group: aggregation
@@ -1833,10 +1889,12 @@ rules:
   - id: validation-fixtures-per-metric
     group: validation
     rule: >-
-      Every metric has fixtures: perfect output scores 1.0, every sanctioned alternative
-      scores 1.0, and known-bad outputs score inside their declared bounds.
+      Every metric has fixtures: perfect output scores the metric's best value (1.0, or 0.0
+      for a distance), every sanctioned alternative scores it too, and known-bad outputs score
+      inside their declared bounds, which leave the best value out.
     decided:
       - spec: "3.6"
+      - question: S15-Q4
     code:
       - src/docularity/scoring/fixtures.py::run_fixtures
       - src/docularity/scoring/fixtures.py::coverage_gaps
@@ -1993,8 +2051,8 @@ rules:
       - test: tests/mutation/test_v06_baselines.py::test_a_distance_registered_the_wrong_way_round_leaves_both_bounds
       - check: V6
     note: >-
-      The rule covers every registered metric, so it bounds `ned` once `ned` is registered;
-      the bounds of the new metrics are S15-Q8, whose option (a) proposes the same value.
+      The rule covers every registered metric, `ned` and the four field-standard table metrics
+      included (S15-Q8 (a); rule bounds-field-standard-metrics).
   - id: bounds-raw-text
     group: bounds
     rule: >-
@@ -2010,6 +2068,22 @@ rules:
       - test: tests/test_baselines.py::test_raw_text_bounds
       - fixture: tests/fixtures/scorers/table_cell_f1/simple-table.yaml
       - test: tests/mutation/test_v06_baselines.py::test_a_raw_text_baseline_that_writes_headings_leaves_its_bound
+      - check: V6
+  - id: bounds-field-standard-metrics
+    group: bounds
+    rule: >-
+      On the field-standard metrics, `empty` scores at least 0.99 on `ned` and at most 0.01 on
+      `teds`, `teds_s`, `grits_con` and `grits_top`; `raw-text` scores at most 0.01 on the
+      four table metrics and has no bound on `ned`; the oracle scores at most 0.01 on `ned`
+      and at least 0.99 on the four table metrics.
+    decided:
+      - question: S15-Q8
+    code:
+      - src/docularity/baselines.py::RAW_TEXT_TABLE_MAXIMUM
+      - src/docularity/baselines.py::baseline_bounds
+      - src/docularity/baselines.py::oracle_bounds
+    held_by:
+      - test: tests/test_baselines.py::test_the_bounds_of_the_field_standard_metrics
       - check: V6
   - id: bounds-raw-text-recalls
     group: bounds
@@ -2039,7 +2113,7 @@ rules:
     code:
       - src/docularity/baselines.py::ORACLE_MARGIN
       - src/docularity/baselines.py::oracle_bounds
-      - src/docularity/verify/checks/v06_baselines.py::_oracle_score
+      - src/docularity/verify/checks/v06_baselines.py::_oracle_samples
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_oracle_row_at_0_98_fails_v6
       - test: tests/scoring/test_oracle.py::test_the_oracle_scores_one_on_every_applicable_metric_of_the_run
@@ -2062,7 +2136,7 @@ rules:
       - question: S15-Q4
     code:
       - src/docularity/verify/checks/v06_baselines.py::_cleanliness
-      - src/docularity/verify/checks/v06_baselines.py::_repetition_score
+      - src/docularity/verify/checks/v06_baselines.py::_repetition_samples
     held_by:
       - test: tests/mutation/test_v06_baselines.py::test_an_empty_baseline_that_always_fails_is_caught_although_it_scores_zero
       - test: tests/mutation/test_v06_baselines.py::test_a_bound_violation_hidden_by_an_unscorable_baseline_attempt_is_caught
@@ -3936,15 +4010,15 @@ records:
     builds_on: ["0001"]
   - number: "0038"
     title: "`ned`: the normalized edit distance of the body text"
-    status: draft (S1.5 WP2), built and not registered
+    status: accepted (S1.5 WP2)
     builds_on: ["0006", "0007", "0022", "0028", "0036", "0037"]
   - number: "0039"
     title: "`teds` and `teds_s`: the official computation on docularity's reading of a table"
-    status: draft (S1.5 WP3, 2026-12-05)
+    status: accepted (S1.5 WP3, 2026-12-05)
     builds_on: ["0013", "0015", "0022", "0037"]
   - number: "0040"
     title: GriTS-Con and GriTS-Top as the official code computes them
-    status: draft (S1.5 WP4)
+    status: accepted (S1.5 WP4, 2026-12-05)
     builds_on: ["0022", "0037"]
 
 gaps:

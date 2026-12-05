@@ -1,8 +1,9 @@
 # 0040 — GriTS-Con and GriTS-Top as the official code computes them
 
-- **Status:** draft (S1.5 WP4), built and tested, not yet registered; the orchestrator decided
-  the open points on 2026-12-05, S15-Q14 (footnote markers in cells) is built, and S15-Q15 and
-  S15-Q16 stay open (section "Decisions and what is open")
+- **Status:** accepted (S1.5 WP4, 2026-12-05); the metrics are registered (WP6), each scored
+  per reference table with one F value per table in the score record. The orchestrator decided
+  the open points on 2026-12-05, S15-Q14 (footnote markers in cells) is built, S15-Q16 is
+  deferred and S15-Q15 (a size limit) is open (section "Decisions and what is open")
 - **Date:** 2026-12-05
 - **Builds on:** ADR 0022 (B1, B2, B3), ADR 0037; questions S15-Q2, S15-Q5, S15-Q6, S15-Q10,
   S15-Q14 and S15-Q15 of `docs/slices/s1.5-questions.md`
@@ -121,12 +122,9 @@ and docularity's reading of a document's tables into such grids.
 - **The tables** are those of the table views: reference tables that hold text
   (`TableReference.tables`), output tables that hold text, nested ones included
   (`Candidate.tables`), in document order.
-- **Pairing** is slice 1's (`compare_tables`), computed once and reused. `Alignment` holds the
-  pairs but not the indexes of their tables, so `table_partners` reads them off it: unpaired
-  tables are the very objects it lists, pairs follow the reference order, a pair whose output
-  grid is a paired output table's own grid was made with it, and otherwise the output tables
-  whose fitting gives the same pair are its candidates (fitting is deterministic). Integration
-  can replace this with an index kept in `Alignment` (see the report of WP4).
+- **Pairing** is slice 1's (`compare_tables`), computed once and reused. It names for each
+  reference table the output table it was paired with (`Alignment.partners`, added at
+  registration; `teds` reads the same field).
 - **A reference table without a partner** is scored against an empty grid: F 0, precision 1,
   recall 0, bound 0, as the official code scores an empty prediction (WP1:
   `empty-prediction-table`). **An output table without a partner** is not a sample; it is
