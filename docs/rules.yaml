@@ -1100,6 +1100,77 @@ rules:
       - test: tests/scoring/test_metric_properties.py::test_all_six_metrics_of_slice_1_are_registered
     about:
       - metric: text_f1
+  - id: metric-ned-draft
+    group: metrics
+    rule: >-
+      `ned` is the character Levenshtein distance between the body's text and the output's text
+      over the longer length, 0 when both are empty; the texts are normalized up to the
+      collapsing of whitespace, tables are left out on both sides, and the output text holds
+      exactly the tokens `text_f1` counts for the body, each where the output has it.
+    decided:
+      - question: S15-Q2
+      - question: S15-Q3
+      - question: S15-Q4
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/metrics/ned.py::TextDistance.score
+      - src/docularity/scoring/body_text.py::body_texts
+      - src/docularity/scoring/body_text.py::reference_text
+      - src/docularity/scoring/body_text.py::output_fragments
+      - src/docularity/scoring/allocation.py::StreamPiece
+      - src/docularity/scoring/allocation.py::Allocation
+    held_by:
+      - test: tests/scoring/test_ned.py::test_pending_fixture_expectation_holds
+      - test: tests/scoring/test_ned.py::test_the_output_text_is_what_text_f1_counts
+      - test: tests/scoring/test_ned.py::test_a_trees_own_reference_rendering_is_at_distance_zero
+    note: >-
+      Built and not yet registered (S1.5 WP2): becomes `metric-ned`, about the metric `ned`,
+      when the registry knows lower-is-better metrics; its fixtures wait in
+      tests/fixtures/scorer-pending/ned. The allocation records where its decisions stand in
+      the output for it, without changing any decision. Two limits applied as built and
+      deferred (S15-Q11, S15-Q12; ADR 0038, section 6).
+  - id: metric-ned-output-tables
+    group: metrics
+    rule: >-
+      Every output table is left out of `ned`'s output text, paired with a reference table or
+      not, as OmniDocBench's evaluator keeps predicted tables out of its text pool.
+    decided:
+      - question: S15-Q11
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/body_text.py::output_fragments
+    held_by:
+      - fixture: tests/fixtures/scorer-pending/ned/tables.yaml
+    note: Applied as the default and deferred; no slice-1 output has more tables than its ground truth.
+  - id: metric-ned-header-copies
+    group: metrics
+    rule: >-
+      Where C4 makes some but not all held copies of a header or footer line neutral, `ned`
+      takes the last ones in output order as the neutral ones and counts the earlier ones
+      where they stand.
+    decided:
+      - question: S15-Q12
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/body_text.py::_counted_held
+    held_by:
+      - fixture: tests/fixtures/scorer-pending/ned/running-title.yaml
+    note: >-
+      Deferred; occurs in no slice-1 output and no agreed fixture. The fixture holds the case
+      where C4 makes none neutral, in which there is nothing to choose.
+  - id: metric-ned-distance
+    group: metrics
+    rule: >-
+      The Levenshtein distance of whole texts is computed column by column with Myers'
+      bit-vector algorithm in Hyyrö's global form, and equals the plain dynamic programme's.
+    decided:
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/edit_distance.py::levenshtein_distance
+    held_by:
+      - test: tests/scoring/test_edit_distance.py::test_equals_the_plain_table_on_a_small_alphabet
+      - test: tests/scoring/test_edit_distance.py::test_equals_the_plain_table_on_a_large_alphabet
+      - test: tests/scoring/test_edit_distance.py::test_two_unrelated_texts_of_60000_characters_compare_in_about_a_second
   - id: metric-region-recall
     group: metrics
     rule: >-
@@ -1271,6 +1342,78 @@ rules:
     held_by:
       - fixture: tests/fixtures/grits/two-tables.yaml
       - test: tests/scoring/test_grits_tables.py::test_partners_are_found_where_the_fitted_form_is_not_the_table_itself
+  - id: metrics-teds-official-computation
+    group: metrics
+    rule: >-
+      `teds` and `teds_s` compute what PubTabNet's official code computes (insert and delete
+      1, a cell rename the Levenshtein distance of the tokens over the longer length, 1 minus
+      the distance over the larger element count, structure-only with every cell emptied),
+      on tables read without sections, rows and cells as written, cell text normalized as
+      characters and formatting dropped.
+    decided:
+      - adr: "0039"
+      - question: S15-Q10
+      - question: S15-Q5
+    code:
+      - src/docularity/scoring/teds_core.py::teds
+      - src/docularity/scoring/teds_core.py::structure_only
+      - src/docularity/scoring/teds_reading.py::reference_tree
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_teds_official_values.py::test_an_official_value_is_reproduced
+      - test: tests/scoring/test_teds_reading.py::test_the_reference_rendering_scores_one
+      - test: tests/scoring/test_teds_core.py::test_structure_only_variants
+    note: >-
+      Built in S1.5 WP3 and not registered yet; its fixtures wait in
+      tests/fixtures/scorers-unregistered/ and the open points of ADR 0039 are with the
+      maintainer.
+  - id: metrics-teds-markers-in-cells-free
+    group: metrics
+    rule: >-
+      In a document whose ground truth has footnotes, `teds` and `teds_s` read a
+      marker-shaped element in an output cell as free: the cell is compared in the reading
+      closest to the reference cell, every subset of up to three such elements set apart,
+      beyond three all kept or all set apart; typed labels and everything else stay text.
+    decided:
+      - adr: "0039"
+      - question: S15-Q14
+      - question: Q80
+    code:
+      - src/docularity/scoring/cell_readings.py::cell_readings
+      - src/docularity/scoring/teds_core.py::rename_cost
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_cell_readings.py::test_up_to_three_elements_every_subset_is_set_apart
+      - test: tests/scoring/test_cell_readings.py::test_beyond_three_elements_all_kept_or_all_set_apart
+      - test: tests/scoring/test_teds_reading.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
+      - test: tests/scoring/test_teds_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
+      - fixture: tests/fixtures/scorers-unregistered/teds/footnote-marker-in-a-cell.yaml
+    note: >-
+      The module of the readings is shared with the GriTS metrics. A cell of more than three
+      marker-shaped elements that mixes markers and content can be read in neither of its
+      two readings (ADR 0039, the limit of the rule).
+  - id: metrics-teds-per-reference-table
+    group: metrics
+    rule: >-
+      A document's `teds` and `teds_s` are one value per reference table, the tables paired
+      as slice 1 pairs them: a pair scores its TEDS clamped at 0, a reference table without a
+      partner scores 0, and an output table without a partner is counted, not scored, unless
+      it holds nothing but marker-shaped elements in a document with footnotes.
+    decided:
+      - adr: "0039"
+      - adr: "0022 B1"
+      - question: S15-Q6
+      - question: S15-Q13
+    code:
+      - src/docularity/scoring/teds_reading.py::score_document
+      - src/docularity/scoring/tables.py::compare_tables
+    held_by:
+      - test: tests/scoring/test_teds_reading.py::test_a_missing_table_scores_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
+      - test: tests/scoring/test_teds_reading.py::test_a_value_below_zero_is_clamped_at_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
+      - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
+      - fixture: tests/fixtures/scorers-unregistered/teds/below-zero.yaml
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-
@@ -3765,6 +3908,14 @@ records:
     title: "Other harnesses' code may be read, and is not copied"
     status: accepted (2026-12-05), decided by the maintainer
     builds_on: ["0001"]
+  - number: "0038"
+    title: "`ned`: the normalized edit distance of the body text"
+    status: draft (S1.5 WP2), built and not registered
+    builds_on: ["0006", "0007", "0022", "0028", "0036", "0037"]
+  - number: "0039"
+    title: "`teds` and `teds_s`: the official computation on docularity's reading of a table"
+    status: draft (S1.5 WP3, 2026-12-05)
+    builds_on: ["0013", "0015", "0022", "0037"]
   - number: "0040"
     title: GriTS-Con and GriTS-Top as the official code computes them
     status: draft (S1.5 WP4)
@@ -3773,7 +3924,3 @@ records:
 gaps:
   - number: "0023"
     note: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
-  - number: "0038"
-    note: reserved for a record of S1.5 written on another branch; this entry goes when it merges.
-  - number: "0039"
-    note: reserved for a record of S1.5 written on another branch; this entry goes when it merges.

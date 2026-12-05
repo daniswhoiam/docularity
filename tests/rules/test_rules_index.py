@@ -150,24 +150,23 @@ def test_a_repeated_id_is_found(tmp_path: Path) -> None:
     assert "verify-v06-bounds: the id is used more than once" in _coverage(copy)
 
 
-def test_a_record_listed_wrongly_is_found(tmp_path: Path, index: Index) -> None:
+def test_a_record_listed_wrongly_is_found(tmp_path: Path) -> None:
     text = (ROOT / INDEX).read_text(encoding="utf-8")
     edited = text.replace("    title: The golden run (WP9)\n", "    title: The golden run\n", 1)
     edited = edited.replace("    status: accepted for S1 (WP6)\n", "    status: rejected\n", 1)
     edited = re.sub(r'  - number: "0013"\n(?: {4}.*\n)*', "", edited, count=1)
     edited = edited[: edited.index("\ngaps:\n")] + "\n"
     unlisted = "docs/decisions/0013-assignment-and-tree-edit-distance.md is not listed"
+    # Cutting the gaps leaves every listed gap unaccounted for, 0023 and any number kept for
+    # a record drafted elsewhere.
+    gaps = [f"record {gap.number}: neither a record nor a listed gap" for gap in load_index().gaps]
     assert record_problems(_copy_of_index(tmp_path, edited)) == [
         "record 0013: " + unlisted,
         "record 0026: the status is not how the record begins it",
         "record 0033: the title is not the record's own",
-        # Every gap the real index lists (0023, and numbers reserved for records of other
-        # branches) is neither once the gaps are cut.
-        *(
-            f"record {number}: neither a record nor a listed gap"
-            for number in sorted(gap.number for gap in index.gaps)
-        ),
+        *gaps,
     ]
+    assert gaps[0] == "record 0023: neither a record nor a listed gap"
 
 
 def test_a_record_whose_heading_has_another_number_is_found(tmp_path: Path) -> None:

@@ -1,0 +1,23 @@
+schema_version: 1
+author: implementer
+description: >
+  A document without a table. The table metrics do not apply, whatever the output holds:
+  that is decided by the ground truth alone.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Kein Tisch hier."}]}
+cases:
+  - id: a-table-the-document-does-not-have
+    kind: known-bad
+    policy: "1"
+    description: The output adds a table; teds and teds_s still do not apply.
+    output: |
+      Kein Tisch hier.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+    expect:
+      teds: {applicable: false}
+      teds_s: {applicable: false}

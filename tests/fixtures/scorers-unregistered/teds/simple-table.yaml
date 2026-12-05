@@ -1,0 +1,168 @@
+schema_version: 1
+author: implementer
+description: >
+  One table of 3 rows and 2 columns under a paragraph. Read without sections, its tree
+  has 3 rows and 6 cells: n = 9. Cell contents are characters ("Nord" has 4).
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Umsätze:"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}]}
+            - {inlines: [{type: text, text: "Umsatz"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "20"}]}
+cases:
+  - id: pipe-table
+    kind: perfect
+    policy: "4"
+    description: The table as a pipe table. Its header section is not a node.
+    output: |
+      Umsätze:
+
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | Süd    | 20     |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: html-with-sections-and-header-cells
+    kind: equivalence
+    policy: "4"
+    description: >
+      An HTML table with thead, tbody and th cells. Sections are not nodes and a th is a
+      cell (S15-Q5 (b)), so the tree is the same as the ground truth's.
+    output: |
+      Umsätze:
+
+      <table>
+      <thead><tr><th>Region</th><th>Umsatz</th></tr></thead>
+      <tbody><tr><td>Nord</td><td>10</td></tr><tr><td>Süd</td><td>20</td></tr></tbody>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: formatting-in-cells
+    kind: equivalence
+    policy: "5"
+    description: >
+      Bold, italics and a link inside cells. Formatting is dropped on both sides; only
+      the text counts.
+    output: |
+      Umsätze:
+
+      | **Region** | *Umsatz* |
+      |------------|----------|
+      | [Nord](https://example.org) | 10 |
+      | Süd | <b>20</b> |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: one-character-changed
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Nord" written "Nort": 1 substitution of 4 characters, 1/4. TEDS = 1 - (1/4)/9 =
+      35/36. Structure only: 1.
+    output: |
+      Umsätze:
+
+      | Region | Umsatz |
+      |--------|--------|
+      | Nort   | 10     |
+      | Süd    | 20     |
+    expect:
+      teds: {value: [0.9722, 0.9723]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: cell-replaced
+    kind: known-bad
+    policy: "1"
+    description: >
+      "10" written "99": 2 substitutions of 2 characters, 1, which is the cost of a
+      rename at most. TEDS = 1 - 1/9 = 8/9. Structure only: 1.
+    output: |
+      Umsätze:
+
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 99     |
+      | Süd    | 20     |
+    expect:
+      teds: {value: [0.8888, 0.8889]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: row-dropped
+    kind: known-bad
+    policy: "1"
+    description: >
+      The last row is missing: a row and its 2 cells deleted, 3. n = max(9, 6) = 9.
+      TEDS = TEDS-S = 1 - 3/9 = 2/3.
+    output: |
+      Umsätze:
+
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+    expect:
+      teds: {value: [0.6666, 0.6667]}
+      teds_s: {value: [0.6666, 0.6667]}
+
+  - id: table-written-as-text
+    kind: known-bad
+    policy: "4"
+    description: No table in the output, so the reference table has no partner and scores 0.
+    output: |
+      Umsätze:
+
+      Region Umsatz
+
+      Nord 10
+
+      Süd 20
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Nothing at all.
+    output: ""
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}
+
+  - id: extra-table
+    kind: known-bad
+    policy: "1"
+    description: >
+      The table, and a second one the document does not have. The second has no partner:
+      it is counted and is not a sample, so the mean over the one reference table stays
+      1. table_cell_f1 counts its 4 cells as wrong: precision 6/10, recall 1, F1 = 12/16.
+    output: |
+      Umsätze:
+
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | Süd    | 20     |
+
+      | Foo | Bar |
+      |-----|-----|
+      | 1   | 2   |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [0.75, 0.75]}
