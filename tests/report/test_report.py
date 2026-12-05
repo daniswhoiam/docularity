@@ -869,7 +869,7 @@ def test_every_section_shows_one_table_per_family_with_the_same_rows(table_run: 
         sections.setdefault(item.section, []).append(item)
     assert list(sections) == [
         "Engines",
-        "prose (1 documents)",
+        "prose (1 document)",
         "tables (2 documents)",
         "test-factory (3 documents)",
         "Pairwise differences",
@@ -989,7 +989,7 @@ def test_output_tables_without_a_partner_are_counted_in_a_column_of_their_own(
     assert head not in docularity.head
     by_category = {item.section: item for item in tables if item.title == "Field-standard metrics"}
     assert [row[-1] for row in by_category["tables (2 documents)"].rows] == ["0", "0", "2"]
-    assert [row[-1] for row in by_category["prose (1 documents)"].rows] == ["n/a"] * 3
+    assert [row[-1] for row in by_category["prose (1 document)"].rows] == ["n/a"] * 3
 
 
 def test_a_run_of_docularity_metrics_only_has_no_field_standard_table(tmp_path: Path) -> None:
