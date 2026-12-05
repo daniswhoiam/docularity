@@ -3,7 +3,7 @@
 **docularity** — benchmark any document-processing engine on your documents or on any benchmark, with built-in quality assurance and standardization.
 
 - License: MIT
-- Status: v0.2, covering **slice 1** (v0.2, 2026-12-01: the open questions settled in ADR 0022; clarified 2026-12-04 at the S1 checkpoint with sentences that state decisions already taken and change no behaviour, question Q107)
+- Status: v0.3, covering **slice 1** and **slice 1.5** (v0.3, 2026-12-05: the field-standard metrics, a direction for every metric, and the mean over reference tables; questions S15-Q2 to S15-Q8 and ADR 0037 to 0040. v0.2, 2026-12-01: the open questions settled in ADR 0022; clarified 2026-12-04 at the S1 checkpoint with sentences that state decisions already taken and change no behaviour, question Q107)
 - Companion documents:
   - `docs/representation-policy.md` (owned by the maintainer, not by agents)
   - `CLAUDE.md` (the working agreement for agents)
@@ -13,7 +13,7 @@
 ## 1. Principles (non-negotiable)
 
 1. **Engine-neutral.** The core never special-cases an engine. Every engine, including the maintainers' own, runs through the same adapter contract. No engine name appears in core code.
-2. **Every attempt counts.** Crashes, timeouts, refusals and malformed output stay in every denominator and score 0. The failure rate is always reported.
+2. **Every attempt counts.** Crashes, timeouts, refusals and malformed output stay in every denominator and score each metric's worst value: 0, or 1 for a metric where lower is better. The failure rate is always reported.
 3. **Ground truth has provenance and never comes from an engine.** The source of truth is a canonical document tree produced by a registered generator or by a human annotator, with recorded provenance. An engine's output can never become ground truth.
 4. **Everything is pinned.** Engine images are pinned by digest, the corpus by content hash, and scorers, policy and spec by version. A result is only meaningful together with its receipt.
 5. **Rules are code.** Every integrity rule in this spec is a check in `docularity verify`. Each check has a mutation test proving it catches the violation.
@@ -28,7 +28,7 @@
 | Generated corpus with exact ground truth | Real-world or hand-annotated corpora |
 | Engines: MarkItDown (adapter #1), Docling, Apache Tika, Xberg (adapter #4) | Commercial APIs |
 | Baseline adapters: `empty`, `raw-text` | Performance benchmarking (slice 2: latency, throughput, memory) |
-| Metrics: text F1 (body), region recall, footnote recall, heading F1, table cell F1, `teds_policy` (secondary) | LLM-as-judge, reading-order metrics; standard TEDS, TEDS-S, GriTS and NED (slice 1.5) |
+| Metrics: text F1 (body), region recall, footnote recall, heading F1, table cell F1, `teds_policy` (secondary); from slice 1.5 the field-standard metrics NED, TEDS, TEDS-S, GriTS-Con and GriTS-Top | LLM-as-judge, reading-order metrics |
 | CLI and Markdown/JSON reports | Web UI, leaderboard hosting |
 
 ## 3. Core concepts
@@ -93,7 +93,7 @@
 - **Outcome rules:**
   - Hitting the timeout (default 60 s per document) means `status = timeout`, assigned by the harness.
   - A missing or invalid result.json means `status = malformed`, assigned by the harness.
-  - **Output limits** (result size, nesting depth, table size) are published as part of this contract. They are defined in `src/docularity/adapters/limits.py` and published in `docs/adapter-contract.md`; their version is recorded in every scoring receipt. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores 0 and is reported with its own rate (ADR 0022).
+  - **Output limits** (result size, nesting depth, table size) are published as part of this contract. They are defined in `src/docularity/adapters/limits.py` and published in `docs/adapter-contract.md`; their version is recorded in every scoring receipt. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores each metric's worst value and is reported with its own rate (ADR 0022).
   - **No retries.** docularity never retries an attempt. An infrastructure failure is fixed and the attempt is re-run. The runner runs each attempt identity once; only running the same run spec again on the run directory, after an infrastructure failure, executes an attempt that has no record.
   - **Stale pins.** `docularity run` refuses to start when an adapter's pinned image does not carry the revision of the adapter's current build inputs.
 - **Configs:** reports always show the config used. Slice 1 runs only `default` configs, meaning the engine's documented defaults with no tuning.
@@ -114,16 +114,23 @@
   - **Text view:** a normalized token sequence (normalization per policy §5).
   - **Heading view:** an ordered list of (relative level, normalized text).
   - **Table view:** each table as a canonical cell grid with spans. Engine tables can be parsed from GFM pipe tables *or* HTML `<table>` blocks embedded in the Markdown.
-- **Metrics (slice 1):**
+- **Metrics, the docularity family (slice 1).** They read an output under the representation policy: every form the policy accepts scores as the reference rendering does.
   - `text_f1`: token-level precision, recall and F1 over the multiset of **body** tokens. Header, footer and footnote text is scored by the next two metrics, and output text that accounts for it is neutral here (policy §2.1).
   - `region_recall`: recall over the tokens of each distinct header and footer text (policy §2).
   - `footnote_recall`: recall over the tokens of the footnote texts (policy §2).
   - `heading_f1`: F1 over headings matched by normalized text, where a match also requires the correct relative level (policy §3).
-  - `table_cell_f1`: tables aligned GT ↔ output by best matching (Hungarian algorithm on content similarity), then cell-level F1 over (row, col, normalized text), span-aware per policy §4. Tables that share no content stay unpaired. Unmatched tables count fully as misses or false positives. This is a strict, position-exact variant; GriTS follows in slice 1.5.
-  - `teds_policy`: Tree Edit Distance-based Similarity on the HTML table structure, tolerant of the policy's merged-cell forms (nearest published relative: TEDS-Con). It is secondary: report it alongside, do not rank by it. Standard `teds` and `teds_s` follow in slice 1.5.
-- **Failed attempts** score 0 on all metrics.
+  - `table_cell_f1`: tables aligned GT ↔ output by best matching (Hungarian algorithm on content similarity), then cell-level F1 over (row, col, normalized text), span-aware per policy §4. Tables that share no content stay unpaired. Unmatched tables count fully as misses or false positives. This is a strict, position-exact variant; its field relatives are `grits_con` and `grits_top`.
+  - `teds_policy`: Tree Edit Distance-based Similarity on the HTML table structure, tolerant of the policy's merged-cell forms (nearest published relative: TEDS-Con). It is secondary: report it alongside, do not rank by it. Its field relatives are `teds` and `teds_s`.
+- **Metrics, the field-standard family (slice 1.5).** They are computed as the field computes them, on docularity's reading of a document: which text is body (policy §2.1) and which tables there are. They accept none of the policy's alternative forms, with one exception: a footnote marker in a table cell is free in a document that has footnotes, as the oracle (§3.9) requires. `docs/metrics.md` states each definition, its source and every difference from the docularity family.
+  - `ned`: the Levenshtein distance in characters between the body text of the ground truth and of the output, over the length of the longer one. The whole document in reading order, normalized per policy §5, tables left out on both sides. Lower is better.
+  - `teds` and `teds_s`: Tree Edit Distance-based Similarity, with cell content and on structure alone, as PubTabNet's code computes it. Tables are read without header sections, and a table's value is not below 0.
+  - `grits_con` and `grits_top`: Grid Table Similarity of cell content and of cell topology, as the table-transformer code computes it.
+  - The four table metrics pair tables as `table_cell_f1` does and hold one value per ground-truth table. A ground-truth table without a partner scores 0. An output table without a partner is counted and not charged.
+- **Direction.** Every metric states whether higher or lower is better. A score lies in [0, 1], so the direction fixes the metric's best and worst value. `ned` is the one metric where lower is better.
+- **Failed attempts** score the worst value of every metric: 0, or 1 where lower is better.
 - **Aggregation:**
   - Per document, then per category, then overall, as the mean over documents.
+  - `teds`, `teds_s`, `grits_con` and `grits_top` are averaged over ground-truth tables: every table of every document the metric applies to counts once, and a failed attempt counts with the worst value for each of its document's tables.
   - Pairwise engine differences come with paired bootstrap 95% CIs: resample trees (a tree brings every document rendered from it), 10,000 resamples, fixed seed.
   - The failure rate is reported per engine and per category.
 - **Versioning:** every scorer carries a version string. A change to scorer logic bumps the version.
@@ -131,11 +138,11 @@
 ### 3.6 Scorer validation
 
 - **Fixtures per metric** in `tests/fixtures/scorers/`:
-  - Perfect output scores 1.0.
-  - Each policy-sanctioned alternative representation scores 1.0 (equivalence fixtures).
+  - Perfect output scores the metric's best value: 1.0, or 0.0 where lower is better.
+  - Each policy-sanctioned alternative representation scores the best value too (equivalence fixtures). For a field-standard metric these are the forms that leave what it reads unchanged.
   - Known-bad outputs (missing table, dropped section, shuffled heading levels, duplicated content, empty output) score inside declared bounds.
 - **Property-based tests** (hypothesis):
-  - Projecting a tree's own reference rendering scores 1.0, outside the limits that ADR 0028 names in its §8.
+  - Projecting a tree's own reference rendering scores the best value of every metric, outside the limits that ADR 0028 names in its §8 and the limit of the cell readings (ADR 0039, question S15-Q16).
   - In a document without headers, footers, footnotes or merged cells: deleting output never raises `text_f1` recall, and adding output whose tokens the body does not lack never raises `text_f1` precision.
   - In any document: adding or deleting a whole block whose tokens no header, footer, footnote or merged-cell text contains leaves `region_recall` and `footnote_recall` unchanged, and changes `text_f1` only as counting those tokens against the body does.
   - For any other change to an output, deleting never raises a recall and adding never raises precision under the conditions that ADR 0028 states and tests (its properties P3 and P3b, §3.7).
@@ -145,12 +152,12 @@
 
 | Adapter | Expected behavior | Bounds (checked by `verify`) |
 |---|---|---|
-| `empty` | outputs nothing | all metrics ≤ 0.01 |
-| `raw-text` | plain text dump, no structure | `text_f1` ≥ 0.9; `region_recall` ≥ 0.9; `footnote_recall` ≥ 0.9; `heading_f1` ≤ 0.1; `table_cell_f1` ≤ the value the policy implies for flattened text (define it in fixtures) |
+| `empty` | outputs nothing | every metric within 0.01 of its worst value: ≤ 0.01, and `ned` ≥ 0.99 |
+| `raw-text` | plain text dump, no structure | `text_f1` ≥ 0.9; `region_recall` ≥ 0.9; `footnote_recall` ≥ 0.9; `heading_f1` ≤ 0.1; `table_cell_f1` ≤ the value the policy implies for flattened text (define it in fixtures); `teds`, `teds_s`, `grits_con` and `grits_top` ≤ 0.01; no bound on `ned` |
 
 If a baseline leaves its bounds, the scorers are suspect and `verify` fails.
 
-The oracle row (§3.9) must score at least 0.99 on every metric that applies. A baseline attempt that failed or is unscorable fails the check as well: the bounds were not judged.
+The oracle row (§3.9) must score within 0.01 of the best value of every metric that applies: at least 0.99, and at most 0.01 on `ned`. A baseline attempt that failed or is unscorable fails the check as well: the bounds were not judged.
 
 ### 3.8 `docularity verify` — integrity checks
 
@@ -175,10 +182,11 @@ The oracle row (§3.9) must score at least 0.99 on every metric that applies. A 
 
 - **Format:** Markdown plus JSON, generated deterministically from the receipt, attempts and scores.
 - **Contents:**
-  - Per-engine table: all metrics with CIs, failure rate and unscorable rate, config and version.
+  - Per-engine tables: all metrics with CIs, failure rate and unscorable rate, config and version.
   - Per-category breakdown.
-  - Pairwise difference table with CIs.
-  - Baseline rows, and an oracle row: the reference rendering of every ground truth, which must score 1.0 on every applicable metric.
+  - Pairwise difference tables with CIs.
+  - Baseline rows, and an oracle row: the reference rendering of every ground truth, which must score the best value of every applicable metric.
+  - **Two families, never mixed.** Every one of these shows the docularity metrics and the field-standard metrics in two tables with the same rows in the same order. Each column head shows the metric's direction. Beside the table metrics that are averaged over ground-truth tables, the report counts the output tables without a partner. The JSON report names each metric's family and direction.
   - Receipt summary.
   - Known limitations.
 - **No composite score and no "winner" headline.**

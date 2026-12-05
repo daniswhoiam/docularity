@@ -319,7 +319,7 @@ def test_receipt(tmp_path: Path) -> None:
     jsonschema.validate(raw, schema_for("receipt.v1.json"))
     assert receipt.schema_version == "1"
     assert receipt.run_id == outcome.run_id
-    assert receipt.spec_version == "0.2"
+    assert receipt.spec_version == "0.3"
     assert receipt.run_spec_sha256 == sha256_bytes(env.spec_path.read_bytes())
     assert receipt.corpus_manifest_sha256 == env.corpus.sha256
     assert receipt.policy_version == POLICY_VERSION

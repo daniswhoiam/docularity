@@ -69,3 +69,20 @@ them.
     `label-release-body/body-unit-lost-typed-label`.
   - Two cases carry both values of a step the reviewer could read two ways:
     `glued-note-spurious-markers` and `merged-cell-labels/dup-inline-both`.
+
+## `s15/`: the independent review of the field-standard metrics (2026-12-05)
+
+Three reviewers wrote cases for `ned`, for `teds` and `teds_s`, and for `grits_con` and
+`grits_top`, by hand from the written definitions (ADR 0038 to 0040), each batch committed
+before its first run. The directory is empty: every case the scorers meet moved to
+`tests/fixtures/scorers/<metric>/` when slice 1.5 registered the metrics.
+
+| Metrics | Files | Cases | Expectations | Met |
+|---|---|---|---|---|
+| `ned` | 17 | 120 | 271 | 270 |
+| `teds`, `teds_s` | 14 | 85 | 174 | 174 |
+| `grits_con`, `grits_top` | 14 | 101 | 204 | 204 |
+
+The one expectation not met is a question for the maintainer (S15-Q21, deferred); its file is
+`tests/fixtures/scorer-disputes/reviewer-merged-own-words-after-table.yaml`.
+
