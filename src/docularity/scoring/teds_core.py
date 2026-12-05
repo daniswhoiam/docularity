@@ -35,6 +35,9 @@ arXiv:1911.10683), section V:
   tree (:attr:`TedsTree.elements`), not derived from its nodes.
 * **Structure only** (TEDS-S): every cell's content emptied, nothing else
   changed; the element count stays (:func:`structure_only`).
+* **No element on either side.** The official code divides by zero. Here two such
+  trees score 1 if their roots are the same (the distance is 0) and 0 otherwise
+  (docularity's own answer, ADR 0039; a document's reading never builds such a tree).
 
 No ``max(0, ...)``: like the official code, the value can fall below 0 for two
 tables of very different shapes with little text in common (it never falls below
@@ -224,6 +227,9 @@ def edit_distance(a: TedsNode, b: TedsNode) -> float:
 def teds(a: TedsTree, b: TedsTree) -> float:
     """``1 - distance / n``: the official TEDS of two trees (see the module docstring)."""
     elements = max(a.elements, b.elements)
+    distance = edit_distance(a.root, b.root)
     if elements == 0:
-        raise ValueError("no element below either root: TEDS divides by zero")
-    return 1.0 - edit_distance(a.root, b.root) / elements
+        # The official code divides by zero here. Nothing stands below either root, so
+        # the two are the same table if their roots are the same: 1, otherwise 0.
+        return 1.0 if distance == 0 else 0.0
+    return 1.0 - distance / elements

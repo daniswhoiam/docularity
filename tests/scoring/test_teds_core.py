@@ -159,10 +159,10 @@ def test_the_divisor_is_the_larger_element_count_given() -> None:
     assert teds(plain(BASE), TedsTree(changed, 8)) == pytest.approx(1 - 0.5 / 8, abs=1e-15)
 
 
-def test_no_elements_on_either_side_is_an_error() -> None:
-    # The official code divides by zero here.
-    with pytest.raises(ValueError, match="no element"):
-        teds(TedsTree(table(), 0), TedsTree(table(), 0))
+def test_no_elements_on_either_side() -> None:
+    # The official code divides by zero here; two empty tables are the same table.
+    assert teds(TedsTree(table(), 0), TedsTree(table(), 0)) == 1.0
+    assert teds(TedsTree(table(), 0), TedsTree(node("tbody"), 0)) == 0.0
 
 
 def test_the_value_can_fall_below_zero() -> None:
