@@ -10,7 +10,7 @@ Mean over all 4 documents. A failed attempt scores the worst value of every metr
 
 The metrics are shown in two families that are never mixed: the docularity metrics read an output under the representation policy, the field-standard metrics as the field's own code computes them (`docs/metrics.md` lists every difference). An arrow beside a metric's name says which way it is better: ↑ higher, ↓ lower.
 
-A metric shown with `tables` is scored per reference table, and its cell always gives the documents and the tables: the mean is taken over every table of the ground truths the metric applies to, a reference table the output does not have scores 0, and an output table without a partner is counted in the last column and not charged. An output table in a document whose ground truth has no table is not counted there: the metric does not apply to that document.
+A metric shown with `tables` is scored per reference table, and its cell always gives the documents and the tables: the mean is taken over every table of the ground truths the metric applies to, a reference table the output does not have scores 0, and an output table without a partner is counted in the last column and not charged. An output table in a document whose ground truth has no table that holds text is not counted there: the metric does not apply to that document.
 
 `teds_policy` is a secondary metric: it is shown next to the others, and nothing should be ranked by it.
 
@@ -351,8 +351,8 @@ Every attempt is counted. `timeout` and `malformed` are assigned by the harness 
 - Corpus manifest SHA-256: `9508709ec728310565387e71b6bf747374ff323902668394c5d03f7c728e54d5`
 - Spec version 0.3, policy version 0.2
 - Repetitions: 2, timeout: 60 s per document
-- Harness (run): docularity 0.1.0, 04fca9bce3ec1950d0f65dbf63bd2e9670afc9a8
-- Harness (scoring): docularity 0.1.0, 04fca9bce3ec1950d0f65dbf63bd2e9670afc9a8
+- Harness (run): docularity 0.1.0, f49d5defb49db532842753bbbcdb6c50bc187b15
+- Harness (scoring): docularity 0.1.0, f49d5defb49db532842753bbbcdb6c50bc187b15
 - Scorers: footnote_recall 1.0.0, grits_con 1.0.0, grits_top 1.0.0, heading_f1 1.2.0, ned 1.0.0, region_recall 1.0.0, table_cell_f1 1.3.0, teds 1.0.0, teds_policy 1.3.0, teds_s 1.0.0, text_f1 2.0.0
 - Scoring components: bootstrap 2, list_labels 1, markdown_projection 5, normalizer 2, output_limits 1, reference_projection 6, table_projection 3, tokenizer 2
 - Confidence intervals: percentile bootstrap, 10000 resamples of trees, seed 20260101, 95 % (bootstrap version 2)

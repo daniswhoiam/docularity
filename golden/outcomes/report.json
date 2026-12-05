@@ -10484,7 +10484,7 @@
     "finished_at": "2026-12-04T12:00:00.000Z",
     "harness": {
       "dirty": false,
-      "git_sha": "04fca9bce3ec1950d0f65dbf63bd2e9670afc9a8",
+      "git_sha": "f49d5defb49db532842753bbbcdb6c50bc187b15",
       "version": "0.1.0"
     },
     "host": {
@@ -10529,7 +10529,7 @@
       },
       "harness": {
         "dirty": false,
-        "git_sha": "04fca9bce3ec1950d0f65dbf63bd2e9670afc9a8",
+        "git_sha": "f49d5defb49db532842753bbbcdb6c50bc187b15",
         "version": "0.1.0"
       },
       "policy_version": "0.2",
