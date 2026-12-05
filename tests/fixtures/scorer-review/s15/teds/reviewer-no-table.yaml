@@ -1,0 +1,50 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. A
+  document without any table: a heading and a paragraph. Both metrics apply
+  only to a document whose ground truth has at least one table holding text,
+  decided by the ground truth alone, so they do not apply here whatever the
+  output holds.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Bericht"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Keine Tabelle hier"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      The heading and the paragraph. No reference table: teds and teds_s do not
+      apply.
+    output: |
+      # Bericht
+
+      Keine Tabelle hier
+    expect:
+      teds: {applicable: false}
+      teds_s: {applicable: false}
+
+  - id: invented-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The text plus an invented table (Spalte, Wert / x, 1). Applicability does
+      not depend on the output: still not applicable for both metrics (an
+      output table without partner is counted, never a sample).
+    output: |
+      # Bericht
+
+      Keine Tabelle hier
+
+      | Spalte | Wert |
+      |---|---|
+      | x | 1 |
+    expect:
+      teds: {applicable: false}
+      teds_s: {applicable: false}

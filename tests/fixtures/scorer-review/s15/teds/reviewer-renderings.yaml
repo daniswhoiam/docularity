@@ -1,0 +1,234 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  3x3 table between two paragraphs, first row marked as header cells, no spans,
+  no footnotes. Read without sections (S15-Q5 (b)), the reference tree is a
+  table root over 3 tr nodes, each over 3 td nodes: n_ref = rows + cells =
+  3 + 9 = 12 (the root is not counted). Cell texts: Station, Jahr, Wert / Bonn,
+  2023, 12,5 / Kiel, 2024, 9,75. This file holds the renderings that must score
+  exactly 1.0 (th as td, sections unwrapped, formatting dropped, GFM variants)
+  and the outputs that leave the table unpaired (0.0). The document value is the
+  mean over the one reference table, so it is that table's value.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte der Stationen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Station"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Bonn"}]
+            - inlines: [{type: text, text: "2023"}]
+            - inlines: [{type: text, text: "12,5"}]
+        - cells:
+            - inlines: [{type: text, text: "Kiel"}]
+            - inlines: [{type: text, text: "2024"}]
+            - inlines: [{type: text, text: "9,75"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Quelle: eigene Messung."}]
+cases:
+  - id: perfect-pipe
+    kind: perfect
+    policy: "4"
+    description: >-
+      The table as a GFM pipe table. The header row renders as th in a thead,
+      the others as td in a tbody; with no section node and th read as td the
+      output tree is the reference tree (3 tr, 9 td, same texts, all spans 1).
+      Distance 0: TEDS = 1 - 0/12 = 1; TEDS-S = 1.
+    output: |
+      Messwerte der Stationen.
+
+      | Station | Jahr | Wert |
+      |---|---|---|
+      | Bonn | 2023 | 12,5 |
+      | Kiel | 2024 | 9,75 |
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-td-no-sections
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table, every cell td, no thead or tbody written (the HTML parser
+      inserts an implicit tbody, which the reading does not make a node). Same
+      tree as the reference: distance 0, TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Stationen.
+
+      <table>
+      <tr><td>Station</td><td>Jahr</td><td>Wert</td></tr>
+      <tr><td>Bonn</td><td>2023</td><td>12,5</td></tr>
+      <tr><td>Kiel</td><td>2024</td><td>9,75</td></tr>
+      </table>
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-thead-th-tbody
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with the header row as th inside thead and the other rows in
+      tbody. Sections are not nodes (S15-Q5 (b)) and th counts as td, so the
+      tree is the reference tree: TEDS = TEDS-S = 1. (The official code would
+      make thead and tbody nodes and never read th; the docularity reading does
+      not.)
+    output: |
+      Messwerte der Stationen.
+
+      <table>
+      <thead>
+      <tr><th>Station</th><th>Jahr</th><th>Wert</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Bonn</td><td>2023</td><td>12,5</td></tr>
+      <tr><td>Kiel</td><td>2024</td><td>9,75</td></tr>
+      </tbody>
+      </table>
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-tfoot-written-before-tbody
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table whose last row is written in a tfoot placed before the tbody
+      in the source. A browser shows the header group first and the footer
+      group last (grid.py: row groups come in the order a browser shows them),
+      so the table shown is Station / Bonn / Kiel, the reference: distance 0,
+      TEDS = TEDS-S = 1. (Read in source order the rows would be Station / Kiel
+      / Bonn: two rows swapped, TEDS 2/3, as in reviewer-edits
+      rows-swapped.)
+    output: |
+      Messwerte der Stationen.
+
+      <table>
+      <thead><tr><th>Station</th><th>Jahr</th><th>Wert</th></tr></thead>
+      <tfoot><tr><td>Kiel</td><td>2024</td><td>9,75</td></tr></tfoot>
+      <tbody><tr><td>Bonn</td><td>2023</td><td>12,5</td></tr></tbody>
+      </table>
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: formatting-in-cells
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Pipe table with every cell formatted: Markdown strong and emphasis (both
+      delimiters), a link, and the HTML elements b, span, em and strong.
+      Formatting inside a cell is dropped and link text kept, so every cell
+      reads its reference text: distance 0, TEDS = TEDS-S = 1. (The official
+      code would count each formatting element in n and its tags as tokens.)
+    output: |
+      Messwerte der Stationen.
+
+      | **Station** | *Jahr* | <b>Wert</b> |
+      |---|---|---|
+      | [Bonn](https://example.org/bonn) | <span>2023</span> | _12,5_ |
+      | <em>Kiel</em> | __2024__ | <strong>9,75</strong> |
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: gfm-variants
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The same pipe table without leading and trailing pipes, with alignment
+      colons in the delimiter row and uneven padding inside cells. GFM renders
+      the same three rows of three cells with the same texts (cell content is
+      trimmed): distance 0, TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Stationen.
+
+      Station   |  Jahr|Wert
+      :---|:---:|---:
+      Bonn|   2023   |12,5
+      Kiel | 2024 | 9,75
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Empty output (SPEC 3.6 known-bad). No output table, so the reference table
+      has no partner and scores 0 (S15-Q6 (a)); TEDS-S likewise 0. Mean over one
+      reference table: 0.
+    output: ""
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}
+
+  - id: text-dump-and-empty-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Every cell text written as one paragraph, plus an HTML table whose two
+      cells are empty. A table without text is not a table of the output's view
+      (ADR 0039, decisions), so it is never paired; the reference table has no
+      partner: TEDS = 0, TEDS-S = 0 (not 1 for the structure-only metric:
+      unpaired is 0 for both).
+    output: |
+      Messwerte der Stationen.
+
+      Station Jahr Wert Bonn 2023 12,5 Kiel 2024 9,75
+
+      <table><tr><td></td><td></td></tr></table>
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}
+
+  - id: duplicated-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table written twice (SPEC 3.6 duplicated content). One copy is paired
+      with the reference table and scores 1; the other has no partner and is
+      counted, not charged (S15-Q6 (a)): TEDS = TEDS-S = 1 for the one reference
+      table, so 1.0 states that these metrics do not see the duplicate. It is
+      seen by table_cell_f1: U = 9 units, M = 9 matched, the unpaired copy's 9
+      cells count as false positives (W = 9): F1 = 2M / (U + M + W) = 18/27 =
+      2/3.
+    output: |
+      Messwerte der Stationen.
+
+      | Station | Jahr | Wert |
+      |---|---|---|
+      | Bonn | 2023 | 12,5 |
+      | Kiel | 2024 | 9,75 |
+
+      | Station | Jahr | Wert |
+      |---|---|---|
+      | Bonn | 2023 | 12,5 |
+      | Kiel | 2024 | 9,75 |
+
+      Quelle: eigene Messung.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [0.6666, 0.6667]}

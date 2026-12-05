@@ -1,0 +1,119 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  4x2 table whose cells hold typographic characters: a right single quotation
+  mark (U+2019), German quotation marks (U+201E, U+201C), a no-break space
+  (U+00A0) and a minus sign (U+2212). Cell content is normalized per policy
+  section 5 up to the collapsing of whitespace on both sides, so the reference
+  texts read Name, Notiz / Müller's Hof, "gut" / Köln, 12 % / Bad Godesberg,
+  -5. Reference tree: 4 tr + 8 td, n_ref = 12. Every output below has the
+  reference's shape, so a full mapping is the identity and any other mapping
+  costs at least 2; the distance is the sum of the cell renames.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Notizen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Name"}], is_header: true}
+            - {inlines: [{type: text, text: "Notiz"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Müller\u2019s Hof"}]
+            - inlines: [{type: text, text: "\u201egut\u201c"}]
+        - cells:
+            - inlines: [{type: text, text: "Köln"}]
+            - inlines: [{type: text, text: "12\u00a0%"}]
+        - cells:
+            - inlines: [{type: text, text: "Bad Godesberg"}]
+            - inlines: [{type: text, text: "\u22125"}]
+cases:
+  - id: perfect-same-characters
+    kind: perfect
+    policy: "5"
+    description: >-
+      Pipe table with exactly the reference's characters. Distance 0: TEDS =
+      TEDS-S = 1.
+    output: "Notizen.\n\n| Name | Notiz |\n|---|---|\n| Müller\u2019s Hof | \u201egut\u201c |\n| Köln | 12\u00a0% |\n| Bad Godesberg | \u22125 |\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: ascii-forms
+    kind: equivalence
+    policy: "5"
+    description: >-
+      ASCII apostrophe and quotation marks, an ordinary space, a hyphen-minus.
+      Policy 5 step 5 maps the reference's characters to exactly these, so
+      every cell reads its reference text: TEDS = TEDS-S = 1.
+    output: "Notizen.\n\n| Name | Notiz |\n|---|---|\n| Müller's Hof | \"gut\" |\n| Köln | 12 % |\n| Bad Godesberg | -5 |\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: decomposed-invisible-and-variants
+    kind: equivalence
+    policy: "5"
+    description: >-
+      u and o followed by a combining diaeresis (NFC composes them), a
+      zero-width space inside Name and a soft hyphen inside Godesberg (both
+      default-ignorable, removed), English quotation marks (U+201C, U+201D), a
+      narrow no-break space (U+202F, mapped to a space) and an en dash (U+2013,
+      mapped to -). After normalization every cell equals its reference text:
+      TEDS = TEDS-S = 1.
+    output: "Notizen.\n\n| Na\u200bme | Notiz |\n|---|---|\n| Mu\u0308ller\u2019s Hof | \u201cgut\u201d |\n| Ko\u0308ln | 12\u202f% |\n| Bad Godes\u00adberg | \u20135 |\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-entities
+    kind: equivalence
+    policy: "5"
+    description: >-
+      HTML table with the special characters written as entities (&uuml;
+      &rsquo; &bdquo; &ldquo; &ouml; &nbsp; &minus;), header row as th. The
+      HTML parser resolves them to the reference's characters (policy 5 step
+      2): TEDS = TEDS-S = 1.
+    output: "Notizen.\n\n<table>\n<tr><th>Name</th><th>Notiz</th></tr>\n<tr><td>M&uuml;ller&rsquo;s Hof</td><td>&bdquo;gut&ldquo;</td></tr>\n<tr><td>K&ouml;ln</td><td>12&nbsp;%</td></tr>\n<tr><td>Bad Godesberg</td><td>&minus;5</td></tr>\n</table>\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: line-break-and-whitespace
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with "Bad<br>Godesberg" (a line break in a cell is whitespace,
+      policy 4), three spaces inside "Müller's   Hof" and Köln on a line of its
+      own inside the td. Whitespace collapses: every cell reads its reference
+      text, TEDS = TEDS-S = 1.
+    output: "Notizen.\n\n<table>\n<tr><th>Name</th><th>Notiz</th></tr>\n<tr><td>Müller's   Hof</td><td>\"gut\"</td></tr>\n<tr><td>\n  Köln\n</td><td>12 %</td></tr>\n<tr><td>Bad<br>Godesberg</td><td>-5</td></tr>\n</table>\n"
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: minus-sign-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "-5" written "5": one deletion over the longer length 2, rename cost 1/2.
+      TEDS = 1 - (1/2)/12 = 23/24 = 0.95833. TEDS-S = 1.
+    output: "Notizen.\n\n| Name | Notiz |\n|---|---|\n| Müller's Hof | \"gut\" |\n| Köln | 12 % |\n| Bad Godesberg | 5 |\n"
+    expect:
+      teds: {value: [0.9583, 0.9584]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: umlaut-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Müller's Hof" written "Muller's Hof": one substitution over 12
+      characters (M u l l e r ' s space H o f), cost 1/12. TEDS = 1 -
+      (1/12)/12 = 143/144 = 0.99306. TEDS-S = 1.
+    output: "Notizen.\n\n| Name | Notiz |\n|---|---|\n| Muller's Hof | \"gut\" |\n| Köln | 12 % |\n| Bad Godesberg | -5 |\n"
+    expect:
+      teds: {value: [0.9930, 0.9931]}
+      teds_s: {value: [1.0, 1.0]}

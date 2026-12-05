@@ -1,0 +1,134 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), second round,
+  written before the implementation, its tests or the implementer's fixtures
+  were read. How the ground truth's own cells are read: formatting in the tree
+  is dropped too ("on both sides"), adjacent inlines join without a separator,
+  a pipe character is text, and an empty cell is a cell. One 3x2 table: Ort
+  (strong), Wert (emphasis) / "Bad " + strong "Godes" + "berg", a link whose
+  text is 12,5 / "ein|aus", an empty cell. Reference texts: Ort, Wert, Bad
+  Godesberg (13 characters), 12,5, ein|aus (7), "". Reference tree: 3 tr + 6
+  td, n_ref = 9.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Inline-Formate."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: strong, inlines: [{type: text, text: "Ort"}]}], is_header: true}
+            - {inlines: [{type: emphasis, inlines: [{type: text, text: "Wert"}]}], is_header: true}
+        - cells:
+            - inlines:
+                - {type: text, text: "Bad "}
+                - {type: strong, inlines: [{type: text, text: "Godes"}]}
+                - {type: text, text: "berg"}
+            - inlines:
+                - {type: link, href: "https://example.org/wert", inlines: [{type: text, text: "12,5"}]}
+        - cells:
+            - inlines: [{type: text, text: "ein|aus"}]
+            - inlines: []
+cases:
+  - id: perfect-pipe
+    kind: perfect
+    policy: "4"
+    description: >-
+      Plain pipe table, the pipe escaped as \| (GFM: a literal | in the cell),
+      the empty cell written empty. Every cell reads its reference text:
+      TEDS = TEDS-S = 1.
+    output: |
+      Inline-Formate.
+
+      | Ort | Wert |
+      |---|---|
+      | Bad Godesberg | 12,5 |
+      | ein\|aus |  |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-same-formatting
+    kind: equivalence
+    policy: "5"
+    description: >-
+      HTML with the tree's formatting mirrored (b, i, b inside the word, a
+      link). Dropped on both sides: TEDS = TEDS-S = 1.
+    output: |
+      Inline-Formate.
+
+      <table>
+      <tr><th><b>Ort</b></th><th><i>Wert</i></th></tr>
+      <tr><td>Bad <b>Godes</b>berg</td><td><a href="https://example.org/wert">12,5</a></td></tr>
+      <tr><td>ein|aus</td><td></td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: space-inside-word
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Bad Godes berg": one space more than the reference, whose inlines "Bad
+      ", "Godes", "berg" join without a separator. 1 insertion over 14: cost
+      1/14. TEDS = 1 - (1/14)/9 = 1 - 1/126 = 125/126 = 0.99206. TEDS-S = 1.
+      (A reading that joined the tree's inlines with spaces would score this
+      1.0 and perfect-pipe below 1.)
+    output: |
+      Inline-Formate.
+
+      | Ort | Wert |
+      |---|---|
+      | Bad Godes berg | 12,5 |
+      | ein\|aus |  |
+    expect:
+      teds: {value: [0.9920, 0.9921]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-row-without-its-empty-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      HTML whose last row omits its empty cell. A short row is not padded
+      (teds_reading): 3 tr + 5 td = 8 nodes; delete the empty td: 1 = the count
+      difference. n = 9: TEDS = 1 - 1/9 = 8/9 = 0.88889; TEDS-S the same.
+      table_cell_f1 reads a short row as padded with empty cells (grid.py) and
+      matches all 5 units: exactly 1.0.
+    output: |
+      Inline-Formate.
+
+      <table>
+      <tr><th>Ort</th><th>Wert</th></tr>
+      <tr><td>Bad Godesberg</td><td>12,5</td></tr>
+      <tr><td>ein|aus</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.8888, 0.8889]}
+      teds_s: {value: [0.8888, 0.8889]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: unescaped-pipe-splits-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The pipe not escaped: | ein|aus |  | is a row of three cells, ein, aus
+      and an empty one (the cell beyond the header's width is kept, as in
+      reviewer-edits pipe-extra-cell). Output 3 tr + 7 td = 10 nodes. Script:
+      rename ein|aus -> ein (4 deletions over 7: 4/7), "" -> "" (0), insert aus
+      (1): 11/7. Minimal: one output node must stay unmapped (10 - 9), and
+      ein|aus costs at least 4/7 against any cell of its row (ein or aus 4/7, ""
+      1); a partner in another row would break the row mapping at a higher
+      cost. n = 10: TEDS = 1 - (11/7)/10 = 59/70 = 0.84286. TEDS-S: one cell
+      inserted, 1 - 1/10 = 0.9.
+    output: |
+      Inline-Formate.
+
+      | Ort | Wert |
+      |---|---|
+      | Bad Godesberg | 12,5 |
+      | ein|aus |  |
+    expect:
+      teds: {value: [0.8428, 0.8429]}
+      teds_s: {value: [0.8999, 0.9001]}
