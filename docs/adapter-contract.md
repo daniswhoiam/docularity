@@ -31,8 +31,9 @@ Output limits, version 1 (`src/docularity/adapters/limits.py`):
 - `MAX_RESULT_BYTES` is applied by the runner when it reads `result.json`: a larger file is
   `malformed` (ADR 0004, rule 3).
 - Every other limit is applied by `docularity score`. An output that is valid but exceeds one
-  is `unscorable` as a whole: the attempt scores 0 on every metric that applies to its
-  document, whichever limit it exceeded.
+  is `unscorable` as a whole: the attempt scores the worst value of every metric that applies
+  to its document (0, or 1 for a metric where lower is better; SPEC §3.5), whichever limit it
+  exceeded.
 - `MAX_TABLE_NODE_PAIRS` is applied only in a run that computes `teds_policy`, and only to a
   pair of tables that differ; two equal tables are recognized at any size.
 - The limits sit far above what a document converter writes. The values are those the scorers
@@ -60,8 +61,10 @@ Every attempt ends with exactly one status, and every attempt counts.
 - The runner writes the first five into the attempt log (`attempts.jsonl`). `unscorable` is
   written only into the score record (`scores.jsonl`); the attempt record keeps the `ok` the
   runner wrote.
-- Every status except `ok` scores 0 on every metric that applies to the document and stays
-  in every denominator (SPEC principle 2).
+- Every status except `ok` scores the worst value of every metric that applies to the
+  document (0, or 1 for a metric where lower is better) and stays in every denominator (SPEC
+  principle 2). For a metric that is averaged over ground-truth tables, it scores the worst
+  value for each of the document's tables.
 - The report shows two rates next to each other (S1 remainder spec, decision D8): the
   failure rate (attempts the runner recorded with any status but `ok`) and the unscorable
   rate. An `unscorable` attempt is not a failure of the run, and not a success either.
