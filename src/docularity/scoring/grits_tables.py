@@ -49,7 +49,6 @@ from dataclasses import dataclass
 from typing import Final
 from xml.etree.ElementTree import Element
 
-from docularity.adapters.limits import MAX_TABLE_NESTING
 from docularity.corpus.tree import DocTree, Table, TableCell, cell_blocks, inline_text
 from docularity.corpus.tree import iter_inline_runs as tree_runs
 from docularity.scoring.grid import (
@@ -59,13 +58,7 @@ from docularity.scoring.grid import (
     output_layout,
 )
 from docularity.scoring.grits import Box, GritsResult, grits_con, grits_top, relative_box
-from docularity.scoring.html_dom import (
-    ProjectionError,
-    extract_segments,
-    is_invisible,
-    shown_children,
-    tag_of,
-)
+from docularity.scoring.html_dom import extract_segments, is_invisible, shown_children, tag_of
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.reference import TableReference, run_tokens
 from docularity.scoring.tables import Alignment, compare_tables, fit
@@ -193,24 +186,24 @@ def output_grids(table: Element) -> tuple[Layout, TableGrids]:
 
 def output_table_grids(body: Element) -> tuple[TableGrids, ...]:
     """The grids of every output table that holds text, in document order: one per table of
-    :func:`docularity.scoring.grid.output_layouts`, which this walks the same way."""
+    :func:`docularity.scoring.grid.output_layouts`, which this walks the same way.
+
+    Tables nested deeper than the published limit are not refused here: the projection of
+    the output (:func:`docularity.scoring.candidate.project_markdown`) has refused such an
+    output before any metric reads it, and :func:`score_tables` refuses readings that do not
+    match the table view one for one.
+    """
     found: list[TableGrids] = []
-    #: (element, number of tables it stands inside)
-    stack: list[tuple[Element, int]] = [(body, 0)]
+    stack: list[Element] = [body]
     while stack:
-        element, depth = stack.pop()
+        element = stack.pop()
         if is_invisible(element):
             continue
         if tag_of(element) == "table":
-            depth += 1
-            if depth > MAX_TABLE_NESTING:
-                raise ProjectionError(
-                    f"tables nest deeper than {MAX_TABLE_NESTING} levels inside one another"
-                )
             layout, grids = output_grids(element)
             if not layout.grid.blank:
                 found.append(grids)
-        stack.extend((child, depth) for child in reversed(shown_children(element)))
+        stack.extend(reversed(shown_children(element)))
     return tuple(found)
 
 
