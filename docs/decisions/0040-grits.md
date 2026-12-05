@@ -200,9 +200,16 @@ frozen slice-1 run (its 2,400 output hashes equal those of `golden/s1`):
 | (b1) | all exactly 1.0 | 0.9545 | 44 tables move, all markitdown, all up, +0.0004 to +0.0185 |
 | (b2) | all exactly 1.0 | 1.0 | the same 44 tables, by the same amounts |
 
-No other engine's value moves under either, and `grits_top` moves nowhere. *Recommendation:
-(b2), as one reading of an output cell shared with `teds`, so that the two metrics free the
-same markers.*
+No other engine's value moves under either, and `grits_top` moves nowhere.
+
+**Decided after these findings (orchestrator, 2026-12-05): (b2), from one shared module.** An
+output cell has alternative readings, each marker-shaped element kept or dropped with a cap,
+and the reading closest to the reference cell wins: for `grits_con`, the similarity of a pair
+of positions is the highest over the output cell's readings. The readings come from one module
+shared with `teds` (being written on the branch of WP3, probably
+`src/docularity/scoring/cell_readings.py`), so that the two metrics free the same markers; this
+reading writes none of its own. Pending that module, nothing of it is built here, and an
+output marker is still text.
 
 ## Validation
 
