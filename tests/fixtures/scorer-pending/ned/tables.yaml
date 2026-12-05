@@ -1,0 +1,81 @@
+schema_version: 1
+author: implementer
+description: >
+  A paragraph, a table of two rows and two columns, another paragraph. Tables are left out on
+  both sides (S15-Q2 (a)); the table metrics score them. Reference text "Vor der Tabelle. Nach
+  der Tabelle.", 34 characters (16 + 1 + 17).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Vor der Tabelle."}]
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "a"}]
+            - inlines: [{type: text, text: "b"}]
+        - cells:
+            - inlines: [{type: text, text: "c"}]
+            - inlines: [{type: text, text: "d"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Nach der Tabelle."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: The table as a pipe table. Its cells are no part of either text. Distance 0.
+    output: |
+      Vor der Tabelle.
+
+      | a | b |
+      |---|---|
+      | c | d |
+
+      Nach der Tabelle.
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: html-table
+    kind: equivalence
+    policy: "4"
+    description: The table as HTML. Distance 0.
+    output: |
+      Vor der Tabelle.
+
+      <table><tr><td>a</td><td>b</td></tr><tr><td>c</td><td>d</td></tr></table>
+
+      Nach der Tabelle.
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: table-missing
+    kind: known-bad
+    policy: "4"
+    description: >
+      The table is not written. ned does not see it (distance 0); table_cell_f1 does.
+    output: |
+      Vor der Tabelle.
+
+      Nach der Tabelle.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      table_cell_f1: {value: [0.0, 0.0]}
+
+  - id: table-flattened-to-text
+    kind: known-bad
+    policy: "4"
+    description: >
+      The cells written as two plain paragraphs, as a text dump does. They stand outside any
+      table, so they are body text of the output, which the reference text does not hold:
+      output "Vor der Tabelle. a b c d Nach der Tabelle.", 42 characters, 8 inserted ("a b c d
+      "), the length difference. Distance 8 over 42.
+    output: |
+      Vor der Tabelle.
+
+      a b
+
+      c d
+
+      Nach der Tabelle.
+    expect:
+      ned: {value: [0.19047619047619047, 0.19047619047619047]}

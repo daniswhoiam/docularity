@@ -52,6 +52,18 @@ def test_known_values(first: Sequence[Hashable], second: Sequence[Hashable], exp
     assert levenshtein_distance(second, first) == expected
 
 
+def test_the_hugging_face_cer_example() -> None:
+    """The character error rate card of Hugging Face ``evaluate`` (as cited in
+    docs/slices/s1.5.md, section 9): two prediction and reference pairs, pooled, give
+    0.34146341463414637, which is 14 edits over the references' 41 characters. CER divides by
+    the reference's length, not the longer one, so this checks the distances only."""
+    predictions = ["this is the prediction", "there is an other sample"]
+    references = ["this is the reference", "there is another one"]
+    edits = [levenshtein_distance(p, r) for p, r in zip(predictions, references, strict=True)]
+    assert sum(edits) == 14
+    assert sum(edits) / sum(len(r) for r in references) == 0.34146341463414637
+
+
 @pytest.mark.parametrize("length", [1, 2, 29, 30, 31, 60, 61, 62, 63, 64, 65, 127, 128, 129, 1000])
 def test_patterns_at_word_and_digit_boundaries(length: int) -> None:
     """The vectors hold one bit per symbol of the shorter string; lengths around Python's 30-bit
@@ -162,14 +174,14 @@ def _document_like(rng: random.Random, length: int) -> str:
 
 def test_two_unrelated_texts_of_60000_characters_compare_in_about_a_second() -> None:
     """WP2's budget (docs/slices/s1.5.md): two whole texts that share no prefix or suffix, so
-    every column of the table is computed. Measured on the development machine in ADR 0038;
-    the bound here leaves room for a busy machine and catches a quadratic fallback, which takes
-    many minutes."""
+    every column of the table is computed. Measured on the development machine in ADR 0038
+    (0.84 s); the bound, in processor time as ADR 0036 asks of time bounds, leaves room for a
+    slower machine and catches a quadratic fallback, which takes many minutes."""
     rng = random.Random(38)
     first = _document_like(rng, 60_000)
     second = _document_like(rng, 60_000)
-    start = time.perf_counter()
+    start = time.process_time()
     distance = levenshtein_distance(first, second)
-    elapsed = time.perf_counter() - start
+    elapsed = time.process_time() - start
     assert 0 < distance <= 60_000
     assert elapsed < 6.0, f"{elapsed:.2f} s"

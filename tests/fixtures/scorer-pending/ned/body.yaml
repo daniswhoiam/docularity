@@ -1,0 +1,244 @@
+schema_version: 1
+author: implementer
+description: >
+  A heading, a paragraph and a list of two items. The reference text is the body in reading
+  order, its units joined by single spaces: "Bericht Hello world. eins zwei", 30 characters
+  (Bericht 7, Hello 5, world. 6, eins 4, zwei 4, and 4 spaces). ned = Levenshtein distance in
+  characters over the longer length (ADR 0038); 0 is best.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Bericht"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Hello world."}
+    - type: list
+      ordered: false
+      items:
+        - inlines: [{type: text, text: "eins"}]
+        - inlines: [{type: text, text: "zwei"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: The reference rendering. Distance 0 over 30 characters.
+    output: |
+      # Bericht
+
+      Hello world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: setext-heading-and-other-bullets
+    kind: equivalence
+    policy: "2"
+    description: Markdown syntax is not text (policy 5, step 1); list markers are free (policy 2).
+    output: |
+      Bericht
+      =======
+
+      Hello world.
+
+      * eins
+      + zwei
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: html-blocks
+    kind: equivalence
+    policy: "5"
+    description: The same blocks as HTML; tags are syntax (policy 5, step 1).
+    output: |
+      <h2>Bericht</h2>
+      <p>Hello world.</p>
+      <ul><li>eins</li><li>zwei</li></ul>
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: bold-heading-and-numbered-list
+    kind: equivalence
+    policy: "3"
+    description: >
+      A heading written as a bold paragraph keeps its text (policy 3; it costs heading_f1
+      only), and an ordered list's numbers are markers, not text.
+    output: |
+      **Bericht**
+
+      Hello world.
+
+      1. eins
+      2. zwei
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: typed-labels-at-list-items
+    kind: equivalence
+    policy: "2"
+    description: >
+      "a)" and "b)" typed at the start of the items are typed list labels and free (policy 2,
+      ADR 0022 A4): they are set apart, as text_f1 sets them apart. Distance 0.
+    output: |
+      # Bericht
+
+      Hello world.
+
+      - a) eins
+      - b) zwei
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: normalized-forms
+    kind: equivalence
+    policy: "5"
+    description: >
+      Emphasis is not scored; a no-break space is a space and a soft hyphen is removed (policy
+      5, steps 4 and 5); a link keeps its text and loses its URL; a soft line break is
+      whitespace. The text normalizes to the reference's.
+    output: "# Bericht\n\n*Hello* [wor­ld](https://example.org).\n\n- eins\n- zwei\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: paragraph-wrapped
+    kind: equivalence
+    policy: "5"
+    description: A paragraph wrapped over two lines; the line break collapses to one space.
+    output: |
+      # Bericht
+
+      Hello
+      world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: empty
+    kind: known-bad
+    policy: "1"
+    description: Nothing written. Distance 30 (every character deleted) over max(30, 0) = 30.
+    output: ""
+    expect:
+      ned: {value: [1.0, 1.0]}
+
+  - id: dropped-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Hello world." is missing. Output "Bericht eins zwei", 17 characters. Deleting "Hello
+      world. " (13 characters) turns the reference into the output, and no fewer edits can
+      bridge a length difference of 13: distance 13 over max(30, 17) = 30, 13/30.
+    output: |
+      # Bericht
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.43333333333333335, 0.43333333333333335]}
+
+  - id: added-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Noch ein Satz." is added after the paragraph. Output "Bericht Hello world. Noch ein
+      Satz. eins zwei", 45 characters: 15 inserted ("Noch ein Satz. "), the length difference.
+      Distance 15 over 45, 1/3.
+    output: |
+      # Bericht
+
+      Hello world.
+
+      Noch ein Satz.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.3333333333333333, 0.3333333333333333]}
+
+  - id: duplicated-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >
+      The paragraph is written twice. Output 43 characters, 13 inserted ("Hello world. "), the
+      length difference. Distance 13 over 43.
+    output: |
+      # Bericht
+
+      Hello world.
+
+      Hello world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.3023255813953488, 0.3023255813953488]}
+
+  - id: changed-character
+    kind: known-bad
+    policy: "5"
+    description: >
+      "Hallo" for "Hello": one substitution, equal lengths. Distance 1 over 30. text_f1 loses
+      a whole token for it (6 tokens in the reference: Bericht, Hello, world, ".", eins,
+      zwei; 5 of 6 matched, F1 = 10/12).
+    output: |
+      # Bericht
+
+      Hallo world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.03333333333333333, 0.03333333333333333]}
+      text_f1: {value: [0.8333333333333334, 0.8333333333333334]}
+
+  - id: changed-punctuation
+    kind: known-bad
+    policy: "5"
+    description: "\"!\" for \".\": one substitution. Distance 1 over 30."
+    output: |
+      # Bericht
+
+      Hello world!
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.03333333333333333, 0.03333333333333333]}
+
+  - id: changed-case
+    kind: known-bad
+    policy: "5"
+    description: Comparisons keep case (policy 5, step 7). "bericht" for "Bericht", 1 over 30.
+    output: |
+      # bericht
+
+      Hello world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.03333333333333333, 0.03333333333333333]}
+
+  - id: label-typed-at-a-paragraph
+    kind: known-bad
+    policy: "2"
+    description: >
+      "1." typed at the start of a plain paragraph is no list label (policy 2 frees labels at
+      list items only; question Q115): it is text. Output "Bericht 1. Hello world. eins zwei",
+      33 characters; 3 inserted ("1. "), the length difference. Distance 3 over 33, 1/11.
+    output: |
+      # Bericht
+
+      1\. Hello world.
+
+      - eins
+      - zwei
+    expect:
+      ned: {value: [0.09090909090909091, 0.09090909090909091]}

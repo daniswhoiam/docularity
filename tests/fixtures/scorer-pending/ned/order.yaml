@@ -1,0 +1,54 @@
+schema_version: 1
+author: implementer
+description: >
+  Two paragraphs, "ab" and "cd". Reference text "ab cd", 5 characters. ned counts order;
+  text_f1 compares multisets and does not.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "ab"}]
+    - type: paragraph
+      inlines: [{type: text, text: "cd"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: The reference rendering.
+    output: |
+      ab
+
+      cd
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: paragraphs-merged
+    kind: equivalence
+    policy: "5"
+    description: >
+      One paragraph "ab cd". The blocks of the body are joined by single spaces on both sides
+      (S15-Q2 (a)) and whitespace collapses (policy 5, step 6), so a block boundary is no
+      character: distance 0. text_f1 does not see it either.
+    output: |
+      ab cd
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+
+  - id: paragraphs-swapped
+    kind: known-bad
+    policy: "2"
+    description: >
+      "cd ab" for "ab cd" (body text "in order", policy 2). Substituting position by position
+      costs 4 (a/c, b/d, c/a, d/b; the space matches). Fewer is impossible: the longest common
+      subsequence has 2 characters ("ab", "cd" or " " with nothing after it in both), and an
+      alignment of s substitutions and k insertion-deletion pairs keeps 5 - s - k <= 2
+      characters, so s + k >= 3; k = 0 is the position-wise 4; k >= 1 gives s + 2k >= 4.
+      Distance 4 over 5. text_f1 is 1.0: the same tokens.
+    output: |
+      cd
+
+      ab
+    expect:
+      ned: {value: [0.8, 0.8]}
+      text_f1: {value: [1.0, 1.0]}
