@@ -282,6 +282,45 @@ def test_pieces_of_one_word_stay_joined() -> None:
     assert texts.output == "x [ ]. y"
 
 
+def test_a_held_note_copy_is_read_on_its_own_reading() -> None:
+    """A note written twice, the second time with its number as a link: the first copy is
+    credited, the second is held on the reading that keeps the link's "2" (ADR 0028 A1), and a
+    held note copy counts (Q93). Its words are read as the occurrence reads them."""
+    tree = DocTree.model_validate(
+        {
+            "schema_version": "1",
+            "blocks": [
+                {
+                    "type": "paragraph",
+                    "inlines": [
+                        {"type": "text", "text": "Text"},
+                        {"type": "footnote_ref", "id": "f"},
+                        {"type": "text", "text": "."},
+                    ],
+                }
+            ],
+            "footnotes": [
+                {
+                    "type": "footnote",
+                    "id": "f",
+                    "blocks": [
+                        {
+                            "type": "paragraph",
+                            "inlines": [{"type": "text", "text": "Siehe Abschnitt 2."}],
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+    output = "Text.\n\nSiehe Abschnitt 2.\n\nSiehe Abschnitt [2](#s2).\n"
+    texts = body_texts(_furniture(tree), project_markdown(output).blocks)
+    held = [o for o in texts.allocation.occurrences if o.role == "held"]
+    assert len(held) == 1
+    assert held[0].readings
+    assert texts.output == "Text. Siehe Abschnitt 2."
+
+
 # --- the allocation is the allocator's own, and the text is what text_f1 counts -------------
 
 
@@ -330,6 +369,8 @@ def test_the_output_text_is_what_text_f1_counts(item: tuple[str, DocTree, str]) 
         return
     texts = body_texts(furniture, blocks)
     assert _same(texts.allocation, allocate(furniture, blocks))
+    # every fragment is part of an output word: no held occurrence fell back to loose tokens
+    assert all(fragment.word[1] >= 0 for fragment in texts.fragments)
     if any(block.in_cell for block in blocks):
         return
     tokens: Counter[str] = Counter()

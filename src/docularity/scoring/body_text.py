@@ -51,9 +51,8 @@ Limits, stated:
   body's own text equals the line (the correction ``K``) or the pool lacks the tokens; the
   tokens counted are the same either way, only their place differs. No output of the slice-1
   run and no agreed fixture reaches it.
-* A held occurrence or a C5 element on a reading other than the set-apart one (a kept element,
-  a word cut on a reading, O3) is written as the allocator's tokens, after the fragment before
-  it; no output of the slice-1 run has one.
+* An element that C5 counts in a word cut on a reading (O3) is written after the piece the
+  allocator gives it to; no output of the slice-1 run has one.
 """
 
 from __future__ import annotations
@@ -494,32 +493,44 @@ class _Recorder(_Allocator):
     def _held_fragments(
         self, number: int, occurrence: Occurrence, removed: set[Position]
     ) -> list[Fragment]:
-        """A held occurrence's words where the output has them, without the tokens C2 or C3
-        took. Its tokens are its line's; where the occurrence's own words, every element set
-        apart, spell them, each word is a fragment of its own."""
+        """A held occurrence's words where the output has them, on its tentative reading, without
+        the tokens C2 or C3 took. Its words are read as the allocator reads an occurrence
+        (``allocation.py``, ``_running``): a cut word's side as the cut gives it, a whole marker
+        word on the occurrence's reading, any other word as its atoms. Their tokens in order
+        are the line's, which the positions of C2 and C3 count in."""
         block = self.blocks[occurrence.block]
+        words: list[tuple[int, tuple[str, ...]]] = []
+        if occurrence.head is not None:
+            words.append((occurrence.head.word, occurrence.head.tokens))
+        cut = {c.word for c in (occurrence.head, occurrence.tail) if c is not None}
+        atoms = set(occurrence.atoms())
+        for w in sorted({block.atoms[a].word for a in atoms} - cut):
+            word = block.words[w]
+            if w in occurrence.readings:
+                words.append((w, word.piece.read(occurrence.readings[w])[0]))
+                continue
+            offsets = [block.atoms[a].offset for a in block.word_range(w) if a in atoms]
+            offsets = [offset for offset in offsets if offset >= 0]
+            words.append((w, word.apart[min(offsets) : max(offsets) + 1] if offsets else ()))
+        if occurrence.tail is not None:
+            words.append((occurrence.tail.word, occurrence.tail.tokens))
         line = self.lines[occurrence.line]
         key = -1 - number
-        words: list[tuple[int, int, str]] = [
-            (atom, item.word, block.words[item.word].apart[item.offset])
-            for atom in occurrence.atoms()
-            if (item := block.atoms[atom]).offset >= 0
-        ]
-        if tuple(token for _, _, token in words) != line:
-            kept = tuple(token for k, token in enumerate(line) if (key, k) not in removed)
-            first = block.atoms[occurrence.start].word
-            return [Fragment((block.number, first), kept, (block.number, occurrence.start, -1))]
-        firsts: dict[int, int] = {}
-        kept_by_word: dict[int, list[str]] = {}
-        for offset, (atom, word, token) in enumerate(words):
-            firsts.setdefault(word, atom)
-            kept = kept_by_word.setdefault(word, [])
-            if (key, offset) not in removed:
-                kept.append(token)
-        return [
-            Fragment((block.number, word), tuple(kept_by_word[word]), (block.number, first, -1))
-            for word, first in firsts.items()
-        ]
+        at = (block.number, occurrence.start, -1)
+        if tuple(token for _, tokens in words for token in tokens) != line:
+            # not met by any test or run output: every token a word of its own
+            return [
+                Fragment((block.number, -2 - occurrence.start - k), (token,), at)
+                for k, token in enumerate(line)
+                if (key, k) not in removed
+            ]
+        fragments: list[Fragment] = []
+        offset = 0
+        for w, tokens in words:
+            kept = [t for k, t in enumerate(tokens, start=offset) if (key, k) not in removed]
+            fragments.append(Fragment((block.number, w), tuple(kept), at))
+            offset += len(tokens)
+        return fragments
 
 
 def _origins(sequences: dict[int, list[tuple[str, str, int]]]) -> dict[tuple[int, int], Position]:
