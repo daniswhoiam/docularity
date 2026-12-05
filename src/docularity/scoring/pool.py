@@ -82,7 +82,7 @@ class GivenOutput:
 
 
 #: What to score for one attempt: a stored output, a given one, or nothing (``None``, a
-#: failed attempt, which scores 0 wherever a metric applies).
+#: failed attempt, which scores each metric's worst value wherever the metric applies).
 type Source = StoredOutput | GivenOutput | None
 
 
@@ -207,7 +207,7 @@ def _score_source(
         except ProjectionError as exc:
             if digest not in projections:
                 projections[digest] = str(exc)
-            # Decision B4: scored 0 wherever a metric applies, and kept.
+            # Decision B4: scored at each metric's worst value wherever it applies, and kept.
             return Scored(scores=score_failure(metrics, reference), limit=str(exc))
     except Exception as exc:
         return _defect(exc)

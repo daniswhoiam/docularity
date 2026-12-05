@@ -26,7 +26,8 @@ class MetricScore(_Model):
     Whether a metric applies is decided by the ground truth alone (for example a
     table metric on a document without tables), never by what an engine produced,
     so the set of documents a metric is averaged over is the same for every engine.
-    A failed attempt scores 0 on every metric that applies.
+    A failed attempt scores the metric's worst value wherever it applies: 0 for a
+    metric where higher is better, 1 for one where lower is better (S15-Q4).
     """
 
     value: UnitInterval | None
@@ -46,7 +47,8 @@ class ScoreRecord(_Model):
     ``status`` is the attempt's status, except that an ``ok`` output beyond a
     published output limit is ``unscorable`` here while its attempt record keeps
     ``ok`` (SPEC 3.3; ADR 0022, decision B4). Every status other than ``ok``
-    scores 0 wherever a metric applies.
+    scores each metric's worst value wherever the metric applies, as the scorer
+    registry gives it (question S15-Q4); a record that says otherwise is invalid.
     """
 
     run_id: Annotated[str, Field(min_length=1)]
@@ -58,11 +60,13 @@ class ScoreRecord(_Model):
     metrics: dict[str, MetricScore]
 
     @model_validator(mode="after")
-    def _failures_score_zero(self) -> ScoreRecord:
+    def _failures_score_the_worst_value(self) -> ScoreRecord:
         if self.status != OK_STATUS:
             for name, score in self.metrics.items():
-                if score.value not in (None, 0.0):
-                    raise ValueError(f"failed attempt has a non-zero {name} score")
+                if score.value is not None and score.value not in _worst_values(name):
+                    raise ValueError(
+                        f"failed attempt has a {name} score other than the worst value"
+                    )
         return self
 
     @property
@@ -70,9 +74,26 @@ class ScoreRecord(_Model):
         return AttemptKey(self.engine, self.config, self.doc_id, self.repetition)
 
 
-def failed_metric_score(applicable: bool) -> MetricScore:
-    """The score of a failed attempt: 0 where the metric applies, null where it does not."""
-    return MetricScore(value=0.0 if applicable else None)
+def _worst_values(metric: str) -> tuple[float, ...]:
+    """What a failed attempt may score on ``metric`` where it applies: its worst value (S15-Q4).
+
+    The scorer registry says what that is. A metric without a scorer in this harness has no
+    known direction, but its worst value is one end of [0, 1] whichever way it points, so a
+    value between the ends is refused for it all the same.
+    """
+    # Imported here, not above: the registry imports this module for MetricScore.
+    from docularity.scoring.registry import SCORERS, Direction
+
+    scorer = SCORERS.get(metric)
+    if scorer is not None:
+        return (scorer.worst,)
+    return tuple(direction.worst for direction in Direction)
+
+
+def failed_metric_score(applicable: bool, worst: float) -> MetricScore:
+    """The score of a failed attempt: the metric's ``worst`` value where it applies, null where
+    it does not (S15-Q4; :func:`docularity.scoring.registry.score_failure` gives the value)."""
+    return MetricScore(value=worst if applicable else None)
 
 
 def read_scores(path: Path) -> list[ScoreRecord]:
