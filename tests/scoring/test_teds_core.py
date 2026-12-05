@@ -299,3 +299,49 @@ def test_structure_only_is_never_below_the_full_value(a: TedsNode, b: TedsNode) 
     than before and neither does the cheapest; the element counts stay, so the divisor is
     the same."""
     assert teds(structure_only(plain(a)), structure_only(plain(b))) >= teds(plain(a), plain(b))
+
+
+# ---------------------------------------------------------------------------
+# Alternative readings of a cell (docularity's reading of an output cell, S15-Q14)
+# ---------------------------------------------------------------------------
+
+
+def test_only_a_cell_has_alternative_readings() -> None:
+    with pytest.raises(ValueError, match="only a cell"):
+        TedsNode("tr", alternatives=(("a",),))
+
+
+def test_a_rename_costs_the_least_over_the_readings() -> None:
+    # "Nord1" or "Nord" against "Nord": the second reading costs 0.
+    output = cell(tuple("Nord1"), alternatives=(tuple("Nord"),))
+    assert rename_cost(text("Nord"), output) == 0.0
+    assert rename_cost(output, text("Nord")) == 0.0
+    # Against "Nord12": "Nord1" is one insertion of 6, "Nord" two: 1/6.
+    assert rename_cost(text("Nord12"), output) == 1 / 6
+    # Spans still decide first.
+    assert rename_cost(text("Nord", colspan=2), output) == 1.0
+
+
+def test_one_reading_costs_exactly_the_official_cost() -> None:
+    for a, b in (("ab", "ax"), ("c", "zz"), ("", "ab"), ("", "")):
+        assert rename_cost(text(a), cell(tuple(b), alternatives=())) == rename_cost(
+            text(a), text(b)
+        )
+
+
+def test_alternatives_lower_the_distance_of_a_whole_tree() -> None:
+    # BASE with its "ab" cell written "ab1" or "ab": the second reading is exact.
+    marked = table(
+        row(cell(tuple("ab1"), alternatives=(tuple("ab"),)), text("c")),
+        row(text("d"), text("")),
+    )
+    assert edit_distance(BASE, marked) == 0.0
+    assert teds(plain(BASE), plain(marked)) == 1.0
+    # Without the alternative: one insertion of 3, 1/3 over n = 6.
+    unmarked = table(row(text("ab1"), text("c")), row(text("d"), text("")))
+    assert teds(plain(BASE), plain(unmarked)) == pytest.approx(1 - (1 / 3) / 6, abs=1e-15)
+
+
+def test_structure_only_drops_the_alternatives_too() -> None:
+    marked = table(row(cell(tuple("ab1"), alternatives=(tuple("ab"),))))
+    assert same_tree(structure_only(plain(marked)).root, table(row(text(""))))

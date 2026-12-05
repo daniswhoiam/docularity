@@ -28,9 +28,12 @@ The reading without sections (S15-Q5 (b), the default)
   italics, superscript, links) is dropped on both sides: only the text counts.
   Blocks inside a cell (paragraphs, list items, lines broken by ``<br>``) are joined
   by a space. In the output, the visible text of every element inside the cell is
-  text, a footnote marker and a typed list label included (no policy tolerance). S15-Q14
-  decided that a marker slice 1 treats as free in a cell is not part of its text; that is
-  not built yet (ADR 0039, "Decisions and what is open").
+  text, a typed list label included (no policy tolerance), with one exception
+  (S15-Q14): in a document whose ground truth has footnotes, a marker-shaped element is
+  free, as in slice 1 (Q80). An output cell then carries the readings of its text with
+  such elements kept or set apart (:mod:`docularity.scoring.cell_readings`), and a rename
+  costs the least over them (:mod:`docularity.scoring.teds_core`): the reading closest to
+  the reference cell wins.
 * **The element count** ``n`` of such a tree is its rows plus its cells.
 
 A document (S15-Q6 (a))
@@ -64,9 +67,9 @@ from docularity.corpus.tree import (
     inline_text,
     iter_inline_runs,
 )
+from docularity.scoring.cell_readings import cell_readings
 from docularity.scoring.grid import Grid, Layout
 from docularity.scoring.normalize import normalize_text
-from docularity.scoring.pieces import UnitText
 from docularity.scoring.reference import TableReference, table_grid
 from docularity.scoring.tables import Alignment, compare_tables
 from docularity.scoring.teds_core import TedsNode, TedsTree, cell, node, structure_only, teds
@@ -81,26 +84,6 @@ def reference_cell_text(written: TableCell) -> str:
     footnote references contributing nothing, normalized."""
     runs = iter_inline_runs(cell_blocks(written))
     return normalize_text(" ".join(inline_text(run) for run in runs))
-
-
-def output_cell_text(text: UnitText) -> str:
-    """An output cell's text: every whitespace-delimited word of its visible text, with
-    every marker-shaped element and typed list label kept, normalized, joined by a space.
-
-    That is the normalized visible text of the cell with block boundaries read as
-    whitespace (``tests/scoring/test_teds_reading.py`` holds the two equal): a plain
-    piece of a unit carries its normalized words, and a piece with parts is one word whose
-    parts hold its raw text (:class:`docularity.scoring.pieces.TextPiece`).
-    """
-    words: list[str] = []
-    for piece in text.pieces:
-        if piece.parts:
-            word = normalize_text("".join(part.text for part in piece.parts))
-            if word:
-                words.append(word)
-        else:
-            words.extend(piece.words())
-    return " ".join(words)
 
 
 # ---------------------------------------------------------------------------
@@ -126,13 +109,16 @@ def reference_tree(written: Table) -> TedsTree:
     )
 
 
-def output_tree(layout: Layout) -> TedsTree:
+def output_tree(layout: Layout, markers_possible: bool) -> TedsTree:
     """An output table read without sections, as written: every row of the layout, each
-    with the cells anchored in it, left to right."""
+    with the cells anchored in it, left to right. With ``markers_possible`` (the ground
+    truth has footnotes), a cell carries the readings of its text with its marker-shaped
+    elements kept or set apart."""
     rows: list[list[TedsNode]] = [[] for _ in range(layout.n_rows)]
     for item in sorted(layout.cells, key=lambda placed: (placed.row, placed.col)):
+        first, *others = cell_readings(item.text, markers_possible=markers_possible)
         rows[item.row].append(
-            cell(output_cell_text(item.text), colspan=item.colspan, rowspan=item.rowspan)
+            cell(first, colspan=item.colspan, rowspan=item.rowspan, alternatives=others)
         )
     return _tree(rows)
 
@@ -142,7 +128,8 @@ class TableReading:
     """How a ground-truth table and an output table become trees for TEDS."""
 
     reference: Callable[[Table], TedsTree]
-    output: Callable[[Layout], TedsTree]
+    output: Callable[[Layout, bool], TedsTree]
+    """An output table, and whether the ground truth has footnotes (``markers_possible``)."""
 
 
 #: The reading of S15-Q5 (b): no sections, rows and cells as written.
@@ -234,13 +221,15 @@ def score_document(
         raise ValueError(
             f"{len(written)} written tables for {len(reference.tables)} tables of the reference"
         )
-    alignment = compare_tables(reference.tables, tables, markers_possible=reference.n_footnotes > 0)
+    markers_possible = reference.n_footnotes > 0
+    alignment = compare_tables(reference.tables, tables, markers_possible=markers_possible)
     values: list[float] = []
     for index, partner in enumerate(partners(reference.tables, tables, alignment)):
         if partner is None:
             values.append(0.0)
             continue
-        ours, theirs = reading.reference(written[index]), reading.output(tables[partner])
+        ours = reading.reference(written[index])
+        theirs = reading.output(tables[partner], markers_possible)
         if structure:
             ours, theirs = structure_only(ours), structure_only(theirs)
         # S15-Q15 (open): a published size limit for the pair would be checked here,

@@ -19,6 +19,6 @@ per-table values with their arithmetic.
   here, or something else) and adjust the bounds if it is something else.
 - Delete `tests/scoring/test_teds_fixtures.py` and this directory.
 
-`footnote-marker-in-a-cell.yaml` holds a bound of the reading as built, in which a
-footnote marker in a cell counts as text. S15-Q14 decided otherwise (ADR 0039, not built
-yet); when it is built, the case `with-the-marker` scores 1.0 on `teds`.
+`footnote-marker-in-a-cell.yaml` and `marker-without-footnotes.yaml` show S15-Q14: in a
+document whose ground truth has footnotes a marker in a cell is free, and without
+footnotes it is text (ADR 0039).

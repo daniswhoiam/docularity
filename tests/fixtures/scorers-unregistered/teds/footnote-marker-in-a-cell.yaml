@@ -1,11 +1,11 @@
 schema_version: 1
 author: implementer
 description: >
-  A table of 2 rows of 2 cells whose cell "Nord" holds a footnote reference: n = 6. The
-  bounds of the case with a marker are those of the reading as built (S15-Q14 changes
-  them to 1.0 when it is built, ADR 0039): a
-  footnote marker in an output cell is text for teds (no policy tolerance), while the
-  reference's text has no marker. The reference rendering writes the marker as well.
+  A table of 2 rows of 2 cells whose cell "Nord" holds a footnote reference: n = 6. In a
+  document whose ground truth has footnotes, a marker-shaped element in a cell is free
+  (S15-Q14, as slice 1's Q80): the output cell is compared in its readings with the
+  element kept and set apart, and the closer one counts. The reference's text has no
+  marker; the reference rendering writes one.
 tree:
   schema_version: "1"
   blocks:
@@ -17,6 +17,9 @@ tree:
         - cells:
             - {inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: "n"}]}
             - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "120 m²"}]}
+            - {inlines: [{type: text, text: "20"}]}
   footnotes:
     - type: footnote
       id: "n"
@@ -31,6 +34,7 @@ cases:
       | Region | Umsatz |
       |--------|--------|
       | Nord   | 10     |
+      | 120 m² | 20     |
 
       Geschätzt.
     expect:
@@ -39,19 +43,39 @@ cases:
       table_cell_f1: {value: [1.0, 1.0]}
 
   - id: with-the-marker
-    kind: known-bad
+    kind: equivalence
     policy: "2"
     description: >
-      The marker written as a superscript 1: "Nord1" against "Nord", 1 insertion of 5
-      characters. TEDS = 1 - (1/5)/6 = 29/30. Structure only: 1. The policy makes the
-      marker free, so table_cell_f1 gives 1.
+      The marker written as a superscript 1: the cell reads "Nord1" or "Nord", and the
+      second is the reference's text. The marker is "neither rewarded nor penalized"
+      (policy section 2). "120 m²" keeps the reading with its superscript, which is
+      content here.
     output: |
       | Region | Umsatz |
       |--------|--------|
       | Nord<sup>1</sup> | 10 |
+      | 120 m² | 20     |
 
       <sup>1</sup> Geschätzt.
     expect:
-      teds: {value: [0.9666, 0.9667]}
+      teds: {value: [1.0, 1.0]}
       teds_s: {value: [1.0, 1.0]}
       table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: superscript-content-lost
+    kind: known-bad
+    policy: "5"
+    description: >
+      "120 m²" written "120 m": no reading of the output cell is the reference's text;
+      1 deletion of 6 characters, so TEDS = 1 - (1/6)/9 with 3 rows and 6 cells, n = 9.
+      Structure only: 1.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | 120 m  | 20     |
+
+      Geschätzt.
+    expect:
+      teds: {value: [0.9814, 0.9815]}
+      teds_s: {value: [1.0, 1.0]}

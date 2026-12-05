@@ -35,6 +35,13 @@ arXiv:1911.10683), section V:
   tree (:attr:`TedsTree.elements`), not derived from its nodes.
 * **Structure only** (TEDS-S): every cell's content emptied, nothing else
   changed; the element count stays (:func:`structure_only`).
+* **Alternative readings.** A cell may carry readings of its content besides the
+  first (:attr:`TedsNode.alternatives`); a rename of two cells with equal spans then
+  costs the least content distance over the pairs of readings. This is docularity's
+  addition for an output cell whose footnote markers are free (S15-Q14,
+  :mod:`docularity.scoring.cell_readings`). A cell with one reading costs exactly the
+  official cost, and the official code's reading of HTML never gives a cell more than
+  one (``tests/scoring/test_teds_official_values.py``).
 * **No element on either side.** The official code divides by zero. Here two such
   trees score 1 if their roots are the same (the distance is 0) and 0 otherwise
   (docularity's own answer, ADR 0039; a document's reading never builds such a tree).
@@ -70,18 +77,37 @@ class TedsNode:
     colspan: int = 1
     rowspan: int = 1
     content: tuple[str, ...] = ()
+    alternatives: tuple[tuple[str, ...], ...] = ()
+    """Other readings of the content (see the module docstring); none in the official code."""
 
     def __post_init__(self) -> None:
         if self.tag == CELL:
             if self.children:
                 raise ValueError("a cell has no child nodes; its content is a sequence of tokens")
-        elif self.content or (self.colspan, self.rowspan) != (1, 1):
+        elif self.content or self.alternatives or (self.colspan, self.rowspan) != (1, 1):
             raise ValueError("only a cell has spans and content")
 
+    @property
+    def readings(self) -> tuple[tuple[str, ...], ...]:
+        """The content and its alternative readings, the content first."""
+        return (self.content, *self.alternatives)
 
-def cell(content: Iterable[str] = (), *, colspan: int = 1, rowspan: int = 1) -> TedsNode:
-    """A cell with its content as tokens."""
-    return TedsNode(CELL, colspan=colspan, rowspan=rowspan, content=tuple(content))
+
+def cell(
+    content: Iterable[str] = (),
+    *,
+    colspan: int = 1,
+    rowspan: int = 1,
+    alternatives: Iterable[Iterable[str]] = (),
+) -> TedsNode:
+    """A cell with its content as tokens, and any alternative readings of it."""
+    return TedsNode(
+        CELL,
+        colspan=colspan,
+        rowspan=rowspan,
+        content=tuple(content),
+        alternatives=tuple(tuple(other) for other in alternatives),
+    )
 
 
 def node(tag: str, *children: TedsNode) -> TedsNode:
@@ -129,7 +155,7 @@ def same_tree(a: TedsNode, b: TedsNode) -> bool:
         if (
             left.tag != right.tag
             or (left.colspan, left.rowspan) != (right.colspan, right.rowspan)
-            or left.content != right.content
+            or left.readings != right.readings
             or len(left.children) != len(right.children)
         ):
             return False
@@ -138,7 +164,7 @@ def same_tree(a: TedsNode, b: TedsNode) -> bool:
 
 
 def structure_only(tree: TedsTree) -> TedsTree:
-    """The tree with every cell's content emptied; the element count is kept."""
+    """The tree with every cell's content and readings emptied; the element count is kept."""
     built: dict[int, TedsNode] = {}
     for current in reversed(_nodes(tree.root)):
         if current.tag == CELL:
@@ -157,6 +183,11 @@ def content_distance(a: tuple[str, ...], b: tuple[str, ...]) -> float:
     return levenshtein(a, b) / max(len(a), len(b))
 
 
+def readings_distance(a: tuple[tuple[str, ...], ...], b: tuple[tuple[str, ...], ...]) -> float:
+    """The least :func:`content_distance` over the pairs of readings of two cells."""
+    return min(content_distance(one, other) for one in a for other in b)
+
+
 def rename_cost(a: TedsNode, b: TedsNode) -> float:
     """The cost of renaming ``a`` to ``b`` (see the module docstring)."""
     if a.tag != b.tag:
@@ -165,7 +196,7 @@ def rename_cost(a: TedsNode, b: TedsNode) -> float:
         return 0.0
     if (a.colspan, a.rowspan) != (b.colspan, b.rowspan):
         return 1.0
-    return content_distance(a.content, b.content)
+    return readings_distance(a.readings, b.readings)
 
 
 def _one(_: Node) -> float:
@@ -186,14 +217,14 @@ def _as_labelled(root: TedsNode) -> tuple[Node, list[TedsNode]]:
 
 class _Renames:
     """Rename costs between the nodes of two trees. Each distinct pair of cell contents is
-    compared once: equal contents have equal distances to everything."""
+    compared once: equal readings have equal distances to everything."""
 
     def __init__(self, a: list[TedsNode], b: list[TedsNode]) -> None:
         self._a = a
         self._b = b
-        contents: dict[tuple[str, ...], int] = {}
-        self._class_a = [contents.setdefault(item.content, len(contents)) for item in a]
-        self._class_b = [contents.setdefault(item.content, len(contents)) for item in b]
+        contents: dict[tuple[tuple[str, ...], ...], int] = {}
+        self._class_a = [contents.setdefault(item.readings, len(contents)) for item in a]
+        self._class_b = [contents.setdefault(item.readings, len(contents)) for item in b]
         self._known: dict[tuple[int, int], float] = {}
 
     def __call__(self, x: Node, y: Node) -> float:
@@ -208,7 +239,7 @@ class _Renames:
         key = (self._class_a[index_a], self._class_b[index_b])
         known = self._known.get(key)
         if known is None:
-            known = content_distance(a.content, b.content)
+            known = readings_distance(a.readings, b.readings)
             self._known[key] = known
         return known
 

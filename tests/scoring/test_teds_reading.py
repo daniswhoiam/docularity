@@ -17,16 +17,14 @@ from __future__ import annotations
 import html
 
 import pytest
-from hypothesis import given, settings
+from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree, Table
 from docularity.scoring.candidate import project_markdown
+from docularity.scoring.cell_readings import MAX_ELEMENTS_ONE_BY_ONE, marker_elements
 from docularity.scoring.grid import Layout
-from docularity.scoring.html_dom import extract_segments, parse_markdown
 from docularity.scoring.metrics import teds, teds_s
-from docularity.scoring.normalize import normalize_text
-from docularity.scoring.pieces import unit_text
 from docularity.scoring.reference import build_table_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.tables import compare_tables
@@ -34,7 +32,6 @@ from docularity.scoring.teds_core import CELL
 from docularity.scoring.teds_core import teds as teds_value
 from docularity.scoring.teds_reading import (
     TableValues,
-    output_cell_text,
     output_tree,
     reference_cell_text,
     reference_tree,
@@ -89,7 +86,7 @@ def test_a_reference_table_as_a_tree() -> None:
 
 def test_an_output_table_as_a_tree() -> None:
     (layout,) = tables_of(SIMPLE_PIPE)
-    tree = output_tree(layout)
+    tree = output_tree(layout, False)
     assert tree.elements == 9
     # The pipe table's header row stands in a thead, its other rows in a tbody: neither
     # section is a node.
@@ -365,25 +362,109 @@ def test_a_list_in_a_cell_reads_its_items() -> None:
     close(values(tree, typed), (1 - (6 / 14) / 2,))
 
 
-def test_a_footnote_marker_in_a_cell_counts_as_text() -> None:
-    """As built, before S15-Q14 (b) is built: a marker is text, so the reference
-    rendering itself, which writes a marker in the cell, is charged for it."""
+def _noted(cell_inlines: list[Json]) -> DocTree:
+    """A 2x2 table whose first body cell holds ``cell_inlines``, and one footnote."""
+    return document(
+        table(["Region", "Umsatz"], [{"inlines": cell_inlines}, "10"]),
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Geschätzt.")]}],
+    )
+
+
+NOTE = {"type": "footnote_ref", "id": "n"}
+
+
+def test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes() -> None:
+    """S15-Q14 (b): the cell's readings are "Nord1" and "Nord"; the second is exact."""
+    tree = _noted([*text("Nord"), NOTE])
+    with_marker = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
+    close(values(tree, with_marker), (1.0,))
+    close(structure(tree, with_marker), (1.0,))
+    close(values(tree, render_reference_markdown(tree)), (1.0,))
+    # Without the marker the cell is right too: the marker is neither rewarded nor penalized.
+    plain = pipe_table(["Region", "Umsatz"], ["Nord", "10"]) + "\nGeschätzt.\n"
+    close(values(tree, plain), (1.0,))
+    # A marker on a cell without a reference is free as well (Q80).
+    elsewhere = pipe_table(["Region", "Umsatz<sup>1</sup>"], ["Nord", "10"]) + "\nGeschätzt.\n"
+    close(values(tree, elsewhere), (1.0,))
+
+
+def test_a_marker_is_text_in_a_document_without_footnotes() -> None:
+    # No footnote in the ground truth: "Nord1" against "Nord", 1 insertion of 5; n = 6.
+    tree = document(table(["Region", "Umsatz"], ["Nord", "10"]))
+    output = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"])
+    close(values(tree, output), (1 - (1 / 5) / 6,))
+    assert pytest.approx(29 / 30, abs=1e-15) == 1 - (1 / 5) / 6
+    close(structure(tree, output), (1.0,))
+
+
+def test_content_with_the_shape_of_a_marker_stays_in_a_document_with_footnotes() -> None:
+    """The case that ruled out reading every marker-shaped element as a marker: a cell
+    "120 m²" keeps the reading with its superscript."""
+    tree = document(
+        table(["Fläche", "Wohnung"], ["120 m²", "Nord"]),
+        {"type": "paragraph", "inlines": [*text("Text"), NOTE]},
+        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Netto.")]}],
+    )
+    close(values(tree, render_reference_markdown(tree)), (1.0,))
+    # Written without the superscript the cell is wrong: "120 m" against "120 m²",
+    # 1 deletion of 6, over n = 2 + 4 = 6.
+    output = pipe_table(["Fläche", "Wohnung"], ["120 m", "Nord"]) + "\nText\n\nNetto.\n"
+    close(values(tree, output), (1 - (1 / 6) / 6,))
+
+
+def test_a_marker_that_is_the_whole_cell() -> None:
+    # The reference cell holds only a reference: its text is empty. The output writes the
+    # marker alone; the reading with it set apart is empty too.
+    tree = _noted([NOTE])
+    output = pipe_table(["Region", "Umsatz"], ["<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
+    close(values(tree, output), (1.0,))
+
+
+def test_four_markers_in_one_cell_are_all_kept_or_all_set_apart() -> None:
+    # Four references in one cell: beyond three, the readings are all kept and all set
+    # apart, and the second is exact.
     tree = document(
         table(
             ["Region", "Umsatz"],
-            [{"inlines": [*text("Nord"), {"type": "footnote_ref", "id": "n"}]}, "10"],
+            [
+                {
+                    "inlines": [
+                        *text("Nord"),
+                        *[{"type": "footnote_ref", "id": f"n{k}"} for k in range(4)],
+                    ]
+                },
+                "10",
+            ],
         ),
-        footnotes=[{"type": "footnote", "id": "n", "blocks": [paragraph("Geschätzt.")]}],
+        footnotes=[
+            {"type": "footnote", "id": f"n{k}", "blocks": [paragraph(f"Anm. {k}")]}
+            for k in range(4)
+        ],
     )
-    # "Nord" against "Nord1": 1 insertion of 5; n = 2 + 4 = 6.
-    expected = 1 - (1 / 5) / 6
-    with_marker = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
-    close(values(tree, with_marker), (expected,))
-    close(structure(tree, with_marker), (1.0,))
-    close(values(tree, render_reference_markdown(tree)), (expected,))
-    # Without the marker the cell is right.
-    plain = pipe_table(["Region", "Umsatz"], ["Nord", "10"]) + "\nGeschätzt.\n"
-    close(values(tree, plain), (1.0,))
+    close(values(tree, render_reference_markdown(tree)), (1.0,))
+    # Four marker-shaped elements, one of them content ("120 m²" and three references):
+    # neither all kept ("120 m²123") nor all set apart ("120 m") is the text, so the cell
+    # costs the closer of the two, 1/6 ("120 m", one deletion of 6), over n = 6. A stated
+    # limit of the rule (ADR 0039).
+    mixed = document(
+        table(
+            ["Fläche", "Wohnung"],
+            [
+                {
+                    "inlines": [
+                        *text("120 m²"),
+                        *[{"type": "footnote_ref", "id": f"n{k}"} for k in range(3)],
+                    ]
+                },
+                "Nord",
+            ],
+        ),
+        footnotes=[
+            {"type": "footnote", "id": f"n{k}", "blocks": [paragraph(f"Anm. {k}")]}
+            for k in range(3)
+        ],
+    )
+    close(values(mixed, render_reference_markdown(mixed)), (1 - (1 / 6) / 6,))
 
 
 def test_a_nested_table_is_text_of_its_cell_and_a_table_of_its_own() -> None:
@@ -416,51 +497,10 @@ def test_a_value_below_zero_is_clamped_at_zero() -> None:
     output = pipe_table(["a"], ["p"], ["q"], ["r"])
     (written,) = written_tables(tree)
     (layout,) = tables_of(output)
-    assert teds_value(reference_tree(written), output_tree(layout)) == 1 - 11 / 8
+    assert teds_value(reference_tree(written), output_tree(layout, False)) == 1 - 11 / 8
     close(values(tree, output), (0.0,))
     # Structure only: the same edits, the four mapped cells at 0: 8, so exactly 0.
     close(structure(tree, output), (0.0,))
-
-
-# ---------------------------------------------------------------------------
-# Output cell text against the visible text of the cell
-# ---------------------------------------------------------------------------
-
-_CELL_PIECES = st.lists(
-    st.sampled_from(
-        [
-            "a",
-            "Wort",
-            " ",
-            "\u00a0",
-            "<b>fett</b>",
-            "<i>k</i>",
-            "<sup>1</sup>",
-            "²",
-            "<br>",
-            "<p>Absatz</p>",
-            "1.",
-            "„x“",
-            "-",
-            "\u200b",
-            '<a href="#n1">3</a>',
-            "<ul><li>eins</li><li>zwei</li></ul>",
-        ]
-    ),
-    max_size=8,
-)
-
-
-@settings(max_examples=300, deadline=None)
-@given(_CELL_PIECES)
-def test_an_output_cell_reads_its_visible_text_normalized(pieces: list[str]) -> None:
-    """The cell text is the visible text under the cell, block boundaries as spaces,
-    every marker-shaped element and typed label kept, normalized as policy section 5."""
-    body = parse_markdown(html_table("<td>" + "".join(pieces) + "</td>"))
-    cells = [element for element in body.iter() if element.tag == "td"]
-    assert len(cells) == 1
-    visible = "".join(segment.text for segment in extract_segments(cells[0]))
-    assert output_cell_text(unit_text(cells[0])) == normalize_text(visible)
 
 
 # ---------------------------------------------------------------------------
@@ -469,18 +509,34 @@ def test_an_output_cell_reads_its_visible_text_normalized(pieces: list[str]) -> 
 
 
 @settings(max_examples=150, deadline=None)
-@given(doc_trees(with_footnotes=False))
+@given(doc_trees())
 def test_the_reference_rendering_scores_one(tree: DocTree) -> None:
+    """The generated trees hold every hostile shape, footnote references in cells and text
+    with the shape of a marker among them (support.trees). The reference rendering scores 1
+    on every table, except where a cell of the rendering holds more than three marker-shaped
+    elements in a document with footnotes: there only all kept and all set apart are tried
+    (docularity.scoring.cell_readings), and a cell that mixes markers and marker-shaped
+    content can be neither (the stated limit; see
+    test_four_markers_in_one_cell_are_all_kept_or_all_set_apart)."""
     reference = build_table_reference(tree)
     output = tables_of(render_reference_markdown(tree))
+    beyond = reference.n_footnotes > 0 and any(
+        len(marker_elements(item.text)) > MAX_ELEMENTS_ONE_BY_ONE
+        for layout in output
+        for item in layout.cells
+    )
+    event(f"a cell beyond {MAX_ELEMENTS_ONE_BY_ONE} marker-shaped elements: {beyond}")
     for metric in (teds, teds_s):
         got = metric.score(reference, written_tables(tree), output)
         if not reference.tables:
             assert got is None
             continue
         assert got is not None
-        assert got.values == (1.0,) * len(reference.tables)
         assert got.unpaired_output == 0
+        if metric is teds_s or not beyond:
+            assert got.values == (1.0,) * len(reference.tables)
+        else:
+            assert all(0.0 <= value <= 1.0 for value in got.values)
 
 
 _WORDS = ("Nord", "Süd", "10", "20", "x y", "")
