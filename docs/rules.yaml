@@ -1196,6 +1196,48 @@ rules:
     note: >-
       The standard `teds` of S1.5 reports the mean per reference table beside it (ADR 0022,
       section E).
+  - id: metrics-teds-official-computation
+    group: metrics
+    rule: >-
+      `teds` and `teds_s` compute what PubTabNet's official code computes (insert and delete
+      1, a cell rename the Levenshtein distance of the tokens over the longer length, 1 minus
+      the distance over the larger element count, structure-only with every cell emptied),
+      on tables read without sections, rows and cells as written, cell text normalized as
+      characters and formatting dropped.
+    decided:
+      - adr: "0039"
+      - question: S15-Q10
+      - question: S15-Q5
+    code:
+      - src/docularity/scoring/teds_core.py::teds
+      - src/docularity/scoring/teds_core.py::structure_only
+      - src/docularity/scoring/teds_reading.py::reference_tree
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_teds_official_values.py::test_an_official_value_is_reproduced
+      - test: tests/scoring/test_teds_reading.py::test_the_reference_rendering_scores_one
+      - test: tests/scoring/test_teds_core.py::test_structure_only_variants
+    note: >-
+      Built in S1.5 WP3 and not registered yet; its fixtures wait in
+      tests/fixtures/scorers-unregistered/ and the open points of ADR 0039 are with the
+      maintainer.
+  - id: metrics-teds-per-reference-table
+    group: metrics
+    rule: >-
+      A document's `teds` and `teds_s` are one value per reference table, the tables paired
+      as slice 1 pairs them: a reference table without a partner scores 0, and an output
+      table without a partner is counted, not scored.
+    decided:
+      - adr: "0039"
+      - adr: "0022 B1"
+      - question: S15-Q6
+    code:
+      - src/docularity/scoring/teds_reading.py::score_document
+      - src/docularity/scoring/tables.py::compare_tables
+    held_by:
+      - test: tests/scoring/test_teds_reading.py::test_a_missing_table_scores_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
+      - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-
@@ -3628,7 +3670,15 @@ records:
     title: "Other harnesses' code may be read, and is not copied"
     status: accepted (2026-12-05), decided by the maintainer
     builds_on: ["0001"]
+  - number: "0039"
+    title: "`teds` and `teds_s`: the official computation on docularity's reading of a table"
+    status: draft (S1.5 WP3, 2026-12-05)
+    builds_on: ["0013", "0015", "0022", "0037"]
 
 gaps:
   - number: "0023"
     note: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
+  - number: "0038"
+    note: >-
+      kept for the record of `ned` (S1.5 WP2), drafted on another branch; this entry goes when
+      that record is merged.
