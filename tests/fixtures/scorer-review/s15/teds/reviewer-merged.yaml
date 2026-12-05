@@ -149,6 +149,34 @@ cases:
       teds: {value: [1.0, 1.0]}
       teds_s: {value: [1.0, 1.0]}
 
+  - id: rowspan-from-thead-into-tbody
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Second round. Only the first row in a thead, Region with rowspan="2", the
+      2023/2024 row opening the tbody. A browser cuts the span at the end of
+      the thead (one row): Region reads rowspan 1, and 2023, 2024 move to the
+      first two columns. Same shape as the reference (14 nodes); the identity
+      mapping renames Region with a different span: 1; any other mapping >= 2.
+      TEDS = 1 - 1/14 = 13/14 = 0.92857; TEDS-S the same. (The official code
+      reads the attribute, 2, and would give 1.0; see the report.)
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <thead>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th></tr>
+      </thead>
+      <tbody>
+      <tr><th>2023</th><th>2024</th></tr>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </tbody>
+      </table>
+    expect:
+      teds: {value: [0.9285, 0.9286]}
+      teds_s: {value: [0.9285, 0.9286]}
+
   - id: colspan-too-wide
     kind: known-bad
     policy: "4.1"
