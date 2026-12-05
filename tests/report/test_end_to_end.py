@@ -21,6 +21,7 @@ from docularity.report.model import Report
 from docularity.scoring.bootstrap import mean_interval
 from docularity.scoring.oracle import ORACLE, read_oracle
 from docularity.scoring.records import read_scores
+from docularity.scoring.registry import SCORERS
 from docularity.verify.model import VerifyReport
 from support.fake_libreoffice import FakeLibreOffice, Routing, by_python_docx
 from support.fake_runtime import FakeRuntime
@@ -77,16 +78,20 @@ def test_verify_passes_the_checks_wp5_touches(run: ScoredRun) -> None:
 
 
 def test_the_report_shows_the_oracle_row_at_one(run: ScoredRun) -> None:
+    """At each metric's best value, as the scorer registry gives it: 1 for a similarity, 0 for
+    ``ned``, a distance (question S15-Q4)."""
     report = report_of(run)
     for check in report.oracle.checks:
-        assert check.n_docs == 0 or (check.observed == 1.0 and check.within is True), check
-    assert all(
-        score.value in (None, 1.0)
-        for record in read_oracle(run.layout)
-        for score in record.metrics.values()
-    )
+        best = SCORERS[check.metric].best
+        assert check.n_docs == 0 or (check.observed == best and check.within is True), check
+    for record in read_oracle(run.layout):
+        for name, score in record.metrics.items():
+            best = SCORERS[name].best
+            assert score.value in (None, best), (record.doc_id, name)
+            assert all(value == best for value in score.per_table or ()), (record.doc_id, name)
     markdown = run.layout.report_md.read_text(encoding="utf-8")
-    assert "| oracle (reference rendering) | text_f1 | at least 0.99 | 1.0000 | yes |" in markdown
+    assert "| oracle (reference rendering) | text_f1 ↑ | at least 0.99 | 1.0000 | yes |" in markdown
+    assert "| oracle (reference rendering) | ned ↓ | at most 0.01 | 0.0000 | yes |" in markdown
     assert "## Oracle" in markdown
     assert "| producer libreoffice | 4 |" in markdown
 
@@ -99,7 +104,7 @@ def test_the_oracle_is_not_an_attempt(run: ScoredRun) -> None:
 
 def test_the_report_breaks_down_by_producer(run: ScoredRun) -> None:
     report = report_of(run)
-    assert report.schema_version == "4"
+    assert report.schema_version == "5"
     for engine in report.engines:
         assert sorted(engine.by_producer) == ["libreoffice", "python-docx"]
     markdown = run.layout.report_md.read_text(encoding="utf-8")
