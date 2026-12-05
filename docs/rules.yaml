@@ -1102,6 +1102,9 @@ rules:
       - src/docularity/scoring/metrics/ned.py::TextDistance.score
       - src/docularity/scoring/body_text.py::body_texts
       - src/docularity/scoring/body_text.py::reference_text
+      - src/docularity/scoring/body_text.py::output_fragments
+      - src/docularity/scoring/allocation.py::StreamPiece
+      - src/docularity/scoring/allocation.py::Allocation
     held_by:
       - test: tests/scoring/test_ned.py::test_pending_fixture_expectation_holds
       - test: tests/scoring/test_ned.py::test_the_output_text_is_what_text_f1_counts
@@ -1109,7 +1112,38 @@ rules:
     note: >-
       Built and not yet registered (S1.5 WP2): becomes `metric-ned`, about the metric `ned`,
       when the registry knows lower-is-better metrics; its fixtures wait in
-      tests/fixtures/scorer-pending/ned. Three open points in ADR 0038, section 6.
+      tests/fixtures/scorer-pending/ned. The allocation records where its decisions stand in
+      the output for it, without changing any decision. Two limits applied as built and
+      deferred (S15-Q11, S15-Q12; ADR 0038, section 6).
+  - id: metric-ned-output-tables
+    group: metrics
+    rule: >-
+      Every output table is left out of `ned`'s output text, paired with a reference table or
+      not, as OmniDocBench's evaluator keeps predicted tables out of its text pool.
+    decided:
+      - question: S15-Q11
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/body_text.py::output_fragments
+    held_by:
+      - fixture: tests/fixtures/scorer-pending/ned/tables.yaml
+    note: Applied as the default and deferred; no slice-1 output has more tables than its ground truth.
+  - id: metric-ned-header-copies
+    group: metrics
+    rule: >-
+      Where C4 makes some but not all held copies of a header or footer line neutral, `ned`
+      takes the last ones in output order as the neutral ones and counts the earlier ones
+      where they stand.
+    decided:
+      - question: S15-Q12
+      - adr: "0038"
+    code:
+      - src/docularity/scoring/body_text.py::_counted_held
+    held_by:
+      - fixture: tests/fixtures/scorer-pending/ned/running-title.yaml
+    note: >-
+      Deferred; occurs in no slice-1 output and no agreed fixture. The fixture holds the case
+      where C4 makes none neutral, in which there is nothing to choose.
   - id: metric-ned-distance
     group: metrics
     rule: >-

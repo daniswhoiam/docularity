@@ -45,6 +45,6 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 | [0035](0035-s1-integrity-audit.md) | The slice-1 integrity audit: findings and what changed (WP10) | accepted for S1 | 0019, 0020, 0026, 0029, 0031, 0033, 0034 | — | 4 |
 | [0036](0036-parallel-work.md) | Work on several processors: the test suite, scoring and verify | accepted (2026-12-04) | — | — | 1 |
 | [0037](0037-reading-other-harnesses.md) | Other harnesses' code may be read, and is not copied | accepted (2026-12-05), decided by the maintainer | 0001 | — | 1 |
-| [0038](0038-ned.md) | `ned`: the normalized edit distance of the body text | draft (S1.5 WP2), built and not registered | 0006, 0007, 0022, 0028, 0036, 0037 | — | 2 |
+| [0038](0038-ned.md) | `ned`: the normalized edit distance of the body text | draft (S1.5 WP2), built and not registered | 0006, 0007, 0022, 0028, 0036, 0037 | — | 4 |
 
 No record is numbered 0023: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
