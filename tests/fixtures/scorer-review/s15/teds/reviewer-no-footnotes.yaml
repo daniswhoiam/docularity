@@ -1,0 +1,108 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. The
+  table of reviewer-footnotes in a document WITHOUT footnotes: Messort, Wert,
+  Fläche / Nord, 12, 120 m² / Süd, 15, 80 m². Reference tree: 3 tr + 9 td,
+  n_ref = 12. Without footnotes a marker-shaped element is content (S15-Q14,
+  cell_readings: one reading, everything kept); formatting is dropped and its
+  text kept, so <sup>1</sup> after Nord reads "Nord1". All outputs have the
+  reference's shape: the distance is the sum of the cell renames.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte der Anlage."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Messort"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+            - {inlines: [{type: text, text: "Fläche"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Nord"}]
+            - inlines: [{type: text, text: "12"}]
+            - inlines: [{type: text, text: "120 m²"}]
+        - cells:
+            - inlines: [{type: text, text: "Süd"}]
+            - inlines: [{type: text, text: "15"}]
+            - inlines: [{type: text, text: "80 m²"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      The table as a pipe table. Distance 0: TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: sup-markers-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Exactly the output of reviewer-footnotes sup-markers (which scores 1
+      there), here in a document without footnotes, where it invents two
+      notes. The markers are content: "Nord1" against "Nord" costs 1/5, "152"
+      against "15" costs 1/3; distance 1/5 + 1/3 = 8/15. TEDS = 1 - (8/15)/12 =
+      1 - 2/45 = 43/45 = 0.95556. TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord<sup>1</sup> | 12 | 120 m² |
+      | Süd | 15<sup>2</sup> | 80 m² |
+
+      <sup>1</sup> Geschätzt.
+
+      <sup>2</sup> Vorläufig.
+    expect:
+      teds: {value: [0.9555, 0.9556]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: markdown-footnote-syntax-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Nord[^1] with a definition: the reference renders as a superscript link
+      with the text "[1]", content here. "Nord[1]" against "Nord": 3 insertions
+      over 7, cost 3/7. TEDS = 1 - (3/7)/12 = 1 - 1/28 = 27/28 = 0.96429.
+      TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord[^1] | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      [^1]: Geschätzt.
+    expect:
+      teds: {value: [0.9642, 0.9643]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: marker-after-unit-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      120 m²<sup>1</sup>: "120 m²1" against "120 m²", one insertion over 7:
+      cost 1/7. TEDS = 1 - (1/7)/12 = 1 - 1/84 = 83/84 = 0.98810. TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord | 12 | 120 m²<sup>1</sup> |
+      | Süd | 15 | 80 m² |
+    expect:
+      teds: {value: [0.9880, 0.9881]}
+      teds_s: {value: [1.0, 1.0]}

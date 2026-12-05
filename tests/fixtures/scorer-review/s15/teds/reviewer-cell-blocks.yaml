@@ -1,0 +1,132 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  3x2 table whose second-column cells hold blocks: Ablauf | a bulleted list
+  (Anmeldung, Prüfung); Hinweis | two paragraphs (Bitte pünktlich., Danke.).
+  Blocks in a cell (paragraphs, list items, lines broken by <br>) are joined by
+  a space, so the reference cells read "Anmeldung Prüfung" (17 characters) and
+  "Bitte pünktlich. Danke." (23). A typed list label in an output cell is text
+  (S15-Q5: no policy tolerance). Reference tree: 3 tr + 6 td, n_ref = 9. All
+  outputs have the reference's shape: the distance is the sum of the cell
+  renames.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Ablaufplan."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Thema"}], is_header: true}
+            - {inlines: [{type: text, text: "Inhalt"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Ablauf"}]
+            - blocks:
+                - type: list
+                  ordered: false
+                  items:
+                    - inlines: [{type: text, text: "Anmeldung"}]
+                    - inlines: [{type: text, text: "Prüfung"}]
+        - cells:
+            - inlines: [{type: text, text: "Hinweis"}]
+            - blocks:
+                - type: paragraph
+                  inlines: [{type: text, text: "Bitte pünktlich."}]
+                - type: paragraph
+                  inlines: [{type: text, text: "Danke."}]
+cases:
+  - id: html-list-and-paragraphs
+    kind: perfect
+    policy: "4"
+    description: >-
+      HTML table with a ul of two li and two p elements in the cells. The list
+      markers are not text; the blocks join with a space: the cells read their
+      reference texts. TEDS = TEDS-S = 1.
+    output: |
+      Ablaufplan.
+
+      <table>
+      <tr><th>Thema</th><th>Inhalt</th></tr>
+      <tr><td>Ablauf</td><td><ul><li>Anmeldung</li><li>Prüfung</li></ul></td></tr>
+      <tr><td>Hinweis</td><td><p>Bitte pünktlich.</p><p>Danke.</p></td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: pipe-line-breaks
+    kind: equivalence
+    policy: "4"
+    description: >-
+      Pipe table with the blocks separated by <br> (policy 4: a line break in a
+      cell is whitespace). "Anmeldung Prüfung" and "Bitte pünktlich. Danke.":
+      TEDS = TEDS-S = 1.
+    output: |
+      Ablaufplan.
+
+      | Thema | Inhalt |
+      |---|---|
+      | Ablauf | Anmeldung<br>Prüfung |
+      | Hinweis | Bitte pünktlich.<br>Danke. |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: html-ordered-list
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The list written as an ol. Its numbers are list markers, not text (only a
+      label typed into the text is text): the cell reads "Anmeldung Prüfung".
+      TEDS = TEDS-S = 1.
+    output: |
+      Ablaufplan.
+
+      <table>
+      <tr><th>Thema</th><th>Inhalt</th></tr>
+      <tr><td>Ablauf</td><td><ol><li>Anmeldung</li><li>Prüfung</li></ol></td></tr>
+      <tr><td>Hinweis</td><td><p>Bitte pünktlich.</p><p>Danke.</p></td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: typed-dash-labels
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The list typed into a pipe cell as "- Anmeldung<br>- Prüfung". Policy 2
+      makes typed labels free, these metrics do not (S15-Q5 (b), ADR 0039): the
+      cell reads "- Anmeldung - Prüfung", 21 characters, 4 more than the
+      reference (two "- "), cost 4/21. TEDS = 1 - (4/21)/9 = 1 - 4/189 =
+      185/189 = 0.97884. TEDS-S = 1.
+    output: |
+      Ablaufplan.
+
+      | Thema | Inhalt |
+      |---|---|
+      | Ablauf | - Anmeldung<br>- Prüfung |
+      | Hinweis | Bitte pünktlich.<br>Danke. |
+    expect:
+      teds: {value: [0.9788, 0.9789]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: blocks-run-together
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The list items written without any separator, "AnmeldungPrüfung" (16
+      characters): one space missing, cost 1/17. TEDS = 1 - (1/17)/9 = 1 -
+      1/153 = 152/153 = 0.99346. TEDS-S = 1.
+    output: |
+      Ablaufplan.
+
+      | Thema | Inhalt |
+      |---|---|
+      | Ablauf | AnmeldungPrüfung |
+      | Hinweis | Bitte pünktlich.<br>Danke. |
+    expect:
+      teds: {value: [0.9934, 0.9935]}
+      teds_s: {value: [1.0, 1.0]}

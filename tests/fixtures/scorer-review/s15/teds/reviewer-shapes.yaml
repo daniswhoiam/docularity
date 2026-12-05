@@ -1,0 +1,121 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  2x2 table, Ort, Jahr / Kiel, 2023. Reference tree: 2 tr + 4 td, n_ref = 6.
+  Outputs that change the table's shape: transposed, split in two, holding a
+  nested table, and replaced by a table with nothing in common. Jahr and Kiel
+  have no character in common (case-sensitive), so renaming one into the
+  other costs 1.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Kurz."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Kiel"}]
+            - inlines: [{type: text, text: "2023"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      The table as a pipe table. Distance 0: TEDS = TEDS-S = 1.
+    output: |
+      Kurz.
+
+      | Ort | Jahr |
+      |---|---|
+      | Kiel | 2023 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: transposed
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Rows and columns exchanged: Ort, Kiel / Jahr, 2023. Paired (Ort and 2023
+      are matched cells). Same shape as the reference: the identity mapping is
+      the only full one and costs Jahr -> Kiel 1 plus Kiel -> Jahr 1 = 2; any
+      other mapping leaves at least one node unmapped on each side, >= 2. TEDS
+      = 1 - 2/6 = 2/3. TEDS-S: same structure, 1.
+    output: |
+      Kurz.
+
+      | Ort | Kiel |
+      |---|---|
+      | Jahr | 2023 |
+    expect:
+      teds: {value: [0.6666, 0.6667]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: split-into-two-tables
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The two rows written as two pipe tables of one row each. The first (Ort,
+      Jahr: 2 matched cells; the second has none at its own row 0) pairs with
+      the reference; the second is unpaired, counted and not charged. TEDS of
+      the pair: the output has 1 tr + 2 td = 3 nodes; delete the second tr and
+      its 2 td, 3 = the count difference; n = 6: 1 - 3/6 = 0.5. TEDS-S 0.5.
+      (Had the second table been paired instead, its value would also be 0.5.)
+    output: |
+      Kurz.
+
+      | Ort | Jahr |
+      |---|---|
+
+      | Kiel | 2023 |
+      |---|---|
+    expect:
+      teds: {value: [0.4999, 0.5001]}
+      teds_s: {value: [0.4999, 0.5001]}
+
+  - id: nested-table-in-cell
+    kind: known-bad
+    policy: "4"
+    description: >-
+      HTML whose first cell holds "Ort" and a nested one-cell table "Nord". As
+      the written definition states (ADR 0039, limits), the nested table's text
+      is part of the outer cell's text, joined by a space, and the nested table
+      is also an output table of its own. Outer cell "Ort Nord" (8 characters)
+      against "Ort": 5 insertions, cost 5/8. The outer table has 2 tr + 4 td =
+      6 nodes (the nested table's elements are not nodes of it) and pairs with
+      the reference (3 matched cells); the nested table shares nothing and
+      stays unpaired, not charged. TEDS = 1 - (5/8)/6 = 43/48 = 0.89583.
+      TEDS-S: same structure, 1.
+    output: |
+      Kurz.
+
+      <table>
+      <tr><th>Ort<table><tr><td>Nord</td></tr></table></th><th>Jahr</th></tr>
+      <tr><td>Kiel</td><td>2023</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.8958, 0.8959]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: unrelated-table-same-shape
+    kind: known-bad
+    policy: "4"
+    description: >-
+      A 2x2 table that shares no token with the reference (Weg, Zeit / Ulm,
+      1999). No matched cell, no repeated cell, token similarity 0: the pair is
+      not made (B3), and the reference table scores 0 on both metrics, TEDS-S
+      included although the structures are identical.
+    output: |
+      Kurz.
+
+      | Weg | Zeit |
+      |---|---|
+      | Ulm | 1999 |
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}

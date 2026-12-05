@@ -1,0 +1,93 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  table of a single row of five cells, Ort, Kiel, Bonn, Ulm, Hof. Reference
+  tree: 1 tr (R) + 5 td, n_ref = 6. The outputs re-shape that row, where the
+  least-cost mapping deletes the reference row node and re-parents its cells
+  (a tree edit mapping need not map a row onto a row). A scorer that aligns
+  rows first and cells only within aligned rows gets these cases wrong. The
+  official value can fall below 0 (n leaves out the root); docularity clamps a
+  pair at 0 (S15-Q13). The lower bounds below use: if R is mapped to an
+  output row S, R's cells can be mapped only to S's cells (ancestry is kept),
+  and the other output rows with all their cells are inserted.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Orte."}]
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Ort"}]
+            - inlines: [{type: text, text: "Kiel"}]
+            - inlines: [{type: text, text: "Bonn"}]
+            - inlines: [{type: text, text: "Ulm"}]
+            - inlines: [{type: text, text: "Hof"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      A pipe table of one header row and no body rows: one tr of five cells.
+      Distance 0: TEDS = TEDS-S = 1.
+    output: |
+      Orte.
+
+      | Ort | Kiel | Bonn | Ulm | Hof |
+      |---|---|---|---|---|
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: row-wrapped-into-two-rows
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The row wrapped after three cells: Ort, Kiel, Bonn / Ulm, Hof, (empty).
+      Output 2 tr + 6 td = 8 nodes; paired (three matched cells). Least-cost
+      script: delete R (1), insert both output rows (2), map the five cells in
+      order onto the first five output cells at 0 and insert the empty cell (1):
+      4. Lower bound 4: with R mapped to an output row, at least 2 reference
+      cells and the other row with its 3 cells go unmapped (>= 6); with R
+      unmapped (1), each output row costs 1 (inserted, or renamed to a cell)
+      and one of the 6 output cells has no partner among the 5 (1): >= 4.
+      Holds with contents emptied too. n = 8: TEDS = 1 - 4/8 = 0.5; TEDS-S 0.5.
+      (Aligning rows first would give 6: TEDS 0.25.)
+    output: |
+      Orte.
+
+      | Ort | Kiel | Bonn |
+      |---|---|---|
+      | Ulm | Hof |  |
+    expect:
+      teds: {value: [0.4999, 0.5001]}
+      teds_s: {value: [0.4999, 0.5001]}
+
+  - id: column-of-four-clamped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      A one-column table Ort / 1999 / 2000 / 2001: 4 tr + 4 td = 8 nodes;
+      paired (Ort is a matched cell). n = max(6, 8) = 8. TEDS: delete R (1),
+      insert the 4 output rows (4), map Ort -> Ort (0) and three of Kiel, Bonn,
+      Ulm, Hof onto 1999, 2000, 2001 (letters against digits, 1 each: 3), delete
+      the fifth (1): 9. Lower bound: with R mapped to an output row the cost is
+      >= 10 (4 reference cells deleted, 3 rows and 3 cells inserted); with R
+      unmapped, 1 + 4 for the row nodes, and at most 4 cell pairs of which
+      only Ort -> Ort is free: >= 1 + 4 + 3 + 1 = 9. Official TEDS = 1 - 9/8 =
+      -0.125, clamped to 0. TEDS-S: the same script with every rename free: 1 +
+      4 + 1 = 6, and the lower bound 6 holds (R unmapped: 1 + 4 + one reference
+      cell without partner); 1 - 6/8 = 0.25, above 0, not clamped.
+    output: |
+      Orte.
+
+      | Ort |
+      |---|
+      | 1999 |
+      | 2000 |
+      | 2001 |
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.2499, 0.2501]}

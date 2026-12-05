@@ -1,0 +1,194 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. One
+  table of 4 rows and 3 grid columns with two merged cells: Region (rowspan 2)
+  and Umsatz (colspan 2) in the first row, 2023 and 2024 below Umsatz, then
+  Nord, 12, 15 and Süd, 8, 9. Reference tree: 4 tr over 2 + 2 + 3 + 3 = 10 td,
+  n_ref = 14. A rename of two cells whose spans differ costs 1 whatever their
+  text, and these metrics give the policy's merged-cell forms no tolerance
+  (S15-Q5 (b)): only spans written as spans score 1.0. Lower-bound argument
+  used below: no output cell other than a spanned one carries rowspan 2 or
+  colspan 2, so the reference cells Region and Umsatz each cost at least 1
+  (renamed with a different span, or deleted); with m mapped non-root pairs
+  the cost is at least (14 - m) + (n_out - m) + those renames.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Umsatz nach Region."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "2023"}], is_header: true}
+            - {inlines: [{type: text, text: "2024"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Nord"}]
+            - inlines: [{type: text, text: "12"}]
+            - inlines: [{type: text, text: "15"}]
+        - cells:
+            - inlines: [{type: text, text: "Süd"}]
+            - inlines: [{type: text, text: "8"}]
+            - inlines: [{type: text, text: "9"}]
+cases:
+  - id: html-spans
+    kind: perfect
+    policy: "4.1"
+    description: >-
+      HTML with rowspan="2" and colspan="2" (policy 4.1 form 1), the two header
+      rows as th, no sections. The output tree is the reference tree, spans
+      included: TEDS = TEDS-S = 1.
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>2023</th><th>2024</th></tr>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: pipe-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Pipe table in the anchor-only form (policy 4.1 form 2): the covered
+      positions are empty cells. Output 4 tr + 12 td = 16 nodes. Script: rename
+      Region (rowspan 2 -> 1) 1, Umsatz (colspan 2 -> 1) 1, insert the empty
+      cell after Umsatz 1 and the empty cell before 2023 1: 4. Lower bound:
+      m <= 14, so cost >= 2 + (16 - 14) = 4. n = 16: TEDS = 1 - 4/16 = 0.75;
+      TEDS-S 0.75 (span renames and insertions do not depend on text).
+      Sanctioned by the policy, so teds_policy and table_cell_f1 give it 1.0;
+      these metrics charge it by decision.
+    output: |
+      Umsatz nach Region.
+
+      | Region | Umsatz |  |
+      |---|---|---|
+      |  | 2023 | 2024 |
+      | Nord | 12 | 15 |
+      | Süd | 8 | 9 |
+    expect:
+      teds: {value: [0.7499, 0.7501]}
+      teds_s: {value: [0.7499, 0.7501]}
+
+  - id: pipe-duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Pipe table in the duplicated form (policy 4.1 form 3): Umsatz repeated in
+      the covered position of row 1, Region in row 2. Same shape as the
+      anchor-only form; an inserted cell costs 1 whatever it holds, and a
+      repeated "Umsatz" with span 1 is no closer to the reference's colspan-2
+      Umsatz than an empty one. Distance 4, n = 16: TEDS = TEDS-S = 0.75.
+    output: |
+      Umsatz nach Region.
+
+      | Region | Umsatz | Umsatz |
+      |---|---|---|
+      | Region | 2023 | 2024 |
+      | Nord | 12 | 15 |
+      | Süd | 8 | 9 |
+    expect:
+      teds: {value: [0.7499, 0.7501]}
+      teds_s: {value: [0.7499, 0.7501]}
+
+  - id: html-rowspan-written-colspan-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Conventions mixed in one table: Region with rowspan="2", Umsatz written
+      without colspan followed by an empty th. Output 4 tr + 11 td = 15 nodes.
+      Rename Umsatz (colspan 2 -> 1) 1 and insert the empty cell 1: 2. Lower
+      bound: Umsatz costs 1, and 15 - 14 = 1 output node stays unmapped: 2.
+      n = 15: TEDS = 1 - 2/15 = 13/15 = 0.86667; TEDS-S the same.
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <tr><th rowspan="2">Region</th><th>Umsatz</th><th></th></tr>
+      <tr><th>2023</th><th>2024</th></tr>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.8666, 0.8667]}
+      teds_s: {value: [0.8666, 0.8667]}
+
+  - id: rowspan-cut-at-end-of-thead
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      The two header rows in a thead, Region written with rowspan="3". A
+      browser cuts a row span at the end of its row group, and an output cell's
+      spans are those of its layout (teds_reading: as written, except where a
+      browser cuts them), so Region reads rowspan 2 and the table shown is the
+      reference: TEDS = TEDS-S = 1. (The official code would read the
+      attribute, 3, and charge a rename: 1 - 1/14.)
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <thead>
+      <tr><th rowspan="3">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>2023</th><th>2024</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </tbody>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: colspan-too-wide
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Umsatz written with colspan="3" (the table becomes four columns wide; a
+      browser does not cut a column span). Same node count as the reference,
+      14, same shape; the identity mapping renames Umsatz with a different span:
+      1. Any other mapping leaves a node unmapped on each side: >= 2. TEDS = 1 -
+      1/14 = 13/14 = 0.92857; TEDS-S the same.
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <tr><th rowspan="2">Region</th><th colspan="3">Umsatz</th></tr>
+      <tr><th>2023</th><th>2024</th></tr>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.9285, 0.9286]}
+      teds_s: {value: [0.9285, 0.9286]}
+
+  - id: spans-left-out
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML with the span attributes left out and nothing put in their place
+      (2023 and 2024 now stand under Region and Umsatz). Same node count, 14,
+      and same tree shape: identity mapping, two renames with different spans
+      (Region, Umsatz): 2; any other mapping >= 2. TEDS = 1 - 2/14 = 6/7 =
+      0.85714; TEDS-S the same.
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <tr><th>Region</th><th>Umsatz</th></tr>
+      <tr><th>2023</th><th>2024</th></tr>
+      <tr><td>Nord</td><td>12</td><td>15</td></tr>
+      <tr><td>Süd</td><td>8</td><td>9</td></tr>
+      </table>
+    expect:
+      teds: {value: [0.8571, 0.8572]}
+      teds_s: {value: [0.8571, 0.8572]}
