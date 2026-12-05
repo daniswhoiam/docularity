@@ -1,0 +1,1142 @@
+{
+  "about": "Values the official TEDS and GriTS code returned for the pairs of pairs.json (S1.5 WP1). Each result is {value}, or {raised, message} where the call raised; printed and warned hold what the call printed or warned. See README.md.",
+  "pairs": {
+    "file": "pairs.json",
+    "sha256": "83a56f99b6b48dab54c96d0e9526879420f8620a90f5ccf69f3accbca68b55d0"
+  },
+  "provenance": {
+    "date": "2026-12-05",
+    "sources": [
+      {
+        "metric": "TEDS and TEDS-S",
+        "repository": "https://github.com/ibm-aur-nlp/PubTabNet",
+        "commit": "8ffde9024bd331f5a61c3c549fdf30dd3c3e43a5",
+        "path": "src/metric.py",
+        "licence": "Apache-2.0",
+        "called": "TEDS().evaluate(pred, true) for teds; TEDS(structure_only=True).evaluate(pred, true) for teds_s",
+        "sha256": "a9aedd313678b42e55b06c4b0a365d658ef495aaf3abb7fd6012a6e9f334f9f9"
+      },
+      {
+        "metric": "GriTS-Con and GriTS-Top",
+        "repository": "https://github.com/microsoft/table-transformer",
+        "commit": "16d124f616109746b7785f03085100f1f6247575",
+        "path": "src/grits.py",
+        "licence": "MIT",
+        "called": "grits_from_html(true, pred)",
+        "sha256": "75c13031657252c251f5d0b483aca2601e229a06d46e60d0aa3c739418f543d7"
+      }
+    ],
+    "image": {
+      "dockerfile": "tests/reference/official/image/Dockerfile",
+      "base": "python:3.10.9-slim@sha256:76dd18d90a3d8710e091734bf2c9dd686d68747a51908db1e1f41e9a5ed4e2c5",
+      "tag": "docularity-reference-official:wp1",
+      "id": "sha256:f9a24022be61ecc50b3bc4f8caeb3c7979c57893b4eecd3d34c44295aa9a1095",
+      "platform": "linux/arm64",
+      "docker": "29.8.0",
+      "build": "docker build --provenance=false --sbom=false --no-cache --build-arg SOURCE_DATE_EPOCH=0 --output type=image,name=docularity-reference-official:wp1,rewrite-timestamp=true,unpack=false,compatibility-version=30 tests/reference/official/image",
+      "run": "docker run --rm --pull never --network none --read-only --tmpfs /tmp -v <in>:/in:ro -v <out>:/out docularity-reference-official:wp1"
+    },
+    "environment": {
+      "python": "3.10.9",
+      "implementation": "CPython",
+      "machine": "aarch64",
+      "packages": {
+        "apted": "1.0.3",
+        "Distance": "0.1.3",
+        "lxml": "4.9.2",
+        "numpy": "1.24.2",
+        "PyMuPDF": "1.21.1",
+        "tqdm": "4.65.0"
+      },
+      "libxml2": "2.9.14",
+      "mupdf": "1.21.1",
+      "distance_levenshtein": "distance._levenshtein",
+      "sources": {
+        "metric.py": "a9aedd313678b42e55b06c4b0a365d658ef495aaf3abb7fd6012a6e9f334f9f9",
+        "grits.py": "75c13031657252c251f5d0b483aca2601e229a06d46e60d0aa3c739418f543d7"
+      }
+    },
+    "runner": "tests/reference/official/image/runner.py"
+  },
+  "values": [
+    {
+      "id": "identical",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "text-one-char",
+      "teds": {
+        "value": 0.9791666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9722222222222222,
+          "grits_precision_con": 0.9722222222222222,
+          "grits_recall_con": 0.9722222222222222,
+          "grits_con_upper_bound": 0.9722222222222222
+        }
+      }
+    },
+    {
+      "id": "text-replaced",
+      "teds": {
+        "value": 0.9166666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "cell-emptied",
+      "teds": {
+        "value": 0.9166666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "both-empty-same-position",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "single-cell-text-differs",
+      "teds": {
+        "value": 0.5
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.0,
+          "grits_precision_con": 0.0,
+          "grits_recall_con": 0.0,
+          "grits_con_upper_bound": 0.0
+        }
+      }
+    },
+    {
+      "id": "structure-same-all-text-differs",
+      "teds": {
+        "value": 0.25
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.06878306878306878,
+          "grits_precision_con": 0.06878306878306878,
+          "grits_recall_con": 0.06878306878306878,
+          "grits_con_upper_bound": 0.06878306878306878
+        }
+      }
+    },
+    {
+      "id": "row-deleted",
+      "teds": {
+        "value": 0.6666666666666667
+      },
+      "teds_s": {
+        "value": 0.6666666666666667
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 0.6666666666666666,
+          "grits_top_upper_bound": 0.8,
+          "grits_con": 0.8,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 0.6666666666666666,
+          "grits_con_upper_bound": 0.8
+        }
+      }
+    },
+    {
+      "id": "row-added",
+      "teds": {
+        "value": 0.75
+      },
+      "teds_s": {
+        "value": 0.75
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8571428571428571,
+          "grits_precision_top": 0.75,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 0.8571428571428571,
+          "grits_con": 0.8571428571428571,
+          "grits_precision_con": 0.75,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 0.8571428571428571
+        }
+      }
+    },
+    {
+      "id": "row-swapped",
+      "teds": {
+        "value": 0.5833333333333333
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.6666666666666666,
+          "grits_precision_con": 0.6666666666666666,
+          "grits_recall_con": 0.6666666666666666,
+          "grits_con_upper_bound": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "id": "column-deleted",
+      "teds": {
+        "value": 0.75
+      },
+      "teds_s": {
+        "value": 0.75
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 0.6666666666666666,
+          "grits_top_upper_bound": 0.8,
+          "grits_con": 0.8,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 0.6666666666666666,
+          "grits_con_upper_bound": 0.8
+        }
+      }
+    },
+    {
+      "id": "column-added",
+      "teds": {
+        "value": 0.8
+      },
+      "teds_s": {
+        "value": 0.8
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8571428571428571,
+          "grits_precision_top": 0.75,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 0.8571428571428571,
+          "grits_con": 0.8571428571428571,
+          "grits_precision_con": 0.75,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 0.8571428571428571
+        }
+      }
+    },
+    {
+      "id": "column-swapped",
+      "teds": {
+        "value": 0.5
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.6666666666666666,
+          "grits_precision_con": 0.6666666666666666,
+          "grits_recall_con": 0.6666666666666666,
+          "grits_con_upper_bound": 0.6666666666666666
+        }
+      }
+    },
+    {
+      "id": "repeated-rows-one-deleted",
+      "teds": {
+        "value": 0.75
+      },
+      "teds_s": {
+        "value": 0.75
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8571428571428571,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 0.75,
+          "grits_top_upper_bound": 0.8571428571428571,
+          "grits_con": 0.8571428571428571,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 0.75,
+          "grits_con_upper_bound": 0.8571428571428571
+        }
+      }
+    },
+    {
+      "id": "pred-sub-table",
+      "teds": {
+        "value": 0.5
+      },
+      "teds_s": {
+        "value": 0.5
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.6153846153846153,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 0.4444444444444444,
+          "grits_top_upper_bound": 0.6153846153846153,
+          "grits_con": 0.6153846153846153,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 0.4444444444444444,
+          "grits_con_upper_bound": 0.6153846153846153
+        }
+      }
+    },
+    {
+      "id": "true-sub-table",
+      "teds": {
+        "value": 0.5
+      },
+      "teds_s": {
+        "value": 0.5
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.6153846153846153,
+          "grits_precision_top": 0.4444444444444444,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 0.6153846153846153,
+          "grits_con": 0.6153846153846153,
+          "grits_precision_con": 0.4444444444444444,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 0.6153846153846153
+        }
+      }
+    },
+    {
+      "id": "spans-both-sides",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "colspan-true-only",
+      "teds": {
+        "value": 0.8181818181818181
+      },
+      "teds_s": {
+        "value": 0.8181818181818181
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8888888888888888,
+          "grits_precision_top": 0.8888888888888888,
+          "grits_recall_top": 0.8888888888888888,
+          "grits_top_upper_bound": 0.8888888888888888,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "colspan-pred-only",
+      "teds": {
+        "value": 0.8181818181818181
+      },
+      "teds_s": {
+        "value": 0.8181818181818181
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8888888888888888,
+          "grits_precision_top": 0.8888888888888888,
+          "grits_recall_top": 0.8888888888888888,
+          "grits_top_upper_bound": 0.8888888888888888,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "rowspan-true-only",
+      "teds": {
+        "value": 0.8181818181818181
+      },
+      "teds_s": {
+        "value": 0.8181818181818181
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8888888888888888,
+          "grits_precision_top": 0.8888888888888888,
+          "grits_recall_top": 0.8888888888888888,
+          "grits_top_upper_bound": 0.8888888888888888,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "rowspan-pred-only",
+      "teds": {
+        "value": 0.8181818181818181
+      },
+      "teds_s": {
+        "value": 0.8181818181818181
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.8888888888888888,
+          "grits_precision_top": 0.8888888888888888,
+          "grits_recall_top": 0.8888888888888888,
+          "grits_top_upper_bound": 0.8888888888888888,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "colspan-vs-rowspan",
+      "teds": {
+        "value": 0.4
+      },
+      "teds_s": {
+        "value": 0.4
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.5625,
+          "grits_precision_top": 0.5625,
+          "grits_recall_top": 0.5625,
+          "grits_top_upper_bound": 0.5625,
+          "grits_con": 0.5,
+          "grits_precision_con": 0.5,
+          "grits_recall_con": 0.5,
+          "grits_con_upper_bound": 0.5
+        }
+      }
+    },
+    {
+      "id": "ragged-row",
+      "teds": {
+        "value": 0.9166666666666666
+      },
+      "teds_s": {
+        "value": 0.9166666666666666
+      },
+      "grits": {
+        "raised": "ValueError",
+        "message": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (3, 3) + inhomogeneous part.",
+        "where": [
+          "grits.py:479 in grits_from_html"
+        ]
+      }
+    },
+    {
+      "id": "rowspan-past-last-row",
+      "teds": {
+        "value": 0.8
+      },
+      "teds_s": {
+        "value": 0.8
+      },
+      "grits": {
+        "raised": "ValueError",
+        "message": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (3, 2) + inhomogeneous part.",
+        "where": [
+          "grits.py:479 in grits_from_html"
+        ]
+      }
+    },
+    {
+      "id": "empty-row-middle",
+      "teds": {
+        "value": 0.9230769230769231
+      },
+      "teds_s": {
+        "value": 0.9230769230769231
+      },
+      "grits": {
+        "raised": "ValueError",
+        "message": "setting an array element with a sequence. The requested array has an inhomogeneous shape after 2 dimensions. The detected shape was (4, 3) + inhomogeneous part.",
+        "where": [
+          "grits.py:479 in grits_from_html"
+        ]
+      }
+    },
+    {
+      "id": "sections-both",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "sections-true-only",
+      "teds": {
+        "value": 0.8571428571428572
+      },
+      "teds_s": {
+        "value": 0.8571428571428572
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "sections-pred-only",
+      "teds": {
+        "value": 0.8571428571428572
+      },
+      "teds_s": {
+        "value": 0.8571428571428572
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "tbody-only-pred",
+      "teds": {
+        "value": 0.9230769230769231
+      },
+      "teds_s": {
+        "value": 0.9230769230769231
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "thead-row-count-differs",
+      "teds": {
+        "value": 0.7142857142857143
+      },
+      "teds_s": {
+        "value": 0.7142857142857143
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "th-vs-td",
+      "teds": {
+        "value": 0.75
+      },
+      "teds_s": {
+        "value": 0.75
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "th-text-differs",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.8888888888888888,
+          "grits_precision_con": 0.8888888888888888,
+          "grits_recall_con": 0.8888888888888888,
+          "grits_con_upper_bound": 0.8888888888888888
+        }
+      }
+    },
+    {
+      "id": "bold-pred-only",
+      "teds": {
+        "value": 0.978021978021978
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "italic-mid-word-pred-only",
+      "teds": {
+        "value": 0.978021978021978
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9814814814814815,
+          "grits_precision_con": 0.9814814814814815,
+          "grits_recall_con": 0.9814814814814815,
+          "grits_con_upper_bound": 0.9814814814814815
+        }
+      }
+    },
+    {
+      "id": "sup-pred-only",
+      "teds": {
+        "value": 0.9591836734693877
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9772727272727273,
+          "grits_precision_con": 0.9772727272727273,
+          "grits_recall_con": 0.9772727272727273,
+          "grits_con_upper_bound": 0.9772727272727273
+        }
+      }
+    },
+    {
+      "id": "line-break-in-cell",
+      "teds": {
+        "value": 0.9682539682539683
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "pretty-printed-vs-compact",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "long-200-one-char",
+      "teds": {
+        "value": 0.9991666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.99875,
+          "grits_precision_con": 0.99875,
+          "grits_recall_con": 0.99875,
+          "grits_con_upper_bound": 0.99875
+        }
+      }
+    },
+    {
+      "id": "long-199-one-char",
+      "teds": {
+        "value": 0.9991624790619765
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9987437185929648,
+          "grits_precision_con": 0.9987437185929648,
+          "grits_recall_con": 0.9987437185929648,
+          "grits_con_upper_bound": 0.9987437185929648
+        }
+      }
+    },
+    {
+      "id": "long-200-digits-one-char",
+      "teds": {
+        "value": 0.9991666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.875,
+          "grits_precision_con": 0.875,
+          "grits_recall_con": 0.875,
+          "grits_con_upper_bound": 0.875
+        }
+      }
+    },
+    {
+      "id": "long-199-digits-one-char",
+      "teds": {
+        "value": 0.9991624790619765
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9987437185929648,
+          "grits_precision_con": 0.9987437185929648,
+          "grits_recall_con": 0.9987437185929648,
+          "grits_con_upper_bound": 0.9987437185929648
+        }
+      }
+    },
+    {
+      "id": "empty-prediction-string",
+      "teds": {
+        "value": 0.0
+      },
+      "teds_s": {
+        "value": 0.0
+      },
+      "grits": {
+        "raised": "TypeError",
+        "message": "object of type 'NoneType' has no len()",
+        "where": [
+          "grits.py:479 in grits_from_html",
+          "grits.py:266 in cells_to_relspan_grid"
+        ],
+        "printed": "no element found: line 1, column 0\n"
+      }
+    },
+    {
+      "id": "empty-prediction-table",
+      "teds": {
+        "value": 0.0
+      },
+      "teds_s": {
+        "value": 0.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 0.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 0.0,
+          "grits_top_upper_bound": 0.0,
+          "grits_con": 0.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 0.0,
+          "grits_con_upper_bound": 0.0
+        }
+      }
+    },
+    {
+      "id": "empty-table-both",
+      "teds": {
+        "raised": "ZeroDivisionError",
+        "message": "float division by zero",
+        "where": [
+          "metric.py:131 in evaluate"
+        ]
+      },
+      "teds_s": {
+        "raised": "ZeroDivisionError",
+        "message": "float division by zero",
+        "where": [
+          "metric.py:131 in evaluate"
+        ]
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "pred-not-well-formed-xml",
+      "teds": {
+        "value": 0.9682539682539683
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "raised": "TypeError",
+        "message": "object of type 'NoneType' has no len()",
+        "where": [
+          "grits.py:479 in grits_from_html",
+          "grits.py:266 in cells_to_relspan_grid"
+        ],
+        "printed": "mismatched tag: line 1, column 66\n"
+      }
+    },
+    {
+      "id": "non-ascii-identical",
+      "teds": {
+        "value": 1.0
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 1.0,
+          "grits_precision_con": 1.0,
+          "grits_recall_con": 1.0,
+          "grits_con_upper_bound": 1.0
+        }
+      }
+    },
+    {
+      "id": "non-ascii-umlaut",
+      "teds": {
+        "value": 0.9722222222222222
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9583333333333334,
+          "grits_precision_con": 0.9583333333333334,
+          "grits_recall_con": 0.9583333333333334,
+          "grits_con_upper_bound": 0.9583333333333334
+        }
+      }
+    },
+    {
+      "id": "combining-vs-precomposed",
+      "teds": {
+        "value": 0.9333333333333333
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9166666666666666,
+          "grits_precision_con": 0.9166666666666666,
+          "grits_recall_con": 0.9166666666666666,
+          "grits_con_upper_bound": 0.9166666666666666
+        }
+      }
+    },
+    {
+      "id": "whitespace-double-space",
+      "teds": {
+        "value": 0.9814814814814815
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9852941176470589,
+          "grits_precision_con": 0.9852941176470589,
+          "grits_recall_con": 0.9852941176470589,
+          "grits_con_upper_bound": 0.9852941176470589
+        }
+      }
+    },
+    {
+      "id": "whitespace-leading-trailing",
+      "teds": {
+        "value": 0.9666666666666667
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.9722222222222222,
+          "grits_precision_con": 0.9722222222222222,
+          "grits_recall_con": 0.9722222222222222,
+          "grits_con_upper_bound": 0.9722222222222222
+        }
+      }
+    },
+    {
+      "id": "whitespace-newline",
+      "teds": {
+        "value": 0.9791666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.96875,
+          "grits_precision_con": 0.96875,
+          "grits_recall_con": 0.96875,
+          "grits_con_upper_bound": 0.96875
+        }
+      }
+    },
+    {
+      "id": "nbsp-vs-space",
+      "teds": {
+        "value": 0.9791666666666666
+      },
+      "teds_s": {
+        "value": 1.0
+      },
+      "grits": {
+        "value": {
+          "grits_top": 1.0,
+          "grits_precision_top": 1.0,
+          "grits_recall_top": 1.0,
+          "grits_top_upper_bound": 1.0,
+          "grits_con": 0.96875,
+          "grits_precision_con": 0.96875,
+          "grits_recall_con": 0.96875,
+          "grits_con_upper_bound": 0.96875
+        }
+      }
+    }
+  ]
+}
