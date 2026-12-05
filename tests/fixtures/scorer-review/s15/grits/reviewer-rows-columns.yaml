@@ -1,0 +1,241 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree T (as in reviewer-renderings): one 3x3 table, no spans, no footnotes.
+  Reference rows R0 = [Ort, Jahr, Menge], R1 = [Kiel, 1990, 42], R2 = [Ulm, 2005,
+  7]; columns K0 = [Ort, Kiel, Ulm], K1 = [Jahr, 1990, 2005], K2 = [Menge, 42, 7].
+  9 positions, one reference table. Cross similarities of different cells that
+  the derivations need (difflib by hand): Ort/Jahr 2/7 ("r"), Menge/Kiel 2/9
+  ("e"), Kiel/Ulm 2/7 ("l"), 1990/2005 1/4 ("0"), 2005/42 1/3 ("2"); every other
+  pair of different texts of T shares no character (0). A line is worth its full
+  length only against an identical line. grits_top, no spans on either side:
+  every box is (0,0,1,1), every pair has similarity 1 and every row pair and
+  column pair has a positive reward, so the alignment pairs min(rows) rows and
+  min(columns) columns whatever the tie-breaking, and score = min(rows) x
+  min(columns). F = 2 x score / (n_ref + n_out) throughout (the harmonic mean of
+  score/n_out and score/n_ref).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte nach Ort."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: [{type: text, text: "1990"}]}
+            - {inlines: [{type: text, text: "42"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "2005"}]}
+            - {inlines: [{type: text, text: "7"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: The reference rendering, a pipe table. Score 9 of 9, F = 1 on both.
+    output: |
+      Messwerte nach Ort.
+
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: row-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Row R1 (Kiel) dropped: output rows O0 = R0, O1 = R2, a 2x3 grid (6
+      positions). grits_con rows: (R0,O0) = 3 and (R2,O1) = 3 give 6; every other
+      two-pair alignment uses a pair of different rows, worth less than 3, so the
+      rows are {(0,0), (2,1)}. Columns: each K_j against its output column (2
+      entries) is worth 2, the identity is the only three-pair alignment, 6;
+      fewer pairs give at most 4. Score: 2 row pairs x 3 column pairs, all
+      identical texts, 6. P = 6/6, R = 6/9, F = 12/15 = 0.8. grits_top: score
+      min(3,2) x min(3,3) = 6, F = 12/15 = 0.8.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [0.7999, 0.8001]}
+      grits_top: {value: [0.7999, 0.8001]}
+
+  - id: column-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Column K1 (Jahr) dropped: output 3x2 with columns K0, K2. grits_con columns:
+      (K0,L0) = 3 and (K2,L1) = 3, 6; any other pairing uses different columns,
+      less. Rows: each R_i against [r_i0, r_i2] is worth 2, identity 6. Score 3 x
+      2 = 6 identical positions: P = 1, R = 6/9, F = 12/15 = 0.8. grits_top: 3 x
+      2 = 6, F = 0.8.
+    output: |
+      | Ort | Menge |
+      |---|---|
+      | Kiel | 42 |
+      | Ulm | 7 |
+    expect:
+      grits_con: {value: [0.7999, 0.8001]}
+      grits_top: {value: [0.7999, 0.8001]}
+
+  - id: row-added
+    kind: known-bad
+    policy: "1"
+    description: >-
+      An invented row X = [Bonn, 2010, 3] between R1 and R2: output 4x3, 12
+      positions. grits_con rows: (0,0), (1,1), (2,3), each worth 3, total 9; no
+      other alignment has three pairs of identical rows. Columns: K_j against
+      [r0j, r1j, xj, r2j] is worth 3 (xj skipped), identity 9. Score 9: P = 9/12,
+      R = 9/9, F = 18/21 = 6/7 = 0.857143. grits_top: 3 x 3 = 9, F = 18/21 =
+      6/7.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+      | Bonn | 2010 | 3 |
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: column-added
+    kind: known-bad
+    policy: "1"
+    description: >-
+      An invented fourth column [Preis, 5, 9]: output 3x4, 12 positions. The same
+      derivation with rows and columns exchanged: columns (0,0), (1,1), (2,2)
+      worth 9, rows each worth 3 (the fourth entry skipped), score 9, F = 18/21 =
+      6/7 on grits_con; grits_top 3 x 3 = 9, F = 6/7.
+    output: |
+      | Ort | Jahr | Menge | Preis |
+      |---|---|---|---|
+      | Kiel | 1990 | 42 | 5 |
+      | Ulm | 2005 | 7 | 9 |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: row-duplicated
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Duplicated content (SPEC 3.6): R1 written twice, output rows R0, R1, R1, R2.
+      grits_con rows: (0,0), (1,1), (2,3) and (0,0), (1,2), (2,3) both reach 9 (a
+      tie); output rows 1 and 2 are identical, so either gives the same score.
+      Columns: K_j against [r0j, r1j, r1j, r2j] is 3, identity 9. Score 9: P =
+      9/12, R = 1, F = 6/7 = 0.857143. grits_top: 3 x 3 = 9, F = 6/7.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+      | Kiel | 1990 | 42 |
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: column-moved
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Column K0 (Ort) moved to the end: output columns L0 = K1, L1 = K2, L2 = K0.
+      grits_con columns: (K1,L0) and (K2,L1) are 3 each, 6; (K0,L2) alone is 3;
+      the identity (K0,L0), (K1,L1), (K2,L2) is worth only 2/7 + 1/3 + 2/9
+      (Ort/Jahr; 2005/42; Menge/Kiel), so the columns are {(1,0), (2,1)}. Rows:
+      R_i against its permuted row is worth 2 (the two moved-along cells in
+      order; every other monotone pairing is worth at most 1 + 2/7), identity
+      rows 6, the only three-pair
+      alignment; two pairs give at most 4. Score: 3 rows x the 2 column pairs, all
+      identical, 6. P = R = 6/9, F = 2/3. grits_top: the topology is unchanged,
+      3 x 3 = 9, F = 1.
+    output: |
+      | Jahr | Menge | Ort |
+      |---|---|---|
+      | 1990 | 42 | Kiel |
+      | 2005 | 7 | Ulm |
+    expect:
+      grits_con: {value: [0.6666, 0.6667]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: rows-swapped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      R1 and R2 swapped: output O0 = R0, O1 = R2, O2 = R1. grits_con row rewards:
+      (R0,O0) = 3, (R1,O2) = 3, (R2,O1) = 3; (R1,O1) and (R2,O2) are 2/7 + 1/3 =
+      13/21 each (Kiel/Ulm with 42/2005), and every other pair is at most 2/9. The
+      alignments {(0,0),(1,2)} and {(0,0),(2,1)} both reach 6 (the identity only
+      3 + 26/21); tie-breaking (pairing, then skipping a reference row, read from
+      the last cell) gives {(0,0),(1,2)}, and either one gives the same score.
+      Columns: K_j against its column with the last two entries swapped is 2 (the
+      crossing pairs give at most 4/7), identity 6. Score: 2 row pairs x 3
+      columns, all identical, 6. P = R = 6/9, F = 2/3. grits_top: 3 x 3 = 9,
+      F = 1.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Ulm | 2005 | 7 |
+      | Kiel | 1990 | 42 |
+    expect:
+      grits_con: {value: [0.6666, 0.6667]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: table-split-in-two
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table split into two pipe tables: A = [R0, R1] and B = [R2] (R2 as B's
+      header row). Pairing (slice 1, compare_tables): T has 6 matched cells with A
+      and none with B (B's row 0 meets T's row 0), so T is paired with A and B is
+      an output table without a partner, counted and not scored. T against A is
+      row-dropped's shape: grits_con rows {(0,0),(1,1)}, score 6, F = 12/15 =
+      0.8; grits_top 2 x 3 = 6, F = 0.8.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+
+      | Ulm | 2005 | 7 |
+      |---|---|---|
+    expect:
+      grits_con: {value: [0.7999, 0.8001]}
+      grits_top: {value: [0.7999, 0.8001]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Empty output (SPEC 3.6): no output table, so the reference table has no
+      partner and scores GriTS against an empty grid, F = 0 on both metrics. One
+      reference table: value 0.
+    output: ""
+    expect:
+      grits_con: {value: [0.0, 0.0]}
+      grits_top: {value: [0.0, 0.0]}
+
+  - id: table-flattened-to-text
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Missing table (SPEC 3.6): every cell's text is there, as paragraphs. No
+      output table, the reference table has no partner: F = 0 on both.
+    output: |
+      Messwerte nach Ort.
+
+      Ort Jahr Menge
+
+      Kiel 1990 42
+
+      Ulm 2005 7
+    expect:
+      grits_con: {value: [0.0, 0.0]}
+      grits_top: {value: [0.0, 0.0]}

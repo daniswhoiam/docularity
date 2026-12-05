@@ -1,0 +1,60 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree TR: one 2x2 table, R0 = [Jahr, Menge], R1 = [2024, 17]; no two of the four
+  texts share a character, so every similarity between different texts is 0.
+  Columns K0 = [Jahr, 2024], K1 = [Menge, 17]. This file tests the tie-breaking
+  of the alignment, which the written definition fixes: "pairing first, then
+  leaving out a reference line, then leaving out an output line; the alignment is
+  read back from the last cell of the outer table" (grits.py docstring; ADR 0040,
+  align_1d and align_2d_outer of the official code). Outer table: scores[i][k] =
+  max(paired = scores[i-1][k-1] + reward, skip reference = scores[i-1][k], skip
+  output = scores[i][k-1]), the move recorded in that order of preference.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "2024"}]}
+            - {inlines: [{type: text, text: "17"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: The table as written. F = 1 on both.
+    output: |
+      | Jahr | Menge |
+      |---|---|
+      | 2024 | 17 |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: one-row-across-both
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Output one row, [Menge, 2024]. Pairing: no matched cell (Menge meets Jahr,
+      2024 meets Menge), token Dice 2*2/(4+2) > 0, so the pair is made. Row
+      rewards: R0 = [Jahr, Menge] against [Menge, 2024] is 1 (Menge), R1 = [2024,
+      17] against it is 1 (2024): a tie. Outer rows: scores[1][1] = 1 (pair);
+      scores[2][1]: paired 0 + 1 = 1, skip reference 1, skip output 0; pairing
+      wins the tie, so the rows are {(1,0)}. Columns: rewards K0/L0 = [Jahr, 2024]
+      against [Menge] 0, K0/L1 = against [2024] 1, K1/L0 = [Menge, 17] against
+      [Menge] 1, K1/L1 = against [2024] 0. scores[1][1] = 0 (pair), scores[1][2] =
+      1 (pair), scores[2][1] = 1 (pair), scores[2][2]: paired 0 + 0 = 0, skip
+      reference 1, skip output 1, so skip reference; back at (1,2) the move is
+      pair: columns {(0,1)}. Score: reference (1,0) = 2024 against output (0,1) =
+      2024, 1. P = 1/2, R = 1/4, F = 2/(4+2) = 1/3 = 0.333333. (With the rows
+      {(0,0)} it would be Jahr against 2024, 0.) grits_top: no spans, min(2,1) x
+      min(2,2) = 2, F = 4/6 = 2/3.
+    output: |
+      | Menge | 2024 |
+      |---|---|
+    expect:
+      grits_con: {value: [0.3333, 0.3334]}
+      grits_top: {value: [0.6666, 0.6667]}

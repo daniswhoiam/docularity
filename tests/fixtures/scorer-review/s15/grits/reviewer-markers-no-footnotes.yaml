@@ -1,0 +1,122 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree N: the table of reviewer-footnotes without the reference and without any
+  footnote. Reference content grid: [Gebiet, Fläche] / [Nord, 120 m²] / [Süd,
+  80 m²]; 6 positions, topology all (0,0,1,1). The ground truth has no footnote,
+  so markers are not free: every output cell has one reading, its whole visible
+  text (cell_readings: "k = 0, or no footnotes: one reading"), and the similarity
+  is exactly the official one. The outputs are the ones of reviewer-footnotes;
+  there they score 1, here the marker is charged. One cell differs with
+  similarity s: the identity alignment as in reviewer-footnotes, score 5 + s,
+  F = (5 + s)/6. grits_top: 3x2 without spans everywhere, F = 1.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Flächen nach Gebiet."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Gebiet"}], is_header: true}
+            - {inlines: [{type: text, text: "Fläche"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "120 m²"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "80 m²"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      The table as written; "120 m²" keeps its superscript two (one reading,
+      equal to the reference). F = 1 on both.
+    output: |
+      Flächen nach Gebiet.
+
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: sup-marker-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Nord<sup>1</sup>" reads "Nord1" (formatting dropped, the digit kept). Block
+      "Nord" (4): s = 8/9. grits_con F = (5 + 8/9)/6 = 53/54 = 0.981481;
+      grits_top 1. (1.0 in reviewer-footnotes, perfect-sup-marker.)
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord<sup>1</sup> | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9814, 0.9815]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: unicode-superscript-marker-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Nord¹" (5 characters) reads as written. Block "Nord": s = 8/9. grits_con
+      F = 53/54 = 0.981481; grits_top 1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord¹ | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9814, 0.9815]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: spaced-marker-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Nord <sup>1</sup>" reads "Nord 1" (6). Block "Nord": s = 8/10 = 4/5.
+      grits_con F = (5 + 4/5)/6 = 29/30 = 0.966667; grits_top 1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord <sup>1</sup> | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9666, 0.9667]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: fragment-link-marker-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      HTML, "Nord<a href="#fn-a">1</a>": link text kept, "Nord1". s = 8/9,
+      grits_con F = 53/54 = 0.981481; grits_top 1.
+    output: |
+      <table>
+      <tr><th>Gebiet</th><th>Fläche</th></tr>
+      <tr><td>Nord<a href="#fn-a">1</a></td><td>120 m²</td></tr>
+      <tr><td>Süd</td><td>80 m²</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.9814, 0.9815]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: marker-after-superscript-content-charged
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "120 m²<sup>1</sup>" reads "120 m²1" (7) against "120 m²" (6). One block of
+      6: s = 12/13. grits_con F = (5 + 12/13)/6 = 77/78 = 0.987179; grits_top 1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord | 120 m²<sup>1</sup> |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9871, 0.9872]}
+      grits_top: {value: [1.0, 1.0]}

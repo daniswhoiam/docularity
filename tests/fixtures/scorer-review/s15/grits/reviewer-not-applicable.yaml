@@ -1,0 +1,57 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A document without a table: a heading and two paragraphs. Both metrics apply
+  only where the ground truth has a table cell with text, "decided by the ground
+  truth alone" (grits_con and grits_top docstrings), so every output here,
+  including one that invents a table, is {applicable: false} for both.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines: [{type: text, text: "Bericht"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Kiel liegt an der Ostsee."}]
+    - type: paragraph
+      inlines: [{type: text, text: "Ulm liegt an der Donau."}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: The faithful output, no table on either side. Not applicable.
+    output: |
+      # Bericht
+
+      Kiel liegt an der Ostsee.
+
+      Ulm liegt an der Donau.
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}
+
+  - id: invented-table
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The text written as a table that the document does not have. Applicability
+      does not depend on the output: still not applicable for both.
+    output: |
+      # Bericht
+
+      | Stadt | Gewässer |
+      |---|---|
+      | Kiel | Ostsee |
+      | Ulm | Donau |
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output. Not applicable for both.
+    output: ""
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}

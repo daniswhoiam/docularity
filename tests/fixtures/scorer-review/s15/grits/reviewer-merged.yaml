@@ -1,0 +1,247 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree M: one 3x3 table with a two-level header: "Region" spans two rows, "Umsatz"
+  two columns. Reference content grid (a spanning cell's text at every position it
+  covers): R0 = [Region, Umsatz, Umsatz], R1 = [Region, Inland, Export], R2 =
+  [Nord, 10, 7]. Reference topology grid, boxes (left, top, right, bottom)
+  relative to the position: (0,0) A = (0,0,1,2); (1,0) D = (0,-1,1,1); (0,1) B =
+  (0,0,2,1); (0,2) C = (-1,0,1,1); the other five positions U = (0,0,1,1). Box
+  similarity = intersection over the smallest enclosing box; each of A, B, C, D
+  against U is 1/2 (intersection 1, enclosing 2). Text cross similarities: none
+  of the texts of different cells share a character, except Region/Inland 1/6
+  ("n") and pairs not needed below. No span is a difference here: S15-Q5 (b), "a
+  merged cell written without spans ... is a difference" (ADR 0040), so policy
+  4.1's anchor-only and duplicated forms, equally correct for table_cell_f1 and
+  teds_policy, are known-bad for this family. F = 2 x score / (n_ref + n_out).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Umsatz nach Region."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Umsatz"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Inland"}], is_header: true}
+            - {inlines: [{type: text, text: "Export"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+            - {inlines: [{type: text, text: "7"}]}
+cases:
+  - id: html-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: >-
+      HTML with rowspan="2" and colspan="2". The same content and topology grids:
+      every position similarity 1, score 9 of 9, F = 1 on both.
+    output: |
+      Umsatz nach Region.
+
+      <table>
+      <tr><td rowspan="2">Region</td><td colspan="2">Umsatz</td></tr>
+      <tr><td>Inland</td><td>Export</td></tr>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-spans-in-thead
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      The two header rows as th cells inside thead (the row span stays inside its
+      row group), the data row in tbody. Same grids: F = 1 on both.
+    output: |
+      <table>
+      <thead>
+      <tr><th rowspan="2">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>Inland</th><th>Export</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </tbody>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: rowspan-zero-in-thead
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      The row span written rowspan="0" in a thead of two rows. In HTML a row span
+      of 0 reaches the end of its row group (grid docstring: "rowspan="0" reaches
+      the end of the row group"), here two rows, as in the reference. Same grids:
+      F = 1 on both.
+    output: |
+      <table>
+      <thead>
+      <tr><th rowspan="0">Region</th><th colspan="2">Umsatz</th></tr>
+      <tr><th>Inland</th><th>Export</th></tr>
+      </thead>
+      <tbody>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </tbody>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: rowspan-past-the-last-row
+    kind: equivalence
+    policy: "4.1"
+    description: >-
+      As html-with-spans, but "10" in the last row carries rowspan="2". A browser
+      cuts the span at the end of its row group and draws the reference table; ADR
+      0040 keeps that reading ("Cut: 1.0 on both metrics"; the official code would
+      extend the grid). Same grids: F = 1 on both.
+    output: |
+      <table>
+      <tr><td rowspan="2">Region</td><td colspan="2">Umsatz</td></tr>
+      <tr><td>Inland</td><td>Export</td></tr>
+      <tr><td>Nord</td><td rowspan="2">10</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: anchor-only-pipe
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Policy 4.1 form 2 in a pipe table: the values in the anchors, the covered
+      positions (0,2) and (1,0) empty. Content: [Region, Umsatz, ""], ["", Inland,
+      Export], [Nord, 10, 7]. grits_con rows: R0 2, R1 2, R2 3, identity 7, the
+      only three-pair alignment (two pairs give at most 6); columns K0 = [Region,
+      Region, Nord] against [Region, "", Nord] 2, K1 3, K2 2, identity 7. Score 7
+      (Umsatz against "" and Region against "" are 0): F = 14/18 = 7/9 =
+      0.777778. grits_top: every output box is U. Rows: [A,B,C] against [U,U,U]
+      1.5, [D,U,U] 2.5, [U,U,U] 3; all output rows are the same, the identity is
+      the only three-pair alignment, 7; columns [A,D,U] 2, [B,U,U] 2.5, [C,U,U]
+      2.5, 7. Score 4 x 1/2 + 5 = 7: F = 7/9 = 0.777778.
+    output: |
+      | Region | Umsatz |  |
+      |---|---|---|
+      |  | Inland | Export |
+      | Nord | 10 | 7 |
+    expect:
+      grits_con: {value: [0.7777, 0.7778]}
+      grits_top: {value: [0.7777, 0.7778]}
+
+  - id: duplicated-pipe
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Policy 4.1 form 3 in a pipe table: the value repeated in every covered
+      position. The content grid equals the reference's (GriTS-Con repeats a
+      spanning cell's text at every position it covers): score 9, grits_con F = 1.
+      The topology is all U, as in anchor-only-pipe: score 7, grits_top F = 7/9 =
+      0.777778.
+    output: |
+      | Region | Umsatz | Umsatz |
+      |---|---|---|
+      | Region | Inland | Export |
+      | Nord | 10 | 7 |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [0.7777, 0.7778]}
+
+  - id: mixed-forms-pipe
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      Region duplicated, Umsatz anchor-only (policy 4.1 accepts mixing). Content
+      differs only at (0,2) ("" against Umsatz): rows R0 2, R1 3, R2 3 and
+      columns 3, 3, 2, identities 8 each, score 8, grits_con F = 8/9 = 0.888889.
+      Topology all U: score 7, grits_top F = 7/9 = 0.777778.
+    output: |
+      | Region | Umsatz |  |
+      |---|---|---|
+      | Region | Inland | Export |
+      | Nord | 10 | 7 |
+    expect:
+      grits_con: {value: [0.8888, 0.8889]}
+      grits_top: {value: [0.7777, 0.7778]}
+
+  - id: html-colspan-dropped
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML with the row span kept and the column span left out: <td>Umsatz</td>
+      and an empty td. Content differs at (0,2) only: grits_con score 8, F = 8/9 =
+      0.888889. Topology: (0,0) A and (1,0) D as in the reference, (0,1) and (0,2)
+      U where the reference has B and C (1/2 each). Rows: [A,B,C] against [A,U,U]
+      2, then 3 and 3, identity 8; columns [A,D,U] 3, [B,U,U] 2.5, [C,U,U] 2.5,
+      identity 8. Score 8, grits_top F = 8/9 = 0.888889.
+    output: |
+      <table>
+      <tr><td rowspan="2">Region</td><td>Umsatz</td><td></td></tr>
+      <tr><td>Inland</td><td>Export</td></tr>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8888, 0.8889]}
+      grits_top: {value: [0.8888, 0.8889]}
+
+  - id: colspan-too-wide
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML with colspan="3" on Umsatz: the table becomes 3x4. Content: [Region,
+      Umsatz, Umsatz, Umsatz], [Region, Inland, Export, ""], [Nord, 10, 7, ""].
+      grits_con: rows each 3 against the reference row (fourth entry skipped),
+      identity 9; columns: output columns 0-2 equal K0-K2 (3 each), column 3 =
+      [Umsatz, "", ""] is worth 1 against K1 or K2, so the identity of columns
+      0-2, 9. Score 9, P = 9/12, R = 1, F = 18/21 = 6/7 = 0.857143. grits_top:
+      output row 0 = [A, P, Q, S] with P = (0,0,3,1), Q = (-1,0,2,1), S =
+      (-2,0,1,1); row 1 = [D, U, U, U]; row 2 all U. B/P, B/Q, C/Q, C/S are 2/3
+      (intersection 2, enclosing 3); B/S and C/P 1/4; U against P, Q or S 1/3.
+      Rows: [A,B,C] against [A,P,Q,S] = 1 + 2/3 + 2/3 = 7/3; R1, R2 3 each;
+      identity 25/3. Columns: [A,D,U] against [A,D,U] 3; [B,U,U] against [P,U,U]
+      or [Q,U,U] 8/3, against [S,U,U] 9/4; [C,U,U] against [Q,U,U] or [S,U,U]
+      8/3; best 3 + 8/3 + 8/3 = 25/3, reached by three column alignments ((1,1),
+      (2,2)), ((1,1),(2,3)), ((1,2),(2,3)), each giving row 0 the value 1 + 2/3 +
+      2/3 and rows 1 and 2 the value 3. Score 25/3: P = 25/36, R = 25/27, F =
+      (50/3)/21 = 50/63 = 0.793651.
+    output: |
+      <table>
+      <tr><td rowspan="2">Region</td><td colspan="3">Umsatz</td></tr>
+      <tr><td>Inland</td><td>Export</td></tr>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.7936, 0.7937]}
+
+  - id: rowspan-dropped-row-shifts
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      HTML with the row span left out and no empty cell in its place: Inland and
+      Export move one column to the left. Content: [Region, Umsatz, Umsatz],
+      [Inland, Export, ""], [Nord, 10, 7]. grits_con rows: R1 = [Region, Inland,
+      Export] against [Inland, Export, ""] is 2 (Inland and Export, shifted),
+      identity 3 + 2 + 3 = 8. Columns: K0 = [Region, Region, Nord] against
+      [Region, Inland, Nord] = 1 + 1/6 + 1 = 13/6 (Region/Inland: one "n"); K1 =
+      [Umsatz, Inland, 10] against [Umsatz, Export, 10] = 2; K2 = [Umsatz, Export,
+      7] against [Umsatz, "", 7] = 2; identity 37/6, the only three-pair
+      alignment (two pairs give at most 13/6 + 2). The score is taken over the
+      cross product, so the shift within row 1 earns nothing: (1,0) 1/6, (1,1)
+      Inland/Export 0, (1,2) Export/"" 0. Score 6 + 1/6 = 37/6: F = (37/3)/18 =
+      37/54 = 0.685185. grits_top: output (0,0) U, (0,1) B, (0,2) C, everything
+      else U. A/U and D/U are 1/2: rows 2.5, 2.5, 3 = 8; columns 2, 3, 3 = 8;
+      score 8, F = 8/9 = 0.888889.
+    output: |
+      <table>
+      <tr><td>Region</td><td colspan="2">Umsatz</td></tr>
+      <tr><td>Inland</td><td>Export</td></tr>
+      <tr><td>Nord</td><td>10</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.6851, 0.6852]}
+      grits_top: {value: [0.8888, 0.8889]}

@@ -1,0 +1,55 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree TC: one 1x2 table, [Menge, 2024], no header cells. The texts Menge, 2024,
+  Jahr and 17 share no character, so similarities between different texts are 0.
+  This file tests the tie-breaking of the outer alignment where skipping a
+  reference line and skipping an output line tie ("pairing first, then leaving
+  out a reference line, then leaving out an output line"; read back from the last
+  cell). See reviewer-tie-rows for the recurrence.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Menge"}]}
+            - {inlines: [{type: text, text: "2024"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: The one-row table as a pipe table (its only row is the header row). F = 1 on both.
+    output: |
+      | Menge | 2024 |
+      |---|---|
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: both-texts-present-score-zero
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Output 2x2, [Jahr, Menge] / [2024, 17]: both reference texts are there, one
+      column apart and in different rows. Pairing: no matched cell, token Dice
+      2*2/(2+4) > 0, so the pair is made. Rows: the reference row R0 = [Menge,
+      2024] against O0 = [Jahr, Menge] is 1, against O1 = [2024, 17] is 1;
+      scores[1][1] = 1 (pair), scores[1][2]: paired 0 + 1 = 1, skip reference 0,
+      skip output 1, pairing wins: rows {(0,1)}. Columns: K0 = [Menge], K1 =
+      [2024]; L0 = [Jahr, 2024], L1 = [Menge, 17]; rewards K0/L0 0, K0/L1 1, K1/L0
+      1, K1/L1 0. scores[1][1] = 0, scores[1][2] = 1, scores[2][1] = 1,
+      scores[2][2]: paired 0, skip reference 1, skip output 1, skip reference
+      wins: back to (1,2), pair: columns {(0,1)}. Score: reference (0,0) Menge
+      against output (1,1) = 17, 0. P = 0, R = 0, F = 0 although the pair is
+      made. (Preferring to skip the output line would pair columns {(1,0)} and
+      give 2024 against 2024, F = 1/3; preferring the first row would give Menge
+      against Menge, F = 1/3.) grits_top: no spans, min(1,2) x min(2,2) = 2,
+      F = 4/(2+4) = 2/3.
+    output: |
+      | Jahr | Menge |
+      |---|---|
+      | 2024 | 17 |
+    expect:
+      grits_con: {value: [0.0, 0.0]}
+      grits_top: {value: [0.6666, 0.6667]}
