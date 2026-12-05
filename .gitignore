@@ -21,6 +21,10 @@ build/
 /golden/*/outputs.tar
 !/golden/outcomes/outputs.tar
 
+# Files fetched for tests and not committed, such as PubTabNet's sample tables
+# (tests/scoring/fetch_pubtabnet_samples.py, ADR 0039).
+/.cache/
+
 # OS, editors, agent harness scratch
 .DS_Store
 .claude/.cc-writes/
