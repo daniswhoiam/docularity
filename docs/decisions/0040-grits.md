@@ -1,14 +1,15 @@
 # 0040 — GriTS-Con and GriTS-Top as the official code computes them
 
 - **Status:** draft (S1.5 WP4), built and tested, not yet registered; the orchestrator decided
-  the open points on 2026-12-05, and S15-Q14 (footnote markers in cells) is decided but not
-  built (section "Decisions and what is open")
+  the open points on 2026-12-05, S15-Q14 (footnote markers in cells) is built, and S15-Q15 and
+  S15-Q16 stay open (section "Decisions and what is open")
 - **Date:** 2026-12-05
 - **Builds on:** ADR 0022 (B1, B2, B3), ADR 0037; questions S15-Q2, S15-Q5, S15-Q6, S15-Q10,
   S15-Q14 and S15-Q15 of `docs/slices/s1.5-questions.md`
 - **Code:** `src/docularity/scoring/grits.py` (the engine), `src/docularity/scoring/grits_tables.py`
   (the reading of a document's tables), `src/docularity/scoring/metrics/grits_con.py` and
-  `grits_top.py` (version 1.0.0 each)
+  `grits_top.py` (version 1.0.0 each); the readings of an output cell come from
+  `src/docularity/scoring/cell_readings.py`, shared with `teds` (ADR 0039)
 
 ## Context
 
@@ -99,8 +100,10 @@ and docularity's reading of a document's tables into such grids.
   `output_layout`, that is as a browser draws it: a cell takes the first free column of its row,
   a row span reserves its columns in the rows below, row groups come header first and footer
   last, a span is cut at the end of its row group and where it would run into a position an
-  earlier cell holds. Nothing is dropped or made canonical, and there is no policy tolerance:
-  a merged cell written without spans, or an empty header row, is a difference.
+  earlier cell holds. The output's table view (`Candidate.tables`) holds these layouts, and the
+  grid is read off them, each cell's text from the cell's own `UnitText`. Nothing is dropped or
+  made canonical, and there is no policy tolerance but the one of S15-Q14 (below): a merged
+  cell written without spans, or an empty header row, is a difference.
 - **A position no cell covers** (a row written short) is an empty cell without spans: `""` and
   `[0, 0, 1, 1]`. This is ours: the official code's own data has no such position, and it fails
   on one (WP1: `ragged-row`, `rowspan-past-last-row`, `empty-row-middle` raise `ValueError`).
@@ -108,8 +111,10 @@ and docularity's reading of a document's tables into such grids.
   whitespace (`normalize_text`). Formatting is dropped. A line break or a block boundary inside a
   cell is a space (policy 4: "Line breaks inside a cell are treated as whitespace"); a ground-truth
   cell's paragraphs and list items are joined by spaces the same way. In an output every visible
-  character counts, a marker-shaped element and a typed list label included (S15-Q14 changes
-  this for markers; decided, not built, see below). In the reference a
+  character counts, a typed list label included, with one exception (S15-Q14, below): in a
+  document whose ground truth has footnotes, a marker-shaped element is free. An output cell
+  carries the readings of its text (`cell_readings`, shared with `teds`), and the similarity
+  of a pair of positions is the highest over them. In the reference a
   footnote reference adds nothing: the tree holds no text for it. (The official code joins a
   cell's text nodes with a space, `html_to_cells` line 456, so formatting inside a word changes
   its values; docularity drops formatting before comparing, as S15-Q5 (b) decided.)
@@ -125,7 +130,10 @@ and docularity's reading of a document's tables into such grids.
 - **A reference table without a partner** is scored against an empty grid: F 0, precision 1,
   recall 0, bound 0, as the official code scores an empty prediction (WP1:
   `empty-prediction-table`). **An output table without a partner** is not a sample; it is
-  counted.
+  counted, unless its cells hold nothing but marker-shaped elements in a document whose ground
+  truth has footnotes: with markers free it holds no text. That is slice 1's rule, counted by
+  the expression `teds` and `teds_policy` count with
+  (`any(cell.text.content(markers_possible=...) for cell in grid.cells)`).
 - **Applicability** is that of the other table metrics: the ground truth has a table cell with
   text.
 - **The result** per metric and document is a `TableScores`: F, precision, recall and the upper
@@ -163,14 +171,14 @@ layout, and no output of the frozen slice-1 run has a span or a nested table):
 checked is marked in `grits_tables.score_tables`, before the pair is measured ("Limits" has
 the cost).
 
-**S15-Q14, footnote markers in cells: decided (b), not built.** The decision (S15-Q14 in
+**S15-Q14, footnote markers in cells: decided (b2), built.** The decision (S15-Q14 in
 `docs/slices/s1.5-questions.md`): a marker that slice 1 treats as free in a cell (Q80: in a
 document whose ground truth has footnotes, a marker-shaped element is free in any cell) is not
-part of the cell's text; nothing else gets a tolerance. As built, an output marker is text: the
-reference rendering writes markers as `<sup>N</sup>`, so the oracle scores below 1 on
-`grits_con` in 46 of the corpus's 372 tables (lowest 0.98889; `grits_top` reads no text and is
-1.0 on all). Building it, the two findings that stopped the builder of `teds` (ADR 0039) hold
-here as well, and the instruction was to stop on either:
+part of the cell's text; nothing else gets a tolerance. Before it, an output marker was text:
+the reference rendering writes markers as `<sup>N</sup>`, so the oracle scored below 1 on
+`grits_con` in 46 of the corpus's 372 tables (lowest 0.98889; `grits_top` reads no text and was
+1.0 on all). Building it, the two findings that stopped the builder of `teds` (ADR 0039) held
+here as well, and the work stopped on them:
 
 1. **Slice 1's reading cannot be reused as it is.** Its readings of an output unit
    (`UnitText.tokens`, `content`, `extremes`) are token sequences, and they set typed list
@@ -202,21 +210,88 @@ frozen slice-1 run (its 2,400 output hashes equal those of `golden/s1`):
 
 No other engine's value moves under either, and `grits_top` moves nowhere.
 
-**Decided after these findings (orchestrator, 2026-12-05): (b2), from one shared module.** An
-output cell has alternative readings, each marker-shaped element kept or dropped with a cap,
-and the reading closest to the reference cell wins: for `grits_con`, the similarity of a pair
-of positions is the highest over the output cell's readings. The readings come from one module
-shared with `teds` (being written on the branch of WP3, probably
-`src/docularity/scoring/cell_readings.py`), so that the two metrics free the same markers; this
-reading writes none of its own. Pending that module, nothing of it is built here, and an
-output marker is still text.
+**Decided after these findings (orchestrator, 2026-12-05): (b2), from one shared module, and
+built.** An output cell carries the readings `cell_readings(cell.text, markers_possible=...)`
+returns (`src/docularity/scoring/cell_readings.py`, written by the builder of `teds`, called as
+it is): everything kept first; up to three marker-shaped elements, every subset set apart;
+more than three, everything kept and everything set apart; typed labels stay text. For
+`grits_con` the similarity of a pair of positions is the highest over the output cell's
+readings (`grits_tables.closest_reading_similarity`); the engine is unchanged, and with one
+reading per cell it gives every official number bit for bit (376 of 376,
+`test_one_reading_per_cell_gives_the_official_values_bit_for_bit`). An output table of
+marker-shaped elements only, in a document with footnotes, is not counted as unpaired, by the
+call `teds` uses. `teds` and `grits_con` call the same function for the readings and the same
+expression for that count, so they free the same markers.
+
+As built:
+
+- **The oracle** scores exactly 1.0 on `grits_con` and `grits_top` for all 372 tables of the
+  corpus (`tests/scoring/test_grits_corpus_oracle.py`, the corpus regenerated from
+  `golden/s1/corpus.json`), with precision and recall 1.0 and no unpaired output table.
+- **`120 m²`** in a document with footnotes keeps its superscript reading and scores 1 against
+  itself; written as `120 m` it scores 10/11 at that position
+  (`test_content_with_the_shape_of_a_marker_stays_in_a_document_with_footnotes`).
+- **The frozen run:** 44 `grits_con` values move, all markitdown (the one engine that writes
+  markers in cells), all up, by +0.0004 to +0.0185; markitdown's mean `grits_con` goes from
+  0.8854 to 0.8861. No other engine's value moves, no `grits_top` value moves, and no count of
+  unpaired output tables changes. The tables (a row without a producer stands for both
+  documents of the tree, which move alike; F before → after):
+
+  | Document | Table | F before → after |
+  |---|---|---|
+  | mixed-long-000 | 0 | 0.655199 → 0.656068 |
+  | mixed-long-001 (libreoffice) | 1 | 0.974507 → 0.974975 |
+  | mixed-long-001 (python-docx) | 1 | 0.995885 → 1.000000 |
+  | mixed-long-001 | 2 | 0.995098 → 1.000000 |
+  | mixed-long-002 | 2 | 0.997619 → 1.000000 |
+  | mixed-long-004 | 0 | 0.998319 → 1.000000 |
+  | mixed-long-004 | 3 | 0.591890 → 0.609747 |
+  | mixed-long-007 | 1 | 0.997368 → 1.000000 |
+  | mixed-long-007 | 2 | 0.933333 → 0.937500 |
+  | mixed-long-008 | 0 | 0.917949 → 0.933333 |
+  | mixed-long-010 | 0 | 0.927296 → 0.928571 |
+  | mixed-long-010 | 1 | 0.840816 → 0.857143 |
+  | mixed-long-013 | 0 | 0.981481 → 1.000000 |
+  | mixed-long-015 | 0 | 0.925000 → 0.933333 |
+  | mixed-long-015 | 1 | 0.934066 → 0.936508 |
+  | mixed-long-017 | 0 | 0.604838 → 0.605262 |
+  | mixed-long-018 | 1 | 0.492118 → 0.499063 |
+  | mixed-long-021 | 1 | 0.875817 → 0.888889 |
+  | mixed-long-021 | 2 | 0.997585 → 1.000000 |
+  | mixed-long-022 | 0 | 0.829496 → 0.830296 |
+  | mixed-long-022 | 1 | 0.998780 → 1.000000 |
+  | mixed-long-023 | 0 | 0.551776 → 0.552966 |
+  | mixed-long-024 | 0 | 0.998447 → 1.000000 |
+
+  That is 21 rows for both producers (42 values) and the two rows of `mixed-long-001` table 1,
+  44 in all. Where precision and recall differ from F (`mixed-long-008`, `-010` table 1, `-015`
+  table 0, `-021` table 1), both rise and recall reaches 1.0.
+- **Against `teds`:** the same 44 tables move for `teds`, and two more: markitdown
+  `mixed-long-008` (both producers), table 2. There markitdown left the merged "Vertrieb" cell
+  out of rows 2 and 3, so those rows stand one column to the left, and the cell with the marker,
+  `täglich 8-10 Uhr[4]`, is at (2, 5) while its reference text is at (2, 6). GriTS aligns whole
+  columns: all seven stay paired as they stand, so that cell meets the reference's empty cell
+  (2, 5), where every reading scores 0 and freeing the marker changes nothing. TEDS aligns the
+  cells of a row as a sequence, so the shifted cell still meets its own text, and the reading
+  without the marker counts there.
+
+**S15-Q16, the limit of the readings: deferred.** Beyond three marker-shaped elements in one
+cell only everything kept and everything set apart are tried, so a cell that mixes markers
+with marker-shaped content can be read as neither. Example: the cell `120 m²` with three
+references, written by the reference rendering as `120 m²<sup>1</sup><sup>2</sup><sup>3</sup>`,
+has four elements; its readings are `120 m²123` (similarity 4/5) and `120 m` (10/11), so a 2 x 2
+table holding it scores (3 + 10/11) / 4 on `grits_con`
+(`test_the_limit_of_the_readings_beyond_three_marker_shaped_elements`). The corpus has no such
+cell; the generated trees of the property tests do, and for them the property test holds
+`grits_top` at 1 and `grits_con` in [0, 1], and 1 for every other tree.
 
 ## Validation
 
 - **Official values.** On all 47 WP1 pairs for which the official code returned, the engine,
   fed by a test-side reading that mirrors `html_to_cells` (`tests/support/grits_official.py`),
-  reproduces all eight numbers bit for bit (376 of 376; the test asks 1e-9). On the five pairs
-  where the official code raises, the test states docularity's own values.
+  reproduces all eight numbers bit for bit (376 of 376; the test asks 1e-9), and so does
+  GriTS-Con through the readings with one reading per cell. On the five pairs where the
+  official code raises, the test states docularity's own values.
 - **Hand-derived engine tests** (`tests/scoring/test_grits_engine.py`): identity, a changed cell,
   a deleted row, an added column, colspan against single cells, colspan against rowspan (1/4 at
   the position), two empty cells, empty against non-empty, the autojunk case at 200 and 199
@@ -227,13 +302,16 @@ output marker is still text.
   it, and the final score lies between the joint optimum's lower and upper bounds. It cannot
   tell which of several optimal alignments is chosen; the tie tests and the official values do.
 - **Layer 2 fixtures** (`tests/fixtures/grits/`, 17 cases, hand-derived per-table values) and
-  reading tests (`tests/scoring/test_grits_tables.py`); property tests
-  (`tests/scoring/test_grits_properties.py`): values in [0, 1], identical tables 1, F never above
-  the bound.
+  reading tests (`tests/scoring/test_grits_tables.py`, the markers of S15-Q14 among them);
+  property tests (`tests/scoring/test_grits_properties.py`): values in [0, 1], identical tables
+  1, the reference rendering of every generated tree 1 (but for the limit S15-Q16), F never
+  above the bound.
+- **The oracle on the corpus** (`tests/scoring/test_grits_corpus_oracle.py`): exactly 1.0 on
+  both metrics for all 372 tables.
 - **The corpus and the slice-1 outputs** (run `20261204T044916Z-bdd49e9e`, 2,400 attempts, 372
   reference tables per engine): mean F per table, `grits_con` / `grits_top`: docling 0.9997 /
-  0.9262, markitdown 0.8854 / 0.9141, tika 0.9227 / 0.9262, xberg 0.9310 / 0.9262; `empty` and
-  `raw-text` 0 / 0; the oracle 0.9996 / 1.0. These meet the bounds of S15-Q8. No output table
+  0.9262, markitdown 0.8861 / 0.9141, tika 0.9227 / 0.9262, xberg 0.9310 / 0.9262; `empty` and
+  `raw-text` 0 / 0; the oracle 1.0 / 1.0. These meet the bounds of S15-Q8. No output table
   has a span or a nested table; 42 tables (all from one engine) have a short row.
 
 ## Limits

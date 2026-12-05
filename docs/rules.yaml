@@ -1324,14 +1324,39 @@ rules:
       - fixture: tests/fixtures/grits/simple-table.yaml
       - test: tests/scoring/test_grits_tables.py::test_a_position_no_cell_covers_is_an_empty_cell_without_spans
     note: >-
-      S15-Q14 (a footnote marker that slice 1 frees in a cell is not text) is decided and not
-      built yet; until it is, an output marker is text (ADR 0040, "Decisions and what is open").
+      The one tolerance is S15-Q14's, a marker-shaped element in a document with footnotes
+      (the rule metrics-grits-markers-in-cells-free).
+  - id: metrics-grits-markers-in-cells-free
+    group: metrics
+    rule: >-
+      In a document whose ground truth has footnotes, `grits_con` reads a marker-shaped
+      element in an output cell as free: a pair of positions scores the highest text
+      similarity over the output cell's readings, the readings `teds` uses (every subset of up
+      to three such elements set apart, beyond three all kept or all set apart); typed labels
+      and everything else stay text.
+    decided:
+      - adr: "0040"
+      - question: S15-Q14
+      - question: Q80
+    code:
+      - src/docularity/scoring/cell_readings.py::cell_readings
+      - src/docularity/scoring/grits_tables.py::output_grids
+      - src/docularity/scoring/grits_tables.py::closest_reading_similarity
+    held_by:
+      - test: tests/scoring/test_grits_tables.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
+      - test: tests/scoring/test_grits_tables.py::test_content_with_the_shape_of_a_marker_stays_in_a_document_with_footnotes
+      - test: tests/scoring/test_grits_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
+      - test: tests/scoring/test_grits_official_values.py::test_one_reading_per_cell_gives_the_official_values_bit_for_bit
+    note: >-
+      A cell of more than three marker-shaped elements that mixes markers and content can be
+      read in neither of its two readings (S15-Q16, deferred; ADR 0040).
   - id: metrics-grits-document
     group: metrics
     rule: >-
       A document's GriTS uses slice 1's pairing and gives one value per reference table: a
       reference table without a partner is scored against an empty grid (F 0), and an output
-      table without a partner is counted, not scored.
+      table without a partner is counted, not scored, unless it holds nothing but
+      marker-shaped elements in a document with footnotes.
     decided:
       - adr: "0040"
       - question: S15-Q6
@@ -1342,6 +1367,7 @@ rules:
     held_by:
       - fixture: tests/fixtures/grits/two-tables.yaml
       - test: tests/scoring/test_grits_tables.py::test_partners_are_found_where_the_fitted_form_is_not_the_table_itself
+      - test: tests/scoring/test_grits_tables.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
   - id: metrics-teds-official-computation
     group: metrics
     rule: >-

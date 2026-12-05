@@ -47,6 +47,6 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 | [0037](0037-reading-other-harnesses.md) | Other harnesses' code may be read, and is not copied | accepted (2026-12-05), decided by the maintainer | 0001 | — | 1 |
 | [0038](0038-ned.md) | `ned`: the normalized edit distance of the body text | draft (S1.5 WP2), built and not registered | 0006, 0007, 0022, 0028, 0036, 0037 | — | 4 |
 | [0039](0039-teds.md) | `teds` and `teds_s`: the official computation on docularity's reading of a table | draft (S1.5 WP3, 2026-12-05) | 0013, 0015, 0022, 0037 | — | 3 |
-| [0040](0040-grits.md) | GriTS-Con and GriTS-Top as the official code computes them | draft (S1.5 WP4) | 0022, 0037 | — | 3 |
+| [0040](0040-grits.md) | GriTS-Con and GriTS-Top as the official code computes them | draft (S1.5 WP4) | 0022, 0037 | — | 4 |
 
 No record is numbered 0023: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
