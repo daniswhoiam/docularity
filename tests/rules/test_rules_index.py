@@ -150,7 +150,7 @@ def test_a_repeated_id_is_found(tmp_path: Path) -> None:
     assert "verify-v06-bounds: the id is used more than once" in _coverage(copy)
 
 
-def test_a_record_listed_wrongly_is_found(tmp_path: Path) -> None:
+def test_a_record_listed_wrongly_is_found(tmp_path: Path, index: Index) -> None:
     text = (ROOT / INDEX).read_text(encoding="utf-8")
     edited = text.replace("    title: The golden run (WP9)\n", "    title: The golden run\n", 1)
     edited = edited.replace("    status: accepted for S1 (WP6)\n", "    status: rejected\n", 1)
@@ -161,7 +161,12 @@ def test_a_record_listed_wrongly_is_found(tmp_path: Path) -> None:
         "record 0013: " + unlisted,
         "record 0026: the status is not how the record begins it",
         "record 0033: the title is not the record's own",
-        "record 0023: neither a record nor a listed gap",
+        # Every gap the real index lists (0023, and numbers reserved for records of other
+        # branches) is neither once the gaps are cut.
+        *(
+            f"record {number}: neither a record nor a listed gap"
+            for number in sorted(gap.number for gap in index.gaps)
+        ),
     ]
 
 

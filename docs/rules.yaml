@@ -1196,6 +1196,66 @@ rules:
     note: >-
       The standard `teds` of S1.5 reports the mean per reference table beside it (ADR 0022,
       section E).
+  - id: metric-grits
+    group: metrics
+    rule: >-
+      `grits_con` and `grits_top` compute what the official GriTS code computes on two grids:
+      the standard library's matcher for text, reference first, and the intersection over the
+      enclosing box for spans; the factored alignment of rows and of columns with the
+      official tie order; F, precision, recall and the upper bound with the official
+      conventions.
+    decided:
+      - adr: "0040"
+      - question: S15-Q10
+    code:
+      - src/docularity/scoring/grits.py::align_grids
+      - src/docularity/scoring/grits.py::grits
+      - src/docularity/scoring/grits.py::text_similarity
+      - src/docularity/scoring/grits.py::box_similarity
+      - src/docularity/scoring/grits.py::fscore
+    held_by:
+      - test: tests/scoring/test_grits_official_values.py::test_the_engine_gives_the_official_values
+      - test: tests/scoring/test_grits_engine.py::test_a_tie_between_the_diagonal_and_skipping_goes_to_the_diagonal
+      - test: tests/scoring/test_grits_engine.py::test_a_long_output_makes_its_common_characters_junk
+      - test: tests/scoring/test_grits_bruteforce.py::test_the_text_alignment_is_optimal_at_both_levels
+    note: >-
+      Not yet registered (S1.5 WP4); `about: metric` is added for both names when they are.
+  - id: metrics-grits-reading
+    group: metrics
+    rule: >-
+      GriTS reads a table as written: the reference from the tree's rows, cells and spans, an
+      output by slice 1's browser layout, nothing dropped or made canonical, a position no
+      cell covers as an empty cell without spans, cell text normalized per policy section 5
+      without formatting and without policy tolerance.
+    decided:
+      - adr: "0040"
+      - question: S15-Q5
+    code:
+      - src/docularity/scoring/grits_tables.py::reference_grids
+      - src/docularity/scoring/grits_tables.py::output_grids
+      - src/docularity/scoring/grits_tables.py::TableGrids.of
+    held_by:
+      - fixture: tests/fixtures/grits/merged-cell.yaml
+      - fixture: tests/fixtures/grits/simple-table.yaml
+      - test: tests/scoring/test_grits_tables.py::test_a_position_no_cell_covers_is_an_empty_cell_without_spans
+    note: >-
+      Five points of the reading are open for the maintainer (ADR 0040, "Open points").
+  - id: metrics-grits-document
+    group: metrics
+    rule: >-
+      A document's GriTS uses slice 1's pairing and gives one value per reference table: a
+      reference table without a partner is scored against an empty grid (F 0), and an output
+      table without a partner is counted, not scored.
+    decided:
+      - adr: "0040"
+      - question: S15-Q6
+      - adr: "0022 B1"
+    code:
+      - src/docularity/scoring/grits_tables.py::score_tables
+      - src/docularity/scoring/grits_tables.py::table_partners
+    held_by:
+      - fixture: tests/fixtures/grits/two-tables.yaml
+      - test: tests/scoring/test_grits_tables.py::test_partners_are_found_where_the_fitted_form_is_not_the_table_itself
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-
@@ -3628,7 +3688,15 @@ records:
     title: "Other harnesses' code may be read, and is not copied"
     status: accepted (2026-12-05), decided by the maintainer
     builds_on: ["0001"]
+  - number: "0040"
+    title: GriTS-Con and GriTS-Top as the official code computes them
+    status: draft (S1.5 WP4)
+    builds_on: ["0022", "0037"]
 
 gaps:
   - number: "0023"
     note: the number was never used, and no decision is missing (docs/checkpoints/S1.md, section 4).
+  - number: "0038"
+    note: reserved for a record of S1.5 written on another branch; this entry goes when it merges.
+  - number: "0039"
+    note: reserved for a record of S1.5 written on another branch; this entry goes when it merges.
