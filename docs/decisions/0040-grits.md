@@ -1,10 +1,11 @@
 # 0040 — GriTS-Con and GriTS-Top as the official code computes them
 
-- **Status:** draft (S1.5 WP4), built and tested, not yet registered; five points are open for
-  the maintainer (section "Open points")
+- **Status:** draft (S1.5 WP4), built and tested, not yet registered; the orchestrator decided
+  the open points on 2026-12-05, and S15-Q14 (footnote markers in cells) is decided but not
+  built (section "Decisions and what is open")
 - **Date:** 2026-12-05
-- **Builds on:** ADR 0022 (B1, B2, B3), ADR 0037; questions S15-Q2, S15-Q5, S15-Q6 and S15-Q10
-  of `docs/slices/s1.5-questions.md`
+- **Builds on:** ADR 0022 (B1, B2, B3), ADR 0037; questions S15-Q2, S15-Q5, S15-Q6, S15-Q10,
+  S15-Q14 and S15-Q15 of `docs/slices/s1.5-questions.md`
 - **Code:** `src/docularity/scoring/grits.py` (the engine), `src/docularity/scoring/grits_tables.py`
   (the reading of a document's tables), `src/docularity/scoring/metrics/grits_con.py` and
   `grits_top.py` (version 1.0.0 each)
@@ -107,7 +108,8 @@ and docularity's reading of a document's tables into such grids.
   whitespace (`normalize_text`). Formatting is dropped. A line break or a block boundary inside a
   cell is a space (policy 4: "Line breaks inside a cell are treated as whitespace"); a ground-truth
   cell's paragraphs and list items are joined by spaces the same way. In an output every visible
-  character counts, a marker-shaped element and a typed list label included. In the reference a
+  character counts, a marker-shaped element and a typed list label included (S15-Q14 changes
+  this for markers; decided, not built, see below). In the reference a
   footnote reference adds nothing: the tree holds no text for it. (The official code joins a
   cell's text nodes with a space, `html_to_cells` line 456, so formatting inside a word changes
   its values; docularity drops formatting before comparing, as S15-Q5 (b) decided.)
@@ -130,41 +132,77 @@ and docularity's reading of a document's tables into such grids.
   bound per reference table in the reference's order, and the count of unpaired output tables.
   How it becomes the score record is WP6's.
 
-## Open points
+## Decisions and what is open
 
-Each changes values; each has a default built and stated here.
+The draft listed five open points; the orchestrator decided them on 2026-12-05.
 
-1. **Footnote markers in cells.** The reference text has no marker; an output marker is text.
-   The harness's own reference rendering writes markers as `<sup>N</sup>`, so the oracle scores
-   below 1 on `grits_con` wherever a table cell holds a footnote reference: 46 of the corpus's
-   372 tables, mean 0.99961, lowest 0.98889 (`grits_top` is 1.0 on all). Options: (a) as built;
-   (b) the reference cell includes the marker as the document shows it (its number), so the
-   oracle scores 1 and an output without the marker is charged; (c) in a document with
-   footnotes, marker-shaped elements in output cells are left out (slice 1's tolerance). Example:
-   reference cell "Ort" with a reference, output `Ort<sup>1</sup>`: (a) 6/7 at that position,
-   (b) 1, (c) 1.
-2. **A row span past the last row of its row group.** Built: cut where the group ends, as a
-   browser draws it. The official code extends the grid (and then fails on the uncovered
-   positions); the WHATWG table model also extends it. Example: reference `A` spanning two rows
-   beside `B` / `C`, output the same with `rowspan="3"`. Cut: 1.0 on both metrics. Extended, a
-   third row `A` / `""`: GriTS-Con 4/5 (precision 4/6, recall 1); GriTS-Top 2/3 (the boxes of
-   `A` score 2/3 at each of the two reference positions: precision (10/3)/6, recall
-   (10/3)/4). No output of the slice-1 run has a span at all.
-3. **Overlapping spans in an output.** Built: the earlier cell keeps the position and the later
-   one is cut (slice 1). The official code lets the later cell overwrite. Example: `a`,
-   `b` (rowspan 2) / `c` (colspan 2): cut, `c` covers (1, 0) only and (1, 1) holds `b`;
-   official, (1, 1) holds `c`.
-4. **Nested tables.** Built: a nested table is a table of its own, paired like any other, and
-   its text is also part of the cell it stands in (slice 1). The official code reads the nested
-   rows and cells into the outer grid. No output of the slice-1 run nests tables.
-5. **Precision of a reference table without a partner.** Built: 1 (the official convention for
-   an empty prediction). Option: 0. F is 0 either way; only a mean of precision would differ.
+**Kept as built, stated here as differences from the official code** (they are slice 1's
+layout, and no output of the frozen slice-1 run has a span or a nested table):
 
-Two more are proposed here, as the orchestrator asked: an uncovered position is an empty cell
-without spans (above); and where the official code fails on a prediction that is empty or not
-XML, docularity has no such case. An empty output has no table, so the reference table is a
-table without a partner (F 0). Any other output is read by an HTML parser as a browser reads
-it, so WP1's `pred-not-well-formed-xml` (`New<br>York`) is read as `New York` and scores 1.0.
+- **A row span past the last row of its row group** is cut where the group ends, as a browser
+  draws it. The official code extends the grid (and then fails on the uncovered positions);
+  the WHATWG table model also extends it. Example: reference `A` spanning two rows beside
+  `B` / `C`, output the same with `rowspan="3"`. Cut: 1.0 on both metrics. Extended, a third
+  row `A` / `""`: GriTS-Con 4/5 (precision 4/6, recall 1); GriTS-Top 2/3 (the boxes of `A`
+  score 2/3 at each of the two reference positions: precision (10/3)/6, recall (10/3)/4).
+- **Overlapping spans in an output:** the earlier cell keeps the position and the later one is
+  cut (slice 1). The official code lets the later cell overwrite. Example: `a`, `b`
+  (rowspan 2) / `c` (colspan 2): here `c` covers (1, 0) only and (1, 1) holds `b`; in the
+  official code (1, 1) holds `c`.
+- **A nested table** is a table of its own, paired like any other, and its text is also part
+  of the cell it stands in (slice 1). The official code reads the nested rows and cells into
+  the outer grid.
+- **The precision of a reference table without a partner** is 1, the official convention for
+  an empty prediction; F is 0 either way.
+- **A prediction the official code fails on:** an empty output has no table, so the reference
+  table is a table without a partner (F 0); any other output is read by an HTML parser as a
+  browser reads it, so WP1's `pred-not-well-formed-xml` (`New<br>York`) reads `New York` and
+  scores 1.0. An uncovered position is an empty cell without spans (above).
+
+**S15-Q15, a size limit: open.** None is set. The place where a limit on a pair's size would be
+checked is marked in `grits_tables.score_tables`, before the pair is measured ("Limits" has
+the cost).
+
+**S15-Q14, footnote markers in cells: decided (b), not built.** The decision (S15-Q14 in
+`docs/slices/s1.5-questions.md`): a marker that slice 1 treats as free in a cell (Q80: in a
+document whose ground truth has footnotes, a marker-shaped element is free in any cell) is not
+part of the cell's text; nothing else gets a tolerance. As built, an output marker is text: the
+reference rendering writes markers as `<sup>N</sup>`, so the oracle scores below 1 on
+`grits_con` in 46 of the corpus's 372 tables (lowest 0.98889; `grits_top` reads no text and is
+1.0 on all). Building it, the two findings that stopped the builder of `teds` (ADR 0039) hold
+here as well, and the instruction was to stop on either:
+
+1. **Slice 1's reading cannot be reused as it is.** Its readings of an output unit
+   (`UnitText.tokens`, `content`, `extremes`) are token sequences, and they set typed list
+   labels apart together with markers. GriTS-Con compares characters. What can be reused
+   without changing shared code is the definition of marker-shaped (`html_dom`, carried as
+   `Segment.marker`) and the condition (`markers_possible`: the ground truth has footnotes);
+   the reading itself has to be written for these metrics.
+2. **Read literally, the rule frees content.** A run of superscript digits is marker-shaped
+   wherever it stands, so in a document with footnotes a cell `120 m²` would read `120 m`: the
+   reference rendering of a one-row table `Fläche | 120 m²` scores 0.9545 (2 · 5 / 11 at that
+   position). The corpus has no such cell, but the generated trees of the property tests do.
+
+The two ways to build it, measured with a prototype (not committed) on the corpus and on the
+frozen slice-1 run (its 2,400 output hashes equal those of `golden/s1`):
+
+- **(b1) Literal:** in a document with footnotes, every marker-shaped element is left out of
+  an output cell's text; typed labels stay.
+- **(b2) With the ground truth in hand, as slice 1:** in such a document, an output cell
+  carries its readings, each outermost marker-shaped element kept or left out (up to three one
+  by one; beyond that all kept or all left out), and the similarity of a reference cell and an
+  output cell is the best over the output cell's readings. With one reading it is exactly the
+  official similarity, so the engine is unchanged; the readings are layer 2's.
+
+| | Oracle, 372 tables | `120 m²` | Frozen run |
+|---|---|---|---|
+| (a) as built | 46 below 1, lowest 0.98889 | 1.0 | — |
+| (b1) | all exactly 1.0 | 0.9545 | 44 tables move, all markitdown, all up, +0.0004 to +0.0185 |
+| (b2) | all exactly 1.0 | 1.0 | the same 44 tables, by the same amounts |
+
+No other engine's value moves under either, and `grits_top` moves nowhere. *Recommendation:
+(b2), as one reading of an output cell shared with `teds`, so that the two metrics free the
+same markers.*
 
 ## Validation
 

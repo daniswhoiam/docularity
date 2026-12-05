@@ -326,6 +326,9 @@ def score_tables(
     partners = table_partners(
         alignment, reference.tables, layouts, markers_possible=markers_possible
     )
+    # S15-Q15 (open): no size limit of its own. GriTS costs time in proportion to the product
+    # of a pair's sizes (ADR 0040, "Limits"); if a limit on that product is published, it is
+    # checked here, for each pair, before ``measure`` runs.
     results = [
         measure(grids, EMPTY if partner is None else output_grids[partner])
         for grids, partner in zip(reference_grids, partners, strict=True)

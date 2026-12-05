@@ -1253,7 +1253,8 @@ rules:
       - fixture: tests/fixtures/grits/simple-table.yaml
       - test: tests/scoring/test_grits_tables.py::test_a_position_no_cell_covers_is_an_empty_cell_without_spans
     note: >-
-      Five points of the reading are open for the maintainer (ADR 0040, "Open points").
+      S15-Q14 (a footnote marker that slice 1 frees in a cell is not text) is decided and not
+      built yet; until it is, an output marker is text (ADR 0040, "Decisions and what is open").
   - id: metrics-grits-document
     group: metrics
     rule: >-
