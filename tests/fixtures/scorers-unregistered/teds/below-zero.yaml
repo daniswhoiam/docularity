@@ -1,0 +1,39 @@
+schema_version: 1
+author: implementer
+description: >
+  One row of seven cells, "a" to "g": 1 row + 7 cells, n = 8. An output that writes a
+  column of four cells sharing only "a" is paired with it (one matched cell) and also has
+  n = 8. The official TEDS of the pair is below 0; teds reads it as 0 (S15-Q13).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "a"}]}
+            - {inlines: [{type: text, text: "b"}]}
+            - {inlines: [{type: text, text: "c"}]}
+            - {inlines: [{type: text, text: "d"}]}
+            - {inlines: [{type: text, text: "e"}]}
+            - {inlines: [{type: text, text: "f"}]}
+            - {inlines: [{type: text, text: "g"}]}
+cases:
+  - id: a-column-sharing-one-cell
+    kind: known-bad
+    policy: "4"
+    description: >
+      Delete the row (1), insert four rows (4), map "a" (0) and three more cells (1 each),
+      delete three cells (3): distance 11, so the official TEDS is 1 - 11/8 = -0.375,
+      clamped to 0. Structure only: the four mapped cells cost 0, distance 8, TEDS-S
+      1 - 8/8 = 0. table_cell_f1: 1 matched cell of 7 reference and 4 output cells,
+      F1 = 2/11.
+    output: |
+      | a |
+      |---|
+      | p |
+      | q |
+      | r |
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}
+      table_cell_f1: {value: [0.1818, 0.1819]}

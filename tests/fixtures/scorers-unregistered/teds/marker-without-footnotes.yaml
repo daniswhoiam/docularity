@@ -1,0 +1,31 @@
+schema_version: 1
+author: implementer
+description: >
+  A table of 2 rows of 2 cells in a document without footnotes: n = 6. With no footnote in
+  the ground truth, a marker-shaped element cannot be a marker (slice 1's condition), so it
+  is text for teds.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}]}
+            - {inlines: [{type: text, text: "Umsatz"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+cases:
+  - id: a-superscript-the-document-does-not-have
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Nord<sup>1</sup>" reads "Nord1" against "Nord": 1 insertion of 5 characters, so
+      TEDS = 1 - (1/5)/6 = 29/30. Structure only: 1.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord<sup>1</sup> | 10 |
+    expect:
+      teds: {value: [0.9666, 0.9667]}
+      teds_s: {value: [1.0, 1.0]}

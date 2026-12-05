@@ -1281,6 +1281,78 @@ rules:
     note: >-
       The standard `teds` of S1.5 reports the mean per reference table beside it (ADR 0022,
       section E).
+  - id: metrics-teds-official-computation
+    group: metrics
+    rule: >-
+      `teds` and `teds_s` compute what PubTabNet's official code computes (insert and delete
+      1, a cell rename the Levenshtein distance of the tokens over the longer length, 1 minus
+      the distance over the larger element count, structure-only with every cell emptied),
+      on tables read without sections, rows and cells as written, cell text normalized as
+      characters and formatting dropped.
+    decided:
+      - adr: "0039"
+      - question: S15-Q10
+      - question: S15-Q5
+    code:
+      - src/docularity/scoring/teds_core.py::teds
+      - src/docularity/scoring/teds_core.py::structure_only
+      - src/docularity/scoring/teds_reading.py::reference_tree
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_teds_official_values.py::test_an_official_value_is_reproduced
+      - test: tests/scoring/test_teds_reading.py::test_the_reference_rendering_scores_one
+      - test: tests/scoring/test_teds_core.py::test_structure_only_variants
+    note: >-
+      Built in S1.5 WP3 and not registered yet; its fixtures wait in
+      tests/fixtures/scorers-unregistered/ and the open points of ADR 0039 are with the
+      maintainer.
+  - id: metrics-teds-markers-in-cells-free
+    group: metrics
+    rule: >-
+      In a document whose ground truth has footnotes, `teds` and `teds_s` read a
+      marker-shaped element in an output cell as free: the cell is compared in the reading
+      closest to the reference cell, every subset of up to three such elements set apart,
+      beyond three all kept or all set apart; typed labels and everything else stay text.
+    decided:
+      - adr: "0039"
+      - question: S15-Q14
+      - question: Q80
+    code:
+      - src/docularity/scoring/cell_readings.py::cell_readings
+      - src/docularity/scoring/teds_core.py::rename_cost
+      - src/docularity/scoring/teds_reading.py::output_tree
+    held_by:
+      - test: tests/scoring/test_cell_readings.py::test_up_to_three_elements_every_subset_is_set_apart
+      - test: tests/scoring/test_cell_readings.py::test_beyond_three_elements_all_kept_or_all_set_apart
+      - test: tests/scoring/test_teds_reading.py::test_a_footnote_marker_in_a_cell_is_free_in_a_document_with_footnotes
+      - test: tests/scoring/test_teds_corpus_oracle.py::test_the_reference_rendering_scores_one_on_every_corpus_table
+      - fixture: tests/fixtures/scorers-unregistered/teds/footnote-marker-in-a-cell.yaml
+    note: >-
+      The module of the readings is shared with the GriTS metrics. A cell of more than three
+      marker-shaped elements that mixes markers and content can be read in neither of its
+      two readings (ADR 0039, the limit of the rule).
+  - id: metrics-teds-per-reference-table
+    group: metrics
+    rule: >-
+      A document's `teds` and `teds_s` are one value per reference table, the tables paired
+      as slice 1 pairs them: a pair scores its TEDS clamped at 0, a reference table without a
+      partner scores 0, and an output table without a partner is counted, not scored, unless
+      it holds nothing but marker-shaped elements in a document with footnotes.
+    decided:
+      - adr: "0039"
+      - adr: "0022 B1"
+      - question: S15-Q6
+      - question: S15-Q13
+    code:
+      - src/docularity/scoring/teds_reading.py::score_document
+      - src/docularity/scoring/tables.py::compare_tables
+    held_by:
+      - test: tests/scoring/test_teds_reading.py::test_a_missing_table_scores_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_extra_table_is_counted_and_leaves_the_mean
+      - test: tests/scoring/test_teds_reading.py::test_a_value_below_zero_is_clamped_at_zero
+      - test: tests/scoring/test_teds_reading.py::test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free
+      - fixture: tests/fixtures/scorers-unregistered/teds/two-tables.yaml
+      - fixture: tests/fixtures/scorers-unregistered/teds/below-zero.yaml
   - id: metrics-applicability-from-ground-truth
     group: metrics
     rule: >-
@@ -3779,6 +3851,10 @@ records:
     title: "`ned`: the normalized edit distance of the body text"
     status: draft (S1.5 WP2), built and not registered
     builds_on: ["0006", "0007", "0022", "0028", "0036", "0037"]
+  - number: "0039"
+    title: "`teds` and `teds_s`: the official computation on docularity's reading of a table"
+    status: draft (S1.5 WP3, 2026-12-05)
+    builds_on: ["0013", "0015", "0022", "0037"]
 
 gaps:
   - number: "0023"
