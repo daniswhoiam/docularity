@@ -358,7 +358,7 @@ def _counted_by_text_f1(allocation: Allocation) -> Counter[str]:
 
 @pytest.mark.parametrize("item", _AGREED, ids=[label for label, _, _ in _AGREED])
 def test_the_output_text_is_what_text_f1_counts(item: tuple[str, DocTree, str]) -> None:
-    """On every output of the agreed scorer fixtures: the recorder's allocation is
+    """On every output of the agreed scorer fixtures: the allocation ``ned`` reads is
     :func:`allocate`'s, and in an output without table cells the tokens of ``ned``'s output
     text are those ``text_f1`` counts: matched, extra, and the counted markers (ADR 0028 C)."""
     _, tree, output = item

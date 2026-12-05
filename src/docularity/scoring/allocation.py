@@ -29,7 +29,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
 from fractions import Fraction
-from typing import Final
+from typing import Final, NamedTuple
 
 from docularity.scoring.allocation_reference import (
     MARKER_ONLY,
@@ -766,9 +766,29 @@ type _FillOption = tuple[tuple[str, ...], int, tuple[int, ...], int]
 # ---------------------------------------------------------------------------
 
 
+class StreamPiece(NamedTuple):
+    """A piece of the body stream of B5, as step T read it the last time (ADR 0038). A named
+    tuple: one is made per piece of every output, and a tuple is the cheapest record."""
+
+    block: int
+    word: int
+    """The word of its block that the piece is, or is part of; -1 for a held occurrence of a
+    header or footer line, which stands in the stream without text of its own (T-ii)."""
+    atom: int
+    """Its first atom; for a cut word's side on a reading (O3), the atom at the cut."""
+    tokens: tuple[str, ...]
+    """Its running tokens on the final reading."""
+    visible: bool
+    """A held header or footer line (T-ii)."""
+
+
 @dataclass
 class Allocation:
-    """What the allocation decided (ADR 0028 section 2.8), and the three metrics' counts."""
+    """What the allocation decided (ADR 0028 section 2.8), and the three metrics' counts.
+
+    The fields from ``stream`` on record where in the output the decisions of B5 and C stand,
+    for ``ned``, which reads the body text in order (ADR 0038). They record what was decided;
+    no count above depends on them."""
 
     matched: Counter[str]
     extra: Counter[str]
@@ -798,6 +818,25 @@ class Allocation:
     """B3: per requirement, the occurrence that credits it."""
     counted_elements: int
     free_elements: int
+    stream: tuple[StreamPiece, ...] = ()
+    """B5's body stream in output order, each piece on its final reading."""
+    taken: frozenset[tuple[int, int]] = frozenset()
+    """The positions of the tokens C2 credits to a requirement and of the copies C3 absorbs:
+    (piece, offset in its tokens) for a piece of ``stream``, (-1 - occurrence number, offset in
+    its line) for a held occurrence."""
+    counted_markers: dict[int, tuple[tuple[str, ...], ...]] = field(
+        default_factory=dict[int, tuple[tuple[str, ...], ...]]
+    )
+    """C5: for each piece of ``stream``, the set-apart tokens of each of its elements counted
+    beyond the allowance, in output order."""
+    own_writing: frozenset[int] = frozenset()
+    """The held occurrences (by number in ``occurrences``) that C4 leaves to C2 as their text's
+    own writing in another split (version 4.2)."""
+    held_words: dict[int, tuple[tuple[int, tuple[str, ...]], ...]] = field(
+        default_factory=dict[int, tuple[tuple[int, tuple[str, ...]], ...]]
+    )
+    """Each held occurrence's words on its tentative reading, as (word, running tokens) in
+    order: the reading of B2 (a)'s ``_running``, word by word. Their tokens are its line's."""
 
     @property
     def n_output(self) -> int:
@@ -839,6 +878,10 @@ class _Allocator:
             for number, block in enumerate(output)
         ]
         self.lines = [line.tokens for line in reference.lines]
+        # Recorded for ned (ADR 0038); no decision reads them.
+        self._stream_words: list[int] = []
+        self._taken: set[tuple[int, int]] = set()
+        self._counted_markers: dict[int, list[tuple[str, ...]]] = {}
 
     # ------------------------------------------------------------------ A
 
@@ -1301,6 +1344,7 @@ class _Allocator:
                 if not cut.tail:
                     self._emit_side(block, index, cutter, cut, include, out)
         self._stream_claimed = out.claimed
+        self._stream_words = out.words
         return pieces, where, visible, cut_elements
 
     def _held_line(self, block: _Block, current: Occurrence, out: _Out) -> None:
@@ -1312,6 +1356,7 @@ class _Allocator:
         out.visible.add(len(out.pieces))
         out.pieces.append(TextPiece(tokens=tokens, sizes=(len(tokens),)))
         out.where.append((block.number, current.start, current.end))
+        out.words.append(-1)
 
     def _emit_side(
         self,
@@ -1337,6 +1382,7 @@ class _Allocator:
             out.claimed.add(len(out.pieces))
             out.pieces.append(TextPiece(tokens=cut.tokens, sizes=(len(cut.tokens),)))
             out.where.append((block.number, boundary, boundary))
+            out.words.append(index)
         elif cutter.role == "held" and not self.ref.lines[cutter.line].footnote_only:
             self._held_line(block, cutter, out)
 
@@ -1393,6 +1439,7 @@ class _Allocator:
                         out.cut_elements[len(out.pieces)] = held_here
                 out.pieces.append(piece)
                 out.where.append((block.number, low, high))
+                out.words.append(index)
             elif current.role == "held" and not self.ref.lines[current.line].footnote_only:
                 self._held_line(block, current, out)
 
@@ -1630,6 +1677,29 @@ class _Allocator:
             credits=credits,
             counted_elements=counted_n,
             free_elements=free_n,
+            # recorded for ned (ADR 0038): where the decisions above stand in the output
+            stream=tuple(
+                StreamPiece(
+                    block, self._stream_words[index], low, readings[index][0], index in visible
+                )
+                for index, (block, low, _high) in enumerate(where)
+            ),
+            taken=frozenset(self._taken),
+            counted_markers={
+                index: tuple(groups) for index, groups in self._counted_markers.items()
+            },
+            own_writing=frozenset(
+                number
+                for number, occurrence in enumerate(self.occurrences)
+                if occurrence.role == "held" and self._own_writing(occurrence)
+            ),
+            held_words={
+                number: tuple(
+                    self._words_read(self.blocks[occurrence.block], occurrence, occurrence.readings)
+                )
+                for number, occurrence in enumerate(self.occurrences)
+                if occurrence.role == "held"
+            },
         )
 
     # ------------------------------------------------------------------ B3b
@@ -1744,22 +1814,32 @@ class _Allocator:
     def _running(
         self, block: _Block, occurrence: Occurrence, reading: dict[int, tuple[bool, ...]]
     ) -> tuple[str, ...]:
-        tokens: list[str] = []
+        return tuple(
+            token for _, tokens in self._words_read(block, occurrence, reading) for token in tokens
+        )
+
+    def _words_read(
+        self, block: _Block, occurrence: Occurrence, reading: dict[int, tuple[bool, ...]]
+    ) -> list[tuple[int, tuple[str, ...]]]:
+        """The occurrence's words on ``reading``, as (word, running tokens) in order: a cut word's
+        side as its cut gives it, a whole marker word in ``reading`` on that reading, any other
+        word as its atoms in the occurrence."""
+        words: list[tuple[int, tuple[str, ...]]] = []
         if occurrence.head is not None:
-            tokens.extend(occurrence.head.tokens)  # O3: a reading cut keeps its reading
+            words.append((occurrence.head.word, occurrence.head.tokens))  # O3: a reading cut
         cut = {c.word for c in (occurrence.head, occurrence.tail) if c is not None}
         for w in sorted({block.atoms[a].word for a in occurrence.atoms()} - cut):
             word = block.words[w]
             if w in reading:
-                tokens.extend(word.piece.read(reading[w])[0])
+                words.append((w, word.piece.read(reading[w])[0]))
             else:
                 atoms = [a for a in block.word_range(w) if a in occurrence.atoms()]
                 offsets = [block.atoms[a].offset for a in atoms if block.atoms[a].offset >= 0]
                 if offsets:
-                    tokens.extend(word.apart[min(offsets) : max(offsets) + 1])
+                    words.append((w, tuple(word.apart[min(offsets) : max(offsets) + 1])))
         if occurrence.tail is not None:
-            tokens.extend(occurrence.tail.tokens)
-        return tuple(tokens)
+            words.append((occurrence.tail.word, occurrence.tail.tokens))
+        return words
 
     # ------------------------------------------------------------------ C
 
@@ -1806,6 +1886,7 @@ class _Allocator:
         copies: dict[int, int] = {}
         absorbed_pieces: set[int] = set()
         masked: set[tuple[int, int]] = set()
+        origin: dict[tuple[int, int], tuple[int, int]] | None = None
         for number, value in enumerate(self.ref.merged):
             found: list[tuple[int, list[int]]] = []
             for block in sorted(sequences):
@@ -1833,10 +1914,13 @@ class _Allocator:
             taken = Counter({t: n * count for t, n in Counter(value.tokens).items()})
             pool.subtract(taken)
             neutral.update(taken)
+            if origin is None:
+                origin = _origins(sequences)
             for block, positions in found[value.own_out : value.own_out + count]:
                 entries = sequences[block]
                 for position in positions:
                     masked.add((block, position))
+                    self._taken.add(origin[block, position])  # recorded for ned (ADR 0038)
                     ref = entries[position][2]
                     if ref >= 0:
                         absorbed_pieces.add(ref)
@@ -1939,14 +2023,20 @@ class _Allocator:
         }
         owner_of_visible = self._held_owners(where, visible)
 
-        def stretches_for(text: int | None) -> list[tuple[int, list[str]]]:
+        def stretches_for(
+            text: int | None,
+        ) -> tuple[list[tuple[int, list[str]]], list[tuple[int, int]]]:
             """Runs of stretch material: body-stream pieces outside claimed occurrences and,
             for a line of a header or footer text, held occurrences of the text's distinct
-            copy lines outside table cells (C2, versions 4.2 and 4.3)."""
+            copy lines outside table cells (C2, versions 4.2 and 4.3). With each run, its first
+            and last piece, recorded for ned (ADR 0038): every piece between them is material
+            of the run."""
             own_copies = {c.line for c in self._distinct_copy_lines() if c.text == text}
             runs: list[tuple[int, list[str]]] = []
+            spans: list[tuple[int, int]] = []
             current_block = -1
             current: list[str] = []
+            first = last = -1
             last_end = -1
             for index, (block, low, high) in enumerate(where):
                 running, _ = readings[index]
@@ -1968,13 +2058,34 @@ class _Allocator:
                 if not material or not contiguous:
                     if current:
                         runs.append((current_block, current))
+                        spans.append((first, last))
                     current = []
                 if material:
+                    if not current:
+                        first = index
                     current.extend(tokens)
+                    last = index
                 current_block, last_end = block, high
             if current:
                 runs.append((current_block, current))
-            return runs
+                spans.append((first, last))
+            return runs, spans
+
+        def source_of(span: tuple[int, int], position: int) -> tuple[int, int]:
+            """Where token ``position`` of the run over ``span`` comes from, for ned (ADR 0038):
+            (the piece, or -1 minus the number of the held occurrence it stands for; the
+            offset there)."""
+            for index in range(span[0], span[1] + 1):
+                if index in visible:
+                    owner = owner_of_visible[index]
+                    number = next(k for k, o in enumerate(self.occurrences) if o is owner)
+                    key, size = -1 - number, len(self.lines[owner.line])
+                else:
+                    key, size = index, len(readings[index][0])
+                if position < size:
+                    return key, position
+                position -= size
+            raise IndexError("position beyond the run")
 
         partial: dict[int, tuple[int, int, int, Fraction, Fraction] | None] = {}
         region = Fraction(0)
@@ -1987,7 +2098,7 @@ class _Allocator:
                 else:
                     footnote += len(line)
                 continue
-            runs = stretches_for(requirement.text)
+            runs, spans = stretches_for(requirement.text)
             # Q101 (version 4.3): a stretch inside a table cell never credits a header or
             # footer requirement
             usable = [
@@ -2019,6 +2130,7 @@ class _Allocator:
             for position in used:
                 pool[stretch[position]] -= 1
                 credited_tokens[stretch[position]] += 1
+                self._taken.add(source_of(spans[order], start + position))  # for ned
             partial[number] = (runs[order][0], start, length, distance, weight)
             if requirement.kind == "region":
                 region += weight
@@ -2040,7 +2152,7 @@ class _Allocator:
         credited or held occurrences and labels never reach this count (Q95)."""
         freed = self.copy_elements  # A4: the surplus copies' own elements
         free = self.copy_elements
-        candidates: list[tuple[bool, tuple[str, ...]]] = []
+        candidates: list[tuple[int, bool, tuple[str, ...]]] = []
         for index, (_, apart) in enumerate(readings):
             groups = [tokens for _key, tokens in apart if tokens] + cut_elements.get(index, [])
             for tokens in groups:
@@ -2048,12 +2160,12 @@ class _Allocator:
                     freed += 1
                     free += 1
                 else:
-                    candidates.append((_is_backlink(tokens), tokens))
+                    candidates.append((index, _is_backlink(tokens), tokens))
         counted_tokens = 0
         counted = 0
         backlinks_free = freed
         allowance = self.ref.allowance
-        for is_backlink, tokens in candidates:
+        for index, is_backlink, tokens in candidates:
             if is_backlink and backlinks_free > 0:
                 backlinks_free -= 1
                 free += 1
@@ -2064,6 +2176,7 @@ class _Allocator:
                 free += 1
                 continue
             counted_tokens += len(tokens)
+            self._counted_markers.setdefault(index, []).append(tokens)  # recorded for ned
         return counted_tokens, counted, free
 
 
@@ -2081,6 +2194,8 @@ class _Out:
     claimed: set[int]
     """Pieces of a claimed occurrence's side of a word cut on a reading (O3)."""
     emitted: set[int] = field(default_factory=set[int])
+    words: list[int] = field(default_factory=list[int])
+    """For each piece, the word of its block it is part of; -1 for a held line (ADR 0038)."""
 
 
 def _drop_alternative(occurrence: Occurrence) -> None:
@@ -2184,6 +2299,22 @@ def _closest_stretches(
     if lowest is None:
         return None
     return Fraction(lowest[0], lowest[1]), tied
+
+
+def _origins(
+    sequences: dict[int, list[tuple[str, str, int]]],
+) -> dict[tuple[int, int], tuple[int, int]]:
+    """For each entry of C's per-block sequences (``_final_sequences``) from the body stream or
+    a held occurrence: (its piece, or -1 minus the occurrence's number; its offset there). The
+    entries of one piece or occurrence are its tokens in order (recorded for ned, ADR 0038)."""
+    origin: dict[tuple[int, int], tuple[int, int]] = {}
+    for block, entries in sequences.items():
+        seen: Counter[int] = Counter()
+        for position, (_, kind, ref) in enumerate(entries):
+            if kind in ("body", "held", "heldnote"):
+                origin[block, position] = (ref, seen[ref])
+                seen[ref] += 1
+    return origin
 
 
 def _available(stretch: Sequence[str], pool: Counter[str]) -> list[bool]:
