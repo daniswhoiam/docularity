@@ -1,7 +1,7 @@
 """The reference rendering scores exactly 1.0 on ``teds`` and ``teds_s`` for every corpus table.
 
 SPEC §3.9 and the plan's exit criterion 5 ask for the oracle at its best value on every
-metric. The corpus of the frozen run (``golden/s1/corpus.json``) is regenerated in memory
+metric. The corpus of the frozen run (``golden/s1.5/corpus.json``) is regenerated in memory
 from its manifest: every tree from its seed, category and index (each tree is rendered by
 both producers, and both documents have the same ground truth). The reference rendering
 writes a footnote marker in a cell as a superscript number, which S15-Q14 makes free.
@@ -19,7 +19,7 @@ from docularity.scoring.metrics import teds, teds_s
 from docularity.scoring.reference import build_table_reference, written_tables
 from docularity.scoring.reference_markdown import render_reference_markdown
 
-MANIFEST = Path(__file__).resolve().parents[2] / "golden" / "s1" / "corpus.json"
+MANIFEST = Path(__file__).resolve().parents[2] / "golden" / "s1.5" / "corpus.json"
 
 
 def _trees() -> dict[str, DocTree]:

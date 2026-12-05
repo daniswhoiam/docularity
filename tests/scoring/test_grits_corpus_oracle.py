@@ -2,7 +2,7 @@
 corpus table (S1.5 WP4; ADR 0040).
 
 SPEC §3.9 and the plan's exit criterion 5 ask for the oracle at its best value on every
-metric. The corpus of the frozen run (``golden/s1/corpus.json``) is regenerated in memory
+metric. The corpus of the frozen run (``golden/s1.5/corpus.json``) is regenerated in memory
 from its manifest: every tree from its seed, category and index (each tree is rendered by
 both producers, and both documents have the same ground truth). The reference rendering
 writes a footnote marker in a cell as a superscript number, which S15-Q14 makes free; before
@@ -22,7 +22,7 @@ from docularity.scoring.metrics import grits_con, grits_top
 from docularity.scoring.reference import build_table_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 
-MANIFEST = Path(__file__).resolve().parents[2] / "golden" / "s1" / "corpus.json"
+MANIFEST = Path(__file__).resolve().parents[2] / "golden" / "s1.5" / "corpus.json"
 
 
 def _trees() -> dict[str, DocTree]:

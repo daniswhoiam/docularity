@@ -220,7 +220,8 @@ deleted before the run is resumed is run again. A run with a config other than
 evidence for whoever made it and for anyone who can repeat it
 (`docs/decisions/0008`, `0019`, `0020`, `0035`).
 
-**The golden run.** `golden/s1/` holds the small files of the slice-1 run, and
+**The golden run.** `golden/s1.5/` holds the small files of the slice-1.5 run
+(the same engine outputs as the slice-1 run, scored on eleven metrics), and
 the engine outputs as one archive pinned by its hash (kept outside git until
 there is a place to publish it; the test says so when it is absent).
 `golden/outcomes/` is a small second run in which every outcome occurs. The

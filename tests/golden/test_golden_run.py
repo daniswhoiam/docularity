@@ -1,9 +1,10 @@
-"""The golden test of slice 1 (WP9, exit criterion 6; ADR 0033).
+"""The golden test (slice 1, WP9, exit criterion 6; ADR 0033).
 
-``golden/s1/`` holds the final S1 run frozen: its small files in git, its engine outputs in
-``golden/s1/outputs.tar``, which git ignores (decision D7), pinned by
-``golden/s1/outputs.tar.sha256``. ``golden/outcomes/`` holds a small run of every outcome an
-attempt can have (:mod:`support.golden_outcomes`), archive included, so that what S1 never
+``golden/s1.5/`` holds the S1.5 run frozen (it replaced ``golden/s1/`` when slice 1.5 added
+its metrics; the engine outputs are the same): its small files in git, its engine outputs in
+``golden/s1.5/outputs.tar``, which git ignores (decision D7), pinned by
+``golden/s1.5/outputs.tar.sha256``. ``golden/outcomes/`` holds a small run of every outcome an
+attempt can have (:mod:`support.golden_outcomes`), archive included, so that what that run never
 shows (failures, ``unscorable`` output, two repetitions) is checked in every checkout; its
 archive is never optional. A golden run listed in :data:`GOLDENS` whose files are missing
 fails. For every golden run:
@@ -83,7 +84,7 @@ def outcome_adapters(work: Path) -> Path:
 
 GOLDENS: dict[str, Golden] = {
     "outcomes": Golden(GOLDEN / "outcomes", outcome_adapters, archive_always=True),
-    "s1": Golden(GOLDEN / "s1", repository_adapters, archive_always=False),
+    "s1.5": Golden(GOLDEN / "s1.5", repository_adapters, archive_always=False),
 }
 
 
