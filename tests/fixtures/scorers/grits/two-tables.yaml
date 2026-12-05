@@ -1,0 +1,122 @@
+schema_version: 1
+author: implementer
+description: >
+  Two tables, and a metric's value is the mean of their two F values (one value per
+  reference table, ADR 0040). The first is 3 x 2: Ort | Menge / Ulm | 12 / Wyk | 34. The
+  second is 3 x 2: "Typ" spans rows 0 and 1 beside "Jahr" and an empty cell, then Bus | 39;
+  its row 1 holds text only through the span. Content of the second: Typ Jahr / Typ "" /
+  Bus 39; topology: Typ (0,0,1,2) above (0,-1,1,1), the rest unit boxes. The tables share
+  no token, so slice 1's pairing can only pair each with its own rendering, and the texts of
+  each table share no character. Paired in any order, a table scores against its own
+  rendering; a reference table without a partner scores 0; an output table without a
+  partner is counted, not scored.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}]}
+            - {inlines: [{type: text, text: "Menge"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "12"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Wyk"}]}
+            - {inlines: [{type: text, text: "34"}]}
+    - {type: paragraph, inlines: [{type: text, text: "Bestand"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Typ"}], rowspan: 2}
+            - {inlines: [{type: text, text: "Jahr"}]}
+        - cells:
+            - {inlines: []}
+        - cells:
+            - {inlines: [{type: text, text: "Bus"}]}
+            - {inlines: [{type: text, text: "39"}]}
+cases:
+  - id: both-tables
+    kind: perfect
+    policy: "4"
+    description: Both tables as they are, the second with its span in HTML.
+    output: |
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+
+      Bestand
+
+      <table>
+      <tr><td rowspan="2">Typ</td><td>Jahr</td></tr>
+      <tr><td></td></tr>
+      <tr><td>Bus</td><td>39</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: swapped-second-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The tables in the other order, the second anchor-only: Typ Jahr / "" "" / Bus 39.
+      Values stay with their reference tables. First table: 1. Second, content: s("", "")
+      = 1, so row 1 scores 1 (the empty cell with an empty cell); rows (2, 1, 2) and columns
+      (2, 3) align as they stand, and Typ-"" at (1,0) is the only 0: 5/6. Topology: unit
+      boxes in the output; the two boxes of Typ score 1/2 each, the rest 1: 5/6. Mean of
+      the two tables: (1 + 5/6) / 2 = 11/12 on both metrics.
+    output: |
+      | Typ | Jahr |
+      |-----|------|
+      |     |      |
+      | Bus | 39   |
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [0.9166, 0.9167]}
+      grits_top: {value: [0.9166, 0.9167]}
+
+  - id: second-table-missing
+    kind: known-bad
+    policy: "2"
+    description: >
+      Only the first table. It scores 1; the second has no partner and scores 0 (against an
+      empty grid). Mean (1 + 0) / 2 = 1/2 on both metrics.
+    output: |
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+
+      Bestand
+    expect:
+      grits_con: {value: [0.5, 0.5]}
+      grits_top: {value: [0.5, 0.5]}
+
+  - id: first-table-missing-one-added
+    kind: known-bad
+    policy: "2"
+    description: >
+      The first table left out and an unrelated one added. The second table scores 1, the
+      first 0; the added table shares no token with either, stays unpaired and is counted,
+      not scored. Mean (0 + 1) / 2 = 1/2 on both metrics.
+    output: |
+      Bestand
+
+      <table>
+      <tr><td rowspan="2">Typ</td><td>Jahr</td></tr>
+      <tr><td></td></tr>
+      <tr><td>Bus</td><td>39</td></tr>
+      </table>
+
+      | Xq | Fj |
+      |----|----|
+      | Vb | Zz |
+    expect:
+      grits_con: {value: [0.5, 0.5]}
+      grits_top: {value: [0.5, 0.5]}

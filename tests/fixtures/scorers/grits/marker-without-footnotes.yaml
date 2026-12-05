@@ -1,0 +1,34 @@
+schema_version: 1
+author: implementer
+description: >
+  One table of 2 rows by 2 columns, Region | Umsatz / Nord | 10, in a document without
+  footnotes. With no footnote in the ground truth, a marker-shaped element cannot be a
+  marker (slice 1's condition), so it is text for grits_con: an output cell has one reading,
+  its whole visible text. One reference table, so a metric's value is that table's F.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}]}
+            - {inlines: [{type: text, text: "Umsatz"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}]}
+            - {inlines: [{type: text, text: "10"}]}
+cases:
+  - id: a-superscript-the-document-does-not-have
+    kind: known-bad
+    policy: "1"
+    description: >
+      "Nord<sup>1</sup>" reads "Nord1": s(Nord, Nord1) = 2 * 4 / (4 + 5) = 8/9. The other
+      three positions are equal; the cross pairs share at most one character ("Region"
+      and "Nord1" share an "o": 2/11), too little to move a row or a column off the
+      diagonal. Sum 3 + 8/9 over 4 positions: GriTS-Con = 35/36. Topology: 1.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord<sup>1</sup> | 10 |
+    expect:
+      grits_con: {value: [0.9722, 0.9723]}
+      grits_top: {value: [1.0, 1.0]}

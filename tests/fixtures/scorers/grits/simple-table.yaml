@@ -1,0 +1,185 @@
+schema_version: 1
+author: implementer
+description: >
+  One table of 3 rows by 2 columns, no spans: Ort | Menge / Ulm | 12 / Wyk | 34. The six
+  texts share no character (case counts), so two texts score 1 if equal and 0 if different
+  unless a case says otherwise; every reference box is the unit box (0,0,1,1). The document
+  has one reference table, so a metric's value is that table's F (ADR 0040). GriTS reads the
+  grid as written, without the policy's tolerance (S15-Q5).
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Bestand"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "12"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Wyk"}]}
+            - {inlines: [{type: text, text: "34"}]}
+cases:
+  - id: pipe-table
+    kind: perfect
+    policy: "4"
+    description: The table as a pipe table; its header row is a row like the others.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-table
+    kind: equivalence
+    policy: "4"
+    description: The table as HTML, th and td alike (policy 4 accepts both forms).
+    output: |
+      Bestand
+
+      <table>
+      <tr><th>Ort</th><th>Menge</th></tr>
+      <tr><td>Ulm</td><td>12</td></tr>
+      <tr><td>Wyk</td><td>34</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: formatting-and-invisible-characters
+    kind: equivalence
+    policy: "5"
+    description: >
+      Formatting inside a cell is dropped; a zero-width space is removed and a no-break
+      space is mapped to a space, then collapsed and stripped (policy section 5).
+    output: |
+      Bestand
+
+      | **Ort** | *Menge* |
+      |---------|---------|
+      | Ulm     | 1&#8203;2 |
+      | Wyk&nbsp; | 34    |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: changed-cell
+    kind: known-bad
+    policy: "5"
+    description: >
+      "12" written "17": s(12, 17) = 2 * 1 / 4 = 1/2 (the block "1"); 7 occurs nowhere
+      else, and every other pair of rows or columns shares no character, so rows and
+      columns align as they stand. Sum 5 + 1/2 over 6 positions on each side: GriTS-Con
+      = 11/12. Topology is untouched: 1.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 17    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [0.9166, 0.9167]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: missing-row
+    kind: known-bad
+    policy: "1"
+    description: >
+      The row "Ulm | 12" left out. Rows: reference 0 with output 0 and reference 2 with
+      output 1 (2 each); columns as they stand (2 each). Sum 4: precision 4/4, recall 4/6,
+      F = 2 * 2/3 / (5/3) = 4/5. Topology: every pair of unit boxes scores 1, the same sums.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [0.8, 0.8]}
+      grits_top: {value: [0.8, 0.8]}
+
+  - id: blank-header-row
+    kind: known-bad
+    policy: "4"
+    description: >
+      An empty header row above the table's first row. table_cell_f1 drops a row that
+      holds nothing; GriTS reads the grid as written, 4 x 2. Content: the three reference
+      rows align with output rows 1 to 3 (2 each), the empty row is skipped; columns as
+      they stand (3 each). Sum 6: precision 6/8, recall 6/6, F = 2 * 3/4 / (7/4) = 6/7.
+      Topology: every pair scores 1, so every alignment of three rows by two columns sums
+      6: the same 6/7.
+    output: |
+      Bestand
+
+      |     |       |
+      |-----|-------|
+      | Ort | Menge |
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: short-row
+    kind: known-bad
+    policy: "1"
+    description: >
+      The cell "12" left out of an HTML row. Position (1, 1) is covered by no cell and is
+      read as an empty cell without spans (ADR 0040). Content: s(12, "") = 0, the sum is 5
+      of 6 on each side: 5/6. Topology: the empty position is a unit box like every other: 1.
+    output: |
+      Bestand
+
+      <table>
+      <tr><td>Ort</td><td>Menge</td></tr>
+      <tr><td>Ulm</td></tr>
+      <tr><td>Wyk</td><td>34</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8333, 0.8334]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: missing-table
+    kind: known-bad
+    policy: "2"
+    description: >
+      The table left out. The reference table has no partner and is scored against an
+      empty grid, as the official code scores an empty prediction: F = 0 on both metrics.
+    output: |
+      Bestand
+    expect:
+      grits_con: {value: [0.0, 0.0]}
+      grits_top: {value: [0.0, 0.0]}
+
+  - id: extra-table
+    kind: known-bad
+    policy: "1"
+    description: >
+      An added table before the real one. It shares no token with the reference, so it
+      stays unpaired (slice 1's rule B3); the real table is paired and scores 1. An output
+      table without a partner is counted, not scored: both GriTS metrics stay 1.
+      table_cell_f1 counts its four cells with content as wrong: 6 matched of 6 units and
+      10 output cells, F1 = 2 * 6 / (6 + 10) = 3/4.
+    output: |
+      | Xq | Fj |
+      |----|----|
+      | Vb | Zz |
+
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [0.75, 0.75]}
