@@ -11,7 +11,7 @@ a test, a fixture or a check of `docularity verify`.
 A rule without code or without anything that holds it says why.
 Decision records are listed in [`decisions/README.md`](decisions/README.md).
 
-236 rules in 15 groups:
+237 rules in 15 groups:
 
 - Representation policy: 36
 - Adapter contract and outcomes: 17
@@ -26,7 +26,7 @@ Decision records are listed in [`decisions/README.md`](decisions/README.md).
 - Known limits of the allocation: 22
 - Ground truth, corpus and producers: 15
 - Adapters and reproducible images: 9
-- Golden run and export: 5
+- Golden run and export: 6
 - Process rules: 14
 
 ## Representation policy
@@ -348,6 +348,7 @@ The committed golden run and the Every Eval Ever export.
 | `golden-run-changes-with-a-version`<br>The golden run changes only together with a scorer, policy or contract version; this is a review rule, and the test only says when the run no longer matches the installed versions. | Q128<br>[ADR 0033](decisions/0033-golden-run.md) | `tests/support/golden.py::version_differences` | `tests/golden/test_golden_run.py::test_the_golden_run_is_current` |
 | `golden-run-neutral-path`<br>The frozen golden run is made from a clone at a neutral path, so its evidence names no path of a person's machine. | Q127<br>[ADR 0033](decisions/0033-golden-run.md) | none: a rule for making the run, carried out by hand with tests/golden/freeze_golden_run.py | none: nothing checks the path a run was made from |
 | `export-every-eval-ever`<br>`docularity export eee` maps attempts and scores to Every Eval Ever's per-sample and aggregate records, failures included, and validates them against the schema vendored at version 0.3.0 before anything is written. *Note:* Deferred to the S2 spec (Q125): the export has no `verify` gate, and its failure rate leaves `unscorable` out. | [S1 remainder](slices/s1-remainder.md) D10<br>[ADR 0027](decisions/0027-every-eval-ever-mapping.md)<br>[ADR 0022](decisions/0022-open-questions-settled.md) D3 | `src/docularity/export/eee.py::build_export`<br>`src/docularity/export/eee.py::check_export`<br>`src/docularity/export/eee_schema.py::load_schemas` | `tests/export/test_every_eval_ever.py::test_exported_records_validate_against_the_pinned_schema`<br>`tests/export/test_every_eval_ever.py::test_a_failed_attempt_is_present_and_scores_zero`<br>`tests/export/test_eee_schema.py::test_the_vendored_files_are_the_pinned_ones` |
+| `export-direction-from-registry`<br>The Every Eval Ever export takes each metric's `lower_is_better`, its range and the worst value a failure scores from the scorer registry; `is_correct` means the metric is at its best value. *Note:* Whether a continuous score should become `is_correct` at all is S2-Q27 (the format's guidance changed on 2026-11-25); the mapping itself stays deferred to S2. | S15-Q4<br>`docs/every-eval-ever.md` | `src/docularity/export/eee.py::build_export` | `tests/export/test_every_eval_ever.py::test_the_direction_of_each_metric_comes_from_the_registry`<br>`tests/export/test_every_eval_ever.py::test_is_correct_means_the_best_value_in_either_direction`<br>`tests/export/test_every_eval_ever.py::test_a_failure_given_a_better_distance_stops_the_export` |
 
 ## Process rules
 
