@@ -1,0 +1,170 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree T (as in reviewer-renderings): one 3x3 table, no spans, no footnotes; R0 =
+  [Ort, Jahr, Menge], R1 = [Kiel, 1990, 42], R2 = [Ulm, 2005, 7], 9 positions.
+  This file holds outputs whose grid has positions no cell covers, or empty lines
+  that the slice-1 metrics drop and GriTS keeps. The written definition: "A
+  position no cell covers (a row written short) is an empty cell without spans:
+  "" in the content grid and (0, 0, 1, 1) in the topology grid", and "Nothing is
+  dropped or made canonical. Empty rows and columns stay" (grits_tables
+  docstring; ADR 0040). The similarity of "" with a non-empty text is 0. No
+  output here has a span, so grits_top scores min(rows) x min(columns) (see
+  reviewer-rows-columns). F = 2 x score / (n_ref + n_out).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte nach Ort."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: [{type: text, text: "1990"}]}
+            - {inlines: [{type: text, text: "42"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "2005"}]}
+            - {inlines: [{type: text, text: "7"}]}
+cases:
+  - id: html-last-cell-missing
+    kind: known-bad
+    policy: "1"
+    description: >-
+      HTML, the last row written short: <td>Ulm</td><td>2005</td>. The table is 3
+      columns wide (rows 0 and 1), position (2,2) is covered by no cell: "" and
+      (0,0,1,1). grits_con: rows R0, R1 against identical rows 3 each, R2 against
+      [Ulm, 2005, ""] 2; identity 8, the only three-pair alignment (two pairs give
+      at most 6). Columns K0, K1 3 each, K2 against [Menge, 42, ""] 2, identity 8.
+      Score 8 (the one 0 is 7 against ""): P = R = 8/9, F = 8/9 = 0.888889.
+      grits_top: 3 x 3 = 9, F = 1.
+    output: |
+      <table>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8888, 0.8889]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: pipe-last-cell-missing
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The same as a pipe table: GFM inserts an empty cell for a row with fewer
+      cells than the header row. Same grid as html-last-cell-missing: grits_con
+      8/9 = 0.888889, grits_top 1.
+    output: |
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+      | Ulm | 2005 |
+    expect:
+      grits_con: {value: [0.8888, 0.8889]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-middle-cell-missing
+    kind: known-bad
+    policy: "1"
+    description: >-
+      HTML, the last row written <td>Ulm</td><td>7</td>: "7" takes the first free
+      column, so row 2 is [Ulm, 7, ""]. grits_con rows: R2 against [Ulm, 7, ""] is
+      2 (Ulm, and 7 one column to the left), identity 8. Columns: K0 3; K1 =
+      [Jahr, 1990, 2005] against [Jahr, 1990, 7] is 2; K2 = [Menge, 42, 7] against
+      [Menge, 42, ""] is 2; identity 7 (the next best, K0 and K1 alone, is 5; K2
+      against output column 1 is only 1). GriTS scores the cross product of the
+      alignments, so the row's inner shift does not count: positions (2,1) 2005
+      against 7 and (2,2) 7 against "" are both 0. Score 7, P = R = 7/9, F = 7/9
+      = 0.777778. grits_top: 3 x 3 = 9, F = 1.
+    output: |
+      <table>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.7777, 0.7778]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-row-written-long
+    kind: known-bad
+    policy: "1"
+    description: >-
+      HTML, the last row with an invented fourth cell "x": the table is 3x4, (0,3)
+      and (1,3) covered by no cell. grits_con: columns K0..K2 against identical
+      output columns, identity 9 (output column 3 = ["", "", x] matches nothing);
+      rows each 3 (fourth entry skipped), identity 9. Score 9, P = 9/12, R = 1,
+      F = 18/21 = 6/7 = 0.857143. grits_top: 3 x 3 = 9 of 12 output positions,
+      F = 6/7.
+    output: |
+      <table>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td><td>7</td><td>x</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: blank-header-row
+    kind: known-bad
+    policy: "4"
+    description: >-
+      A pipe table whose header row is blank and whose body holds R0, R1, R2: a 4x3
+      grid with an empty first row. The slice-1 metrics drop the empty row; GriTS
+      keeps it ("a blank header row is a difference here", ADR 0040). grits_con:
+      rows (0,1), (1,2), (2,3) worth 3 each (the empty row is worth 0 against any
+      reference row), 9; columns each 3 against ["", r0j, r1j, r2j], 9. Score 9:
+      P = 9/12, R = 1, F = 6/7 = 0.857143. grits_top: 3 x 3 = 9 of 12, F = 6/7.
+    output: |
+      |  |  |  |
+      |---|---|---|
+      | Ort | Jahr | Menge |
+      | Kiel | 1990 | 42 |
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: empty-column-added
+    kind: known-bad
+    policy: "4"
+    description: >-
+      A fourth column with nothing in it. The slice-1 metrics drop it; GriTS keeps
+      it. grits_con: columns identity 9 (the empty column is worth 0 against every
+      reference column), rows 3 each, 9. Score 9 of 12 output positions: F = 6/7
+      = 0.857143. grits_top: 3 x 3 = 9, F = 6/7.
+    output: |
+      | Ort | Jahr | Menge |  |
+      |---|---|---|---|
+      | Kiel | 1990 | 42 |  |
+      | Ulm | 2005 | 7 |  |
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}
+
+  - id: html-empty-row-element
+    kind: known-bad
+    policy: "4"
+    description: >-
+      HTML with an empty <tr></tr> between R0 and R1. A browser (WHATWG "forming a
+      table") makes it a row of the table; its three positions are covered by no
+      cell, so each is "" and (0,0,1,1) (WP1's empty-row-middle, on which the
+      official code fails; ADR 0040 reads it this way). A 4x3 grid like
+      blank-header-row with the empty row second: grits_con rows (0,0), (1,2),
+      (2,3), score 9, F = 6/7 = 0.857143; grits_top 3 x 3 = 9 of 12, F = 6/7.
+    output: |
+      <table>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8571, 0.8572]}
+      grits_top: {value: [0.8571, 0.8572]}

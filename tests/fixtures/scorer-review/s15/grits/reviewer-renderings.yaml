@@ -1,0 +1,164 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree T: a paragraph and one 3x3 table without spans and without footnotes.
+  Reference content grid, row by row: R0 = [Ort, Jahr, Menge], R1 = [Kiel, 1990,
+  42], R2 = [Ulm, 2005, 7]; reference topology grid: every position (0,0,1,1).
+  9 positions; one reference table, so the document value is that table's F.
+  Every output in this file lays out as a 3x3 grid holding the same texts after
+  normalization (policy 5; formatting dropped) and no spans. Then the identity
+  alignment of rows and of columns pairs every position with similarity 1; it is
+  the only alignment that reaches 9 (no two different rows or columns of T are
+  identical, so any other alignment pairs fewer than 9 positions of similarity 1).
+  Score 9, P = 9/9, R = 9/9, F = 2*9/(9+9) = 1 on grits_con; on grits_top every
+  box is (0,0,1,1) on both sides, similarity 1 everywhere, score 9, F = 1.
+  Derived by hand from the docstrings of scoring/grits.py, grits_tables.py,
+  metrics/grits_con.py and metrics/grits_top.py (scorer 1.0.0), ADR 0040 and
+  S15-Q5 (b).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte nach Ort."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: [{type: text, text: "1990"}]}
+            - {inlines: [{type: text, text: "42"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "2005"}]}
+            - {inlines: [{type: text, text: "7"}]}
+cases:
+  - id: perfect-pipe
+    kind: perfect
+    policy: "4"
+    description: >-
+      The reference rendering as a GFM pipe table. Its header row is row 0 of the
+      grid (S15-Q5 (b): no header section; header cells are cells). Same 3x3 grid:
+      score 9 of 9, F = 1 on grits_con and grits_top.
+    output: |
+      Messwerte nach Ort.
+
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | Kiel | 1990 | 42 |
+      | Ulm | 2005 | 7 |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-plain
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The same table as an HTML <table> of td cells (policy 4 accepts both forms).
+      Same 3x3 grid: score 9 of 9, F = 1 on both metrics.
+    output: |
+      Messwerte nach Ort.
+
+      <table>
+      <tr><td>Ort</td><td>Jahr</td><td>Menge</td></tr>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-thead-th-tbody
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML with the first row as th cells inside thead and the rest in tbody.
+      Header cells are cells like any other and there is no header section
+      (grits_tables docstring; S15-Q5 (b)). Same 3x3 grid: F = 1 on both.
+    output: |
+      <table>
+      <thead><tr><th>Ort</th><th>Jahr</th><th>Menge</th></tr></thead>
+      <tbody>
+      <tr><td>Kiel</td><td>1990</td><td>42</td></tr>
+      <tr><td>Ulm</td><td>2005</td><td>7</td></tr>
+      </tbody>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: pipe-without-outer-pipes-aligned
+    kind: equivalence
+    policy: "4"
+    description: >-
+      A pipe table without leading and trailing pipes, with alignment colons in
+      the delimiter row and padded cells. GFM renders the same 3x3 table; cell
+      text is trimmed. F = 1 on both.
+    output: |
+      Ort    | Jahr | Menge
+      :----- | :--: | ----:
+      Kiel   | 1990 |    42
+      Ulm    | 2005 |     7
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-tfoot-before-tbody
+    kind: equivalence
+    policy: "4"
+    description: >-
+      The last row written in a tfoot that stands before the tbody in the source.
+      A browser draws the footer group last ("row groups come header first and
+      footer last", grits_tables and grid docstrings), so the grid is R0, R1, R2
+      and F = 1 on both. (A reading in source order would give rows R0, R2, R1:
+      grits_con 2/3, see rows-swapped in reviewer-rows-columns.)
+    output: |
+      <table>
+      <thead><tr><th>Ort</th><th>Jahr</th><th>Menge</th></tr></thead>
+      <tfoot><tr><td>Ulm</td><td>2005</td><td>7</td></tr></tfoot>
+      <tbody><tr><td>Kiel</td><td>1990</td><td>42</td></tr></tbody>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: formatting-links-row-headers
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Pipe table with strong, emphasis, a code span, a link and inline HTML b/em
+      around cell texts. Formatting is dropped and link text kept (policy 5;
+      grits_tables: "Formatting is dropped"), so every cell reads its reference
+      text. Same 3x3 grid: F = 1 on both.
+    output: |
+      Messwerte nach Ort.
+
+      | Ort | Jahr | Menge |
+      |---|---|---|
+      | **Kiel** | *1990* | `42` |
+      | [Ulm](https://example.org/ulm) | <b>2005</b> | <em>7</em> |
+
+      Quelle: eigene Messung.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-attributes-and-row-headers
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table with border and class attributes and th cells as row headers in
+      the first column. Attributes play no part; th counts as td. Same 3x3 grid:
+      F = 1 on both.
+    output: |
+      <table border="1" class="data">
+      <tr><th>Ort</th><th>Jahr</th><th>Menge</th></tr>
+      <tr><th scope="row">Kiel</th><td>1990</td><td>42</td></tr>
+      <tr><th scope="row">Ulm</th><td>2005</td><td>7</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}

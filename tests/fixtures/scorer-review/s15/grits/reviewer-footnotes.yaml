@@ -1,0 +1,261 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree H: a 3x2 table in a document with one footnote. Cell (1,0) is "Nord" with
+  a reference to note a ("Geschätzt."); the reference adds no text (grits_tables:
+  "In the reference, a footnote reference adds nothing"). Reference content grid:
+  [Gebiet, Fläche] / [Nord, 120 m²] / [Süd, 80 m²]; 6 positions, topology all
+  (0,0,1,1). The ground truth has footnotes, so in every output cell a
+  marker-shaped element (html_dom: a <sup> whose text is a marker, a link to a
+  fragment whose text is a marker, a run of Unicode superscript digits) is free:
+  the cell carries its readings, each subset of up to three such elements set
+  apart, and a position scores the highest similarity over them (S15-Q14,
+  cell_readings docstring). Superscript content such as "²" is marker-shaped too,
+  but the reading that keeps it is always there. Typed labels and plain digits
+  are text. In a known-bad output exactly one cell has best similarity s; the
+  identity pairs all 3 rows (5 + s; two pairs give at most 4) and both columns
+  (5 + s; one column gives at most 3): score 5 + s, F = (5 + s)/6. grits_top
+  reads no text: every output here is a 3x2 grid without spans, F = 1.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Flächen nach Gebiet."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Gebiet"}], is_header: true}
+            - {inlines: [{type: text, text: "Fläche"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: a}]}
+            - {inlines: [{type: text, text: "120 m²"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Süd"}]}
+            - {inlines: [{type: text, text: "80 m²"}]}
+  footnotes:
+    - type: footnote
+      id: a
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Geschätzt."}]
+cases:
+  - id: perfect-sup-marker
+    kind: perfect
+    policy: "2"
+    description: >-
+      The marker as <sup>1</sup> after "Nord", the note at the end. Readings of
+      the cell: "Nord1" and "Nord"; "Nord" equals the reference, 1. Every position
+      1: F = 1 on both.
+    output: |
+      Flächen nach Gebiet.
+
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord<sup>1</sup> | 120 m² |
+      | Süd | 80 m² |
+
+      <sup>1</sup> Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: no-marker
+    kind: equivalence
+    policy: "2"
+    description: The marker left out ("optional", policy 2). One reading, "Nord": F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord | 120 m² |
+      | Süd | 80 m² |
+
+      Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: markdown-footnote-reference
+    kind: equivalence
+    policy: "2"
+    description: >-
+      A Markdown footnote reference [^a] in the cell with its definition below. It
+      renders to a marker-shaped element (html_dom: "Markdown footnote syntax
+      ([^label]) renders to the first two shapes"); set apart, the cell reads
+      "Nord". F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord[^a] | 120 m² |
+      | Süd | 80 m² |
+
+      [^a]: Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: unicode-superscript-marker
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The marker as a Unicode superscript digit, "Nord¹": a run of superscript
+      digits is marker-shaped; set apart, "Nord". F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord¹ | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: marker-after-a-space
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "Nord <sup>1</sup>": readings "Nord 1" and "Nord" (a word left empty by the
+      elements set apart is left out). F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord <sup>1</sup> | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: fragment-link-marker-html
+    kind: equivalence
+    policy: "2"
+    description: >-
+      HTML table, the marker as a link to a fragment whose text is "1". Marker-
+      shaped; set apart, "Nord". F = 1 on both.
+    output: |
+      <table>
+      <tr><th>Gebiet</th><th>Fläche</th></tr>
+      <tr><td>Nord<a href="#fn-a">1</a></td><td>120 m²</td></tr>
+      <tr><td>Süd</td><td>80 m²</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: markers-in-a-cell-without-reference
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers in "Nord" and in "Süd", whose reference cell has no reference: a
+      marker-shaped element is free in any cell of a document with footnotes
+      (S15-Q14, Q80). Both cells read their reference text: F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord<sup>1</sup> | 120 m² |
+      | Süd<sup>2</sup> | 80 m² |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: markers-after-superscript-content
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "120 m²<sup>1</sup><sup>2</sup>": three marker-shaped elements in the word
+      "m²12" (the superscript run "²" and two <sup>), so every subset is tried
+      (2^3 = 8 readings); setting apart the two <sup> and keeping "²" reads
+      "120 m²", the reference. F = 1 on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord | 120 m²<sup>1</sup><sup>2</sup> |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: marker-only-extra-table
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The table and a second one-cell table holding only <sup>1</sup>. The real
+      table pairs with the reference (6 matched cells against 0), F = 1; the
+      marker-only table is not counted as an unpaired table in a document with
+      footnotes (S15-Q16 "also applied"), and would not be charged anyway. F = 1
+      on both.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord | 120 m² |
+      | Süd | 80 m² |
+
+      | <sup>1</sup> |
+      |---|
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: superscript-content-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      "120 m²" written "120 m": one reading (no marker-shaped element), one block
+      "120 m" of 5, s = 10/11. Freeing markers does not free content the
+      reference holds. grits_con F = (5 + 10/11)/6 = 65/66 = 0.984848; grits_top
+      1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord<sup>1</sup> | 120 m |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9848, 0.9849]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: plain-digit-is-text
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Nord 1" with an ordinary digit: not marker-shaped ("Ordinary digits ... are
+      never guessed to be markers"), one reading. Block "Nord" (4): s = 8/10 =
+      4/5. grits_con F = (5 + 4/5)/6 = 29/30 = 0.966667; grits_top 1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord 1 | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9666, 0.9667]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: marker-instead-of-text
+    kind: known-bad
+    policy: "1"
+    description: >-
+      "Nord" dropped, only <sup>1</sup> in the cell. Readings "1" and "": "Nord"
+      against "1" is 0 (no common character), against "" is 0. The marker earns
+      nothing: s = 0, grits_con F = 5/6 = 0.833333; grits_top 1.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | <sup>1</sup> | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.8333, 0.8334]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: note-text-inline-in-cell
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The note's text placed inline in the cell, "Nord Geschätzt." (15
+      characters). Policy 2 accepts inline placement, but S15-Q14 frees markers
+      only ("nothing else gets a tolerance"; S15-Q5 no policy tolerance), so the
+      text counts. Block "Nord" (4): s = 8/19. grits_con F = (5 + 8/19)/6 =
+      103/114 = 0.903509; grits_top 1. See the report.
+    output: |
+      | Gebiet | Fläche |
+      |---|---|
+      | Nord Geschätzt. | 120 m² |
+      | Süd | 80 m² |
+    expect:
+      grits_con: {value: [0.9035, 0.9036]}
+      grits_top: {value: [1.0, 1.0]}

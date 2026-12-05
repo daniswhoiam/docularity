@@ -1,0 +1,52 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A document whose only table holds no text: a 2x2 table of empty cells after a
+  paragraph. The metrics apply where the ground truth has "at least one table
+  cell with text" (grits_con and grits_top docstrings), and the reference tables
+  are "every reference table that holds text" (grits_tables). None here: both
+  metrics are {applicable: false}, whatever the output holds.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Formular zum Ausfüllen."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: []}
+            - {inlines: []}
+        - cells:
+            - {inlines: []}
+            - {inlines: []}
+cases:
+  - id: empty-table-written
+    kind: perfect
+    policy: "4"
+    description: The empty table written as an HTML table of empty cells. Not applicable.
+    output: |
+      Formular zum Ausfüllen.
+
+      <table>
+      <tr><td></td><td></td></tr>
+      <tr><td></td><td></td></tr>
+      </table>
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}
+
+  - id: table-with-invented-text
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The empty table filled with invented text. Applicability is the ground
+      truth's: still not applicable for both.
+    output: |
+      Formular zum Ausfüllen.
+
+      | Name | Datum |
+      |---|---|
+      | Anna | heute |
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}

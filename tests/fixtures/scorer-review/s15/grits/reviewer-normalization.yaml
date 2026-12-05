@@ -1,0 +1,222 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Tree B: one 4x2 table, no spans, no footnotes, whose cells exercise policy 5
+  and the "line break or block boundary inside a cell is a space" rule. Reference
+  content grid: R0 = [Begriff, Größe], R1 = [Rock 'n' Roll, 5-7], R2 = [New York,
+  12 %], R3 = [Kosten, Miete Strom] (the last cell is a bullet list of two items,
+  joined by a space). 8 positions; topology all (0,0,1,1). Equivalence outputs
+  normalize to exactly these texts, so the identity alignment gives similarity 1
+  at all 8 positions: F = 1 on both metrics. In a known-bad output exactly one
+  cell differs with similarity s; the identity pairs all 4 rows and is worth 7 + s,
+  more than any alignment of 3 rows (at most 3 x 2 = 6); the identity of the 2
+  columns is worth 7 + s, more than one column pair (at most 4). Score 7 + s,
+  P = R = F = (7 + s)/8. grits_top: no spans anywhere, score 8, F = 1 throughout.
+  Text is normalized as policy 5 says, up to and including the collapsing of
+  whitespace, with formatting dropped (grits_tables docstring).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Glossar."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Begriff"}], is_header: true}
+            - {inlines: [{type: text, text: "Größe"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Rock 'n' Roll"}]}
+            - {inlines: [{type: text, text: "5-7"}]}
+        - cells:
+            - {inlines: [{type: text, text: "New York"}]}
+            - {inlines: [{type: text, text: "12 %"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Kosten"}]}
+            - blocks:
+                - type: list
+                  ordered: false
+                  items:
+                    - {inlines: [{type: text, text: "Miete"}]}
+                    - {inlines: [{type: text, text: "Strom"}]}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Pipe table; the list cell written as "Miete<br>Strom". A line break inside a
+      cell is a space (policy 4), so it reads "Miete Strom". All 8 positions
+      similarity 1: F = 1 on both.
+    output: |
+      Glossar.
+
+      | Begriff | Größe |
+      |---|---|
+      | Rock 'n' Roll | 5-7 |
+      | New York | 12 % |
+      | Kosten | Miete<br>Strom |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-list-in-cell
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table, the list cell as <ul><li>Miete</li><li>Strom</li></ul>. Block
+      boundaries are spaces and HTML list markers are not text: "Miete Strom".
+      F = 1 on both.
+    output: |
+      <table>
+      <tr><th>Begriff</th><th>Größe</th></tr>
+      <tr><td>Rock 'n' Roll</td><td>5-7</td></tr>
+      <tr><td>New York</td><td>12 %</td></tr>
+      <tr><td>Kosten</td><td><ul><li>Miete</li><li>Strom</li></ul></td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: html-paragraphs-in-cell
+    kind: equivalence
+    policy: "4"
+    description: >-
+      HTML table, the list cell as two paragraphs <p>Miete</p><p>Strom</p>, and
+      "New York" broken over two source lines inside its td. Both read with a
+      space: F = 1 on both.
+    output: |
+      <table>
+      <tr><td>Begriff</td><td>Größe</td></tr>
+      <tr><td>Rock 'n' Roll</td><td>5-7</td></tr>
+      <tr><td>New
+      York</td><td>12 %</td></tr>
+      <tr><td>Kosten</td><td><p>Miete</p><p>Strom</p></td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: typographic-quotes-and-dash
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "Rock ’n’ Roll" with typographic apostrophes (U+2019) and "5–7" with an en
+      dash (U+2013). Policy 5 maps both to ASCII: the texts equal the reference.
+      F = 1 on both.
+    output: |
+      | Begriff | Größe |
+      |---|---|
+      | Rock ’n’ Roll | 5–7 |
+      | New York | 12 % |
+      | Kosten | Miete<br>Strom |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: no-break-space-and-runs-of-spaces
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "12" and "%" joined by a no-break space (U+00A0), and "New   York" with three
+      spaces. Unicode spaces map to a space and whitespace collapses: F = 1 on
+      both.
+    output: "| Begriff | Größe |\n|---|---|\n| Rock 'n' Roll | 5-7 |\n| New   York | 12\u00a0% |\n| Kosten | Miete<br>Strom |\n"
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: decomposed-umlaut
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "Größe" written with o followed by a combining diaeresis (U+0308). NFC
+      composes it: the text equals the reference. F = 1 on both.
+    output: "| Begriff | Gro\u0308ße |\n|---|---|\n| Rock 'n' Roll | 5-7 |\n| New York | 12 % |\n| Kosten | Miete<br>Strom |\n"
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: invisible-characters
+    kind: equivalence
+    policy: "5"
+    description: >-
+      A soft hyphen (U+00AD) inside "Rock" and a zero-width space (U+200B) inside
+      "York". Default-ignorable code points are removed: F = 1 on both.
+    output: "| Begriff | Größe |\n|---|---|\n| Ro\u00adck 'n' Roll | 5-7 |\n| New Yo\u200brk | 12 % |\n| Kosten | Miete<br>Strom |\n"
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: entities-and-formatting
+    kind: equivalence
+    policy: "5"
+    description: >-
+      HTML entities (&#39;, &ndash;, &nbsp;) and formatting (strong, emphasis,
+      inline b). Entities are unescaped, the dash and the space mapped, formatting
+      dropped: every cell reads its reference text. F = 1 on both.
+    output: |
+      | Begriff | Größe |
+      |---|---|
+      | Rock &#39;n&#39; Roll | <b>5&ndash;7</b> |
+      | **New York** | 12&nbsp;% |
+      | *Kosten* | Miete<br>Strom |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: case-changed
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "New York" written "new york"; comparisons are case-sensitive (policy 5.7).
+      difflib: longest block "ew " (reference 1-3; ties with "ork", the earlier in
+      the reference wins); left "N"/"n": nothing; right "York"/"york": "ork". m =
+      6, s = 12/16 = 3/4. grits_con F = (7 + 3/4)/8 = 31/32 = 0.96875;
+      grits_top 1.
+    output: |
+      | Begriff | Größe |
+      |---|---|
+      | Rock 'n' Roll | 5-7 |
+      | new york | 12 % |
+      | Kosten | Miete<br>Strom |
+    expect:
+      grits_con: {value: [0.9687, 0.9688]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: typed-list-labels
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The list cell written "1. Miete<br>2. Strom": typed labels stay text in this
+      family (S15-Q5, cell_readings docstring), so the cell reads "1. Miete 2.
+      Strom" (17) against "Miete Strom" (11). Longest block "Miete " (6, reference
+      0-5, output 3-8; " Strom" also has 6 but starts later in the reference);
+      right "Strom" against "2. Strom": "Strom" (5). m = 11, s = 22/28 = 11/14.
+      grits_con F = (7 + 11/14)/8 = 109/112 = 0.973214; grits_top 1.
+    output: |
+      | Begriff | Größe |
+      |---|---|
+      | Rock 'n' Roll | 5-7 |
+      | New York | 12 % |
+      | Kosten | 1. Miete<br>2. Strom |
+    expect:
+      grits_con: {value: [0.9732, 0.9733]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: apostrophes-dropped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Rock 'n' Roll" (13) written "Rock n Roll" (11). Longest block "Rock " (5;
+      ties with " Roll", the earlier in the reference wins); right "'n' Roll"
+      against "n Roll": " Roll" (5), and left of it "'n'" against "n": "n" (1).
+      m = 11, s = 22/24 = 11/12. grits_con F = (7 + 11/12)/8 = 95/96 = 0.989583;
+      grits_top 1.
+    output: |
+      | Begriff | Größe |
+      |---|---|
+      | Rock n Roll | 5-7 |
+      | New York | 12 % |
+      | Kosten | Miete<br>Strom |
+    expect:
+      grits_con: {value: [0.9895, 0.9896]}
+      grits_top: {value: [1.0, 1.0]}
