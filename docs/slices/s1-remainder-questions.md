@@ -57,7 +57,7 @@ and `M2.md` end at Q62).
 | Q107 | Q63, Q98 | Sentences owed to the SPEC and the policy | **decided 2026-12-04**, at the checkpoint review: all fifteen applied as worded; SPEC and policy stay 0.2 (a) | this commit |
 | Q108 | paper round 3 | How to go on with ADR 0028 after version 3 failed on paper | **decided 2026-12-03: (b)** | Coding D1 waits on version 4 and its confirmation |
 | Q111 | WP3 | Record in the score record which limit an unscorable attempt exceeded | **deferred 2026-12-03**: no slice-1 dependency | — |
-| Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
+| Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency; **kept 2026-12-07** (the whole attempt) at the review of the S1.5 checkpoint; taken up in slice 2 with the pair limit's value | S2 |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; built (`f80b867`) | — |
 | Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); **decided (a), keep, at the checkpoint review 2026-12-04**; returned in S1.5 with normalized edit distance; **decided (a), keep, again on 2026-12-07** at the review of the S1.5 checkpoint; decided on real documents in slice 2 | S2 |
@@ -619,6 +619,19 @@ slice's checkpoint, Q114 through the integrity audit.
 | Q112 | Past the `teds_policy` pair limit the whole attempt scores 0 | The status belongs to the attempt, as SPEC §3.3 says | `unscorable` per metric (a schema change) | Inspect keeps counts per scorer | No corpus document comes near the limit |
 | Q113 | A mapping that repeats a key is refused in the run spec; in `adapter.yaml` and the producer description it is not | Left as it is | Refuse them there too (touches the adapter's descriptor). The agent recommends it | The YAML specification requires unique keys | No adapter or producer description repeats a key |
 | Q114 | V6 treats an unscorable baseline attempt as a clean success | Left as it is | V6 refuses it, as it refuses a failed baseline attempt (a change to a verify check, so the maintainer's). The agent recommends it | — | A baseline's output cannot exceed a limit on this corpus. The integrity auditor (WP10) tries to pass `verify` with such a run; if it can, the change comes back with that evidence |
+
+- **Q112, decision (maintainer, 2026-12-07, at the review of the S1.5 checkpoint):** (a), keep
+  the status on the whole attempt for this slice, and take the question up in slice 2 together
+  with the value of the pair limit ("going with your rec"). Put with it: since S15-Q15, five
+  metrics apply the pair limit; no attempt of the S1.5 run is `unscorable`, so neither option
+  moves a number today. Field practice: OmniDocBench is per metric (a table whose TEDS runs
+  out of time scores 0 on the two TEDS values only; `src/metrics/cal_metric.py` at commit
+  `3b9b0bb6c778fff2a28c9123e2616443f1888296`), and Inspect keeps unscored counts per scorer
+  (the WP3 agent's reading). The cost of keeping it, on real documents: one long table that
+  an engine does not reproduce exactly (beyond about 280 rows of 6 columns) gives its document
+  the worst value on every metric, text included, and only in a run that computes a table
+  metric. Both this and the limit's value are settled by the table sizes of real documents;
+  if they reach the limit, the orchestrator expects to recommend "per metric" then.
 
 ### Q115 to Q117. From the first part of WP2 (ADR 0030)
 
@@ -1862,7 +1875,7 @@ Q75 need no answer: their deferral to the S2 spec was confirmed on 2026-12-03.
 | 10 | Q86: which reading a nested marker-only word gets | **Kept** (a); the shape occurs in no output | — |
 | 11 | Q110: the allocation's limits L1 to L18 and X3 | **Accepted** as the limits of slice 1; revisited as Q131 (b) says | — |
 | 12 | Q111: record which limit made an attempt `unscorable` | **Kept**: not recorded; a schema change for later | — |
-| 13 | Q112: `unscorable` for the whole attempt or per metric | **Kept**: the whole attempt; looked at again with the standard TEDS in S1.5 | Goes into the S1.5 plan |
+| 13 | Q112: `unscorable` for the whole attempt or per metric | **Kept**: the whole attempt; looked at again with the standard TEDS in S1.5. **Kept again on 2026-12-07** (note under Q111 to Q114) | Goes into the S1.5 plan; then slice 2 |
 | 14 | Q113: repeated keys in `adapter.yaml` and the producer description | **Kept** for slice 1 | — |
 | 15 | Q125 and Q126: the export's `verify` gate and failure rate; a published limit on scoring work | **Deferred**, Q125 to the S2 spec with Q71 to Q75, Q126 until something needs it | — |
 | 16 | Q128 and Q129: how "the golden run changes only with a version bump" is held; V9 and control characters in the receipt | **Kept**: Q128 (c), a review rule, with a CI check once CI exists; Q129 (b), with (a) at the next change to V9 | — |

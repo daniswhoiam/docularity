@@ -51,7 +51,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
   - Builds are made reproducible now; images are published at launch.
   - Left for launch (question Q104, 2026-12-04): `verify` rebuilds each adapter image from its files and compares digests. Slice 1 compares the image's revision label with the files, which stops a mistake but not an image built by hand.
 
-### S1.5 — Field-standard metrics for native benchmarks *(small; built, checkpoint posted 2026-12-05)*
+### S1.5 — Field-standard metrics for native benchmarks *(small; built; checkpoint reviewed 2026-12-07)*
 - **Goal:** make native results comparable with published work.
 - **Scope:**
   - Add normalized edit distance (text), TEDS and TEDS-S (tables), and GriTS-Con and GriTS-Top (cells), using the standard definitions.
@@ -73,6 +73,11 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
   - Corpora are described with Croissant metadata, and results are exported in Every Eval Ever format.
 - **Exit:** C6, C7 and C12 (results side) are proven. Parity docs are published, including any engines that failed to reproduce, with an explanation.
 - **Next importer after S2:** olmOCR-Bench, whose unit-test protocol stresses a different scorer shape.
+- **Carried into S2 from the review of the S1.5 checkpoint** (2026-12-07), each decided on real documents:
+  - Q115: a list written as paragraphs with a typed bullet. The bullet is text today.
+  - The pair limit of the table metrics (S15-Q15): its value, and whether a run may set it. It is 4,000,000 pairs and fixed today; a table of 280 rows and 6 columns has 1,961 nodes.
+  - Q112: `unscorable` for the whole attempt or per metric. The whole attempt today.
+  - S15-Q23: the Every Eval Ever export's rows for the metrics that are averaged over tables.
 
 ### S3 — Your documents
 - **Goal:** rigorous benchmarking on private, real documents.
