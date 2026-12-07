@@ -432,9 +432,9 @@ Every attempt is counted. `timeout` and `malformed` are assigned by the harness 
 - Spec version 0.3, policy version 0.2
 - Repetitions: 1, timeout: 60 s per document
 - Harness (run): docularity 0.1.0, 5d42402f454e80f2b5f73de29b070bb429927189
-- Harness (scoring): docularity 0.1.0, 2de5dcb9ad51916f3d12b9ee1b1e7be619789ec3
+- Harness (scoring): docularity 0.1.0, 6b70e3ccffb5ab1afa1e46d50841e71ca315454f
 - Scorers: footnote_recall 1.0.0, grits_con 1.0.0, grits_top 1.0.0, heading_f1 1.2.0, ned 1.0.0, region_recall 1.0.0, table_cell_f1 1.3.0, teds 1.0.0, teds_policy 1.3.0, teds_s 1.0.0, text_f1 2.0.0
-- Scoring components: bootstrap 2, list_labels 1, markdown_projection 5, normalizer 2, output_limits 1, reference_projection 6, table_projection 3, tokenizer 2
+- Scoring components: bootstrap 2, list_labels 1, markdown_projection 5, normalizer 2, output_limits 2, reference_projection 6, table_projection 3, tokenizer 2
 - Confidence intervals: percentile bootstrap, 10000 resamples of trees, seed 20260101, 95 % (bootstrap version 2)
 - Host: macOS-26.6.2-arm64-arm-64bit, Apple M2 Pro (10 logical CPUs), 32.0 GiB RAM, Python 3.12.12, Unicode 15.0.0
 - Container runtime: docker 29.8.0 (client 29.8.0), Docker Desktop, aarch64, 10 CPUs, 17.5 GiB

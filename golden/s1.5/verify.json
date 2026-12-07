@@ -78,7 +78,7 @@
       "title": "Determinism of adapters declared deterministic"
     },
     {
-      "checked": "147 file(s) of the core with 55694 line(s), 146 of them Python modules, against 7 name(s) from 6 adapter description(s) and 6 engine(s) of the receipt",
+      "checked": "147 file(s) of the core with 55832 line(s), 146 of them Python modules, against 7 name(s) from 6 adapter description(s) and 6 engine(s) of the receipt",
       "findings": [],
       "id": "V12",
       "status": "pass",

@@ -118,7 +118,7 @@
       "list_labels": "1",
       "markdown_projection": "5",
       "normalizer": "2",
-      "output_limits": "1",
+      "output_limits": "2",
       "reference_projection": "6",
       "table_projection": "3",
       "tokenizer": "2"
@@ -134,7 +134,7 @@
     },
     "harness": {
       "dirty": false,
-      "git_sha": "2de5dcb9ad51916f3d12b9ee1b1e7be619789ec3",
+      "git_sha": "6b70e3ccffb5ab1afa1e46d50841e71ca315454f",
       "version": "0.1.0"
     },
     "policy_version": "0.2",
