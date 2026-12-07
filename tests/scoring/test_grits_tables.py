@@ -15,8 +15,10 @@ from typing import Any, cast
 
 import pytest
 import yaml
+from hypothesis import event, given, settings
 
 from docularity.corpus.tree import DocTree, TableCell
+from docularity.scoring import grits_tables
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.grits import Box
 from docularity.scoring.grits_tables import (
@@ -26,11 +28,13 @@ from docularity.scoring.grits_tables import (
     reference_cell_text,
     reference_table_grids,
 )
+from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.metrics import grits_con, grits_top
 from docularity.scoring.reference import TableReference, build_table_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.tables import compare_tables
-from support.tables import Json, document, html_table, paragraph, pipe_table, table, text
+from support.tables import Json, cell, document, html_table, paragraph, pipe_table, table, text
+from support.trees import doc_trees
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "grits"
 ONE: Box = (0, 0, 1, 1)
@@ -371,6 +375,97 @@ def test_an_output_table_of_markers_only_is_not_counted_where_markers_are_free()
     con, _ = _score_document(plain, output)
     assert con is not None
     assert (con.f, con.unpaired_output) == ((1.0,), 1)
+
+
+# --------------------------------------------------------------------------- the pair limit
+
+PLAIN = document(table(["Region", "Umsatz"], ["Nord", "10"]))
+
+
+def test_a_pair_of_tables_past_the_pair_limit_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """S15-Q15 (a): the product of the two grids' positions is held to the published pair
+    limit. Two grids of 2 x 2 are 16 pairs of positions."""
+    changed = pipe_table(["Region", "Umsatz"], ["Nord", "11"])
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 16)
+    # At the limit the pair is compared: s(10, 11) = 2 * 1 / 4.
+    con, top = _score_document(PLAIN, changed)
+    assert con is not None
+    assert top is not None
+    assert con.f == pytest.approx((3.5 / 4,), abs=1e-15)
+    assert top.f == (1.0,)
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 15)
+    with pytest.raises(ProjectionError, match="too large to compare"):
+        _con(PLAIN, changed)
+    # In topology the two are the same table, which scores 1 at any size.
+    reference = build_table_reference(PLAIN)
+    grids = reference_table_grids(PLAIN)
+    again = grits_top.score(reference, grids, project_markdown(changed).tables)
+    assert again == top
+    # A column less is 2 positions: 8 pairs.
+    narrower = project_markdown(pipe_table(["Region"], ["Nord"])).tables
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 8)
+    compared = grits_top.score(reference, grids, narrower)
+    assert compared is not None
+    assert compared.f == pytest.approx((2 * 2 / 6,), abs=1e-15)
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 7)
+    with pytest.raises(ProjectionError, match="too large to compare"):
+        grits_top.score(reference, grids, narrower)
+
+
+def test_the_same_table_scores_one_at_any_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The limit applies to a pair that differs. "The same" is the same shape and similarity
+    1 at every position; every value of GriTS is then 1, as comparing the pair gives it."""
+    wide = "Ein langer Zelltext mit vielen verschiedenen Wörtern und Zeichen. " * 4
+    tree = document(
+        table(
+            [cell("Kopf", colspan=2), "Rand"],
+            [cell("Seite", rowspan=2), "a", wide.strip()],
+            ["b", ""],
+        )
+    )
+    output = render_reference_markdown(tree)
+    compared = _score_document(tree, output)
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 0)
+    assert _score_document(tree, output) == compared
+    for scores in compared:
+        assert scores is not None
+        assert (scores.f, scores.precision, scores.recall, scores.upper_bound) == ((1.0,),) * 4
+    # A marker in a document with footnotes: the reading with the marker set apart is exact.
+    noted = _with_note([*text("Nord"), NOTE])
+    assert _con(noted, render_reference_markdown(noted)) == (1.0,)
+
+
+def test_a_table_without_partner_is_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 0)
+    assert _con(PLAIN, "Kein Tabellentext.") == (0.0,)
+    other = pipe_table(["p", "q"], ["r", "s"])
+    con, _ = _score_document(PLAIN, pipe_table(["Region", "Umsatz"], ["Nord", "10"]) + "\n" + other)
+    assert con is not None
+    assert (con.f, con.unpaired_output) == ((1.0,), 1)
+
+
+@settings(max_examples=100, deadline=None)
+@given(doc_trees())
+def test_past_the_limit_a_pair_scores_what_the_comparison_gives_or_is_refused(
+    tree: DocTree,
+) -> None:
+    """With the limit at 0 every pair is past it. A pair that is the same scores exactly what
+    comparing it gives, and only a pair that scores below 1 is refused."""
+    reference = build_table_reference(tree)
+    grids = reference_table_grids(tree)
+    output = project_markdown(render_reference_markdown(tree)).tables
+    for metric in (grits_con, grits_top):
+        compared = metric.score(reference, grids, output)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(grits_tables, "MAX_TABLE_NODE_PAIRS", 0)
+            try:
+                got = metric.score(reference, grids, output)
+            except ProjectionError:
+                event("refused")
+                assert compared is not None
+                assert min(compared.f) < 1.0
+                continue
+        assert got == compared
 
 
 # --------------------------------------------------------------------------- applicability

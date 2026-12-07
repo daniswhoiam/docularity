@@ -25,9 +25,10 @@ from support.factories import doc_tree, make_run_env
 from support.fake_runtime import FakeBehavior, FakeRuntime, doc_of, markdown_for, ok_markdown
 from support.tables import document, paragraph, pipe_table, table
 
-#: A table of 300 rows and 6 columns: its tree has 2,101 nodes, so it and a
-#: slightly different copy are past MAX_TABLE_NODE_PAIRS as a pair.
-_ROWS = [[f"r{row}c{col}" for col in range(6)] for row in range(300)]
+#: A table of 350 rows and 6 columns: 2,100 grid positions and a tree of 2,451
+#: nodes, so it and a slightly different copy are past MAX_TABLE_NODE_PAIRS as a
+#: pair in every metric's measure (S15-Q15: nodes for TEDS, positions for GriTS).
+_ROWS = [[f"r{row}c{col}" for col in range(6)] for row in range(350)]
 _CHANGED_ROWS = [["anders", *_ROWS[0][1:]], *_ROWS[1:]]
 
 
@@ -47,8 +48,11 @@ OVER_THE_LIMIT: dict[str, str] = {
     "MAX_TABLE_NODE_PAIRS": "Text of doc-000.\n\n" + pipe_table(*_CHANGED_ROWS),
 }
 
+#: The metrics that compare a pair of tables, each in its own reading of the pair.
+PAIR_METRICS = ("teds_policy", "teds", "teds_s", "grits_con", "grits_top")
+
 #: The metrics and ground truth each case needs: the pair limit applies only where
-#: ``teds_policy`` compares two different tables.
+#: a metric compares two different tables.
 _SETUP: dict[str, tuple[tuple[str, ...], Callable[[str], DocTree]]] = {
     "MAX_TABLE_NODE_PAIRS": (("text_f1", "teds_policy"), _table_tree),
 }
@@ -96,10 +100,67 @@ def test_an_output_past_a_published_limit_is_scored_unscorable(tmp_path: Path, l
     assert [attempt.status for attempt in read_attempts(layout.attempts)] == ["ok", "ok"]
 
 
-def test_the_pair_limit_applies_only_to_a_run_that_computes_teds_policy(tmp_path: Path) -> None:
+@pytest.mark.parametrize("metric", PAIR_METRICS)
+def test_the_pair_limit_holds_for_every_metric_that_compares_tables(
+    tmp_path: Path, metric: str
+) -> None:
+    """S15-Q15 (a): ``teds``, ``teds_s``, ``grits_con`` and ``grits_top`` refuse a pair of
+    different tables past the limit as ``teds_policy`` does, each on its own."""
     layout = _scored(
         tmp_path,
         lambda _doc_id: OVER_THE_LIMIT["MAX_TABLE_NODE_PAIRS"],
+        metrics=("text_f1", metric),
+        trees=_table_tree,
+        docs=1,
+    )
+    (record,) = read_scores(layout.scores)
+    if metric in ("teds_s", "grits_top"):
+        # One cell's text differs: in structure the two tables are the same.
+        assert record.status == "ok"
+        assert record.metrics[metric].value == 1.0
+    else:
+        assert record.status == "unscorable"
+        assert record.metrics[metric].value == 0.0
+        assert record.metrics["text_f1"].value == 0.0
+
+
+@pytest.mark.parametrize("metric", ["teds_s", "grits_top"])
+def test_the_pair_limit_holds_for_structure(tmp_path: Path, metric: str) -> None:
+    """A seventh column: 2,450 positions against 2,100, and a tree of 2,801 nodes."""
+    layout = _scored(
+        tmp_path,
+        lambda _doc_id: "Text of doc-000.\n\n" + pipe_table(*([*row, "x"] for row in _ROWS)),
+        metrics=("text_f1", metric),
+        trees=_table_tree,
+        docs=1,
+    )
+    (record,) = read_scores(layout.scores)
+    assert record.status == "unscorable"
+
+
+@pytest.mark.parametrize("metric", PAIR_METRICS)
+def test_the_same_table_is_scored_at_any_size(tmp_path: Path, metric: str) -> None:
+    """The limit applies to a pair that differs: a table written as the ground truth holds
+    it scores 1 whatever its size, so the reference rendering of a long table is scorable."""
+    layout = _scored(
+        tmp_path,
+        lambda _doc_id: "Text of doc-000.\n\n" + pipe_table(*_ROWS),
+        metrics=("text_f1", metric),
+        trees=_table_tree,
+        docs=1,
+    )
+    (record,) = read_scores(layout.scores)
+    assert record.status == "ok"
+    assert record.metrics[metric].value == 1.0
+
+
+def test_the_pair_limit_applies_only_to_a_run_that_compares_pairs_of_tables(
+    tmp_path: Path,
+) -> None:
+    layout = _scored(
+        tmp_path,
+        lambda _doc_id: OVER_THE_LIMIT["MAX_TABLE_NODE_PAIRS"],
+        metrics=("text_f1", "table_cell_f1"),
         trees=_table_tree,
         docs=1,
     )

@@ -38,7 +38,7 @@ groups:
     title: Published output limits
     about: >-
       The limits within which an output is read and scored (src/docularity/adapters/limits.py,
-      version 1).
+      version 2).
   - id: run
     title: Run spec, runner and receipt
     about: How a run is specified, executed, resumed and recorded (SPEC 3.4).
@@ -932,27 +932,52 @@ rules:
   - id: limit-table-node-pairs
     group: limits
     rule: >-
-      A pair of different tables whose tree sizes multiply to more than 4,000,000 makes the
-      output `unscorable`, only in a run that computes `teds_policy`; equal tables are
-      recognized at any size.
+      A pair of different tables whose sizes multiply to more than 4,000,000 makes the output
+      `unscorable`, only in a run that computes a metric that compares pairs of tables
+      (`teds_policy`, `teds`, `teds_s`, `grits_con`, `grits_top`); each measures the pair in
+      its own reading (tree nodes for TEDS, grid positions for GriTS), and tables that are
+      the same in that reading score 1 at any size.
     decided:
       - spec: "3.3"
       - adr: "0029"
       - question: Q25
+      - question: S15-Q15
     code:
       - src/docularity/adapters/limits.py::MAX_TABLE_NODE_PAIRS
       - src/docularity/scoring/metrics/teds_policy.py::table_similarity
-      - src/docularity/scoring/metrics/teds_policy.py::MAX_NODE_PAIRS
+      - src/docularity/scoring/teds_reading.py::score_document
+      - src/docularity/scoring/teds_reading.py::same_table
+      - src/docularity/scoring/grits_tables.py::score_tables
+      - src/docularity/scoring/grits_tables.py::same_content
+      - src/docularity/scoring/grits_tables.py::same_topology
     held_by:
       - test: tests/scoring/test_teds_policy.py::test_a_pair_of_tables_too_large_to_compare_is_refused
-      - test: tests/scoring/test_unscorable.py::test_the_pair_limit_applies_only_to_a_run_that_computes_teds_policy
+      - test: tests/scoring/test_teds_reading.py::test_a_pair_of_tables_past_the_pair_limit_is_refused
+      - test: tests/scoring/test_teds_reading.py::test_the_same_table_scores_one_at_any_size
+      - test: tests/scoring/test_teds_reading.py::test_past_the_limit_a_pair_scores_what_the_comparison_gives_or_is_refused
+      - test: tests/scoring/test_grits_tables.py::test_a_pair_of_tables_past_the_pair_limit_is_refused
+      - test: tests/scoring/test_grits_tables.py::test_the_same_table_scores_one_at_any_size
+      - test: tests/scoring/test_grits_tables.py::test_past_the_limit_a_pair_scores_what_the_comparison_gives_or_is_refused
+      - test: tests/scoring/test_unscorable.py::test_the_pair_limit_holds_for_every_metric_that_compares_tables
+      - test: tests/scoring/test_unscorable.py::test_the_same_table_is_scored_at_any_size
+      - test: tests/scoring/test_unscorable.py::test_the_pair_limit_applies_only_to_a_run_that_compares_pairs_of_tables
       - test: tests/adapters/test_limits.py::test_the_harness_applies_the_published_limits
+      - test: tests/adapters/test_limits.py::test_the_pair_limit_names_every_metric_that_applies_it
     about:
       - limit: MAX_TABLE_NODE_PAIRS
-    note: >-
-      The `teds_policy` scorer keeps a constant of its own, `MAX_NODE_PAIRS`, instead of
-      reading the published one, although `limits.py` says the scorers read the limits from
-      there. A test holds the two values equal.
+  - id: limits-fixed-values
+    group: limits
+    rule: >-
+      The values of the output limits are constants of the contract: no run can set one, and
+      a new value is a new version of the limits for every run.
+    decided:
+      - question: S15-Q15
+      - adr: "0029"
+    code:
+      - src/docularity/adapters/limits.py::OUTPUT_LIMITS
+    held_by:
+      - test: tests/adapters/test_limits.py::test_the_published_values_are_the_ones_the_harness_has_always_used
+      - test: tests/adapters/test_limits.py::test_each_entry_is_the_constant_it_names
   - id: limits-published-and-versioned
     group: limits
     rule: >-

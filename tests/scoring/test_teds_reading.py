@@ -21,9 +21,11 @@ from hypothesis import event, given, settings
 from hypothesis import strategies as st
 
 from docularity.corpus.tree import DocTree, Table
+from docularity.scoring import teds_reading
 from docularity.scoring.candidate import project_markdown
 from docularity.scoring.cell_readings import MAX_ELEMENTS_ONE_BY_ONE, marker_elements
 from docularity.scoring.grid import Layout
+from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.metrics import teds, teds_s
 from docularity.scoring.reference import build_table_reference, written_tables
 from docularity.scoring.reference_markdown import render_reference_markdown
@@ -500,6 +502,80 @@ def test_a_value_below_zero_is_clamped_at_zero() -> None:
     close(values(tree, output), (0.0,))
     # Structure only: the same edits, the four mapped cells at 0: 8, so exactly 0.
     close(structure(tree, output), (0.0,))
+
+
+# ---------------------------------------------------------------------------
+# The limit on a pair of tables (S15-Q15)
+# ---------------------------------------------------------------------------
+
+
+def test_a_pair_of_tables_past_the_pair_limit_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
+    """S15-Q15 (a): the product of the two trees' node counts, the table node included, is
+    held to the published pair limit. SIMPLE has 1 + 3 + 6 = 10 nodes on each side."""
+    changed = pipe_table(["Region", "Umsatz"], ["Nord", "10"], ["Süd", "21"])
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 100)
+    # At the limit the pair is compared: "20" against "21", 1 substitution of 2; n = 9.
+    close(values(SIMPLE, changed), (1 - (1 / 2) / 9,))
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 99)
+    with pytest.raises(ProjectionError, match="too large to compare"):
+        values(SIMPLE, changed)
+    # In structure the two are the same table, which scores 1 at any size.
+    close(structure(SIMPLE, changed), (1.0,))
+    # A row less is 1 + 2 + 4 = 7 nodes: 70 pairs.
+    shorter = pipe_table(["Region", "Umsatz"], ["Nord", "10"])
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 70)
+    close(structure(SIMPLE, shorter), (1 - 3 / 9,))
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 69)
+    with pytest.raises(ProjectionError, match="too large to compare"):
+        structure(SIMPLE, shorter)
+
+
+def test_the_same_table_scores_one_at_any_size(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The limit applies to a pair that differs. "The same" is the same shape and no cost at
+    any node: equal spans, and the reference cell's text among the output cell's readings."""
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 0)
+    close(values(SIMPLE, SIMPLE_PIPE), (1.0,))
+    close(structure(SIMPLE, SIMPLE_PIPE), (1.0,))
+    # A marker in a document with footnotes: the reading with the marker set apart is exact.
+    tree = _noted([*text("Nord"), NOTE])
+    with_marker = pipe_table(["Region", "Umsatz"], ["Nord<sup>1</sup>", "10"]) + "\n1 Geschätzt.\n"
+    close(values(tree, with_marker), (1.0,))
+    close(values(tree, render_reference_markdown(tree)), (1.0,))
+    # A span written differently is a difference, whatever the text.
+    merged = document(table([cell("X", colspan=2)], ["a", "b"]))
+    with pytest.raises(ProjectionError, match="too large to compare"):
+        values(merged, pipe_table(["X", ""], ["a", "b"]))
+
+
+def test_a_table_without_partner_is_not_measured(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 0)
+    close(values(SIMPLE, "Kein Tabellentext."), (0.0,))
+    other = pipe_table(["p", "q"], ["r", "s"])
+    close(values(SIMPLE, SIMPLE_PIPE + "\n" + other), (1.0,), unpaired=1)
+
+
+@settings(max_examples=100, deadline=None)
+@given(doc_trees())
+def test_past_the_limit_a_pair_scores_what_the_comparison_gives_or_is_refused(
+    tree: DocTree,
+) -> None:
+    """With the limit at 0 every pair is past it. A pair that is the same scores exactly what
+    comparing it gives, and only a pair that scores below 1 is refused."""
+    reference = build_table_reference(tree)
+    written = written_tables(tree)
+    output = tables_of(render_reference_markdown(tree))
+    for metric in (teds, teds_s):
+        compared = metric.score(reference, written, output)
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(teds_reading, "MAX_TABLE_NODE_PAIRS", 0)
+            try:
+                got = metric.score(reference, written, output)
+            except ProjectionError:
+                event("refused")
+                assert compared is not None
+                assert min(compared.values) < 1.0
+                continue
+        assert got == compared
 
 
 # ---------------------------------------------------------------------------

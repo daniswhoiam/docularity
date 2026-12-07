@@ -48,6 +48,17 @@ A document
   hold nothing but marker-shaped elements in a document whose ground truth has footnotes:
   with markers free such a table holds no text, and slice 1 does not count it either (the
   expression ``teds`` and ``teds_policy`` count with).
+
+The limit on a pair (S15-Q15 (a))
+---------------------------------
+GriTS takes time in proportion to the product of the two grids' positions (ADR 0040,
+"Limits"). A pair whose product is past the published pair limit
+(:data:`docularity.adapters.limits.MAX_TABLE_NODE_PAIRS`, the limit ``teds_policy`` has) is
+not compared: the output is beyond a published limit, and its attempt is ``unscorable``. The
+limit applies to a pair that differs. A pair of the same shape whose similarity is 1 at every
+position scores 1 on every value at any size, which is what comparing it gives, so the
+reference rendering of a long table stays scorable. A pair within the limit is compared as
+before, whatever it holds.
 """
 
 from __future__ import annotations
@@ -56,6 +67,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from docularity.adapters.limits import MAX_TABLE_NODE_PAIRS
 from docularity.corpus.tree import DocTree, Table, TableCell, cell_blocks, inline_text
 from docularity.corpus.tree import iter_inline_runs as tree_runs
 from docularity.scoring.cell_readings import cell_readings
@@ -63,11 +75,13 @@ from docularity.scoring.grid import Layout
 from docularity.scoring.grits import (
     Box,
     GritsResult,
+    box_similarity,
     grits,
     grits_top,
     relative_box,
     text_similarity,
 )
+from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.reference import TableReference, written_tables
 from docularity.scoring.tables import compare_tables
@@ -232,6 +246,13 @@ class TableScores:
 
 
 type Measure = Callable[[TableGrids, OutputGrids], GritsResult]
+"""GriTS of one pair of tables: :func:`content_grits` or :func:`topology_grits`."""
+
+type Same = Callable[[TableGrids, OutputGrids], bool]
+"""Whether a pair is the same for a measure: :func:`same_content` or :func:`same_topology`."""
+
+#: What every measure gives a pair that is the same at every position.
+SAME: Final = GritsResult(f=1.0, precision=1.0, recall=1.0, upper_bound=1.0)
 
 
 def closest_reading_similarity(reference: str, readings: Readings) -> float:
@@ -251,32 +272,79 @@ def topology_grits(reference: TableGrids, output: OutputGrids) -> GritsResult:
     return grits_top(reference.topology, output.topology)
 
 
+def _alike[R, O](
+    reference: Sequence[Sequence[R]],
+    output: Sequence[Sequence[O]],
+    similarity: Callable[[R, O], float],
+) -> bool:
+    """True if both grids have the same shape and the similarity is 1 at every position.
+
+    Pairing every row and every column with itself then reaches the highest sum any
+    alignment can, one per position, so every value of GriTS is 1 (:data:`SAME`)."""
+    return len(reference) == len(output) and all(
+        len(ours) == len(theirs)
+        and all(similarity(one, other) == 1.0 for one, other in zip(ours, theirs, strict=True))
+        for ours, theirs in zip(reference, output, strict=True)
+    )
+
+
+def same_content(reference: TableGrids, output: OutputGrids) -> bool:
+    """The pair is the same for GriTS-Con. The similarity asked at each position is the
+    measure's own, so no pair counts as the same that comparing would score below 1."""
+    return _alike(reference.content, output.readings, closest_reading_similarity)
+
+
+def same_topology(reference: TableGrids, output: OutputGrids) -> bool:
+    """The pair is the same for GriTS-Top."""
+    return _alike(reference.topology, output.topology, box_similarity)
+
+
+def _positions[T](grid: Sequence[Sequence[T]]) -> int:
+    return len(grid) * (len(grid[0]) if grid else 0)
+
+
+def _measured(
+    reference: TableGrids, output: OutputGrids, measure: Measure, same: Same
+) -> GritsResult:
+    """``measure`` of one pair, within the published pair limit (see "The limit on a pair")."""
+    n_reference, n_output = _positions(reference.topology), _positions(output.topology)
+    if n_reference * n_output > MAX_TABLE_NODE_PAIRS:
+        if same(reference, output):
+            return SAME
+        raise ProjectionError(
+            f"a pair of tables is too large to compare ({n_reference} and {n_output} positions)"
+        )
+    return measure(reference, output)
+
+
 def score_tables(
     reference: TableReference,
     reference_grids: Sequence[TableGrids],
     layouts: Sequence[Layout],
     measure: Measure,
+    same: Same,
 ) -> TableScores:
     """Score a document's tables (see "A document" above).
 
     ``reference_grids`` are :func:`reference_table_grids` of the tree ``reference`` was built
     from, one per reference table; ``layouts`` are the output's table view
-    (:attr:`docularity.scoring.candidate.Candidate.tables`).
+    (:attr:`docularity.scoring.candidate.Candidate.tables`). ``measure`` is
+    :func:`content_grits` with :func:`same_content`, or :func:`topology_grits` with
+    :func:`same_topology`.
     """
     if len(reference_grids) != len(reference.tables):
         raise ValueError("one reading per reference table is needed")
     markers_possible = reference.n_footnotes > 0
     alignment = compare_tables(reference.tables, layouts, markers_possible=markers_possible)
     partners = alignment.partners
-    # S15-Q15 (open): no size limit of its own. GriTS costs time in proportion to the product
-    # of a pair's sizes (ADR 0040, "Limits"); if a limit on that product is published, it is
-    # checked here, for each pair, before ``measure`` runs.
     results = [
-        measure(
+        _measured(
             grids,
             EMPTY
             if partner is None
             else output_grids(layouts[partner], markers_possible=markers_possible),
+            measure,
+            same,
         )
         for grids, partner in zip(reference_grids, partners, strict=True)
     ]

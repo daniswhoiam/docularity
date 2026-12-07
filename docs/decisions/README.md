@@ -36,7 +36,7 @@ The last column counts the rules of the [rule index](../rules.md) that cite the 
 | [0026](0026-reproducible-image-builds.md) | Reproducible image builds | accepted for S1 (WP6) | 0004, 0005, 0009, 0010, 0016, 0017, 0020, 0022 | — | 6 |
 | [0027](0027-every-eval-ever-mapping.md) | Every Eval Ever: the pinned schema, the mapping and the exporter | accepted for S1 | 0022 | — | 1 |
 | [0028](0028-body-and-furniture-allocation.md) | Body and furniture: how output text is allocated (decision D1) | accepted, version 4.8, and implemented | 0006, 0022 | — | 68 |
-| [0029](0029-contract-runner-statuses.md) | Contract, runner and statuses: output limits, `unscorable`, no retries, a strict run spec, a fresh pin | accepted for S1 | 0022 | — | 15 |
+| [0029](0029-contract-runner-statuses.md) | Contract, runner and statuses: output limits, `unscorable`, no retries, a strict run spec, a fresh pin | accepted for S1 | 0022 | — | 16 |
 | [0030](0030-policy-0-2-scorers.md) | Policy 0.2 in the scorers, first part (WP2a) | accepted | 0022, 0028 | — | 4 |
 | [0031](0031-oracle-tree-bootstrap-report.md) | The oracle row, the bootstrap over trees and the report of slice 1 (WP5) | accepted for S1 | — | — | 11 |
 | [0032](0032-stretch-search-speed.md) | A faster stretch search for partial credit, with the same answers (WP8) | accepted. A change of speed only | 0028 | — | 1 |

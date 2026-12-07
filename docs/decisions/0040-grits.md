@@ -3,7 +3,8 @@
 - **Status:** accepted (S1.5 WP4, 2026-12-05); the metrics are registered (WP6), each scored
   per reference table with one F value per table in the score record. The orchestrator decided
   the open points on 2026-12-05, S15-Q14 (footnote markers in cells) is built, S15-Q16 is
-  deferred and S15-Q15 (a size limit) is open (section "Decisions and what is open")
+  deferred; S15-Q15 (a size limit) was decided by the maintainer on 2026-12-07 and is built
+  (section "Decisions and what is open")
 - **Date:** 2026-12-05
 - **Builds on:** ADR 0022 (B1, B2, B3), ADR 0037; questions S15-Q2, S15-Q5, S15-Q6, S15-Q10,
   S15-Q14 and S15-Q15 of `docs/slices/s1.5-questions.md`
@@ -171,9 +172,15 @@ layout, and no output of the frozen slice-1 run has a span or a nested table):
   browser reads it, so WP1's `pred-not-well-formed-xml` (`New<br>York`) reads `New York` and
   scores 1.0. An uncovered position is an empty cell without spans (above).
 
-**S15-Q15, a size limit: open.** None is set. The place where a limit on a pair's size would be
-checked is marked in `grits_tables.score_tables`, before the pair is measured ("Limits" has
-the cost).
+**S15-Q15, a size limit: decided (a) by the maintainer on 2026-12-07, with a fixed value;
+built.** The published pair limit `MAX_TABLE_NODE_PAIRS` (4,000,000; output limits version 2)
+covers `grits_con` and `grits_top`. `grits_tables.score_tables` measures each pair before it
+is compared, as the product of the two grids' positions, and refuses a pair past the limit:
+the attempt is `unscorable`. A pair of the same shape whose similarity is 1 at every position
+(`same_content`, `same_topology`) scores 1 on every value at any size, which is what
+comparing it gives: pairing each row and column with itself reaches one per position, the
+most any alignment can. The similarity asked is the measure's own. A pair within the limit is
+compared as before ("Limits" has the cost).
 
 **S15-Q14, footnote markers in cells: decided (b2), built.** The decision (S15-Q14 in
 `docs/slices/s1.5-questions.md`): a marker that slice 1 treats as free in a cell (Q80: in a
@@ -326,7 +333,8 @@ cell; the generated trees of the property tests do, and for them the property te
   With every text distinct, GriTS-Con takes about 14 µs per pair of positions (100 x 10 against
   100 x 10: 14 s), nearly all of it in `difflib`; GriTS-Top takes 0.2 s there. An output table
   at the published limit of 200,000 positions, paired with the corpus's largest reference table
-  (189 positions), would take about 9 minutes; no limit of its own is set here.
+  (189 positions), would take about 9 minutes without a limit on the pair; with the published
+  pair limit (S15-Q15) a pair costs at most about a minute.
 - **Not standard where docularity reads differently.** The engine is the official function; the
   grids it is given are docularity's reading (normalized text, formatting dropped, browser
   layout), as S15-Q5 (b) decided.
