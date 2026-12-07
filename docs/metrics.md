@@ -663,8 +663,8 @@ document that is table (S15-Q8). The other metrics see the same output different
 Measured on the 2,400 outputs of a run of the slice-1 run spec, scored outside the registry and
 not the golden run's records (ADR 0038 §5): the `raw-text` baseline has a mean `ned` of 0.0938,
 0.2499 on the 150 documents with tables and 0.0001 on the 250 without. For this reason
-`raw-text` has no bound on `ned` in this slice; its value is reported and comes to the
-checkpoint with a proposal (S15-Q8).
+`raw-text` has no bound on `ned`; its value is reported. The maintainer kept it without a
+bound at the checkpoint, on 2026-12-07, with these values (S15-Q8).
 
 ## 8. Stated limits
 
