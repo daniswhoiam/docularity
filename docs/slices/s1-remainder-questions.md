@@ -60,7 +60,7 @@ and `M2.md` end at Q62).
 | Q112 | WP3 | `unscorable` for the whole attempt or per metric | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q113 | WP3 | Repeated keys in `adapter.yaml` and the producer description | **deferred 2026-12-03**: no slice-1 dependency | — |
 | Q114 | WP3 | V6 and an unscorable baseline attempt | **decided 2026-12-04: (b)**, V6 refuses it as it refuses a failed baseline attempt; built (`f80b867`) | — |
-| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); **decided (a), keep, at the checkpoint review 2026-12-04**; returns in S1.5 with normalized edit distance | S1.5 |
+| Q115 | WP2 part one | A list written as paragraphs (`· item`): are its typed labels free | **kept as today 2026-12-03**; the S1 run shows the shape in all 130 documents with lists for one engine (2026-12-04); **decided (a), keep, at the checkpoint review 2026-12-04**; returned in S1.5 with normalized edit distance; **decided (a), keep, again on 2026-12-07** at the review of the S1.5 checkpoint; decided on real documents in slice 2 | S2 |
 | Q116 | WP2 part one | Removing ignorable characters before or after NFC | **deferred 2026-12-03**: no slice-1 dependency; a sentence for policy §5 goes to Q107 | — |
 | Q117 | WP2 part one | Word's private-use bullet characters as list labels | **settled within A4 2026-12-03**: yes, as built | — |
 | Q118 | WP2 part two | Where the search for faithful outputs below 1.0 ends | **decided 2026-12-03: (b)** | — |
@@ -647,6 +647,13 @@ at the checkpoint with options (S1.md, section 8b); nothing was changed.
   when S1.5 regenerates the report. Field practice checked for this answer: olmOCR-Bench,
   "Markdown syntax is allowed, but ignored" (README of `olmocr/bench`, read 2026-12-04), which
   says nothing about a label typed into a paragraph; no convention was found for (b).
+- **Q115, decision (maintainer, 2026-12-07, at the review of the S1.5 checkpoint, with the
+  `ned` evidence):** (a), keep, and decide it on real documents in slice 2 ("sounds good", to
+  that recommendation). Evidence shown: one engine writes all 10,166 list items this way; its
+  `ned` is 0.0102 overall and 0.0603 in `nested-lists`, 0.002 to 0.007 in the other seven
+  categories, against 0.0000 to 0.0004 overall for the other three engines; its `text_f1` is
+  0.9819. The 0.06 is an upper bound on what the rule costs in that category: `ned` was not
+  computed with the labels freed. The report's known limitations state the effect.
 
 ### Q107. Two sentences owed to SPEC §3.3 and policy §2
 
