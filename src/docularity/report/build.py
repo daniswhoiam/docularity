@@ -24,6 +24,7 @@ from docularity.report.model import (
     BootstrapSummary,
     CorpusSummary,
     EngineReport,
+    MetricDetail,
     OracleReport,
     Report,
 )
@@ -43,6 +44,7 @@ from docularity.scoring.bootstrap import (
 )
 from docularity.scoring.oracle import ORACLE_ROW, OracleError, read_oracle
 from docularity.scoring.records import ScoreRecord, read_scores
+from docularity.scoring.registry import UnknownMetricError, resolve
 from docularity.versions import REPORT_SCHEMA_VERSION
 
 
@@ -118,6 +120,7 @@ def baseline_reports(
                     limit=bound.limit,
                     observed=shown.mean,
                     n_docs=shown.n_docs,
+                    n_samples=shown.n_samples,
                     within=None if shown.mean is None else bound.holds(shown.mean),
                 )
             )
@@ -152,6 +155,7 @@ def oracle_report(context: RunContext, metrics: tuple[str, ...]) -> OracleReport
                 limit=bound.limit,
                 observed=shown.mean,
                 n_docs=shown.n_docs,
+                n_samples=shown.n_samples,
                 within=None if shown.mean is None else bound.holds(shown.mean),
             )
         )
@@ -161,6 +165,22 @@ def oracle_report(context: RunContext, metrics: tuple[str, ...]) -> OracleReport
         by_producer=item.by_producer,
         checks=tuple(checks),
     )
+
+
+def metric_details(metrics: tuple[str, ...]) -> dict[str, MetricDetail]:
+    """Each metric's family, direction and unit, from the scorer registry (S15-Q7)."""
+    try:
+        scorers = resolve(metrics)
+    except UnknownMetricError as exc:
+        raise ReportError(str(exc)) from exc
+    return {
+        scorer.name: MetricDetail(
+            family=scorer.family.value,
+            direction=scorer.direction.value,
+            per="table" if scorer.per_table else "document",
+        )
+        for scorer in scorers
+    }
 
 
 def bootstrap_summary() -> BootstrapSummary:
@@ -220,6 +240,7 @@ def build_report(context: RunContext, scores: list[ScoreRecord]) -> Report:
         spec_version=receipt.spec_version,
         policy_version=receipt.scoring.policy_version,
         metrics=spec.metrics,
+        metric_details=metric_details(spec.metrics),
         repetitions=spec.repetitions,
         timeout_s=spec.timeout_s,
         corpus=corpus,

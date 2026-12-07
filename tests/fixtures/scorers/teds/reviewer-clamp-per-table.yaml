@@ -1,0 +1,101 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), second round,
+  written before the implementation, its tests or the implementer's fixtures
+  were read. Two reference tables that share no token: T1 (2x2) Art, Menge /
+  Äpfel, 3, n = 2 + 4 = 6; T2, one row of five cells Ort, Kiel, Bonn, Ulm,
+  Hof, n = 1 + 5 = 6 (the table of reviewer-reshaped-row). S15-Q13 clamps each
+  pair at 0 in the reading of a document, before the mean: a negative value
+  must not pull down the other table's value. The column of four written for
+  T2 below is derived in reviewer-reshaped-row (column-of-four-clamped):
+  official TEDS 1 - 9/8 = -0.125, TEDS-S 1 - 6/8 = 0.25.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Vorrat."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Art"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Äpfel"}]
+            - inlines: [{type: text, text: "3"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Orte."}]
+    - type: table
+      rows:
+        - cells:
+            - inlines: [{type: text, text: "Ort"}]
+            - inlines: [{type: text, text: "Kiel"}]
+            - inlines: [{type: text, text: "Bonn"}]
+            - inlines: [{type: text, text: "Ulm"}]
+            - inlines: [{type: text, text: "Hof"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Both tables as pipe tables (T2 as a header row without body rows). Mean
+      (1 + 1)/2 = 1 on both metrics.
+    output: |
+      Vorrat.
+
+      | Art | Menge |
+      |---|---|
+      | Äpfel | 3 |
+
+      Orte.
+
+      | Ort | Kiel | Bonn | Ulm | Hof |
+      |---|---|---|---|---|
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: second-table-as-column
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T1 right; T2 written as the column Ort / 1999 / 2000 / 2001. Pairing: T1
+      with T1 (4 matched cells), T2 with the column (Ort matched); the crossed
+      pairs match nothing. T1 = 1; T2 official -0.125, clamped to 0. TEDS =
+      (1 + 0)/2 = 0.5 (clamping only the mean would give (1 - 0.125)/2 =
+      0.4375). TEDS-S = (1 + 0.25)/2 = 0.625.
+    output: |
+      Vorrat.
+
+      | Art | Menge |
+      |---|---|
+      | Äpfel | 3 |
+
+      Orte.
+
+      | Ort |
+      |---|
+      | 1999 |
+      | 2000 |
+      | 2001 |
+    expect:
+      teds: {value: [0.4999, 0.5001]}
+      teds_s: {value: [0.6249, 0.6251]}
+
+  - id: first-missing-second-as-column
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T1 left out; T2 as the column. T1 has no partner: 0. T2 clamped to 0.
+      TEDS = (0 + 0)/2 = 0. TEDS-S = (0 + 0.25)/2 = 0.125.
+    output: |
+      Orte.
+
+      | Ort |
+      |---|
+      | 1999 |
+      | 2000 |
+      | 2001 |
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.1249, 0.1251]}

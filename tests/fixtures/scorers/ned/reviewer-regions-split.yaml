@@ -1,0 +1,127 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Second round. Header "Stadtwerke Kiel AG" in one paragraph, footer with the same words in two
+  paragraphs "Stadtwerke Kiel" / "AG": one distinct text (policy 2, Q98), one requirement line (the
+  header's paragraph, R2) and two distinct copy lines. Body as in reviewer-regions: R = "Bilanz Der
+  Gewinn wuchs kräftig. Die Schulden sanken.", |R| = 53, text_f1 |B| = 10, region_recall over 3
+  tokens. Exercises B3b, the C4 exception for a text's own writing, and C2 taking tokens out of a held
+  copy-line occurrence (ADR 0038 section 3: such tokens are set aside, the rest counts).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Bilanz"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Gewinn wuchs kräftig."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Schulden sanken."}
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Stadtwerke Kiel AG"}
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines:
+            - {type: text, text: "Stadtwerke Kiel"}
+        - type: paragraph
+          inlines:
+            - {type: text, text: "AG"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2"
+    description: >-
+      Header line at the top, the footer's two lines at the bottom. B3 credits the header block; the
+      footer's copy-line occurrences are held and C4 makes them neutral (the text has no uncredited
+      line). O = R, ned 0.
+    output: |
+      Stadtwerke Kiel AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig\.
+
+      Die Schulden sanken\.
+
+      Stadtwerke Kiel
+
+      AG
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: split-form-only
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Only the split form, at the top. No whole occurrence of the line; B3b covers its span with the
+      two copy-line occurrences and credits it ("however the words are split into paragraphs", policy
+      2). O = R, ned 0.
+    output: |
+      Stadtwerke Kiel
+
+      AG
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      region_recall: {value: [1.0, 1.0]}
+  - id: copy-line-mistyped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Split form with "AG" mistyped "AX". B3b covers positions 0-1 only, so the line stays uncredited and
+      the "Stadtwerke Kiel" occurrence is held as the text's own writing (C4 leaves it in P). C2: best
+      stretch [Stadtwerke, Kiel] (held copy-line material), NL = 1/3, c = 2, weight 2: those two
+      tokens are set aside. "AX" is body stream and counts: O = "AX " + R, |O| = 56, distance 3. ned
+      = 3/56 = 0.053571. text_f1: one extra, F1 = 20/21 = 0.952381. region_recall 2/3 = 0.666667.
+    output: |
+      Stadtwerke Kiel
+
+      AX
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+    expect:
+      ned: {value: [0.0535, 0.0536]}
+      text_f1: {value: [0.9523, 0.9524]}
+      region_recall: {value: [0.6666, 0.6667]}
+  - id: split-form-with-an-added-word
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Split form with the second line written "AG 2025". The "AG" occurrence inside that block is
+      intact; B3b takes both copy-line occurrences and credits the line. "2025" counts: O = "2025 " +
+      R, |O| = 58, distance 5. ned = 5/58 = 0.086207. text_f1: F1 = 20/21 = 0.952381. region_recall 1.0.
+    output: |
+      Stadtwerke Kiel
+
+      AG 2025
+
+      # Bilanz
+
+      Der Gewinn wuchs kräftig.
+
+      Die Schulden sanken.
+    expect:
+      ned: {value: [0.0862, 0.0863]}
+      text_f1: {value: [0.9523, 0.9524]}
+      region_recall: {value: [1.0, 1.0]}

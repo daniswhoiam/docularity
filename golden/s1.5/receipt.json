@@ -1,0 +1,157 @@
+{
+  "corpus_manifest_sha256": "c9799d2f236bff069cbb911d417dd6c1bc0f633f78fe2aec9aeebafdb66b18fb",
+  "engines": [
+    {
+      "adapter": "markitdown",
+      "config": "default",
+      "engine": "MarkItDown",
+      "engine_version": "0.1.9",
+      "image_declared": "docularity/adapter-markitdown@sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+      "image_digest": "sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+      "image_id": "sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911",
+      "image_repo_digests": [
+        "docularity/adapter-markitdown@sha256:a26f8ef7b7f53bc94dc870fb1fb5290ad9329b48016725425889024d143e8911"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "docling",
+      "config": "default",
+      "engine": "Docling",
+      "engine_version": "2.155.0",
+      "image_declared": "docularity/adapter-docling@sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+      "image_digest": "sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+      "image_id": "sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac",
+      "image_repo_digests": [
+        "docularity/adapter-docling@sha256:bb942730cf86d8aa265a95c02305893d9d563472eab98c2b750747919ce805ac"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "tika",
+      "config": "default",
+      "engine": "Apache Tika",
+      "engine_version": "4.2.0",
+      "image_declared": "docularity/adapter-tika@sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+      "image_digest": "sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+      "image_id": "sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e",
+      "image_repo_digests": [
+        "docularity/adapter-tika@sha256:34216c244cc646f8c2839ed10f76d330e59a5b35f03ce244ef6e21bb82935f1e"
+      ],
+      "license": "Apache-2.0",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "xberg",
+      "config": "default",
+      "engine": "Xberg",
+      "engine_version": "1.5.4",
+      "image_declared": "docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+      "image_digest": "sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+      "image_id": "sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a",
+      "image_repo_digests": [
+        "docularity/adapter-xberg@sha256:d48e42c29ee2e98db3568aff59dd88cafbf48f3c3bb35ba9f49a54c8df08a79a"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "empty",
+      "config": "default",
+      "engine": "docularity empty baseline",
+      "engine_version": "1.0.0",
+      "image_declared": "docularity/adapter-empty@sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+      "image_digest": "sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+      "image_id": "sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832",
+      "image_repo_digests": [
+        "docularity/adapter-empty@sha256:cda20cedebf9b336919f3e3168d5464fce4f01349cdcb49a1cafa93c3b4eb832"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    },
+    {
+      "adapter": "raw-text",
+      "config": "default",
+      "engine": "docularity raw-text baseline",
+      "engine_version": "1.0.0",
+      "image_declared": "docularity/adapter-raw-text@sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+      "image_digest": "sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+      "image_id": "sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30",
+      "image_repo_digests": [
+        "docularity/adapter-raw-text@sha256:da5707812a4e164f72c312bbc37a33368a2749a8d51691e35c6d582675b6ec30"
+      ],
+      "license": "MIT",
+      "nondeterministic": false
+    }
+  ],
+  "finished_at": "2026-12-05T19:07:11.980Z",
+  "harness": {
+    "dirty": false,
+    "git_sha": "5d42402f454e80f2b5f73de29b070bb429927189",
+    "version": "0.1.0"
+  },
+  "host": {
+    "container_arch": "aarch64",
+    "container_client_version": "29.8.0",
+    "container_cpus": 10,
+    "container_mem_bytes": 18830385152,
+    "container_os": "Docker Desktop",
+    "container_runtime": "docker",
+    "container_server_version": "29.8.0",
+    "cpu": "Apple M2 Pro",
+    "cpu_count": 10,
+    "machine": "arm64",
+    "os": "macOS-26.6.2-arm64-arm-64bit",
+    "python": "3.12.12",
+    "ram_bytes": 34359738368,
+    "unicode_data": "15.0.0"
+  },
+  "policy_version": "0.2",
+  "run_id": "20261205T184722Z-e5220f18",
+  "run_spec_sha256": "e5220f189d4a505b079b8a53f40c41348790b4df79bfee10dfdd17a015719436",
+  "schema_version": "1",
+  "scoring": {
+    "component_versions": {
+      "bootstrap": "2",
+      "list_labels": "1",
+      "markdown_projection": "5",
+      "normalizer": "2",
+      "output_limits": "2",
+      "reference_projection": "6",
+      "table_projection": "3",
+      "tokenizer": "2"
+    },
+    "environment": {
+      "packages": {
+        "html5lib": "1.1",
+        "markdown-it-py": "4.3.0",
+        "mdit-py-plugins": "0.7.0"
+      },
+      "python": "3.12.12",
+      "unicode_data": "15.0.0"
+    },
+    "harness": {
+      "dirty": false,
+      "git_sha": "6b70e3ccffb5ab1afa1e46d50841e71ca315454f",
+      "version": "0.1.0"
+    },
+    "policy_version": "0.2",
+    "scorer_versions": {
+      "footnote_recall": "1.0.0",
+      "grits_con": "1.0.0",
+      "grits_top": "1.0.0",
+      "heading_f1": "1.2.0",
+      "ned": "1.0.0",
+      "region_recall": "1.0.0",
+      "table_cell_f1": "1.3.0",
+      "teds": "1.0.0",
+      "teds_policy": "1.3.0",
+      "teds_s": "1.0.0",
+      "text_f1": "2.0.0"
+    }
+  },
+  "spec_version": "0.3",
+  "started_at": "2026-12-05T18:47:22.691Z"
+}

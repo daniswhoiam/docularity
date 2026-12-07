@@ -293,16 +293,21 @@ def test_scores_polished_back_under_the_bound_are_judged_as_stored(suspect: Scor
 
 
 def test_a_bound_on_a_metric_that_applies_to_no_document_is_not_judged(run: ScoredRun) -> None:
-    """The corpus has no table: there is nothing to judge the table bounds on."""
+    """The corpus has no table: there is nothing to judge the table bounds on. Judged are
+    text_f1 and heading_f1 for both baselines and ned for empty (S15-Q8: raw-text has no bound
+    on ned); the oracle on those three."""
     report = run.verify()
     assert_passes(report, "V6")
     assert v6(report).checked == (
-        "baselines in the run: empty/default, raw-text/default; 4 bound(s) judged on 6 "
-        "document(s) x 1 repetition(s); the oracle row: 2 bound(s) judged; nothing to judge "
+        "baselines in the run: empty/default, raw-text/default; 5 bound(s) judged on 6 "
+        "document(s) x 1 repetition(s); the oracle row: 3 bound(s) judged; nothing to judge "
         "(the metric applies to no document) for empty/default region_recall, "
         "empty/default footnote_recall, empty/default table_cell_f1, empty/default teds_policy, "
+        "empty/default teds, empty/default teds_s, empty/default grits_con, "
+        "empty/default grits_top, "
         "raw-text/default region_recall, raw-text/default footnote_recall, "
-        "raw-text/default table_cell_f1"
+        "raw-text/default table_cell_f1, raw-text/default teds, raw-text/default teds_s, "
+        "raw-text/default grits_con, raw-text/default grits_top"
     )
 
 
@@ -359,13 +364,15 @@ NO_EMPTY = (
     "the run has no empty baseline (adapter empty, config default): it outputs nothing, and "
     "would have shown whether the scorers keep such output within text_f1 at most 0.01, "
     "region_recall at most 0.01, footnote_recall at most 0.01, heading_f1 at most 0.01, "
-    "table_cell_f1 at most 0.01, teds_policy at most 0.01 (SPEC 3.7)"
+    "table_cell_f1 at most 0.01, teds_policy at most 0.01, ned at least 0.99, teds at most 0.01, "
+    "teds_s at most 0.01, grits_con at most 0.01, grits_top at most 0.01 (SPEC 3.7)"
 )
 NO_RAW_TEXT = (
     "the run has no raw-text baseline (adapter raw-text, config default): it dumps the plain "
     "text without any structure, and would have shown whether the scorers keep such output "
     "within text_f1 at least 0.9, region_recall at least 0.9, footnote_recall at least 0.9, "
-    "heading_f1 at most 0.1, table_cell_f1 at most 0 (SPEC 3.7)"
+    "heading_f1 at most 0.1, table_cell_f1 at most 0, teds at most 0.01, teds_s at most 0.01, "
+    "grits_con at most 0.01, grits_top at most 0.01 (SPEC 3.7)"
 )
 
 
@@ -404,7 +411,7 @@ def test_a_baseline_in_another_config_does_not_stand_in_for_the_default(tmp_path
 def test_a_run_spec_without_the_secondary_metric_is_caught(tmp_path: Path) -> None:
     """SPEC 3.7 bounds empty on every metric, teds_policy included; raw-text has no
     teds_policy bound."""
-    every_but_teds = ("text_f1", "region_recall", "footnote_recall", "heading_f1", "table_cell_f1")
+    every_but_teds = tuple(metric for metric in ALL_METRICS if metric != "teds_policy")
     text = findings(scored(tmp_path, metrics=every_but_teds))
     assert (
         "the run spec leaves out teds_policy, on which SPEC 3.7 bounds the empty baseline: "
@@ -417,11 +424,13 @@ def test_a_run_spec_with_text_f1_only_is_caught(tmp_path: Path) -> None:
     text = findings(scored(tmp_path, metrics=("text_f1",)))
     assert (
         "the run spec leaves out region_recall, footnote_recall, heading_f1, table_cell_f1, "
-        "teds_policy, on which SPEC 3.7 bounds the empty baseline: those bounds cannot be judged"
+        "teds_policy, ned, teds, teds_s, grits_con, grits_top, on which SPEC 3.7 bounds the "
+        "empty baseline: those bounds cannot be judged"
     ) in text
     assert (
-        "the run spec leaves out region_recall, footnote_recall, heading_f1, table_cell_f1, on "
-        "which SPEC 3.7 bounds the raw-text baseline: those bounds cannot be judged"
+        "the run spec leaves out region_recall, footnote_recall, heading_f1, table_cell_f1, "
+        "teds, teds_s, grits_con, grits_top, on which SPEC 3.7 bounds the raw-text baseline: "
+        "those bounds cannot be judged"
     ) in text
 
 
@@ -738,7 +747,7 @@ def test_a_corpus_of_one_document_passes(tmp_path: Path) -> None:
         tmp_path, docs=1, engines=WITH_BASELINES, behavior=baseline_behavior, metrics=ALL_METRICS
     ).verify()
     assert_passes(report, "V6")
-    assert "4 bound(s) judged on 1 document(s) x 1 repetition(s)" in v6(report).checked
+    assert "5 bound(s) judged on 1 document(s) x 1 repetition(s)" in v6(report).checked
 
 
 def with_a_table(doc_id: str) -> DocTree:
@@ -799,9 +808,11 @@ def tables(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_a_corpus_with_tables_passes_with_every_bound_judged(tmp_path: Path) -> None:
     report = scored(tmp_path, table_outputs(raw_text_table=False), repetitions=2).verify()
     assert_passes(report, "V6")
+    # empty: every metric but the two recalls, 9; raw-text: text_f1, heading_f1,
+    # table_cell_f1 and the four field-standard table metrics, 7; the oracle like empty.
     assert v6(report).checked == (
-        "baselines in the run: empty/default, raw-text/default; 7 bound(s) judged on 6 "
-        "document(s) x 2 repetition(s); the oracle row: 4 bound(s) judged; nothing to judge (the "
+        "baselines in the run: empty/default, raw-text/default; 16 bound(s) judged on 6 "
+        "document(s) x 2 repetition(s); the oracle row: 9 bound(s) judged; nothing to judge (the "
         "metric applies to no document) for empty/default region_recall, "
         "empty/default footnote_recall, raw-text/default region_recall, "
         "raw-text/default footnote_recall"
@@ -1005,10 +1016,13 @@ def test_a_raw_text_dump_with_every_header_footer_and_note_keeps_its_recall_boun
     report = scored(tmp_path, furniture_outputs(raw_text_furniture=True)).verify()
     assert_passes(report, "V6")
     assert v6(report).checked == (
-        "baselines in the run: empty/default, raw-text/default; 8 bound(s) judged on 6 "
-        "document(s) x 1 repetition(s); the oracle row: 4 bound(s) judged; nothing to judge "
+        "baselines in the run: empty/default, raw-text/default; 9 bound(s) judged on 6 "
+        "document(s) x 1 repetition(s); the oracle row: 5 bound(s) judged; nothing to judge "
         "(the metric applies to no document) for empty/default table_cell_f1, "
-        "empty/default teds_policy, raw-text/default table_cell_f1"
+        "empty/default teds_policy, empty/default teds, empty/default teds_s, "
+        "empty/default grits_con, empty/default grits_top, raw-text/default table_cell_f1, "
+        "raw-text/default teds, raw-text/default teds_s, raw-text/default grits_con, "
+        "raw-text/default grits_top"
     )
 
 
@@ -1033,7 +1047,7 @@ def test_a_raw_text_baseline_that_drops_headers_footers_and_notes_leaves_its_bou
 def test_a_healthy_run_judges_the_oracles_bounds(run: ScoredRun) -> None:
     report = run.verify()
     assert_passes(report, "V6")
-    assert "; the oracle row: 2 bound(s) judged" in v6(report).checked
+    assert "; the oracle row: 3 bound(s) judged" in v6(report).checked
 
 
 def test_an_oracle_row_at_0_98_fails_v6(run: ScoredRun) -> None:
@@ -1162,7 +1176,7 @@ def _checks(run: ScoredRun, adapter: str) -> dict[str, _Shown]:
 
 def test_the_bounds_on_a_distance_are_read_in_its_direction(distance_run: ScoredRun) -> None:
     report = distance_run.verify()
-    assert "; the oracle row: 3 bound(s) judged" in v6(report).checked
+    assert "; the oracle row: 4 bound(s) judged" in v6(report).checked
     assert _checks(distance_run, "empty")[DISTANCE] == ("at least", 0.99, 1.0, True)
     assert _checks(distance_run, "empty")["text_f1"] == ("at most", 0.01, 0.0, True)
     assert _checks(distance_run, ORACLE)[DISTANCE] == ("at most", 0.01, 0.0, True)

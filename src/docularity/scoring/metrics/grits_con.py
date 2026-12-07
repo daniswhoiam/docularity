@@ -27,7 +27,13 @@ from collections.abc import Sequence
 from typing import Final
 
 from docularity.scoring.grid import Layout
-from docularity.scoring.grits_tables import TableGrids, TableScores, content_grits, score_tables
+from docularity.scoring.grits_tables import (
+    TableGrids,
+    TableScores,
+    content_grits,
+    same_content,
+    score_tables,
+)
 from docularity.scoring.reference import TableReference
 
 NAME: Final = "grits_con"
@@ -48,4 +54,4 @@ def score(
     """GriTS-Con of every reference table; None where the metric does not apply."""
     if not applies(reference):
         return None
-    return score_tables(reference, reference_grids, tables, content_grits)
+    return score_tables(reference, reference_grids, tables, content_grits, same_content)

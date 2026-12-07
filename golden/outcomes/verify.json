@@ -29,14 +29,14 @@
       "title": "Denominator integrity"
     },
     {
-      "checked": "685 fixture case(s) with 1304 expectation(s) in 156 file(s), against the installed scorers; metrics of the run: text_f1, region_recall, footnote_recall, heading_f1, table_cell_f1, teds_policy",
+      "checked": "1066 fixture case(s) with 2095 expectation(s) in 220 file(s), against the installed scorers; metrics of the run: text_f1, region_recall, footnote_recall, heading_f1, table_cell_f1, teds_policy, ned, teds, teds_s, grits_con, grits_top",
       "findings": [],
       "id": "V5",
       "status": "pass",
       "title": "Scorer fixtures pass for the recorded scorer versions"
     },
     {
-      "checked": "baselines in the run: empty/default, raw-text/default; 11 bound(s) judged on 4 document(s) x 2 repetition(s); the oracle row: 6 bound(s) judged",
+      "checked": "baselines in the run: empty/default, raw-text/default; 20 bound(s) judged on 4 document(s) x 2 repetition(s); the oracle row: 11 bound(s) judged",
       "findings": [],
       "id": "V6",
       "status": "pass",
@@ -78,12 +78,12 @@
       "title": "Determinism of adapters declared deterministic"
     },
     {
-      "checked": "135 file(s) of the core with 52709 line(s), 134 of them Python modules, against 14 name(s) from 8 adapter description(s) and 8 engine(s) of the receipt",
+      "checked": "147 file(s) of the core with 55832 line(s), 146 of them Python modules, against 14 name(s) from 8 adapter description(s) and 8 engine(s) of the receipt",
       "findings": [],
       "id": "V12",
       "status": "pass",
       "title": "Neutrality lint"
     }
   ],
-  "run_id": "20261204T120000Z-b19eb37b"
+  "run_id": "20261204T120000Z-638614f8"
 }

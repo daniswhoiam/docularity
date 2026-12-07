@@ -30,6 +30,7 @@ from docularity.scoring.oracle import (
 )
 from docularity.scoring.records import read_scores
 from docularity.scoring.reference_markdown import render_reference_markdown
+from docularity.scoring.registry import SCORERS, Direction
 from support.factories import doc_tree
 from support.generated_run import make_paired_run
 from support.pipeline import ALL_METRICS, ScoredRun, edit_jsonl, make_scored_run
@@ -117,7 +118,13 @@ def test_a_result_the_runner_reads_as_malformed_is_refused(tmp_path: Path) -> No
         read_oracle_output(path)
 
 
+def best(metric: str) -> float:
+    """The best value of ``metric``, as the scorer registry gives its direction (S15-Q4)."""
+    return SCORERS[metric].best
+
+
 def test_the_oracle_scores_one_on_every_metric_of_a_full_tree() -> None:
+    """Each metric's best value: 1 where higher is better, 0 for ``ned``, a distance."""
     docs = (DocRef("full", "mixed-long", "p"),)
     (record,) = compute_oracle("run", docs, {"full": FULL_TREE}, ALL_METRICS)
     assert (record.engine, record.config, record.repetition, record.status) == (
@@ -126,9 +133,13 @@ def test_the_oracle_scores_one_on_every_metric_of_a_full_tree() -> None:
         0,
         "ok",
     )
-    assert {name: score.value for name, score in record.metrics.items()} == dict.fromkeys(
-        ALL_METRICS, 1.0
-    )
+    assert {name: score.value for name, score in record.metrics.items()} == {
+        metric: best(metric) for metric in ALL_METRICS
+    }
+    # The metrics scored per table: the best value for the tree's one table.
+    for metric in ALL_METRICS:
+        expected = (best(metric),) if SCORERS[metric].per_table else None
+        assert record.metrics[metric].per_table == expected, metric
 
 
 def test_a_metric_that_does_not_apply_stays_null() -> None:
@@ -136,12 +147,18 @@ def test_a_metric_that_does_not_apply_stays_null() -> None:
     (record,) = compute_oracle("run", docs, {"plain": doc_tree("plain")}, ALL_METRICS)
     values = {name: score.value for name, score in record.metrics.items()}
     assert values == {
-        "text_f1": 1.0,
+        "text_f1": best("text_f1"),
         "region_recall": None,
         "footnote_recall": None,
-        "heading_f1": 1.0,
+        "heading_f1": best("heading_f1"),
         "table_cell_f1": None,
         "teds_policy": None,
+        "ned": best("ned"),
+        # the tree has no table
+        "teds": None,
+        "teds_s": None,
+        "grits_con": None,
+        "grits_top": None,
     }
 
 
@@ -204,8 +221,10 @@ def test_the_oracle_never_enters_the_attempt_or_score_logs(run: ScoredRun) -> No
 
 
 def test_the_oracle_scores_one_on_every_applicable_metric_of_the_run(run: ScoredRun) -> None:
+    """Each metric's best value (S15-Q4): 1 where higher is better, 0 where lower is."""
     for record in read_oracle(run.layout):
-        assert all(score.value in (None, 1.0) for score in record.metrics.values())
+        for name, score in record.metrics.items():
+            assert score.value in (None, best(name)), (record.doc_id, name)
 
 
 def test_rescoring_writes_the_same_oracle_byte_for_byte(run: ScoredRun) -> None:
@@ -244,15 +263,23 @@ def test_the_report_shows_the_oracle_row_next_to_the_baselines(run: ScoredRun) -
     report = json.loads(run.layout.report_json.read_text(encoding="utf-8"))
     checks = report["oracle"]["checks"]
     assert [check["metric"] for check in checks] == list(ALL_METRICS)
-    assert {check["kind"] for check in checks} == {"at least"}
-    assert {check["limit"] for check in checks} == {0.99}
+    # Decision D3 in each metric's direction (S15-Q4): within 0.01 of its best value.
+    for check in checks:
+        higher = SCORERS[check["metric"]].direction is Direction.HIGHER_IS_BETTER
+        assert (check["kind"], check["limit"]) == (
+            ("at least", 0.99) if higher else ("at most", 0.01)
+        ), check
     applicable = [check for check in checks if check["n_docs"]]
-    assert [check["metric"] for check in applicable] == ["text_f1", "heading_f1"]
-    assert all(check["observed"] == 1.0 and check["within"] for check in applicable)
+    assert [check["metric"] for check in applicable] == ["text_f1", "heading_f1", "ned"]
+    assert all(
+        check["observed"] == best(check["metric"]) and check["within"] for check in applicable
+    )
     markdown = run.layout.report_md.read_text(encoding="utf-8")
-    assert "| oracle (reference rendering) | text_f1 | at least 0.99 | 1.0000 | yes |" in markdown
+    assert "| oracle (reference rendering) | text_f1 ↑ | at least 0.99 | 1.0000 | yes |" in markdown
+    assert "| oracle (reference rendering) | ned ↓ | at most 0.01 | 0.0000 | yes |" in markdown
     assert markdown.index("## Baselines") < markdown.index("## Oracle")
     assert "| all documents | 6 | 1.0000 [1.000, 1.000] | n/a | n/a |" in markdown
+    assert "| all documents | 6 | 0.0000 [0.000, 0.000] | n/a | n/a | n/a | n/a | n/a |" in markdown
 
 
 def test_the_oracle_row_is_broken_down_by_category_and_producer(tmp_path: Path) -> None:

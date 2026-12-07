@@ -20,9 +20,9 @@ import unicodedata
 from collections.abc import Sequence
 
 from docularity.adapters.contract import SCORE_STATUSES
-from docularity.baselines import BASELINE_ADAPTERS, ORACLE_MINIMUM
+from docularity.baselines import BASELINE_ADAPTERS, ORACLE_MARGIN, RAW_TEXT
 from docularity.corpus.producers import PRODUCER_NOTES
-from docularity.report.model import BaselineCheck, EngineReport, Report
+from docularity.report.model import BaselineCheck, EngineReport, MetricDetail, Report
 from docularity.scoring.aggregate import GroupAggregate, PairwiseMetric
 from docularity.scoring.bootstrap import Interval
 from docularity.scoring.oracle import ORACLE
@@ -34,6 +34,16 @@ SECONDARY_METRIC = "teds_policy"
 
 #: How the oracle row is named next to the baselines (decision D3).
 ORACLE_LABEL = f"{ORACLE} (reference rendering)"
+
+#: The two families of metrics, in the order the report shows them, each with the title of
+#: its tables (question S15-Q7). They are never mixed in one table.
+FAMILY_TITLES: tuple[tuple[str, str], ...] = (
+    ("docularity", "docularity metrics"),
+    ("field-standard", "Field-standard metrics"),
+)
+
+#: The arrow a column head shows for a metric's direction (question S15-Q7).
+DIRECTION_ARROWS = {"higher is better": "↑", "lower is better": "↓"}
 
 
 def format_score(value: float | None) -> str:
@@ -191,21 +201,101 @@ def _engine_label(engine: EngineReport) -> str:
     return _label(engine.adapter, engine.config)
 
 
-def _metric_names(report: Report) -> list[str]:
-    return [escape_text(metric) for metric in report.metrics]
+def _families(report: Report) -> list[tuple[str, tuple[str, ...]]]:
+    """The families the run has metrics of: each one's title and its metrics in run-spec
+    order (question S15-Q7)."""
+    families: list[tuple[str, tuple[str, ...]]] = []
+    for family, title in FAMILY_TITLES:
+        metrics = tuple(m for m in report.metrics if report.metric_details[m].family == family)
+        if metrics:
+            families.append((title, metrics))
+    return families
 
 
-def _metric_cells(group: GroupAggregate, metrics: Sequence[str]) -> list[str]:
+def _metric_heads(report: Report, metrics: Sequence[str]) -> list[str]:
+    """The column heads of ``metrics``: each name with the arrow of its direction."""
+    return [
+        f"{escape_text(metric)} {DIRECTION_ARROWS[report.metric_details[metric].direction]}"
+        for metric in metrics
+    ]
+
+
+def _per_table(details: MetricDetail) -> bool:
+    return details.per == "table"
+
+
+def _metric_cells(report: Report, group: GroupAggregate, metrics: Sequence[str]) -> list[str]:
     cells: list[str] = []
     for metric in metrics:
         aggregate = group.metrics[metric]
         text = format_score(aggregate.mean)
         if aggregate.interval is not None:
             text += f" {format_interval(aggregate.interval)}"
-        if aggregate.mean is not None and aggregate.n_docs != group.n_docs:
-            text += f" (n={aggregate.n_docs})"
+        if aggregate.mean is not None:
+            if _per_table(report.metric_details[metric]):
+                text += f" (n={aggregate.n_docs}, {aggregate.n_samples} tables)"
+            elif aggregate.n_docs != group.n_docs:
+                text += f" (n={aggregate.n_docs})"
         cells.append(text)
     return cells
+
+
+def _has_tables(report: Report, metrics: Sequence[str]) -> bool:
+    return any(_per_table(report.metric_details[metric]) for metric in metrics)
+
+
+def _unpaired_cell(group: GroupAggregate, report: Report, metrics: Sequence[str]) -> str:
+    """How many output tables without a partner the group's attempts hold (S15-Q6). The
+    metrics scored per table share one pairing, so they hold one count; were they ever to
+    differ, each is shown."""
+    counts: list[int] = []
+    for metric in metrics:
+        count = group.metrics[metric].unpaired_output_tables
+        if _per_table(report.metric_details[metric]) and count is not None and count not in counts:
+            counts.append(count)
+    return " / ".join(str(count) for count in counts) if counts else NOT_APPLICABLE
+
+
+#: The head of the column that counts them.
+UNPAIRED_HEAD = "Output tables without a partner"
+
+
+def _family_tables(
+    report: Report,
+    lead: Sequence[str],
+    rows: Sequence[tuple[Sequence[str], Sequence[str], GroupAggregate]],
+) -> list[str]:
+    """One table per family with the same rows in the same order (S15-Q7).
+
+    Each row gives its identifying cells, the cells only the first table shows (rates), and
+    the group. ``lead`` heads the identifying cells and then those extra cells. A family with
+    metrics scored per table gets a last column that counts output tables without a partner.
+    """
+    lines: list[str] = []
+    n_identifying = len(rows[0][0]) if rows else len(lead)
+    for index, (title, metrics) in enumerate(_families(report)):
+        first = index == 0
+        header = [*(lead if first else lead[:n_identifying]), *_metric_heads(report, metrics)]
+        counted = _has_tables(report, metrics)
+        if counted:
+            header.append(UNPAIRED_HEAD)
+        body = [
+            [
+                *identifying,
+                *(extra if first else ()),
+                *_metric_cells(report, group, metrics),
+                *([_unpaired_cell(group, report, metrics)] if counted else []),
+            ]
+            for identifying, extra, group in rows
+        ]
+        if lines:
+            lines.append("")
+        lines += [f"**{title}**", "", *table(header, body)]
+    return lines
+
+
+def _documents(count: int) -> str:
+    return f"{count} document{'s' if count != 1 else ''}"
 
 
 def _confidence(report: Report) -> str:
@@ -220,57 +310,78 @@ def _rate_cells(group: GroupAggregate) -> list[str]:
     ]
 
 
+def _worst_value_note(report: Report) -> str:
+    """What a failed attempt scores, in the directions the run's metrics have (S15-Q4)."""
+    directions = {detail.direction for detail in report.metric_details.values()}
+    if directions == {"higher is better"}:
+        return "0 on every metric"
+    if directions == {"lower is better"}:
+        return "1 on every metric"
+    return "the worst value of every metric (0 where higher is better, 1 where lower is better)"
+
+
 def _engines_section(report: Report) -> list[str]:
-    header = [
-        "Engine",
-        "Version",
-        "Adapter (config)",
-        "Failure rate",
-        "Unscorable rate",
-        *_metric_names(report),
-    ]
+    lead = ["Adapter (config)", "Engine", "Version", "Failure rate", "Unscorable rate"]
     rows = [
-        [
-            escape_text(engine.engine),
-            escape_text(engine.engine_version),
-            _engine_label(engine),
-            *_rate_cells(engine.overall),
-            *_metric_cells(engine.overall, report.metrics),
-        ]
+        (
+            [_engine_label(engine)],
+            [
+                escape_text(engine.engine),
+                escape_text(engine.engine_version),
+                *_rate_cells(engine.overall),
+            ],
+            engine.overall,
+        )
         for engine in report.engines
     ]
     notes = [
-        f"Mean over all {report.corpus.n_documents} documents. A failed attempt scores 0 on "
-        "every metric and stays in the mean, and so does an unscorable one: an output that "
-        "exceeds a published output limit of the adapter contract "
+        f"Mean over all {report.corpus.n_documents} documents. A failed attempt scores "
+        f"{_worst_value_note(report)} and stays in the mean, and so does an unscorable one: an "
+        "output that exceeds a published output limit of the adapter contract "
         f"(`docs/adapter-contract.md`). Square brackets hold the "
         f"{_confidence(report)} confidence interval of the mean (bootstrap over trees: the "
         "documents every producer rendered from one ground-truth tree are drawn together). "
-        "`(n=...)` appears where a metric applies to fewer documents than the group has.",
+        "`(n=...)` gives the number of documents a metric applies to where that is fewer than "
+        "the group has.",
+        "",
+        "The metrics are shown in two families that are never mixed: the docularity metrics "
+        "read an output under the representation policy, the field-standard metrics as the "
+        "field's own code computes them (`docs/metrics.md` lists every difference). An arrow "
+        "beside a metric's name says which way it is better: ↑ higher, ↓ lower.",
     ]
+    if any(_per_table(detail) for detail in report.metric_details.values()):
+        notes += [
+            "",
+            "A metric shown with `tables` is scored per reference table, and its cell always "
+            "gives the documents and the tables: the mean is taken over every table of the "
+            "ground truths the metric applies to, a reference table the output does not have "
+            "scores 0, and an output table without a partner is counted in the last column and "
+            "not charged. An output table in a document whose ground truth has no table that "
+            "holds text is not counted there: the metric does not apply to that document.",
+        ]
     if SECONDARY_METRIC in report.metrics:
         notes += [
             "",
             f"`{SECONDARY_METRIC}` is a secondary metric: it is shown next to the others, and "
             "nothing should be ranked by it.",
         ]
-    return ["## Engines", "", *notes, "", *table(header, rows)]
+    return ["## Engines", "", *notes, "", *_family_tables(report, lead, rows)]
 
 
 def _category_section(report: Report) -> list[str]:
     lines = ["## By category"]
-    header = ["Engine", "Failure rate", "Unscorable rate", *_metric_names(report)]
+    lead = ["Engine", "Failure rate", "Unscorable rate"]
     for category, n_documents in report.corpus.categories.items():
         rows = [
-            [
-                _engine_label(engine),
-                *_rate_cells(engine.by_category[category]),
-                *_metric_cells(engine.by_category[category], report.metrics),
-            ]
+            (
+                [_engine_label(engine)],
+                _rate_cells(engine.by_category[category]),
+                engine.by_category[category],
+            )
             for engine in report.engines
         ]
-        heading = f"### {escape_text(category)} ({n_documents} documents)"
-        lines += ["", heading, "", *table(header, rows)]
+        heading = f"### {escape_text(category)} ({_documents(n_documents)})"
+        lines += ["", heading, "", *_family_tables(report, lead, rows)]
     return lines
 
 
@@ -283,21 +394,21 @@ def _producer_section(report: Report) -> list[str]:
         "rendering of each tree, and two groups differ only in the software that wrote the "
         "DOCX file.",
     ]
-    header = ["Engine", "Failure rate", "Unscorable rate", *_metric_names(report)]
+    lead = ["Engine", "Failure rate", "Unscorable rate"]
     for producer, n_documents in report.corpus.producers.items():
         rows = [
-            [
-                _engine_label(engine),
-                *_rate_cells(engine.by_producer[producer]),
-                *_metric_cells(engine.by_producer[producer], report.metrics),
-            ]
+            (
+                [_engine_label(engine)],
+                _rate_cells(engine.by_producer[producer]),
+                engine.by_producer[producer],
+            )
             for engine in report.engines
         ]
-        lines += ["", f"### {escape_text(producer)} ({n_documents} documents)", ""]
+        lines += ["", f"### {escape_text(producer)} ({_documents(n_documents)})", ""]
         note = PRODUCER_NOTES.get(producer)
         if note is not None:
             lines += [note, ""]
-        lines += table(header, rows)
+        lines += _family_tables(report, lead, rows)
     return lines
 
 
@@ -305,23 +416,27 @@ def _pairwise_section(report: Report) -> list[str]:
     lines = ["## Pairwise differences", ""]
     if not report.pairwise:
         return [*lines, "The run has a single engine, so there is nothing to compare."]
-    header = ["First - second", *_metric_names(report)]
-    rows = [
-        [
-            f"{_label(pair.engine, pair.config)} - {_label(pair.other_engine, pair.other_config)}",
-            *(format_difference(pair.metrics[metric]) for metric in report.metrics),
-        ]
-        for pair in report.pairwise
-    ]
-    return [
-        *lines,
+    lines += [
         "Mean of the first engine minus mean of the second, over the documents a metric "
-        f"applies to, with a paired {_confidence(report)} confidence interval: in every "
+        "applies to (over their reference tables for a metric scored per table), with a paired "
+        f"{_confidence(report)} confidence interval: in every "
         "resample both engines are judged on the same trees. An interval that contains 0 "
-        "does not show a difference. Pairs are listed in the order of the run spec.",
-        "",
-        *table(header, rows),
+        "does not show a difference. A positive difference favours the first engine where "
+        "higher is better (↑) and the second where lower is better (↓). Pairs are listed in "
+        "the order of the run spec.",
     ]
+    for title, metrics in _families(report):
+        rows = [
+            [
+                f"{_label(pair.engine, pair.config)} - "
+                f"{_label(pair.other_engine, pair.other_config)}",
+                *(format_difference(pair.metrics[metric]) for metric in metrics),
+            ]
+            for pair in report.pairwise
+        ]
+        header = ["First - second", *_metric_heads(report, metrics)]
+        lines += ["", f"**{title}**", "", *table(header, rows)]
+    return lines
 
 
 def _bound(check: BaselineCheck) -> str:
@@ -347,29 +462,48 @@ def _baselines_section(report: Report) -> list[str]:
     ]
     present = {baseline.adapter for baseline in report.baselines}
     missing = [name for name in BASELINE_ADAPTERS if name not in present]
-    rows = [
-        [
-            _label(baseline.adapter, baseline.config),
-            escape_text(check.metric),
-            _bound(check),
-            format_score(check.observed),
-            _within(check),
-        ]
-        for baseline in report.baselines
-        for check in baseline.checks
-    ]
     # Decision D3: the oracle row stands next to the baselines, a ceiling beside the floors.
-    rows += [
-        [
-            ORACLE_LABEL,
-            escape_text(check.metric),
-            _bound(check),
-            format_score(check.observed),
-            _within(check),
-        ]
-        for check in report.oracle.checks
+    judged = [
+        *(
+            (_label(baseline.adapter, baseline.config), baseline.checks)
+            for baseline in report.baselines
+        ),
+        (ORACLE_LABEL, report.oracle.checks),
     ]
-    lines += table(["Baseline or oracle", "Metric", "Bound", "Observed", "Within bounds"], rows)
+    header = ["Baseline or oracle", "Metric", "Bound", "Observed", "Within bounds"]
+    for index, (title, metrics) in enumerate(_families(report)):
+        rows = [
+            [
+                label,
+                _metric_heads(report, [check.metric])[0],
+                _bound(check),
+                format_score(check.observed),
+                _within(check),
+            ]
+            for label, checks in judged
+            for check in checks
+            if check.metric in metrics
+        ]
+        lines += [*([""] if index else []), f"**{title}**", "", *table(header, rows)]
+    unbounded = [
+        metric
+        for metric in report.metrics
+        if report.metric_details[metric].direction == "lower is better"
+        and not any(
+            check.metric == metric
+            for baseline in report.baselines
+            if baseline.adapter == RAW_TEXT
+            for check in baseline.checks
+        )
+    ]
+    if unbounded and RAW_TEXT in present:
+        names = " and ".join(f"`{escape_text(metric)}`" for metric in unbounded)
+        lines += [
+            "",
+            f"`{RAW_TEXT}` has no bound on {names}: its dump holds the text of the tables as "
+            "plain text, which the reference text leaves out, so its distance depends on how "
+            "much of a document is table. Its value is shown with the engines.",
+        ]
     if report.baselines:
         failed = {
             engine.adapter: engine.overall
@@ -380,7 +514,8 @@ def _baselines_section(report: Report) -> list[str]:
             lines += [
                 "",
                 f"{code_span(adapter)} failed on {overall.n_failed} of its {overall.n_attempts} "
-                "attempts. A failed attempt scores 0 without any scorer running, so the row"
+                "attempts. A failed attempt scores the worst value of every metric without any "
+                "scorer running, so the row"
                 f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
                 "scorers.",
             ]
@@ -394,8 +529,8 @@ def _baselines_section(report: Report) -> list[str]:
                 "",
                 f"{code_span(adapter)} wrote {overall.n_unscorable} of its {overall.n_attempts} "
                 "outputs "
-                "beyond a published output limit. An unscorable attempt scores 0 without being "
-                "compared, so the row"
+                "beyond a published output limit. An unscorable attempt scores the worst value "
+                "of every metric without being compared, so the row"
                 f"{'s' if len(report.metrics) != 1 else ''} above say nothing about the "
                 "scorers.",
             ]
@@ -417,19 +552,19 @@ def _oracle_section(report: Report) -> list[str]:
         *((f"category {escape_text(name)}", group) for name, group in oracle.by_category.items()),
         *((f"producer {escape_text(name)}", group) for name, group in oracle.by_producer.items()),
     ]
-    rows = [
-        [label, str(group.n_docs), *_metric_cells(group, report.metrics)] for label, group in groups
-    ]
+    rows = [([label, str(group.n_docs)], (), group) for label, group in groups]
     return [
         "## Oracle",
         "",
         "The oracle is the reference rendering of every document's ground-truth tree, written "
         "into a `result.json`, read by the runner's own parser and scored like an engine's "
-        "output. It is not an engine and never ran in a container. It must score at least "
-        f"{ORACLE_MINIMUM:g} on every metric that applies (expected: 1.0); if it does not, the "
-        "scorers are suspect. Its bounds are in the table of the baselines.",
+        "output. It is not an engine and never ran in a container. It must score within "
+        f"{ORACLE_MARGIN:g} of the best value of every metric that applies: at least "
+        f"{1 - ORACLE_MARGIN:g} where higher is better, at most {ORACLE_MARGIN:g} where lower is "
+        "better (expected: the best value itself). If it does not, the scorers are suspect. "
+        "Its bounds are in the table of the baselines.",
         "",
-        *table(["Oracle", "Documents", *_metric_names(report)], rows),
+        *_family_tables(report, ["Oracle", "Documents"], rows),
     ]
 
 
@@ -450,7 +585,7 @@ def _outcomes_section(report: Report) -> list[str]:
         "it runs the attempt, and every status the run recorded except `ok` is a failure. "
         "`unscorable` is assigned when the run is scored, to an `ok` output that exceeds a "
         "published output limit; it is not counted as a failure and has a rate of its own. "
-        "Failed and unscorable attempts both score 0.",
+        "Failed and unscorable attempts both score the worst value of every metric.",
         "",
         *table(header, rows),
     ]

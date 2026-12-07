@@ -21,21 +21,24 @@ Bounds are inclusive ``[min, max]`` pairs on ``value``, ``precision`` and
 ``recall``. ``{applicable: false}`` states that the metric does not apply to the
 document. A case may state expectations for several metrics.
 
-Kinds:
+Kinds, stated with each metric's best value: 1.0 where higher is better, 0.0 where
+lower is better (the scorer registry says which; question S15-Q4):
 
-* ``perfect``: a faithful output. Must score exactly 1.0 on every metric listed.
+* ``perfect``: a faithful output. Must score exactly the best value on every
+  metric listed.
 * ``equivalence``: another representation the policy sanctions. Must score
-  exactly 1.0 as well; that is what "equally correct" means.
+  exactly the best value as well; that is what "equally correct" means.
 * ``known-bad``: a defective output. At least one metric must be bounded
-  strictly below 1.0. A defect often leaves other metrics untouched (a heading
-  written as a bold paragraph still has all its text), and a case can say so by
-  expecting exactly ``[1.0, 1.0]`` for them. Nothing in between: a bound that
-  includes 1.0 without being 1.0 states nothing.
+  strictly away from its best value: below 1.0, or above 0.0 for a distance. A
+  defect often leaves other metrics untouched (a heading written as a bold
+  paragraph still has all its text), and a case can say so by expecting exactly
+  the best value for them. Nothing in between: a bound that includes the best
+  value without being it states nothing.
 
-A case covers a metric as known-bad only where it bounds that metric below 1.0,
-and a metric that does not apply is not covered at all. (A case may consist of
-nothing but ``{applicable: false}`` statements: whether a metric applies must
-not depend on the output.)
+A case covers a metric as known-bad only where it bounds that metric away from
+its best value, and a metric that does not apply is not covered at all. (A case
+may consist of nothing but ``{applicable: false}`` statements: whether a metric
+applies must not depend on the output.)
 
 Fixtures are run by the test suite and by ``docularity verify`` (check V5).
 """
@@ -87,10 +90,20 @@ class Expectation(_Model):
                 raise ValueError(f"{name} bounds must satisfy 0 <= min <= max <= 1")
         return self
 
-    @property
-    def expects_one(self) -> bool:
-        """True if the value is expected to be exactly 1.0."""
-        return self.value == (1.0, 1.0)
+    def expects_exactly(self, best: float) -> bool:
+        """True if the value is expected to be exactly ``best``, the metric's best value."""
+        return self.value == (best, best)
+
+    def excludes(self, best: float) -> bool:
+        """True if the bounds on the value leave ``best`` out."""
+        return self.value is not None and not self.value[0] <= best <= self.value[1]
+
+
+def best_value(metric: str) -> float:
+    """The best value of ``metric``, from the scorer registry (S15-Q4). A metric without a
+    scorer is read as a similarity; running a case on it fails as an unknown metric."""
+    scorer = SCORERS.get(metric)
+    return 1.0 if scorer is None else scorer.best
 
 
 class FixtureCase(_Model):
@@ -103,27 +116,30 @@ class FixtureCase(_Model):
 
     @model_validator(mode="after")
     def _bounds_fit_the_kind(self) -> FixtureCase:
-        below_one = 0
+        away = 0
         applicable = 0
         for metric, expectation in self.expect.items():
             if expectation.value is None:
                 continue
             applicable += 1
-            if expectation.expects_one:
+            best = best_value(metric)
+            if expectation.expects_exactly(best):
                 continue
             if self.kind in ("perfect", "equivalence"):
                 raise ValueError(
-                    f"{self.id}: a {self.kind} case must expect {metric} value [1.0, 1.0]"
+                    f"{self.id}: a {self.kind} case must expect {metric} value [{best}, {best}]"
                 )
-            if expectation.value[1] >= 1.0:
+            if not expectation.excludes(best):
                 raise ValueError(
-                    f"{self.id}: {metric} must be bounded strictly below 1.0 or be exactly "
-                    "[1.0, 1.0]"
+                    f"{self.id}: {metric} must be bounded strictly "
+                    f"{'below' if best == 1.0 else 'above'} {best} or be exactly "
+                    f"[{best}, {best}]"
                 )
-            below_one += 1
-        if self.kind == "known-bad" and applicable and below_one == 0:
+            away += 1
+        if self.kind == "known-bad" and applicable and away == 0:
             raise ValueError(
-                f"{self.id}: a known-bad case must bound at least one metric strictly below 1.0"
+                f"{self.id}: a known-bad case must bound at least one metric strictly away "
+                "from its best value (below 1.0, or above 0.0 for a distance)"
             )
         return self
 
@@ -166,8 +182,8 @@ class CaseResult:
     detail: str
     covers: FixtureKind | None = None
     """The kind of validation this result provides for its metric: the case's
-    kind, except that a known-bad case covers only the metrics it bounds below
-    1.0 and no case covers a metric that does not apply."""
+    kind, except that a known-bad case covers only the metrics it bounds away
+    from their best value and no case covers a metric that does not apply."""
 
     @property
     def label(self) -> str:
@@ -243,7 +259,9 @@ def run_fixture(fixture: LoadedFixture) -> list[CaseResult]:
             else:
                 problem = _judge(scorer.score(reference, candidate), expectation)
             covers: FixtureKind | None = case.kind
-            if not expectation.applicable or (case.kind == "known-bad" and expectation.expects_one):
+            if not expectation.applicable or (
+                case.kind == "known-bad" and expectation.expects_exactly(best_value(metric))
+            ):
                 covers = None
             results.append(
                 CaseResult(

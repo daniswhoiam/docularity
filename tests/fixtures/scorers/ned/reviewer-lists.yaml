@@ -1,0 +1,225 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Lists: a paragraph, a bullet list, a paragraph, a numbered list with a nested bullet list. List items
+  are units in document order, a nested item after its parent (ADR 0028 R1). R = "Bitte mitbringen:
+  Mehl Kakao Zucker Danach: Waschen Schneiden klein fein Kochen"; unit lengths 17, 4, 5, 6, 7, 7, 9, 5,
+  4, 6 (sum 70) plus 9 separating spaces: |R| = 79. text_f1 tokens |B| = 13 (Bitte mitbringen : Mehl
+  Kakao Zucker Danach : Waschen Schneiden klein fein Kochen). No reference word has a list-label shape.
+  "Mehl" {M, e, h, l} and "Kakao" {K, a, k, o} share no character.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Bitte mitbringen:"}
+    - type: list
+      ordered: false
+      items:
+        - inlines: [{type: text, text: "Mehl"}]
+        - inlines: [{type: text, text: "Kakao"}]
+        - inlines: [{type: text, text: "Zucker"}]
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Danach:"}
+    - type: list
+      ordered: true
+      items:
+        - inlines: [{type: text, text: "Waschen"}]
+        - inlines: [{type: text, text: "Schneiden"}]
+          sublists:
+            - type: list
+              ordered: false
+              items:
+                - inlines: [{type: text, text: "klein"}]
+                - inlines: [{type: text, text: "fein"}]
+        - inlines: [{type: text, text: "Kochen"}]
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "2"
+    description: >-
+      The reference rendering style: "-" bullets, "1." numbers, nested list indented. Markers are
+      syntax; O = R, ned 0.
+    output: |
+      Bitte mitbringen\:
+
+      - Mehl
+      - Kakao
+      - Zucker
+
+      Danach\:
+
+      1. Waschen
+      2. Schneiden
+         - klein
+         - fein
+      3. Kochen
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: other-markers-and-numbers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      "*" and "+" bullets, ")" numbers starting at 4 (rendered as a start attribute, not text). Markers
+      are free (policy 2). O = R, ned 0.
+    output: |
+      Bitte mitbringen:
+
+      * Mehl
+      * Kakao
+      * Zucker
+
+      Danach:
+
+      4) Waschen
+      5) Schneiden
+         + klein
+         + fein
+      6) Kochen
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: typed-labels
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Labels typed at the start of each item's text: a bullet U+2022, letters "a)" "b)" "c)", and an en
+      dash (normalized "-", a bullet). Each is a label (labels.LABEL), spells no reference word, so it is
+      set apart and free (policy 2, ADR 0022 A4; ADR 0038 section 3 table). O = R, ned 0.
+    output: |
+      Bitte mitbringen:
+
+      - • Mehl
+      - • Kakao
+      - • Zucker
+
+      Danach:
+
+      1. a) Waschen
+      2. b) Schneiden
+         - – klein
+         - – fein
+      3. c) Kochen
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: html-lists
+    kind: equivalence
+    policy: "5"
+    description: Both lists as HTML ul/ol with the nested ul inside its li. O = R, ned 0.
+    output: |
+      Bitte mitbringen:
+
+      <ul><li>Mehl</li><li>Kakao</li><li>Zucker</li></ul>
+
+      Danach:
+
+      <ol><li>Waschen</li><li>Schneiden<ul><li>klein</li><li>fein</li></ul></li><li>Kochen</li></ol>
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: flattened-and-loose
+    kind: equivalence
+    policy: "2"
+    description: >-
+      The bullet list written loose (blank lines between items, so each item holds a paragraph) and the
+      nested items flattened into the numbered list in the same order. Nesting is not scored (policy
+      2); the order is R's. O = R, ned 0.
+    output: |
+      Bitte mitbringen:
+
+      - Mehl
+
+      - Kakao
+
+      - Zucker
+
+      Danach:
+
+      1. Waschen
+      2. Schneiden
+      3. klein
+      4. fein
+      5. Kochen
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: list-as-paragraphs-with-bullets
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The bullet list written as three paragraphs "• Mehl", "• Kakao", "• Zucker". Outside list items a
+      typed bullet is text (Q115 (a), kept at the S1 checkpoint; ADR 0038 section 1 "a label typed at the
+      start of a plain paragraph" counts). O = "Bitte mitbringen: • Mehl • Kakao • Zucker Danach: ...",
+      three insertions of "• " (2 each): distance 6 (the length difference), |O| = 85. ned = 6/85 =
+      0.070588. text_f1: "•" (U+2022, category Po) is a token; 3 extra, 16 output tokens, 13 matched,
+      F1 = 26/29 = 0.896552.
+    output: |
+      Bitte mitbringen:
+
+      • Mehl
+
+      • Kakao
+
+      • Zucker
+
+      Danach:
+
+      1. Waschen
+      2. Schneiden
+         - klein
+         - fein
+      3. Kochen
+    expect:
+      ned: {value: [0.0705, 0.0706]}
+      text_f1: {value: [0.8965, 0.8966]}
+  - id: items-swapped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "Kakao" before "Mehl". Common prefix "Bitte mitbringen: " and common suffix " Zucker ... Kochen"
+      removed: "Mehl Kakao" against "Kakao Mehl", U = "Mehl" (4), V = "Kakao" (5), disjoint, no space
+      inside. Swap lemma: match V 2(4+1) = 10, match U 2(5+1) = 12, separator alone (offset +1) 5+5 =
+      10, no match 10 (diagonal M/K e/a h/k l/a space/o K/space a/M k/e a/h o/l, no coincidence).
+      Distance 10, ned = 10/79 = 0.126582. text_f1 1.0 (same tokens).
+    output: |
+      Bitte mitbringen:
+
+      - Kakao
+      - Mehl
+      - Zucker
+
+      Danach:
+
+      1. Waschen
+      2. Schneiden
+         - klein
+         - fein
+      3. Kochen
+    expect:
+      ned: {value: [0.1265, 0.1266]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: item-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      "Kakao" missing: delete " Kakao" (6), |O| = 73, distance 6 (length difference). ned = 6/79 =
+      0.075949. text_f1: 12 of 13 matched, 12 output tokens, F1 = 24/25 = 0.96.
+    output: |
+      Bitte mitbringen:
+
+      - Mehl
+      - Zucker
+
+      Danach:
+
+      1. Waschen
+      2. Schneiden
+         - klein
+         - fein
+      3. Kochen
+    expect:
+      ned: {value: [0.0759, 0.0760]}
+      text_f1: {value: [0.9599, 0.9601]}

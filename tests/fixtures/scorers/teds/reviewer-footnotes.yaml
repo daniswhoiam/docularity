@@ -1,0 +1,250 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. A
+  document WITH footnotes: one 3x3 table, Messort, Wert, Fläche / Nord (note
+  n1), 12, 120 m² / Süd, 15 (note n2), 80 m². A footnote reference is not text,
+  so the reference cells read Nord and 15. Reference tree: 3 tr + 9 td, n_ref
+  = 12. S15-Q14: in a document whose ground truth has footnotes, a
+  marker-shaped element in an output cell (a sup or a fragment link whose text
+  is a marker, or a run of superscript digits) is free in any cell: the cell
+  is read with each such element kept or set apart (every subset up to three
+  elements), and the reading closest to the reference cell is used. Everything
+  else in a cell is text. All outputs have the reference's shape, so the
+  distance is the sum of the cell renames (identity mapping; any other costs
+  >= 2). The companion file reviewer-no-footnotes holds the same table
+  without footnotes.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Messwerte der Anlage."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Messort"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+            - {inlines: [{type: text, text: "Fläche"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: n1}]
+            - inlines: [{type: text, text: "12"}]
+            - inlines: [{type: text, text: "120 m²"}]
+        - cells:
+            - inlines: [{type: text, text: "Süd"}]
+            - inlines: [{type: text, text: "15"}, {type: footnote_ref, id: n2}]
+            - inlines: [{type: text, text: "80 m²"}]
+  footnotes:
+    - type: footnote
+      id: n1
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Geschätzt."}]}]
+    - type: footnote
+      id: n2
+      blocks: [{type: paragraph, inlines: [{type: text, text: "Vorläufig."}]}]
+cases:
+  - id: sup-markers
+    kind: perfect
+    policy: "2"
+    description: >-
+      Markers as <sup>1</sup> after Nord and <sup>2</sup> after 15, the notes at
+      the end. Each marked cell has the readings "Nord1" / "Nord" and "152" /
+      "15"; the set-apart reading equals the reference: cost 0. The unit cells
+      keep their ²: "120 m²" is also a reading (everything kept) and equals the
+      reference. Distance 0: TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord<sup>1</sup> | 12 | 120 m² |
+      | Süd | 15<sup>2</sup> | 80 m² |
+
+      <sup>1</sup> Geschätzt.
+
+      <sup>2</sup> Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: markers-left-out
+    kind: equivalence
+    policy: "2"
+    description: >-
+      No markers (optional, policy 2), notes at the end. Every cell equals its
+      reference text: TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      Geschätzt.
+
+      Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: markdown-footnote-syntax
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markdown footnote references Nord[^1] and 15[^2] with their definitions.
+      Each renders as a superscript holding a fragment link whose text is
+      "[1]" / "[2]": one marker-shaped element. The set-apart reading is the
+      reference text: TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord[^1] | 12 | 120 m² |
+      | Süd | 15[^2] | 80 m² |
+
+      [^1]: Geschätzt.
+      [^2]: Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: unicode-superscript-markers
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers as Unicode superscript digits glued to the text: Nord¹ and 15².
+      A run of superscript digits is marker-shaped wherever it stands; read set
+      apart, the cells are Nord and 15. In the unit cells the ² is also
+      marker-shaped, and there the kept reading "120 m²" equals the reference:
+      the closest reading wins in each cell. TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord¹ | 12 | 120 m² |
+      | Süd | 15² | 80 m² |
+
+      ¹ Geschätzt.
+
+      ² Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: markers-on-other-cells
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Markers placed on cells that hold no reference in the ground truth
+      (Messort<sup>1</sup>, 12<sup>2</sup>) and none where the references are.
+      S15-Q14 makes a marker-shaped element free in any cell: the set-apart
+      readings Messort and 12 equal the reference. TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort<sup>1</sup> | Wert | Fläche |
+      |---|---|---|
+      | Nord | 12<sup>2</sup> | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      Geschätzt.
+
+      Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: three-elements-in-unit-cell
+    kind: equivalence
+    policy: "2"
+    description: >-
+      Both markers written after the unit: 120 m²<sup>1</sup><sup>2</sup>. The
+      cell has k = 3 marker-shaped elements (the ² run and two sups), at the
+      limit where every subset is tried (2^3 = 8 readings); the reading that
+      keeps ² and sets both sups apart is "120 m²", the reference: cost 0.
+      TEDS = TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord | 12 | 120 m²<sup>1</sup><sup>2</sup> |
+      | Süd | 15 | 80 m² |
+
+      Geschätzt.
+
+      Vorläufig.
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: long-superscript-is-content
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Nord<sup>1011</sup>: a sup of four digits is not marker-shaped (a marker
+      has one to three), so it is content. The sup is formatting and dropped,
+      its text kept: "Nord1011" against "Nord", 4 insertions over 8: cost 1/2.
+      TEDS = 1 - (1/2)/12 = 23/24 = 0.95833. TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord<sup>1011</sup> | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      Geschätzt.
+
+      Vorläufig.
+    expect:
+      teds: {value: [0.9583, 0.9584]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: marker-typed-as-plain-digit
+    kind: known-bad
+    policy: "2"
+    description: >-
+      Nord1: an ordinary digit in running text is never guessed to be a marker.
+      "Nord1" against "Nord": 1/5. TEDS = 1 - (1/5)/12 = 59/60 = 0.98333.
+      TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord1 | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      1 Geschätzt.
+
+      Vorläufig.
+    expect:
+      teds: {value: [0.9833, 0.9834]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: note-text-inline-in-cell
+    kind: known-bad
+    policy: "2"
+    description: >-
+      QUESTION (see the report). The first note's text placed inline in its
+      cell, "Nord (Geschätzt.)", which policy 2 accepts ("Inline placement of
+      the footnote text is also accepted"). The written definition frees only
+      marker-shaped elements (S15-Q14) and reads everything else in a cell as
+      text, without policy tolerance (S15-Q5 (b)), so this is the value it
+      gives: "Nord (Geschätzt.)" has 17 characters, 13 inserted: cost 13/17.
+      TEDS = 1 - (13/17)/12 = 1 - 13/204 = 191/204 = 0.93627. TEDS-S = 1.
+    output: |
+      Messwerte der Anlage.
+
+      | Messort | Wert | Fläche |
+      |---|---|---|
+      | Nord (Geschätzt.) | 12 | 120 m² |
+      | Süd | 15 | 80 m² |
+
+      Vorläufig.
+    expect:
+      teds: {value: [0.9362, 0.9363]}
+      teds_s: {value: [1.0, 1.0]}

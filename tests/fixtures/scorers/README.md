@@ -37,16 +37,26 @@ cases:
 
 | Kind | Meaning | Bounds |
 |---|---|---|
-| `perfect` | A faithful output. | exactly `[1.0, 1.0]` |
-| `equivalence` | Another representation the policy sanctions. "Equally correct" means it scores the same as perfect. | exactly `[1.0, 1.0]` |
-| `known-bad` | A defective output: something missing, added, duplicated, shuffled or empty. | at least one metric declared strictly below 1.0 |
+| `perfect` | A faithful output. | exactly the metric's best value: `[1.0, 1.0]`, or `[0.0, 0.0]` for `ned` |
+| `equivalence` | Another representation the policy sanctions. "Equally correct" means it scores the same as perfect. | exactly the best value |
+| `known-bad` | A defective output: something missing, added, duplicated, shuffled or empty. | at least one metric declared strictly away from its best value: below 1.0, or above 0.0 for `ned` |
+
+**Each metric's best value** is what the scorer registry states (question S15-Q4): 1.0 where
+higher is better, and 0.0 for `ned`, the one metric where lower is better. For the four metrics
+that are scored per reference table (`teds`, `teds_s`, `grits_con`, `grits_top`) a case's
+`value` is the document's mean over its reference tables.
+
+**A form the policy sanctions is an equivalence only for the metrics that accept it.** The
+field-standard metrics accept none of the policy's alternative forms except a footnote marker
+in a table cell: a merged cell written without spans is an equivalence for `table_cell_f1` and a
+known-bad case for `teds` and `grits_top`.
 
 A defect often leaves other metrics untouched: a heading written as a bold
 paragraph is missing from `heading_f1`, and all its text is still there for
-`text_f1`. A known-bad case can state that by expecting exactly `[1.0, 1.0]` for
-those metrics. Every bound is either strictly below 1.0 or exactly `[1.0, 1.0]`.
-A case counts as a known-bad fixture only for the metrics it bounds below 1.0,
-and no case counts for a metric that does not apply to its document.
+`text_f1`. A known-bad case can state that by expecting exactly the best value for
+those metrics. Every bound is either strictly away from the best value or exactly it.
+A case counts as a known-bad fixture only for the metrics it bounds away from their best
+value, and no case counts for a metric that does not apply to its document.
 
 For known-bad cases, derive the bounds from the metric's definition and say how
 in the description (for example "19 of 38 tokens remain, F1 = 38/57"). Keep them

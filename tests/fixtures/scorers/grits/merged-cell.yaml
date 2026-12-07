@@ -1,0 +1,100 @@
+schema_version: 1
+author: implementer
+description: >
+  One table of 3 rows by 3 columns: "Typ" spans rows 0 and 1, "Jahr" spans columns 1 and 2;
+  then 17 | 28 and Bus | 39 | 40. In the content grid a spanning cell's text stands at
+  every position it covers (Typ Jahr Jahr / Typ 17 28 / Bus 39 40); in the topology grid
+  each position holds its cell's box relative to it: Typ (0,0,1,2) above (0,-1,1,1), Jahr
+  (0,0,2,1) beside (-1,0,1,1), every other position the unit box. The seven texts share no
+  character, so two texts score 1 if equal and 0 otherwise. Against a unit box, each of the
+  four boxes of the spanning cells scores 1/2 (intersection 1 over an enclosing box of 2).
+  Policy 4.1 accepts three ways of writing a merged cell; GriTS has no such tolerance
+  (S15-Q5), while table_cell_f1 accepts all three.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Typ"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "17"}], is_header: true}
+            - {inlines: [{type: text, text: "28"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Bus"}]}
+            - {inlines: [{type: text, text: "39"}]}
+            - {inlines: [{type: text, text: "40"}]}
+cases:
+  - id: written-with-spans
+    kind: perfect
+    policy: "4.1"
+    description: HTML with rowspan and colspan, the grid exactly.
+    output: |
+      <table>
+      <tr><th rowspan="2">Typ</th><th colspan="2">Jahr</th></tr>
+      <tr><th>17</th><th>28</th></tr>
+      <tr><td>Bus</td><td>39</td><td>40</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The value in the top-left cell of each span, the covered cells empty: Typ Jahr "" /
+      "" 17 28 / Bus 39 40. Content: rows score 2, 2 and 3 as they stand and only S(1,0) = 1
+      (Typ) elsewhere, columns 2, 3 and 2 with only C(2,1) = 1 (Jahr) elsewhere, so both
+      align as they stand. Sum: nine positions minus Jahr-"" at (0,2) and Typ-"" at (1,0):
+      7/9. Topology: all output boxes are unit boxes, so a pair scores by the reference box
+      alone, 1/2 at the four positions of spanning cells and 1 elsewhere; only the
+      alignment as they stand pairs all three rows and all three columns. Sum 7: 7/9.
+      Policy 4.1 accepts the form: table_cell_f1 gives 1.
+    output: |
+      | Typ | Jahr |    |
+      |-----|------|----|
+      |     | 17   | 28 |
+      | Bus | 39   | 40 |
+    expect:
+      grits_con: {value: [0.7777, 0.7778]}
+      grits_top: {value: [0.7777, 0.7778]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The value repeated in every covered cell. The content grid is the reference's: 1.
+      Topology: unit boxes, as anchor-only: 7/9. GriTS-Con is 1 where GriTS-Top is not.
+    output: |
+      | Typ | Jahr | Jahr |
+      |-----|------|------|
+      | Typ | 17   | 28   |
+      | Bus | 39   | 40   |
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [0.7777, 0.7778]}
+      table_cell_f1: {value: [1.0, 1.0]}
+
+  - id: spans-and-anchor-only-mixed
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      Jahr with its span, Typ anchor-only. Content: only Typ-"" at (1,0) differs; rows as
+      they stand score 3, 2, 3 and the only other non-zero row pair is S(1,0) = 1, so rows
+      and columns align as they stand: 8/9. Topology: the output boxes are the reference's
+      but at (0,0) and (1,0), unit boxes there that score 1/2 each; rows score 2.5, 2.5, 3
+      as they stand and no other pairing of rows reaches it, columns 2, 3, 3 likewise:
+      8/9.
+    output: |
+      <table>
+      <tr><th>Typ</th><th colspan="2">Jahr</th></tr>
+      <tr><th></th><th>17</th><th>28</th></tr>
+      <tr><td>Bus</td><td>39</td><td>40</td></tr>
+      </table>
+    expect:
+      grits_con: {value: [0.8888, 0.8889]}
+      grits_top: {value: [0.8888, 0.8889]}

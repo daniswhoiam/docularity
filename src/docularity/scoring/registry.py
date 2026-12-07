@@ -26,19 +26,32 @@ from docularity.scoring.allocation_reference import AllocationReference
 from docularity.scoring.bootstrap import BOOTSTRAP_VERSION
 from docularity.scoring.candidate import Candidate
 from docularity.scoring.grid import TABLE_PROJECTION_VERSION
+from docularity.scoring.grits_tables import TableScores, written_grids
 from docularity.scoring.html_dom import MARKDOWN_PROJECTION_VERSION
 from docularity.scoring.labels import LIST_LABEL_VERSION
 from docularity.scoring.metrics import (
     footnote_recall,
+    grits_con,
+    grits_top,
     heading_f1,
+    ned,
     region_recall,
     table_cell_f1,
+    teds,
     teds_policy,
+    teds_s,
     text_f1,
 )
 from docularity.scoring.normalize import NORMALIZER_VERSION
-from docularity.scoring.records import MetricScore, failed_metric_score
+from docularity.scoring.records import (
+    REFERENCE_TABLES,
+    UNPAIRED_OUTPUT_TABLES,
+    MetricScore,
+    failed_metric_score,
+    mean_of_tables,
+)
 from docularity.scoring.reference import REFERENCE_PROJECTION_VERSION, Reference
+from docularity.scoring.teds_reading import TableValues
 from docularity.scoring.tokens import TOKENIZER_VERSION
 
 
@@ -62,6 +75,19 @@ class Direction(enum.Enum):
         return 0.0 if self is Direction.HIGHER_IS_BETTER else 1.0
 
 
+class Family(enum.Enum):
+    """Which of the two sets of metrics a metric belongs to (question S15-Q7).
+
+    The report shows the families side by side and never mixes them: the metrics of one family
+    read an output under the representation policy, the others as the field's own code does.
+    """
+
+    DOCULARITY = "docularity"
+    """Defined by docularity under its representation policy."""
+    FIELD_STANDARD = "field-standard"
+    """Defined elsewhere and computed here as the field computes it (ADR 0038 to 0040)."""
+
+
 @dataclass(frozen=True)
 class Scorer:
     name: str
@@ -71,6 +97,17 @@ class Scorer:
     score: Callable[[Reference, Candidate], MetricScore]
     direction: Direction
     """Which way the metric is better; its best and its worst value follow (S15-Q4)."""
+    family: Family = Family.DOCULARITY
+    tables: Callable[[Reference], int] | None = None
+    """For a metric scored per reference table (ADR 0022, decision B1): how many tables a
+    document has for it, decided by the reference alone. A score then holds one value per
+    table (:attr:`~docularity.scoring.records.MetricScore.per_table`), a mean over documents
+    is taken over tables, and a failed attempt gets the worst value for each. None for a
+    metric with one value per document."""
+
+    @property
+    def per_table(self) -> bool:
+        return self.tables is not None
 
     @property
     def best(self) -> float:
@@ -93,6 +130,32 @@ def _furniture(reference: Reference) -> AllocationReference:
 
 def _allocated(reference: Reference, candidate: Candidate):
     return allocation_of(_furniture(reference), candidate.blocks)
+
+
+def _table_count(reference: Reference) -> int:
+    return len(reference.tables.tables)
+
+
+def _per_table(values: Sequence[float], unpaired_output: int) -> MetricScore:
+    """The score of a document on a metric scored per table, from its tables' values."""
+    per_table = tuple(values)
+    return MetricScore(
+        value=mean_of_tables(per_table),
+        per_table=per_table,
+        counts={REFERENCE_TABLES: len(per_table), UNPAIRED_OUTPUT_TABLES: unpaired_output},
+    )
+
+
+def _teds_score(values: TableValues | None) -> MetricScore:
+    if values is None:
+        return MetricScore(value=None)
+    return _per_table(values.values, values.unpaired_output)
+
+
+def _grits_score(scores: TableScores | None) -> MetricScore:
+    if scores is None:
+        return MetricScore(value=None)
+    return _per_table(scores.f, scores.unpaired_output)
 
 
 SCORERS: Final[Mapping[str, Scorer]] = {
@@ -143,6 +206,62 @@ SCORERS: Final[Mapping[str, Scorer]] = {
         direction=Direction.HIGHER_IS_BETTER,
         applies=lambda reference: teds_policy.applies(reference.tables),
         score=lambda reference, candidate: teds_policy.score(reference.tables, candidate.tables),
+    ),
+    ned.NAME: Scorer(
+        name=ned.NAME,
+        version=ned.VERSION,
+        direction=Direction.LOWER_IS_BETTER,
+        family=Family.FIELD_STANDARD,
+        applies=lambda reference: ned.applies(_furniture(reference)),
+        score=lambda reference, candidate: ned.score(_furniture(reference), candidate.blocks),
+    ),
+    teds.NAME: Scorer(
+        name=teds.NAME,
+        version=teds.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
+        family=Family.FIELD_STANDARD,
+        tables=_table_count,
+        applies=lambda reference: teds.applies(reference.tables),
+        score=lambda reference, candidate: _teds_score(
+            teds.score(reference.tables, reference.tables.written, candidate.tables)
+        ),
+    ),
+    teds_s.NAME: Scorer(
+        name=teds_s.NAME,
+        version=teds_s.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
+        family=Family.FIELD_STANDARD,
+        tables=_table_count,
+        applies=lambda reference: teds_s.applies(reference.tables),
+        score=lambda reference, candidate: _teds_score(
+            teds_s.score(reference.tables, reference.tables.written, candidate.tables)
+        ),
+    ),
+    grits_con.NAME: Scorer(
+        name=grits_con.NAME,
+        version=grits_con.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
+        family=Family.FIELD_STANDARD,
+        tables=_table_count,
+        applies=lambda reference: grits_con.applies(reference.tables),
+        score=lambda reference, candidate: _grits_score(
+            grits_con.score(
+                reference.tables, written_grids(reference.tables.written), candidate.tables
+            )
+        ),
+    ),
+    grits_top.NAME: Scorer(
+        name=grits_top.NAME,
+        version=grits_top.VERSION,
+        direction=Direction.HIGHER_IS_BETTER,
+        family=Family.FIELD_STANDARD,
+        tables=_table_count,
+        applies=lambda reference: grits_top.applies(reference.tables),
+        score=lambda reference, candidate: _grits_score(
+            grits_top.score(
+                reference.tables, written_grids(reference.tables.written), candidate.tables
+            )
+        ),
     ),
 }
 
@@ -197,8 +316,13 @@ def score_output(
 
 def score_failure(metrics: Sequence[str], reference: Reference) -> dict[str, MetricScore]:
     """Scores of a failed or unscorable attempt: each metric's worst value wherever it applies
-    (SPEC principle 2; S15-Q4), 0 for the metrics of slice 1."""
+    (SPEC principle 2; S15-Q4), 0 for the metrics of slice 1; for a metric scored per table,
+    the worst value for every reference table."""
     return {
-        scorer.name: failed_metric_score(scorer.applies(reference), scorer.worst)
+        scorer.name: failed_metric_score(
+            scorer.applies(reference),
+            scorer.worst,
+            None if scorer.tables is None else scorer.tables(reference),
+        )
         for scorer in resolve(metrics)
     }

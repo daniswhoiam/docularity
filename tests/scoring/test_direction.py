@@ -23,7 +23,7 @@ from docularity.scoring.reference import build_reference
 from docularity.scoring.registry import SCORERS, Direction, score_failure, worst_value
 from support.directions import DISTANCE, register
 from support.factories import doc_tree
-from support.pipeline import ALL_METRICS, make_scored_run, unscorable_behavior
+from support.pipeline import SLICE_ONE_METRICS, make_scored_run, unscorable_behavior
 
 # ---------------------------------------------------------------------------
 # The registry
@@ -36,7 +36,7 @@ def test_a_direction_fixes_the_best_and_the_worst_value() -> None:
     assert (Direction.LOWER_IS_BETTER.best, Direction.LOWER_IS_BETTER.worst) == (0.0, 1.0)
 
 
-@pytest.mark.parametrize("metric", ALL_METRICS)
+@pytest.mark.parametrize("metric", SLICE_ONE_METRICS)
 def test_the_metrics_of_slice_one_are_higher_is_better_from_zero_to_one(metric: str) -> None:
     scorer = SCORERS[metric]
     assert scorer.direction is Direction.HIGHER_IS_BETTER

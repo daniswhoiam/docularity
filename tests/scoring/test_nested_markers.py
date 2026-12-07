@@ -22,7 +22,7 @@ from docularity.scoring.pieces import UnitText, text_pieces
 from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
-from docularity.scoring.registry import SCORERS
+from docularity.scoring.registry import SCORERS, Family
 from docularity.scoring.tokens import tokenize
 
 
@@ -48,7 +48,13 @@ def tree(*blocks: dict[str, object], **parts: object) -> DocTree:
 
 def values(document: DocTree, markdown: str) -> dict[str, float | None]:
     reference, candidate = build_reference(document), project_markdown(markdown)
-    return {name: scorer.score(reference, candidate).value for name, scorer in SCORERS.items()}
+    # The docularity family: these tests hold the allocation of body and furniture and the
+    # policy's forms, which the field-standard metrics do not read (their own tests do).
+    return {
+        name: scorer.score(reference, candidate).value
+        for name, scorer in SCORERS.items()
+        if scorer.family is Family.DOCULARITY
+    }
 
 
 def text_f1_score(document: DocTree, markdown: str) -> MetricScore:

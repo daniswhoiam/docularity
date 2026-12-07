@@ -53,6 +53,17 @@ attempt, which gets the metric's worst value, 0. Layer 1 stays unclamped.
 
 The metrics apply to every document whose ground truth has at least one table that
 holds text, as ``teds_policy`` does; that is decided by the ground truth alone.
+
+The limit on a pair (S15-Q15 (a))
+---------------------------------
+The edit distance takes time and memory in proportion to the product of the two trees'
+node counts (rows and cells, and the table node). A pair whose product is past the
+published pair limit (:data:`docularity.adapters.limits.MAX_TABLE_NODE_PAIRS`, the limit
+``teds_policy`` has) is not compared: the output is beyond a published limit, and its
+attempt is ``unscorable``. The limit applies to a pair that differs. A pair that is the
+same table (:func:`same_table`) scores 1 at any size, which is what comparing it gives, so
+the reference rendering of a long table stays scorable. A pair within the limit is
+compared as before, whatever it holds.
 """
 
 from __future__ import annotations
@@ -62,6 +73,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from docularity.adapters.limits import MAX_TABLE_NODE_PAIRS
 from docularity.corpus.tree import (
     Table,
     TableCell,
@@ -71,10 +83,19 @@ from docularity.corpus.tree import (
 )
 from docularity.scoring.cell_readings import cell_readings
 from docularity.scoring.grid import Layout
+from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.normalize import normalize_text
 from docularity.scoring.reference import TableReference
 from docularity.scoring.tables import compare_tables
-from docularity.scoring.teds_core import TedsNode, TedsTree, cell, node, structure_only, teds
+from docularity.scoring.teds_core import (
+    CELL,
+    TedsNode,
+    TedsTree,
+    cell,
+    node,
+    structure_only,
+    teds,
+)
 
 # ---------------------------------------------------------------------------
 # Cell text
@@ -138,6 +159,25 @@ class TableReading:
 WITHOUT_SECTIONS: Final = TableReading(reference=reference_tree, output=output_tree)
 
 
+def same_table(ours: TedsNode, theirs: TedsNode) -> bool:
+    """True if the two trees have the same shape and renaming each node to its counterpart
+    costs nothing: equal tags, and for a cell equal spans and a reading in common. The edit
+    distance of such a pair is 0 and its TEDS 1; no other pair has distance 0, because
+    inserting or deleting a node costs 1."""
+    pending = [(ours, theirs)]
+    while pending:
+        left, right = pending.pop()
+        if left.tag != right.tag or len(left.children) != len(right.children):
+            return False
+        if left.tag == CELL and (
+            (left.colspan, left.rowspan) != (right.colspan, right.rowspan)
+            or set(left.readings).isdisjoint(right.readings)
+        ):
+            return False
+        pending.extend(zip(left.children, right.children, strict=True))
+    return True
+
+
 # ---------------------------------------------------------------------------
 # A document
 # ---------------------------------------------------------------------------
@@ -190,8 +230,14 @@ def score_document(
         theirs = reading.output(tables[partner], markers_possible)
         if structure:
             ours, theirs = structure_only(ours), structure_only(theirs)
-        # S15-Q15 (open): a published size limit for the pair would be checked here,
-        # before the distance, as teds_policy checks MAX_TABLE_NODE_PAIRS.
+        nodes_ours, nodes_theirs = ours.elements + 1, theirs.elements + 1
+        if nodes_ours * nodes_theirs > MAX_TABLE_NODE_PAIRS:
+            if same_table(ours.root, theirs.root):
+                values.append(1.0)
+                continue
+            raise ProjectionError(
+                f"a pair of tables is too large to compare ({nodes_ours} and {nodes_theirs} nodes)"
+            )
         values.append(max(0.0, teds(ours, theirs)))
     # Content as slice 1 reads it where nothing is compared: every marker-shaped element
     # taken for a marker where it can be one (the expression teds_policy counts with).

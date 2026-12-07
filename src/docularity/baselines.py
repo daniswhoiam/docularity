@@ -11,13 +11,24 @@ Adapter     Expected behaviour             Bounds
                                            ``table_cell_f1`` <= the value the policy
                                            implies for flattened text;
                                            ``region_recall`` >= 0.9 and
-                                           ``footnote_recall`` >= 0.9 (decision D2)
+                                           ``footnote_recall`` >= 0.9 (decision D2);
+                                           ``teds``, ``teds_s``, ``grits_con`` and
+                                           ``grits_top`` <= 0.01 (question S15-Q8)
 ==========  =============================  ==========================================
 
 **The two recall metrics** (policy 0.2, section 2.1) are bounded for ``raw-text`` by
 decision D2 of the S1 remainder spec: its dump holds every header, footer and footnote
 text (ADR 0009), so it must find at least 0.9 of them. ``empty`` is bounded on them like
 on every metric.
+
+**The field-standard metrics** (slice 1.5; question S15-Q8, decided (a) on 2026-12-05).
+``empty`` and the oracle are bounded on them like on every metric, in each metric's
+direction: ``empty`` scores at least 0.99 on ``ned``, a distance, and at most 0.01 on the
+four table metrics; the oracle at most 0.01 and at least 0.99. ``raw-text`` has no table,
+so every reference table is without a partner and scores 0: it is bounded at 0.01 on the
+four table metrics. It has no bound on ``ned`` in this slice: its dump holds the tables'
+text as plain text, which the reference text leaves out, so its distance depends on how
+much of a document is table.
 
 **The oracle** (decision D3) is not an adapter. Its row, every document's reference
 rendering scored, must score at least :data:`ORACLE_MINIMUM` on every metric that
@@ -86,13 +97,22 @@ class Bound(_Model):
 #: ``raw-text``'s lower bound on the two recall metrics (decision D2 of the S1 remainder spec).
 RAW_TEXT_RECALL_MINIMUM: Final = 0.9
 
-#: SPEC 3.7 and decision D2, ``raw-text``. No bound is stated for any other metric.
+#: ``raw-text``'s upper bound on the field-standard table metrics (question S15-Q8, decided
+#: (a) on 2026-12-05): a text dump has no table, so every reference table is without a partner.
+RAW_TEXT_TABLE_MAXIMUM: Final = 0.01
+
+#: SPEC 3.7, decision D2 and question S15-Q8, ``raw-text``. No bound is stated for any other
+#: metric: none on ``ned`` in slice 1.5 (S15-Q8), whose value is reported.
 _RAW_TEXT_BOUNDS: Final = (
     Bound(metric="text_f1", kind="at least", limit=0.9),
     Bound(metric="heading_f1", kind="at most", limit=0.1),
     Bound(metric="table_cell_f1", kind="at most", limit=FLATTENED_TABLE_CELL_F1),
     Bound(metric="region_recall", kind="at least", limit=RAW_TEXT_RECALL_MINIMUM),
     Bound(metric="footnote_recall", kind="at least", limit=RAW_TEXT_RECALL_MINIMUM),
+    *(
+        Bound(metric=metric, kind="at most", limit=RAW_TEXT_TABLE_MAXIMUM)
+        for metric in ("teds", "teds_s", "grits_con", "grits_top")
+    ),
 )
 
 BASELINE_ADAPTERS: Final = (EMPTY, RAW_TEXT)

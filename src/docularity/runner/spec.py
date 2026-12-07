@@ -45,7 +45,7 @@ class CorpusRef(_Model):
 
 
 class RunSpec(_Model):
-    spec_version: Literal["0.2"]
+    spec_version: Literal["0.3"]
     corpus: CorpusRef
     engines: Annotated[tuple[EngineRef, ...], Field(min_length=1)]
     timeout_s: Annotated[float, Field(gt=0, le=MAX_TIMEOUT_S, allow_inf_nan=False)] = (

@@ -1,0 +1,223 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Independent review of teds and teds_s (scorer 1.0.0, ADR 0039), written before
+  the implementation, its tests or the implementer's fixtures were read. Two
+  reference tables that share no token: T1 (3x2) Stadt, Fluss / Bonn, Rhein /
+  Dresden, Elbe, n = 3 + 6 = 9; T2 (2x2) Tier, Beine / Katze, 4, n = 2 + 4 =
+  6. Both metrics hold one value per reference table, in the reference's
+  order; the document value is their mean. Tables are paired as slice 1 pairs
+  them (most matched cells first; a pair sharing no content is not made); a
+  reference table without partner scores 0 on both metrics; an output table
+  without partner is counted and not charged (S15-Q6 (a)).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "Erste Tabelle."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Stadt"}], is_header: true}
+            - {inlines: [{type: text, text: "Fluss"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Bonn"}]
+            - inlines: [{type: text, text: "Rhein"}]
+        - cells:
+            - inlines: [{type: text, text: "Dresden"}]
+            - inlines: [{type: text, text: "Elbe"}]
+    - type: paragraph
+      inlines: [{type: text, text: "Zweite Tabelle."}]
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Tier"}], is_header: true}
+            - {inlines: [{type: text, text: "Beine"}], is_header: true}
+        - cells:
+            - inlines: [{type: text, text: "Katze"}]
+            - inlines: [{type: text, text: "4"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "4"
+    description: >-
+      Both tables as pipe tables, in order. Each pairs with its counterpart and
+      scores 1: mean (1 + 1)/2 = 1 on both metrics.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+
+      Zweite Tabelle.
+
+      | Tier | Beine |
+      |---|---|
+      | Katze | 4 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: second-table-missing
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T2 left out (SPEC 3.6 missing table). T1 scores 1, T2 has no partner and
+      scores 0: mean (1 + 0)/2 = 0.5 on both metrics.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+
+      Zweite Tabelle.
+    expect:
+      teds: {value: [0.4999, 0.5001]}
+      teds_s: {value: [0.4999, 0.5001]}
+
+  - id: tables-swapped
+    kind: equivalence
+    policy: "2"
+    description: >-
+      LIMIT, not a sanctioned form: T2 written before T1, against policy 2
+      ("Tables ... in order"). Pairing is by content, so each table still pairs
+      with its counterpart and scores 1: mean 1 on both metrics. No table metric
+      sees the order of tables (ned leaves tables out), so the defect cannot be
+      written as a known-bad case; it is written as an equivalence and marked
+      here, as the reviewer README does for such outputs.
+    output: |
+      Zweite Tabelle.
+
+      | Tier | Beine |
+      |---|---|
+      | Katze | 4 |
+
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+
+  - id: extra-unrelated-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Both tables right, plus an invented third table Planet, Monde / Mars, 2
+      that shares no token with either. It stays unpaired and is counted, not
+      charged: T1 = T2 = 1, mean 1 on both metrics. table_cell_f1 charges it:
+      U = 6 + 4 = 10 units, M = 10, W = 4 cells of the unpaired table: F1 =
+      2M / (U + M + W) = 20/24 = 5/6.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+
+      Zweite Tabelle.
+
+      | Tier | Beine |
+      |---|---|
+      | Katze | 4 |
+
+      | Planet | Monde |
+      |---|---|
+      | Mars | 2 |
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [0.8333, 0.8334]}
+
+  - id: second-table-column-dropped
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T2 written without its Beine column: 2 tr + 2 td = 4 nodes; delete the
+      two Beine-column cells, 2 = the count difference; n = 6: TEDS(T2) = 1 -
+      2/6 = 2/3. T1 = 1. Mean (1 + 2/3)/2 = 5/6 = 0.83333 on both metrics.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+
+      Zweite Tabelle.
+
+      | Tier |
+      |---|
+      | Katze |
+    expect:
+      teds: {value: [0.8333, 0.8334]}
+      teds_s: {value: [0.8333, 0.8334]}
+
+  - id: tables-merged-into-one
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Both tables written as one pipe table: T1's three rows, then T2's two
+      (5 tr + 10 td = 15 nodes). It pairs with T1 (6 matched cells against at
+      most 4 for T2, the first criterion of the pairing); T2 has no partner, 0.
+      TEDS(T1): insert T2's 2 tr and 4 td, 6 = the count difference; n = 15:
+      1 - 6/15 = 0.6. Mean (0.6 + 0)/2 = 0.3 on both metrics.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+      | Tier | Beine |
+      | Katze | 4 |
+
+      Zweite Tabelle.
+    expect:
+      teds: {value: [0.2999, 0.3001]}
+      teds_s: {value: [0.2999, 0.3001]}
+
+  - id: second-table-unrelated-same-shape
+    kind: known-bad
+    policy: "4"
+    description: >-
+      T2 replaced by a table of the same shape that shares nothing with any
+      reference table (Vogel, Flügel / Amsel, 2). No matched cell, no repeated
+      cell, token similarity 0: the pair is not made (B3), T2 has no partner and
+      scores 0 on both metrics, TEDS-S included although the structure is
+      identical (the pairing reads the text). T1 = 1. Mean 0.5 on both.
+    output: |
+      Erste Tabelle.
+
+      | Stadt | Fluss |
+      |---|---|
+      | Bonn | Rhein |
+      | Dresden | Elbe |
+
+      Zweite Tabelle.
+
+      | Vogel | Flügel |
+      |---|---|
+      | Amsel | 2 |
+    expect:
+      teds: {value: [0.4999, 0.5001]}
+      teds_s: {value: [0.4999, 0.5001]}
+
+  - id: empty-output
+    kind: known-bad
+    policy: "4"
+    description: >-
+      Empty output: both reference tables without partner, 0 and 0; mean 0 on
+      both metrics.
+    output: ""
+    expect:
+      teds: {value: [0.0, 0.0]}
+      teds_s: {value: [0.0, 0.0]}

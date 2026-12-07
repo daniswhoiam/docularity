@@ -1,20 +1,17 @@
 """``ned``, the normalized edit distance of the body text (ADR 0038).
 
-The fixtures of ``tests/fixtures/scorer-pending/ned/`` are run here. They are in the format of
-``tests/fixtures/scorers/`` and move there when ``ned`` is registered; until then the fixture
-model, which expects 1.0 of a perfect case, and ``docularity verify`` (V5) do not read them.
-Here a perfect or equivalence case must expect exactly 0.0 of ``ned``, its best value, and a
-known-bad case must bound ``ned`` strictly above 0.0 or another metric strictly below 1.0.
+Its fixtures are in ``tests/fixtures/scorers/ned/`` and are run with every other metric's by
+``tests/scoring/test_fixtures.py`` and by ``docularity verify`` (V5). A perfect or equivalence
+case expects exactly 0.0 of ``ned``, its best value, and a known-bad case bounds it strictly
+above 0.0. The tests here hold the counts derived by hand and the properties.
 """
 
 from __future__ import annotations
 
 from collections import Counter
-from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
-import yaml
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -33,7 +30,6 @@ from support.forms import Form
 from support.overlap_trees import in_a_p1_limit
 from support.trees import doc_trees
 
-PENDING = Path(__file__).resolve().parents[1] / "fixtures" / "scorer-pending" / "ned"
 AGREED = Path(__file__).resolve().parents[1] / "fixtures" / "scorers"
 
 
@@ -45,90 +41,6 @@ def _furniture(tree: DocTree) -> AllocationReference:
 
 def score_ned(tree: DocTree, markdown: str) -> MetricScore:
     return ned.score(_furniture(tree), project_markdown(markdown).blocks)
-
-
-# --- the pending fixtures ------------------------------------------------------------------
-
-
-@dataclass(frozen=True)
-class _Case:
-    label: str
-    kind: str
-    tree: DocTree
-    output: str
-    expect: dict[str, fx.Expectation]
-
-
-def _pending() -> list[_Case]:
-    cases: list[_Case] = []
-    for path in sorted(PENDING.glob("*.yaml")):
-        raw = yaml.safe_load(path.read_text(encoding="utf-8"))
-        assert raw["schema_version"] == 1
-        assert raw["author"] in ("implementer", "reviewer")
-        tree = DocTree.model_validate(raw["tree"])
-        for case in raw["cases"]:
-            expect = {
-                metric: fx.Expectation.model_validate(bounds)
-                for metric, bounds in case["expect"].items()
-            }
-            cases.append(
-                _Case(f"{path.stem}/{case['id']}", case["kind"], tree, case["output"], expect)
-            )
-    return cases
-
-
-_CASES = _pending()
-
-
-def _judge(case: _Case, metric: str, expectation: fx.Expectation) -> str | None:
-    reference = build_reference(case.tree)
-    candidate = project_markdown(case.output)
-    if metric == ned.NAME:
-        assert reference.furniture is not None
-        result = ned.score(reference.furniture, candidate.blocks)
-    else:
-        result = SCORERS[metric].score(reference, candidate)
-    if not expectation.applicable:
-        return None if result.value is None else f"expected not applicable, got {result.value}"
-    assert expectation.value is not None
-    low, high = expectation.value
-    if result.value is None or not low <= result.value <= high:
-        return f"{metric} = {result.value!r}, expected [{low}, {high}]; counts {result.counts}"
-    return None
-
-
-@pytest.mark.parametrize(
-    ("case", "metric"),
-    [(case, metric) for case in _CASES for metric in case.expect],
-    ids=[f"{case.label}[{metric}]" for case in _CASES for metric in case.expect],
-)
-def test_pending_fixture_expectation_holds(case: _Case, metric: str) -> None:
-    problem = _judge(case, metric, case.expect[metric])
-    assert problem is None, problem
-
-
-@pytest.mark.parametrize("case", _CASES, ids=[case.label for case in _CASES])
-def test_pending_fixture_bounds_fit_the_kind(case: _Case) -> None:
-    """The fixture rules of ``tests/fixtures/scorers/README.md``, with ``ned``'s best value 0."""
-    assert case.kind in ("perfect", "equivalence", "known-bad")
-    worse = 0
-    for metric, expectation in case.expect.items():
-        if expectation.value is None:
-            continue
-        best = 0.0 if metric == ned.NAME else 1.0
-        if expectation.value == (best, best):
-            continue
-        assert case.kind == "known-bad", f"a {case.kind} case must expect {metric} = {best}"
-        low, high = expectation.value
-        assert (low > best) if best == 0.0 else (high < best), (metric, expectation.value)
-        worse += 1
-    if case.kind == "known-bad":
-        assert worse, "a known-bad case must bound a metric away from its best value"
-
-
-def test_the_pending_fixtures_cover_every_kind() -> None:
-    kinds = {case.kind for case in _CASES if ned.NAME in case.expect}
-    assert kinds == {"perfect", "equivalence", "known-bad"}
 
 
 # --- exact counts, derived by hand ---------------------------------------------------------
