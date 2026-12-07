@@ -351,10 +351,10 @@ Every attempt is counted. `timeout` and `malformed` are assigned by the harness 
 - Corpus manifest SHA-256: `9508709ec728310565387e71b6bf747374ff323902668394c5d03f7c728e54d5`
 - Spec version 0.3, policy version 0.2
 - Repetitions: 2, timeout: 60 s per document
-- Harness (run): docularity 0.1.0, f49d5defb49db532842753bbbcdb6c50bc187b15
-- Harness (scoring): docularity 0.1.0, f49d5defb49db532842753bbbcdb6c50bc187b15
+- Harness (run): docularity 0.1.0, bd7eaf270b683263dff00854d9b869b52523a16b
+- Harness (scoring): docularity 0.1.0, bd7eaf270b683263dff00854d9b869b52523a16b
 - Scorers: footnote_recall 1.0.0, grits_con 1.0.0, grits_top 1.0.0, heading_f1 1.2.0, ned 1.0.0, region_recall 1.0.0, table_cell_f1 1.3.0, teds 1.0.0, teds_policy 1.3.0, teds_s 1.0.0, text_f1 2.0.0
-- Scoring components: bootstrap 2, list_labels 1, markdown_projection 5, normalizer 2, output_limits 1, reference_projection 6, table_projection 3, tokenizer 2
+- Scoring components: bootstrap 2, list_labels 1, markdown_projection 5, normalizer 2, output_limits 2, reference_projection 6, table_projection 3, tokenizer 2
 - Confidence intervals: percentile bootstrap, 10000 resamples of trees, seed 20260101, 95 % (bootstrap version 2)
 - Host: macOS-26.6.2-arm64-arm-64bit, Apple M2 Pro (10 logical CPUs), 32.0 GiB RAM, Python 3.12.12, Unicode 15.0.0
 - Container runtime: fake 0.0.0-fake (client 0.0.0-fake), FakeOS, fake64, 4 CPUs, 8.0 GiB
