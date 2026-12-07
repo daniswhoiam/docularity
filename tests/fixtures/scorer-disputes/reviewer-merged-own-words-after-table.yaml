@@ -1,0 +1,95 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Second round, written after reading allocation._merged_copies to investigate which copy C3's
+  absorption sets aside (the written definition does not say). Tree order: a table whose merged cell
+  "Nord" spans two rows, then "Es wächst Nord." and "Nord bleibt vorn.", both holding the value's word
+  as body text. R = "Es wächst Nord. Nord bleibt vorn." = 15 (2+1+6+1+5) + 1 + 17 (4+1+6+1+5) = 33
+  characters. text_f1 |B| = 5 cells + 4 + 4 = 13. Merged value "Nord": extra = 1, own = 3, own^fill =
+  1, own^out = 2. Expected, from ADR 0038 section 3 ("the tokens text_f1 counts for the body, each
+  where the output has it") and policy 4.1 (only the repeated value is a copy): the copy C3 absorbs
+  is a repeated table value, never a body paragraph's own word.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}], is_header: true}
+            - {inlines: [{type: text, text: "Wert"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}], rowspan: 2}
+            - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "20"}]}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Es wächst Nord."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Nord bleibt vorn."}
+cases:
+  - id: pipe-duplicated
+    kind: perfect
+    policy: "4.1"
+    description: The table as a pipe table in the duplicated form, then the paragraphs. O = R, ned 0.
+    output: |
+      | Region | Wert |
+      |---|---|
+      | Nord | 10 |
+      | Nord | 20 |
+
+      Es wächst Nord.
+
+      Nord bleibt vorn.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: flattened-anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The table flattened in the anchor-only form ("20" without "Nord"), in tree order. Nothing to
+      absorb (C3: 3 occurrences outside tables, own^out 2, P[Nord] = 0). O = "Region Wert Nord 10 20 "
+      + R: R is a suffix, distance 6+1+4+1+4+1+2+1+2+1 = 23, |O| = 56. ned = 23/56 = 0.410714.
+      text_f1 1.0.
+    output: |
+      Region Wert
+
+      Nord 10
+
+      20
+
+      Es wächst Nord.
+
+      Nord bleibt vorn.
+    expect:
+      ned: {value: [0.4107, 0.4108]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: flattened-duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >-
+      The same in the duplicated form ("Nord 20"). C3: four occurrences outside tables in output order
+      (two table rows, then the two paragraphs), surplus = min(1, 4 - 2) = 1, P[Nord] = 4 - 3 = 1: one
+      copy absorbed; text_f1 1.0. Expected: one of the two table "Nord" is set aside, so O = "Region
+      Wert Nord 10 20 " + R or "Region Wert 10 Nord 20 " + R, distance 23, |O| = 56, ned = 23/56 =
+      0.410714, the same as the anchor-only form (policy 4.1: the forms are equally correct). Taking
+      the first own^out occurrences in output order as the body's own would instead set aside the
+      "Nord" of "Es wächst Nord." and leave "Region Wert Nord 10 Nord 20 Es wächst . Nord bleibt
+      vorn." (57), at a distance of 32: ned = 32/57 = 0.561404. (Corrected after the run: the
+      description first said "about 31"; an independent Wagner-Fischer table gives 32. The expected
+      value is unchanged.)
+    output: |
+      Region Wert
+
+      Nord 10
+
+      Nord 20
+
+      Es wächst Nord.
+
+      Nord bleibt vorn.
+    expect:
+      ned: {value: [0.4107, 0.4108]}
+      text_f1: {value: [1.0, 1.0]}

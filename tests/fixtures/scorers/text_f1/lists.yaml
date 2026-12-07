@@ -168,8 +168,8 @@ cases:
     description: >
       Labels typed into the text instead of written as list syntax: two bullet
       characters and the labels "a)" and "b)". They are not Markdown markers,
-      so their 6 tokens are added content: precision 13/19, F1 = 26/32. (Whether
-      typed labels should be free is an open question for the maintainer.)
+      so their 6 tokens are added content: precision 13/19, F1 = 26/32. (Q115,
+      decided 2026-12-04: labels typed into paragraphs are not free.)
     output: |
       Zum Mitnehmen:
 

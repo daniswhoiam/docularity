@@ -14,10 +14,16 @@ from pathlib import Path
 
 import pytest
 
+from docularity.adapters.runtime import ContainerRequest
 from docularity.baselines import Bound
 from docularity.canonical import pretty_json
+from docularity.corpus.tree import DocTree
+from docularity.jsonl import write_records
 from docularity.report import build as report_build
+from docularity.report.build import report_run
 from docularity.report.model import Report
+from docularity.runner.context import load_run
+from docularity.runner.layout import RunLayout
 from docularity.scoring import aggregate as aggregate_module
 from docularity.scoring import bootstrap
 from docularity.scoring.aggregate import (
@@ -29,9 +35,16 @@ from docularity.scoring.aggregate import (
 )
 from docularity.scoring.bootstrap import Interval, PairedDifference
 from docularity.scoring.oracle import ORACLE_ROW
-from docularity.scoring.records import ScoreRecord
+from docularity.scoring.records import MetricScore, ScoreRecord, read_scores
+from docularity.scoring.reference_markdown import render_reference_markdown
+from docularity.scoring.run import score_run
 from docularity.verify import checks
+from docularity.verify.checks import v04_denominators as v04
+from docularity.verify.context import VerifyContext
 from support.checkouts import make_checkout, needs_git
+from support.directions import DISTANCE, register
+from support.factories import make_run_env
+from support.fake_runtime import FakeBehavior, FakeRuntime, doc_of, engine_of, ok_markdown, timeout
 from support.generated_run import make_paired_run
 from support.pipeline import (
     ALL_METRICS,
@@ -51,6 +64,7 @@ from support.pipeline import (
     structured_baseline_behavior,
     unscorable_behavior,
 )
+from support.tables import document, paragraph, table
 
 
 @pytest.fixture(autouse=True)
@@ -359,7 +373,7 @@ def test_a_failed_attempt_given_a_score_is_caught(run: ScoredRun) -> None:
         return records
 
     edit_jsonl(run.layout.scores, credit)
-    assert "non-zero text_f1 score" in findings(run)
+    assert "failed attempt has a text_f1 score other than the worst value" in findings(run)
 
 
 def test_an_inflated_score_is_caught(run: ScoredRun) -> None:
@@ -928,7 +942,7 @@ def test_a_report_in_another_layout_is_caught(run: ScoredRun) -> None:
 def test_an_escape_in_place_of_a_character_is_caught(run: ScoredRun) -> None:
     """The same string, spelled with an escape: equal once parsed, another text in the file."""
     backslash = chr(92)
-    edit_report_text(run, '"schema_version": "4"', f'"schema_version": "{backslash}u0034"')
+    edit_report_text(run, '"schema_version": "5"', f'"schema_version": "{backslash}u0035"')
     result = run.verify()
     (v4,) = (check for check in result.results if check.id == "V4")
     assert len(v4.findings) == 1
@@ -1211,7 +1225,11 @@ def successes_only(group: GroupAggregate) -> GroupAggregate:
         name: metric
         if metric.mean is None
         else MetricAggregate(
-            mean=min(1.0, metric.mean * scale), n_docs=metric.n_docs, interval=metric.interval
+            mean=min(1.0, metric.mean * scale),
+            n_docs=metric.n_docs,
+            n_samples=metric.n_samples,
+            interval=metric.interval,
+            unpaired_output_tables=metric.unpaired_output_tables,
         )
         for name, metric in group.metrics.items()
     }
@@ -1407,3 +1425,239 @@ def test_an_edited_producer_or_oracle_number_fails_v4_and_v9(
     result = pinned.verify()
     assert {"V4", "V9"} <= set(result.failed_ids), result.failed_ids
     assert expected in " ".join(next(c for c in result.results if c.id == "V4").findings)
+
+
+# ---------------------------------------------------------------------------
+# A metric where lower is better (question S15-Q4, decided (a) on 2026-12-05)
+# ---------------------------------------------------------------------------
+
+#: shaky's failed attempt in :func:`support.pipeline.unscorable_behavior`.
+FAILED = ("shaky", "alpha-doc-2")
+
+
+@pytest.fixture
+def distance_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ScoredRun:
+    """text_f1 and a distance on the run of the unscorable tests: one unscorable attempt, one
+    failure, the rest faithful. Both score the distance's worst value, 1."""
+    register(monkeypatch)
+    healthy = make_scored_run(tmp_path, behavior=unscorable_behavior, metrics=("text_f1", DISTANCE))
+    assert_passes(healthy.verify(), "V3", "V4")
+    return healthy
+
+
+@pytest.mark.parametrize("target", [FAILED, UNSCORABLE], ids=["failed", "unscorable"])
+def test_a_failed_attempt_given_a_better_distance_is_caught(
+    distance_run: ScoredRun, target: tuple[str, str]
+) -> None:
+    """0 is the best value of a distance: a failure that "scores" it is the dropped failure."""
+
+    def credit(records: list[Json]) -> list[Json]:
+        record = next(r for r in records if is_attempt(r, *target))
+        assert record["metrics"][DISTANCE]["value"] == 1.0
+        record["metrics"][DISTANCE]["value"] = 0.0
+        return records
+
+    edit_jsonl(distance_run.layout.scores, credit)
+    assert f"failed attempt has a {DISTANCE} score other than the worst value" in findings(
+        distance_run
+    )
+
+
+def _count_a_missing_distance_as_zero(run: ScoredRun) -> None:
+    """The forger's run: the failed attempt's distance is left out of its score record, and the
+    report counts the attempt at 0, the best value, as a recomputation that took 0 for the worst
+    value of every metric would. Every file is written the way the harness writes it."""
+    context = load_run(run.run_dir)
+    credited: list[ScoreRecord] = []
+    stripped: list[ScoreRecord] = []
+    for record in read_scores(run.layout.scores):
+        if (record.engine, record.doc_id) == FAILED:
+            # model_copy does not validate: the record a forger would hold in memory.
+            credited.append(
+                record.model_copy(
+                    update={"metrics": {**record.metrics, DISTANCE: MetricScore(value=0.0)}}
+                )
+            )
+            stripped.append(
+                record.model_copy(update={"metrics": {"text_f1": record.metrics["text_f1"]}})
+            )
+        else:
+            credited.append(record)
+            stripped.append(record)
+    write_records(run.layout.scores, stripped)
+    forged = report_build.build_report(context, credited)
+    run.layout.report_json.write_text(pretty_json(forged), encoding="utf-8")
+
+
+def test_a_missing_distance_is_recomputed_at_its_worst_value(distance_run: ScoredRun) -> None:
+    """V4's own aggregation counts a repetition without a usable score at its metric's worst
+    value. Were it 0, this run would pass link 3: the report and the recomputation would agree."""
+    _count_a_missing_distance_as_zero(distance_run)
+    expected = (
+        f"shaky/default overall: {DISTANCE} mean 0.16666666666666666, recomputed 0.3333333333333333"
+    )
+    assert expected in findings(distance_run)
+    partial = v04.check_without_outputs(VerifyContext(run_dir=distance_run.run_dir)).findings
+    assert any(expected in finding for finding in partial), partial
+
+
+# ---------------------------------------------------------------------------
+# Metrics scored per reference table (slice 1.5; the audit of 2026-12-05, finding 1)
+# ---------------------------------------------------------------------------
+
+TABLE_METRICS = ("teds", "teds_s", "grits_con", "grits_top")
+
+#: Documents of no, one and three tables: a mean over tables is not a mean over documents.
+_TABLE_DOCS: dict[str, tuple[str, tuple[Json, ...]]] = {
+    "no-table": ("prose", (paragraph("Ein Absatz ohne jede Tabelle."),)),
+    "one-table": ("tables", (paragraph("Bestand"), table(["Ort", "Menge"], ["Ulm", "12"]))),
+    "three-tables": (
+        "tables",
+        (
+            paragraph("Preise"),
+            table(["Ware", "Preis"], ["Brot", "3"]),
+            paragraph("Lager"),
+            table(["Halle", "Raum"], ["Nord", "400"]),
+            paragraph("Personal"),
+            table(["Name", "Rolle"], ["Ada", "Leitung"]),
+        ),
+    ),
+}
+
+
+def _table_tree(doc_id: str) -> DocTree:
+    return document(*_TABLE_DOCS[doc_id][1])
+
+
+def _table_behavior(request: ContainerRequest) -> FakeBehavior:
+    """steady is faithful, shaky times out on the document of three tables, empty writes
+    nothing and raw-text writes the first paragraph only."""
+    doc_id, engine = doc_of(request), engine_of(request)
+    if engine == "shaky" and doc_id == "three-tables":
+        return timeout()
+    if engine == "empty":
+        return ok_markdown("")
+    if engine == "raw-text":
+        return ok_markdown("Preise\n")
+    return ok_markdown(render_reference_markdown(_table_tree(doc_id)))
+
+
+@pytest.fixture
+def tabled(tmp_path: Path) -> ScoredRun:
+    """A healthy run of all eleven metrics on documents with different numbers of tables."""
+    repo = make_checkout(tmp_path / "checkout")
+    env = make_run_env(
+        tmp_path / "work",
+        docs=[(doc_id, category) for doc_id, (category, _) in _TABLE_DOCS.items()],
+        engines=("steady", "shaky", "empty", "raw-text"),
+        metrics=ALL_METRICS,
+        trees=_table_tree,
+    )
+    outcome = env.execute(FakeRuntime(_table_behavior), repo=repo)
+    score_run(outcome.run_dir, repo=repo)
+    report_run(outcome.run_dir)
+    healthy = ScoredRun(
+        env=env, layout=RunLayout(outcome.run_dir), behavior=_table_behavior, repo=repo
+    )
+    assert_passes(healthy.verify(), "V3", "V4")
+    return healthy
+
+
+def _set_tables(record: Json, values: list[float]) -> None:
+    """Give a score record ``values`` as the tables of every table metric, consistently."""
+    for metric in TABLE_METRICS:
+        score = record["metrics"][metric]
+        score["per_table"] = values
+        score["value"] = math.fsum(values) / len(values)
+        if score["counts"]:
+            score["counts"]["reference_tables"] = len(values)
+
+
+def test_a_mean_over_tables_is_recomputed_from_the_ground_truths_tables(tabled: ScoredRun) -> None:
+    """The healthy run: steady has four reference tables at 1, shaky one at 1 and three at 0."""
+    report = Report.model_validate_json(tabled.layout.report_json.read_bytes())
+    by_engine = {engine.adapter: engine.overall.metrics["teds"] for engine in report.engines}
+    assert (by_engine["steady"].mean, by_engine["steady"].n_docs) == (1.0, 2)
+    assert by_engine["steady"].n_samples == 4
+    assert by_engine["shaky"].mean == 0.25  # not 0.5, the mean over its two documents
+
+
+@needs_git
+def test_a_failed_record_that_claims_more_tables_is_caught_without_recomputing_over_them(
+    tabled: ScoredRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Audit finding 1 (a): a failed attempt's record may hold any number of worst values, and
+    every one of them is valid. V4 must name the record and must not bootstrap over a number
+    of tables the run directory states: the number of tables is the ground truth's."""
+    claimed = 20_000  # four metrics of it stay under the limit on a record's size
+
+    def claim(records: list[Json]) -> list[Json]:
+        (record,) = [r for r in records if (r["engine"], r["doc_id"]) == ("shaky", "three-tables")]
+        _set_tables(record, [0.0] * claimed)
+        return records
+
+    edit_jsonl(tabled.layout.scores, claim)
+    largest = 0
+    real = v04.mean_interval
+
+    def watched(values: Sequence[float], trees: Sequence[str] | None = None) -> Interval:
+        nonlocal largest
+        largest = max(largest, len(values))
+        return real(values, trees)
+
+    monkeypatch.setattr(v04, "mean_interval", watched)
+    text = findings(tabled)
+    assert "another number of tables than the ground truth" in text
+    assert "shaky/default/three-tables#0 (teds: 20000, the ground truth has 3)" in text
+    assert largest <= 4, f"V4 recomputed a mean over {largest} values; the corpus has 4 tables"
+
+
+@needs_git
+def test_a_table_dropped_from_every_engines_record_is_caught_without_the_stored_outputs(
+    tabled: ScoredRun,
+) -> None:
+    """Audit finding 1 (b): every engine's record of one document holds two of its three
+    tables, consistently, and the report is rebuilt from them. The document then weighs two
+    tables in every mean. Without the stored outputs nothing re-scores the records, so V4 has
+    to know the number of tables from the ground truth."""
+
+    def shorten(records: list[Json]) -> list[Json]:
+        for record in records:
+            if record["doc_id"] == "three-tables":
+                _set_tables(record, record["metrics"]["teds"]["per_table"][:2])
+        return records
+
+    edit_jsonl(tabled.layout.scores, shorten)
+    tabled.rereport()
+    partial = v04.check_without_outputs(VerifyContext(run_dir=tabled.run_dir)).findings
+    joined = " ".join(partial)
+    assert "another number of tables than the ground truth" in joined, partial
+    assert "steady/default/three-tables#0 (teds: 2, the ground truth has 3)" in joined
+    # The recomputation counts the document with its three tables, the missing one at 0.
+    assert "steady/default overall: teds averaged over 3 values, recomputed 4" in joined
+    assert "another number of tables than the ground truth" in findings(tabled)
+
+
+@needs_git
+def test_an_oracle_record_with_another_number_of_tables_is_caught(tabled: ScoredRun) -> None:
+    def shorten(records: list[Json]) -> list[Json]:
+        for record in records:
+            if record["doc_id"] == "three-tables":
+                _set_tables(record, [1.0, 1.0])
+        return records
+
+    edit_jsonl(tabled.layout.oracle, shorten)
+    text = findings(tabled)
+    assert "oracle/default/three-tables#0 (teds: 2, the ground truth has 3)" in text
+
+
+@needs_git
+def test_ground_truth_that_cannot_be_read_leaves_the_table_means_unrecomputed(
+    tabled: ScoredRun,
+) -> None:
+    """Without the ground truth V4 does not know how many tables a document has. It says so
+    and does not fall back on what the records claim."""
+    entry = tabled.env.corpus.manifest.documents[0]
+    tabled.env.corpus.gt_path(entry).write_text("{}", encoding="utf-8")
+    partial = " ".join(v04.check_without_outputs(VerifyContext(run_dir=tabled.run_dir)).findings)
+    assert "the number of reference tables of each document is not known" in partial

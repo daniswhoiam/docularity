@@ -15,9 +15,10 @@ They are kept here, outside `tests/fixtures/scorers/`, so that:
 
 | File | Question | Today | Reviewer expects |
 |---|---|---|---|
+| `reviewer-merged-own-words-after-table.yaml` | S15-Q21 (deferred): which copies of a merged-cell value `ned` sets aside when a table is written as paragraphs and the body has the same word (case `flattened-duplicated`) | 32/57: the first copies in output order are the body's own, so a word of a later paragraph is set aside | 23/56: a copy from the flattened table is set aside, as in the anchor-only form of the same output |
 
-The directory holds no disputed case at present. The last two were decided and moved
-to the agreed fixtures in WP2 of the S1 remainder (2026-12-03):
+Before it, the last two were decided and moved to the agreed fixtures in WP2 of the S1
+remainder (2026-12-03):
 
 - `typed-list-markers-in-a-cell.yaml` to `tests/fixtures/scorers/table_cell_f1/`,
   unchanged: typed list labels are free (ADR 0022 A4, Q17), and the scorers now give

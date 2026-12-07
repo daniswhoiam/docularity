@@ -1,0 +1,70 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A list whose items really begin with label-shaped text, "(a)" and "(b)": content of the ground truth.
+  A typed label in an output list item is read as content where it spells a reference word that the
+  plain words leave over, and set apart (free) otherwise (text_f1 docstring, typed list labels; ADR
+  0038: what is free in text_f1 is free in ned, what counts there counts here). R = "(a) Antrag
+  stellen (b) Frist beachten": 18 + 1 + 18 = 37 characters. text_f1 tokens ( a ) Antrag stellen ( b )
+  Frist beachten: |B| = 10.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: list
+      ordered: false
+      items:
+        - inlines: [{type: text, text: "(a) Antrag stellen"}]
+        - inlines: [{type: text, text: "(b) Frist beachten"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >-
+      The items as written. "(a)" and "(b)" are label-shaped, but each spells a reference word left over
+      by the plain words, so each is content. O = R, ned 0.
+    output: |
+      - (a) Antrag stellen
+      - (b) Frist beachten
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: labels-dropped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The engine drops the item labels: O = "Antrag stellen Frist beachten" (29). Delete "(a) " and
+      "(b) " (4 each): distance 8 = |R| - |O|. ned = 8/37 = 0.216216. text_f1: 4 of 10 matched, 4
+      output tokens, F1 = 8/14 = 0.571429.
+    output: |
+      - Antrag stellen
+      - Frist beachten
+    expect:
+      ned: {value: [0.2162, 0.2163]}
+      text_f1: {value: [0.5714, 0.5715]}
+  - id: labels-swapped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      "(b)" on the first item and "(a)" on the second. Each still spells a reference word left over (one
+      label per word, in output order), so both are content: O = "(b) Antrag stellen (a) Frist
+      beachten", same length, two positions differ (b/a, a/b); a single edit of equal-length strings
+      fixes one position, so the distance is 2. ned = 2/37 = 0.054054. text_f1 1.0 (same multiset).
+    output: |
+      - (b) Antrag stellen
+      - (a) Frist beachten
+    expect:
+      ned: {value: [0.0540, 0.0541]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: labels-reshaped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The labels written "a)" and "b)". They are labels (letter plus ")") but spell no reference word
+      ("(a)" is the word), so they are set apart: O = "Antrag stellen Frist beachten", distance 8, ned
+      = 8/37 = 0.216216. text_f1 as for dropped labels: F1 = 8/14 = 0.571429.
+    output: |
+      - a) Antrag stellen
+      - b) Frist beachten
+    expect:
+      ned: {value: [0.2162, 0.2163]}
+      text_f1: {value: [0.5714, 0.5715]}

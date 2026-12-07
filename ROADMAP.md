@@ -17,7 +17,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 | C2 | Runs are complete and failures are counted | V3/V4 checks with mutation tests | S1 | done (M1) |
 | C3 | Results are reproducible from receipts | Byte-identical re-report (V9); deterministic re-run (V11) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
 | C4 | Scorers are validated, not trusted | Fixtures written by an independent reviewer; property tests; baseline bounds (V5/V6) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
-| C5 | Native results are comparable to the field | NED, TEDS, TEDS-S, GriTS reported alongside docularity metrics; deviations documented | S1.5 | planned |
+| C5 | Native results are comparable to the field | NED, TEDS, TEDS-S, GriTS reported alongside docularity metrics; deviations documented | S1.5 | evidence complete, comparable in definition (the corpus is generated); checkpoint posted 2026-12-05 (`docs/checkpoints/S1.5.md`), waiting for review |
 | C6 | Any benchmark: external benchmarks are run faithfully | Official evaluator as a pinned scorer adapter; published parity experiment within declared tolerance | S2 | planned |
 | C7 | Official numbers are never blended with docularity's own views | Report schema separates them; a verify check enforces it | S2 | planned |
 | C8 | Your documents: private corpora are supported | Local-only corpus mode; no document leaves the machine except to engines the user configured (verify check) | S3 | planned |
@@ -51,7 +51,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
   - Builds are made reproducible now; images are published at launch.
   - Left for launch (question Q104, 2026-12-04): `verify` rebuilds each adapter image from its files and compares digests. Slice 1 compares the image's revision label with the files, which stops a mistake but not an image built by hand.
 
-### S1.5 — Field-standard metrics for native benchmarks *(small)*
+### S1.5 — Field-standard metrics for native benchmarks *(small; built; checkpoint reviewed 2026-12-07)*
 - **Goal:** make native results comparable with published work.
 - **Scope:**
   - Add normalized edit distance (text), TEDS and TEDS-S (tables), and GriTS-Con and GriTS-Top (cells), using the standard definitions.
@@ -73,6 +73,11 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
   - Corpora are described with Croissant metadata, and results are exported in Every Eval Ever format.
 - **Exit:** C6, C7 and C12 (results side) are proven. Parity docs are published, including any engines that failed to reproduce, with an explanation.
 - **Next importer after S2:** olmOCR-Bench, whose unit-test protocol stresses a different scorer shape.
+- **Carried into S2 from the review of the S1.5 checkpoint** (2026-12-07), each decided on real documents:
+  - Q115: a list written as paragraphs with a typed bullet. The bullet is text today.
+  - The pair limit of the table metrics (S15-Q15): its value, and whether a run may set it. It is 4,000,000 pairs and fixed today; a table of 280 rows and 6 columns has 1,961 nodes.
+  - Q112: `unscorable` for the whole attempt or per metric. The whole attempt today.
+  - S15-Q23: the Every Eval Ever export's rows for the metrics that are averaged over tables.
 
 ### S3 — Your documents
 - **Goal:** rigorous benchmarking on private, real documents.

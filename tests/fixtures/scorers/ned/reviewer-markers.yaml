@@ -1,0 +1,118 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Second round. Marker-shaped elements in a document without footnotes (allowance A = 3 * 0 = 0), and a
+  reference word built from two inline runs: P1 is "Der Ums" + strong "atz" + " stieg deutlich.", whose
+  words are "Der Umsatz stieg deutlich." (runs joined without a separator). R = "Der Umsatz stieg
+  deutlich. Die Kosten sanken. Siehe Abschnitt 2." = 26 + 1 + 18 (3+1+6+1+7) + 1 + 18 (5+1+9+1+2) =
+  64 characters. text_f1 |B| = 13. An element C5 counts beyond the allowance is written after the rest
+  of its piece, joined to it (ADR 0038 section 3; body_text docstring).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Ums"}
+        - type: strong
+          inlines:
+            - {type: text, text: "atz"}
+        - {type: text, text: " stieg deutlich."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Kosten sanken."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Siehe Abschnitt 2."}
+cases:
+  - id: strong-inside-a-word
+    kind: perfect
+    policy: "5"
+    description: >-
+      The strong run written inside the word, as the tree has it. O = R, ned 0.
+    output: |
+      Der Ums**atz** stieg deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt 2.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: plain
+    kind: equivalence
+    policy: "5"
+    description: >-
+      No formatting. O = "Der Umsatz stieg ..." = R, ned 0. (A reference side that put a space between
+      inline runs would read "Ums atz" and give 1/65.)
+    output: |
+      Der Umsatz stieg deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt 2.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: linked-section-number
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "2" written as a link [2](#s2): marker-shaped, but its kept reading "2." spells the reference word
+      "2.", so it is content (text_f1 step b). O = R, ned 0.
+    output: |
+      Der Umsatz stieg deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt [2](#s2).
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: superscript-section-number
+    kind: equivalence
+    policy: "5"
+    description: >-
+      "2" written as a superscript: the word "²." spells "2." on its kept reading, content. O = R, ned 0.
+    output: |
+      Der Umsatz stieg deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt <sup>2</sup>.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: stray-superscript-glued
+    kind: known-bad
+    policy: "2"
+    description: >-
+      A superscript "3" glued to "stieg" in a document without footnotes. "stieg" is placed with the
+      element set apart; A = 0, so C5 counts it and its token "3" is written after its piece: "stieg3".
+      O = "Der Umsatz stieg3 deutlich. ...", |O| = 65, one insertion. ned = 1/65 = 0.015385. text_f1:
+      13 matched, 1 counted, 14 output tokens, F1 = 26/27 = 0.962963.
+    output: |
+      Der Umsatz stieg<sup>3</sup> deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt 2.
+    expect:
+      ned: {value: [0.0153, 0.0154]}
+      text_f1: {value: [0.9629, 0.9630]}
+  - id: stray-superscript-apart
+    kind: known-bad
+    policy: "2"
+    description: >-
+      The same superscript standing apart: a marker-only word; its "3" matches no unmatched reference
+      token (step e), so it is set apart and counted (A = 0), written as a word of its own: O = "Der
+      Umsatz stieg 3 deutlich. ...", |O| = 66, two insertions ("3" and a space). ned = 2/66 = 0.030303.
+      text_f1: F1 = 26/27 = 0.962963.
+    output: |
+      Der Umsatz stieg <sup>3</sup> deutlich.
+
+      Die Kosten sanken.
+
+      Siehe Abschnitt 2.
+    expect:
+      ned: {value: [0.0303, 0.0304]}
+      text_f1: {value: [0.9629, 0.9630]}

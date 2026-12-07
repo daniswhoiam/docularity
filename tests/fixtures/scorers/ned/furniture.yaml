@@ -1,0 +1,156 @@
+schema_version: 1
+author: implementer
+description: >
+  Two body paragraphs, the first with a footnote reference after "world"; a header, a
+  footer and the footnote. The reference text is the body alone (S15-Q3 (a)): "Hello world.
+  Mehr Text.", 23 characters (a reference contributes nothing). Output text that the
+  allocation of ADR 0028 reads as a header, footer or footnote is set aside as text_f1 sets
+  it aside.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Hello world"}
+        - {type: footnote_ref, id: "n1"}
+        - {type: text, text: "."}
+    - type: paragraph
+      inlines: [{type: text, text: "Mehr Text."}]
+  footnotes:
+    - type: footnote
+      id: "n1"
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Eine Anmerkung."}]
+  regions:
+    - type: region
+      kind: header
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "ACME GmbH"}]
+    - type: region
+      kind: footer
+      blocks:
+        - type: paragraph
+          inlines: [{type: text, text: "Seite eins"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: >
+      Header at the top, footer at the bottom, the note as a Markdown footnote with its
+      marker. Header, footer and note are credited and set aside; the marker is optional
+      (policy 2). Distance 0.
+    output: |
+      ACME GmbH
+
+      Hello world[^1].
+
+      Mehr Text.
+
+      Seite eins
+
+      [^1]: Eine Anmerkung.
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: header-repeated-and-note-as-block
+    kind: equivalence
+    policy: "2"
+    description: >
+      The header written at the top and again before the footer ("counts once, even if the
+      engine repeats it"), the note as a plain block at the end without a marker. The second
+      header copy is held and neutral (ADR 0028 C4). Distance 0.
+    output: |
+      ACME GmbH
+
+      Hello world.
+
+      Mehr Text.
+
+      ACME GmbH
+
+      Seite eins
+
+      Eine Anmerkung.
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: note-as-a-block-between-paragraphs
+    kind: equivalence
+    policy: "2"
+    description: >
+      The note as a block of its own between the two paragraphs, its marker a superscript
+      ("inline placement of the footnote text is also accepted"). Distance 0.
+    output: |
+      ACME GmbH
+
+      Hello world<sup>1</sup>.
+
+      Eine Anmerkung.
+
+      Mehr Text.
+
+      Seite eins
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: furniture-left-out
+    kind: known-bad
+    policy: "2"
+    description: >
+      No header, footer or note. ned compares the body alone and does not see it; the two
+      recall metrics do.
+    output: |
+      Hello world.
+
+      Mehr Text.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      region_recall: {value: [0.0, 0.0]}
+      footnote_recall: {value: [0.0, 0.0]}
+
+  - id: note-inline-in-brackets
+    kind: known-bad
+    policy: "2"
+    description: >
+      The note inside the sentence, in brackets the engine typed. The note's text is credited
+      and set aside; the brackets are body text (Q79 (a)), as in text_f1. The words "(Eine"
+      and "Anmerkung.)." are cut where the note begins and ends, so "(" and ")." stay, two
+      words apart: output text "Hello world ( ). Mehr Text.", 27 characters. Common prefix
+      "Hello world" and suffix ". Mehr Text."; between them " ( )" (4 characters) is
+      inserted. Distance 4 over 27.
+    output: |
+      ACME GmbH
+
+      Hello world (Eine Anmerkung.).
+
+      Mehr Text.
+
+      Seite eins
+    expect:
+      ned: {value: [0.14814814814814814, 0.14814814814814814]}
+
+  - id: note-written-twice
+    kind: known-bad
+    policy: "2"
+    description: >
+      The note as a block after the first paragraph and again at the end. The first copy is
+      credited; the second is held, and a note written again costs precision in text_f1 (ADR
+      0028 C4, Q93), so it counts here: output text "Hello world. Mehr Text. Eine Anmerkung.",
+      39 characters, 16 inserted (" Eine Anmerkung."), the length difference. Distance 16 over
+      39.
+    output: |
+      ACME GmbH
+
+      Hello world.
+
+      Eine Anmerkung.
+
+      Mehr Text.
+
+      Seite eins
+
+      Eine Anmerkung.
+    expect:
+      ned: {value: [0.41025641025641024, 0.41025641025641024]}

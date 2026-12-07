@@ -1,0 +1,217 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Markdown syntax against text that looks like syntax. The output is parsed as Markdown with HTML
+  (html_dom), so what the output's Markdown means is what counts: link URLs and markers are syntax
+  (policy 5.1), escapes and entities are resolved (5.2), and text an engine fails to escape becomes
+  syntax and is lost. Tree: heading "Kontakt und Links" (17), paragraph "Mehr auf " + link "unserer
+  Seite" (href https://example.org) + "." (23), "Code: x_y und *z* bleiben." (5+1+3+1+3+1+3+1+8 = 26),
+  "1. Mai ist frei." (2+1+3+1+3+1+5 = 16), "Firma A & B <GmbH>" (5+1+1+1+1+1+1+1+6 = 18). R = the five
+  joined by spaces, |R| = 17+1+23+1+26+1+16+1+18 = 104. text_f1 tokens: 3 + 5 + 11 (Code : x _ y und
+  * z * bleiben .) + 6 (1 . Mai ist frei .) + 5 (Firma A & B <GmbH>; "<" and ">" are math symbols,
+  not punctuation) = 30.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 2
+      inlines:
+        - {type: text, text: "Kontakt und Links"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Mehr auf "}
+        - type: link
+          href: "https://example.org"
+          inlines:
+            - {type: text, text: "unserer Seite"}
+        - {type: text, text: "."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Code: x_y und *z* bleiben."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "1. Mai ist frei."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Firma A & B <GmbH>"}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "5"
+    description: >-
+      The reference rendering style: all ASCII punctuation escaped, the link as [text](<url>). O = R,
+      ned 0.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](<https://example.org>)\.
+
+      Code\: x\_y und \*z\* bleiben\.
+
+      1\. Mai ist frei\.
+
+      Firma A \& B \<GmbH\>
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: light-escaping
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Only what must be escaped is escaped ("x_y" is safe inside a word), "&" and "<" ">" as entities.
+      O = R, ned 0.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](https://example.org).
+
+      Code: x_y und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: html-heading-and-link
+    kind: equivalence
+    policy: "5"
+    description: The heading as h2 and the link as an a element; tags are syntax. O = R, ned 0.
+    output: |
+      <h2>Kontakt und Links</h2>
+
+      Mehr auf <a href="https://example.org">unserer Seite</a>.
+
+      Code: x_y und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: reference-link-code-span-comment
+    kind: equivalence
+    policy: "5"
+    description: >-
+      A reference-style link with its definition (the definition shows nothing), "x_y" in a code span
+      (formatting, its text kept), and an HTML comment block at the end. O = R, ned 0.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite][web].
+
+      [web]: https://example.org
+
+      Code: `x_y` und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+
+      <!-- Ende -->
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: paragraph-as-code-block
+    kind: equivalence
+    policy: "1"
+    description: >-
+      The last paragraph in a fenced code block: its text is kept literally, "&" and "<GmbH>" included
+      (how content is represented is free, policy 1). O = R, ned 0.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](https://example.org).
+
+      Code: x_y und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      ```
+      Firma A & B <GmbH>
+      ```
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: url-written-out
+    kind: known-bad
+    policy: "5"
+    description: >-
+      The link written as text plus its URL in brackets: "Mehr auf unserer Seite
+      (https://example.org).". The URL is now visible text the document does not show: " (" + 19 + ")"
+      = 22 characters inserted before ".", |O| = 126, distance 22. ned = 22/126 = 0.174603. text_f1:
+      9 extra tokens ( https : / / example . org ), 39 output tokens, F1 = 60/69 = 0.869565.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf unserer Seite (https://example.org).
+
+      Code: x_y und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+    expect:
+      ned: {value: [0.1746, 0.1747]}
+      text_f1: {value: [0.8695, 0.8696]}
+  - id: asterisks-not-escaped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "*z*" not escaped: CommonMark reads it as emphasis, so the asterisks are syntax and the output
+      shows "z". Two deletions, |O| = 102: ned = 2/104 = 0.019231. text_f1: two "*" lost, 28 matched,
+      28 output tokens, F1 = 56/58 = 0.965517.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](https://example.org).
+
+      Code: x_y und *z* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+    expect:
+      ned: {value: [0.0192, 0.0193]}
+      text_f1: {value: [0.9655, 0.9656]}
+  - id: number-not-escaped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "1. Mai ist frei." not escaped: an ordered list item whose text is "Mai ist frei." (the number is
+      list numbering, not text; the item's first word "Mai" is no label). Delete "1. " (3), |O| = 101:
+      ned = 3/104 = 0.028846. text_f1: "1" and one "." lost, F1 = 56/58 = 0.965517.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](https://example.org).
+
+      Code: x_y und \*z\* bleiben.
+
+      1. Mai ist frei.
+
+      Firma A &amp; B &lt;GmbH&gt;
+    expect:
+      ned: {value: [0.0288, 0.0289]}
+      text_f1: {value: [0.9655, 0.9656]}
+  - id: angle-brackets-not-escaped
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "<GmbH>" not escaped: a raw HTML open tag (tag name GmbH), which shows no text. Delete " <GmbH>"
+      (7), |O| = 97: ned = 7/104 = 0.067308. text_f1: the token "<GmbH>" lost, 29 matched, 29 output
+      tokens, F1 = 58/59 = 0.983051.
+    output: |
+      ## Kontakt und Links
+
+      Mehr auf [unserer Seite](https://example.org).
+
+      Code: x_y und \*z\* bleiben.
+
+      1\. Mai ist frei.
+
+      Firma A & B <GmbH>
+    expect:
+      ned: {value: [0.0673, 0.0674]}
+      text_f1: {value: [0.9830, 0.9831]}

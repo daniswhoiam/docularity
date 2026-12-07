@@ -1,0 +1,66 @@
+schema_version: 1
+author: implementer
+description: >
+  A cell spanning two columns above two cells. Its tree has 2 rows and 3 cells: n = 5.
+  Policy 4.1 accepts three ways of writing the merged cell; teds and teds_s accept only
+  the one with the span (no policy tolerance, S15-Q5), while table_cell_f1 and
+  teds_policy accept all three.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Gesamt"}], colspan: 2}
+        - cells:
+            - {inlines: [{type: text, text: "Miete"}]}
+            - {inlines: [{type: text, text: "Strom"}]}
+cases:
+  - id: written-with-the-span
+    kind: perfect
+    policy: "4.1"
+    description: HTML with colspan="2".
+    output: |
+      <table>
+      <tr><td colspan="2">Gesamt</td></tr>
+      <tr><td>Miete</td><td>Strom</td></tr>
+      </table>
+    expect:
+      teds: {value: [1.0, 1.0]}
+      teds_s: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: anchor-only
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The value in the first cell, the covered cell empty. The output's first row has two
+      cells of span 1: renaming "Gesamt" (span 2 to 1) costs 1 and the empty cell is
+      inserted, 1; d = 2, n = max(5, 6) = 6. TEDS = TEDS-S = 1 - 2/6 = 2/3. Policy 4.1
+      accepts the form, so the policy's metrics give 1.
+    output: |
+      | Gesamt |  |
+      |--------|--|
+      | Miete  | Strom |
+    expect:
+      teds: {value: [0.6666, 0.6667]}
+      teds_s: {value: [0.6666, 0.6667]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}
+
+  - id: duplicated
+    kind: known-bad
+    policy: "4.1"
+    description: >
+      The value in both covered cells: as anchor-only, the inserted cell holding "Gesamt"
+      instead of nothing; d = 2, n = 6. TEDS = TEDS-S = 2/3.
+    output: |
+      | Gesamt | Gesamt |
+      |--------|--------|
+      | Miete  | Strom  |
+    expect:
+      teds: {value: [0.6666, 0.6667]}
+      teds_s: {value: [0.6666, 0.6667]}
+      table_cell_f1: {value: [1.0, 1.0]}
+      teds_policy: {value: [1.0, 1.0]}

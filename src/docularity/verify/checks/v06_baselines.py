@@ -4,26 +4,31 @@
 
 SPEC 3.7 adds: "If a baseline leaves its bounds, the scorers are suspect and
 verify fails." The two baselines are instruments for the scorers, with the
-bounds of :mod:`docularity.baselines`: ``empty`` outputs nothing and scores at
-most 0.01 on every metric; ``raw-text`` dumps the plain text and scores at least
-0.9 on text_f1, at most 0.1 on heading_f1, at most 0 on table_cell_f1, and at
-least 0.9 on region_recall and footnote_recall (decision D2). The S1 remainder
-spec (section 4, decision D3) adds the oracle row: every document's reference
-rendering, scored, at least 0.99 on every metric that applies. The check:
+bounds of :mod:`docularity.baselines`: ``empty`` outputs nothing and scores
+within 0.01 of every metric's worst value (at most 0.01 where higher is better);
+``raw-text`` dumps the plain text and scores at least 0.9 on text_f1, at most 0.1
+on heading_f1, at most 0 on table_cell_f1, at least 0.9 on region_recall and
+footnote_recall (decision D2), and at most 0.01 on teds, teds_s, grits_con and
+grits_top (question S15-Q8). The S1 remainder spec (section 4, decision D3)
+adds the oracle row: every document's reference rendering, scored, within 0.01
+of the best value of every metric that applies (at least 0.99 where higher is
+better). Each metric's direction, and with it its best and worst value, comes
+from the scorer registry (question S15-Q4). The check:
 
 1. **Both baselines ran.** The run spec lists ``empty`` and ``raw-text``, each
    with config ``default``.
 2. **Every bound can be measured.** The run spec names every metric SPEC 3.7
-   bounds a baseline on: every registered metric for ``empty``, and text_f1,
-   heading_f1 and table_cell_f1 for ``raw-text``.
+   bounds a baseline on: every registered metric for ``empty``, and for
+   ``raw-text`` the metrics named above.
 3. **The baselines ran cleanly.** Every attempt of every engine whose adapter
    is a baseline (in any config) is recorded once and succeeded: a failed
-   attempt scores 0 without any scorer running, so it says nothing about the
-   scorers. An ``unscorable`` attempt, an ``ok`` output beyond a published
-   output limit, is treated as a failed one, with a finding of the same form
-   (question Q114, decided (b) on 2026-12-04, audit finding 9): it too scores 0
-   without its output being compared with the ground truth, and its zeros
-   could otherwise pull a mean back under an "at most" bound. V6 learns it from
+   attempt scores the worst value of every metric without any scorer running,
+   so it says nothing about the scorers. An ``unscorable`` attempt, an ``ok``
+   output beyond a published output limit, is treated as a failed one, with a
+   finding of the same form (question Q114, decided (b) on 2026-12-04, audit
+   finding 9): it too scores the worst values without its output being
+   compared with the ground truth, and they could otherwise pull a mean back
+   inside ``empty``'s bound, which lies at the worst end. V6 learns it from
    the attempt's score record
    (its ``status`` in ``scores.jsonl``); the attempt log knows only ``ok``.
    Every attempt of ``empty`` output the empty string, which is what "outputs
@@ -33,8 +38,14 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
 5. **The bounds hold.** Each bound is judged on the baseline's overall mean,
    computed here from ``attempts.jsonl`` and ``scores.jsonl``: a document's
    score is the mean over its repetitions, with a failed attempt (and anything
-   point 3 or 4 finds) at 0; the mean is over the documents the metric applies
-   to, in manifest order, with :func:`math.fsum`. Whether a metric applies to a
+   point 3 or 4 finds) at the metric's worst value; the mean is over the
+   documents the metric applies to, in manifest order, with :func:`math.fsum`.
+   A metric scored per table (the registry says which; ADR 0022, decision B1)
+   is judged on its mean over reference tables instead: a document counts with
+   as many values as the score records of all engines give it tables, the
+   largest number any of them gives, and a table a record holds no value for
+   counts at the worst value.
+   Whether a metric applies to a
    document is what the score records of all engines say; records that
    disagree are a finding, and the document then counts as one the metric
    applies to. A metric that applies to no document leaves nothing to judge.
@@ -49,8 +60,9 @@ rendering, scored, at least 0.99 on every metric that applies. The check:
    Otherwise a row edited up to its bound would pass rule 9.
 9. **The oracle keeps its bound.** On every metric of the run, the oracle's
    mean over the documents the metric applies to, from ``oracle.jsonl`` (a
-   document without a usable record at 0), is at least 0.99
-   (:func:`docularity.baselines.oracle_bounds`).
+   document without a usable record at the metric's worst value), is within
+   0.01 of the metric's best value: at least 0.99 where higher is better, at
+   most 0.01 where lower is better (:func:`docularity.baselines.oracle_bounds`).
 10. **The report agrees** on the oracle as on the baselines (rule 6).
 
 The aggregation is written here, on purpose not shared with the report builder
@@ -116,6 +128,19 @@ class _Violation:
     observed: float
     n_docs: int
     """The documents the mean is taken over: those the metric applies to."""
+    n_values: int
+    """The values the mean is taken over: one per document, or one per reference table."""
+
+    @property
+    def over(self) -> str:
+        return _over(self.n_docs, self.n_values)
+
+
+def _over(n_docs: int, n_values: int) -> str:
+    """What a mean was taken over, for a finding."""
+    if n_values == n_docs:
+        return f"{n_docs} document(s)"
+    return f"{n_values} table(s) of {n_docs} document(s)"
 
 
 @dataclass
@@ -242,22 +267,28 @@ def _judge_oracle(
     for record in stored:
         by_key.setdefault(record.key, []).append(record)
     bounds = [bound for bound in oracle_bounds(metrics) if bound.metric in SCORERS]
-    applies, _ = _applicability(docs, [bound.metric for bound in bounds], [*scores, *stored])
+    everything = [*scores, *stored]
+    applies, _ = _applicability(docs, [bound.metric for bound in bounds], everything)
+    tables = _table_counts(docs, [bound.metric for bound in bounds], everything)
     for bound in bounds:
-        values = [
-            _oracle_score(by_key.get(key, []), bound.metric)
+        per_document = [
+            _oracle_samples(
+                by_key.get(key, []), bound.metric, tables.get((doc.doc_id, bound.metric))
+            )
             for key, doc in zip(expected, docs, strict=True)
             if applies[(doc.doc_id, bound.metric)]
         ]
+        values = [value for samples in per_document for value in samples]
         if not values:
             continue
         judgement.judged += 1
         observed = math.fsum(values) / len(values)
         if not bound.holds(observed):
-            judgement.violations.append(_Violation(ORACLE_ROW, bound, observed, len(values)))
+            violation = _Violation(ORACLE_ROW, bound, observed, len(per_document), len(values))
+            judgement.violations.append(violation)
             judgement.findings.append(
                 f"the oracle row leaves its bound on {bound.metric}: its mean over "
-                f"{len(values)} document(s) is {observed!r}, decision D3 requires "
+                f"{violation.over} is {observed!r}, decision D3 requires "
                 f"{bound.kind} {bound.limit:g}: the scorers are suspect"
             )
 
@@ -276,12 +307,41 @@ def _judge_oracle(
     return judgement
 
 
-def _oracle_score(records: Sequence[ScoreRecord], metric: str) -> float:
-    """One document's oracle score: anything but one record with a value is 0 (rule 7 says why)."""
-    if len(records) != 1:
-        return 0.0
-    score = records[0].metrics.get(metric)
-    return score.value if score is not None and score.value is not None else 0.0
+def _oracle_samples(records: Sequence[ScoreRecord], metric: str, tables: int | None) -> list[float]:
+    """One document's oracle values: anything but one record with a value is the metric's worst
+    value (rule 7 says why), for each of its ``tables`` where the metric is scored per table."""
+    return _samples(records[0] if len(records) == 1 else None, metric, tables)
+
+
+def _samples(record: ScoreRecord | None, metric: str, tables: int | None) -> list[float]:
+    """The values one score record holds for a metric: its value, or with ``tables`` one value
+    per reference table. Whatever the record does not hold counts at the metric's worst value."""
+    worst = SCORERS[metric].worst
+    score = record.metrics.get(metric) if record is not None else None
+    if tables is None:
+        return [score.value if score is not None and score.value is not None else worst]
+    held = score.per_table if score is not None and score.per_table is not None else ()
+    return [held[index] if index < len(held) else worst for index in range(tables)]
+
+
+def _table_counts(
+    docs: Sequence[DocRef], metrics: Sequence[str], scores: Sequence[ScoreRecord]
+) -> dict[tuple[str, str], int]:
+    """How many reference tables each document has for each of ``metrics`` scored per table.
+
+    The number of tables is a property of the document, the same for every engine, so the
+    records of every engine are consulted and the largest number counts: one record cannot
+    make a document weigh less in a mean. A document no record gives a table counts with one.
+    """
+    per_table = {metric for metric in metrics if metric in SCORERS and SCORERS[metric].per_table}
+    counts = {(doc.doc_id, metric): 1 for doc in docs for metric in per_table}
+    for record in scores:
+        for metric in per_table:
+            score = record.metrics.get(metric)
+            pair = (record.doc_id, metric)
+            if pair in counts and score is not None and score.per_table is not None:
+                counts[pair] = max(counts[pair], len(score.per_table))
+    return counts
 
 
 def _bounds_text(bounds: Sequence[Bound]) -> str:
@@ -377,6 +437,7 @@ def _judge(
         }
     )
     applies, disputed = _applicability(docs, bounded, scores)
+    tables = _table_counts(docs, bounded, scores)
     if disputed:
         judgement.findings.append(
             summarize(
@@ -400,47 +461,57 @@ def _judge(
         )
 
         for bound in bounds:
-            documents = [
-                math.fsum(
-                    _repetition_score(
+            documents: list[list[float]] = []
+            for doc in docs:
+                if not applies[(doc.doc_id, bound.metric)]:
+                    continue
+                per_repetition = [
+                    _repetition_samples(
                         AttemptKey(engine.engine, engine.config, doc.doc_id, repetition),
                         bound.metric,
                         attempts_of,
                         scores_of,
+                        tables.get((doc.doc_id, bound.metric)),
                     )
                     for repetition in range(repetitions)
+                ]
+                documents.append(
+                    [
+                        math.fsum(sample) / repetitions
+                        for sample in zip(*per_repetition, strict=True)
+                    ]
                 )
-                / repetitions
-                for doc in docs
-                if applies[(doc.doc_id, bound.metric)]
-            ]
-            if not documents:
+            values = [value for samples in documents for value in samples]
+            if not values:
                 judgement.nothing_to_judge.append(f"{engine.engine}/{engine.config} {bound.metric}")
                 continue
             judgement.judged += 1
-            observed = math.fsum(documents) / len(documents)
+            observed = math.fsum(values) / len(values)
             if not bound.holds(observed):
-                judgement.violations.append(_Violation(engine, bound, observed, len(documents)))
+                judgement.violations.append(
+                    _Violation(engine, bound, observed, len(documents), len(values))
+                )
     return judgement
 
 
-def _repetition_score(
+def _repetition_samples(
     key: AttemptKey,
     metric: str,
     attempts_of: Mapping[AttemptKey, list[AttemptRecord]],
     scores_of: Mapping[AttemptKey, list[ScoreRecord]],
-) -> float:
-    """One repetition's score: anything but one successful attempt with one score record is 0.
+    tables: int | None,
+) -> list[float]:
+    """One repetition's values: anything but one successful attempt with one score record is the
+    metric's worst value, which a failed attempt scores (S15-Q4), for each of the document's
+    ``tables`` where the metric is scored per table.
 
     Every way of not being that is a finding of its own (rules 3 and 4), so the
-    0 never decides whether the check passes.
+    worst value never decides whether the check passes.
     """
     recorded = attempts_of.get(key, [])
     scored = scores_of.get(key, [])
-    if len(recorded) != 1 or recorded[0].status != OK_STATUS or len(scored) != 1:
-        return 0.0
-    score = scored[0].metrics.get(metric)
-    return score.value if score is not None and score.value is not None else 0.0
+    clean = len(recorded) == 1 and recorded[0].status == OK_STATUS and len(scored) == 1
+    return _samples(scored[0] if clean else None, metric, tables)
 
 
 def _cleanliness(
@@ -493,14 +564,14 @@ def _cleanliness(
     if failed:
         findings.append(
             summarize(f"failed attempt(s) of the baseline {where}", failed)
-            + ": failed attempts score 0 without any scorer running, so its bounds say nothing "
-            "about the scorers"
+            + ": failed attempts score the worst value of every metric without any scorer "
+            "running, so its bounds say nothing about the scorers"
         )
     if unscorable:
         findings.append(
             summarize(f"unscorable attempt(s) of the baseline {where}", unscorable)
-            + ": unscorable attempts score 0 without their output being compared, so its "
-            "bounds say nothing about the scorers"
+            + ": unscorable attempts score the worst value of every metric without their "
+            "output being compared, so its bounds say nothing about the scorers"
         )
     if not_empty:
         findings.append(
@@ -534,7 +605,7 @@ def _verdict(violation: _Violation) -> str:
     bound = violation.bound
     return (
         f"the baseline {violation.engine.engine}/{violation.engine.config} leaves its bound on "
-        f"{bound.metric}: its mean over {violation.n_docs} document(s) is {violation.observed!r}, "
+        f"{bound.metric}: its mean over {violation.over} is {violation.observed!r}, "
         f"SPEC 3.7 requires {bound.kind} {bound.limit:g}: the scorers are suspect"
     )
 

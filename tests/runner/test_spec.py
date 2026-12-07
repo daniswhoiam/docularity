@@ -22,7 +22,7 @@ _MANIFEST_SHA256 = "0" * 64
 def _spec(**fields: str) -> bytes:
     """A valid run spec in YAML; each keyword replaces or adds one top-level field."""
     values = {
-        "spec_version": '"0.2"',
+        "spec_version": '"0.3"',
         "corpus": f'{{manifest: corpus/corpus.json, sha256: "{_MANIFEST_SHA256}"}}',
         "engines": "[{adapter: alpha}]",
         "metrics": "[text_f1]",
@@ -138,7 +138,7 @@ def test_invalid_specs_are_refused(tmp_path: Path, fields: dict[str, str], match
 @pytest.mark.parametrize(
     "raw",
     [
-        pytest.param(b"spec_version: '0.2'\n# caf\xe9\n", id="not-utf-8"),
+        pytest.param(b"spec_version: '0.3'\n# caf\xe9\n", id="not-utf-8"),
         pytest.param(b"engines: [\n", id="not-yaml"),
         pytest.param(b"- a list\n", id="not-a-mapping"),
         pytest.param(b"", id="empty"),

@@ -111,8 +111,8 @@ def unscorable_behavior(request: ContainerRequest) -> FakeBehavior:
 
 
 #: The metrics of slice 1 (SPEC 3.5, and the two recall metrics of policy 0.2 section 2.1,
-#: ADR 0028), in the order the run specs of these tests list them.
-ALL_METRICS: tuple[str, ...] = (
+#: ADR 0028): the docularity family, each a similarity with one value per document.
+SLICE_ONE_METRICS: tuple[str, ...] = (
     "text_f1",
     "region_recall",
     "footnote_recall",
@@ -120,6 +120,14 @@ ALL_METRICS: tuple[str, ...] = (
     "table_cell_f1",
     "teds_policy",
 )
+
+#: The field-standard metrics of slice 1.5 (ADR 0038 to 0040): ``ned`` is a distance, and the
+#: four table metrics hold one value per reference table.
+FIELD_METRICS: tuple[str, ...] = ("ned", "teds", "teds_s", "grits_con", "grits_top")
+
+#: Every registered metric, in the order the run specs of these tests list them. V6 judges
+#: the ``empty`` baseline on each, so a run that is to pass ``verify`` names them all.
+ALL_METRICS: tuple[str, ...] = (*SLICE_ONE_METRICS, *FIELD_METRICS)
 
 #: A run with one faithful engine and the two baseline adapters of SPEC 3.7.
 WITH_BASELINES: tuple[str, ...] = ("steady", "empty", "raw-text")

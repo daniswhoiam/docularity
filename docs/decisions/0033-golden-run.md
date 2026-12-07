@@ -16,8 +16,10 @@
 - **Tests:** `tests/golden/test_archive.py`, `tests/golden/test_golden_machinery.py`,
   `tests/golden/test_golden_outcomes.py`, `tests/golden/test_golden_run.py` (the golden test),
   `tests/verify/test_v04_without_outputs.py`
-- **Golden runs:** `golden/s1/`, the final S1 run `20261204T115022Z-bdd49e9e`;
-  `golden/outcomes/`, the run of every outcome `20261204T120000Z-b19eb37b`
+- **Golden runs:** `golden/s1.5/`, the S1.5 run `20261205T184722Z-e5220f18` (since
+  2026-12-05; it replaces `golden/s1/`, the final S1 run `20261204T115022Z-bdd49e9e`, see
+  "Replaced in slice 1.5" at the end); `golden/outcomes/`, the run of every outcome
+  `20261204T120000Z-638614f8`, rebuilt the same day
 
 ## Context
 
@@ -524,3 +526,25 @@ After the merge, copy the S1 archive to `golden/s1/outputs.tar` in the main chec
 it there with `shasum -a 256 -c outputs.tar.sha256`; it is not committed (D7). When a remote
 exists, it becomes a release asset, and the golden test will need to say where it is fetched
 from.
+
+## Replaced in slice 1.5 (2026-12-05)
+
+Slice 1.5 adds five metrics, a direction per metric and report schema 5 (SPEC 0.3), so a run
+frozen under SPEC 0.2 is stale by this record's own rule (section 4, "current"). As the plan of
+slice 1.5 says (`docs/slices/s1.5.md`, WP8), the run was made again and frozen, and the old
+golden run was removed from the tree. It stays in the history of the branch `s1`.
+
+- **The run:** `20261205T184722Z-e5220f18`, `run.yaml` with eleven metrics under SPEC 0.3, from
+  the clone at `/Users/Shared/docularity` with a clean tree: 2,400 attempts, all `ok`.
+  `docularity verify` passed 12 of 12 checks.
+- **The outputs are the slice-1 run's:** all 2,400 attempts have the status and the
+  `output_sha256` of `golden/s1/attempts.jsonl`; no adapter and no document changed. The
+  archive's hash differs (`d65b519f…` here, `70f16f02…` for slice 1) because every
+  `result.json` holds the wall time its adapter measured, which differs from run to run; the
+  Markdown in them is the same.
+- **`golden/outcomes`** was built again with `tests/golden/build_golden_outcomes.py`, now with
+  eleven metrics.
+- **The golden test** names `s1.5` where it named `s1` (`tests/golden/test_golden_run.py`).
+- **The archive** `golden/s1.5/outputs.tar` (28,088,320 bytes) stays outside git as before
+  (decision D7) and must be copied into a checkout for the re-scoring step.
+

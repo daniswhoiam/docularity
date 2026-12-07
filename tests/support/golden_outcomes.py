@@ -3,7 +3,7 @@
 The S1 golden run has 2,400 attempts, every one ``ok``, one repetition and no ``unscorable``
 output, so re-scoring it never reaches the scoring of a failure, the unscorable path, the
 failure and unscorable rates or the averaging over repetitions (audit finding G3). This run
-reaches all of them, and is frozen as ``golden/outcomes`` next to ``golden/s1``.
+reaches all of them, and is frozen as ``golden/outcomes`` next to ``golden/s1.5``.
 
 - **Corpus:** generated, seed :data:`SEED`, one tree of each of :data:`CATEGORIES` (so every
   metric applies somewhere), rendered by python-docx, which needs no container.

@@ -1,5 +1,6 @@
-# docularity run spec for slice 1 (S1): four engines and the two baseline
-# adapters on the frozen corpus of 400 documents, all six metrics.
+# docularity run spec for slice 1.5 (S1.5): four engines and the two baseline
+# adapters on the frozen corpus of 400 documents, all eleven metrics: the six
+# docularity metrics and the five field-standard metrics (SPEC 0.3, section 3.5).
 #
 # The corpus is not committed; it is reproduced from the generator and its seed:
 #
@@ -18,7 +19,7 @@
 #
 # The oracle row is no engine and is not listed here: `docularity score`
 # computes it from the ground truth (docs/decisions/0031).
-spec_version: "0.2"
+spec_version: "0.3"
 corpus:
   manifest: corpus/corpus.json
   sha256: "c9799d2f236bff069cbb911d417dd6c1bc0f633f78fe2aec9aeebafdb66b18fb"
@@ -44,3 +45,8 @@ metrics:
   - heading_f1
   - table_cell_f1
   - teds_policy
+  - ned
+  - teds
+  - teds_s
+  - grits_con
+  - grits_top

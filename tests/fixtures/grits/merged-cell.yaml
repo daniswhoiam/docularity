@@ -1,0 +1,102 @@
+# GriTS fixtures (S1.5 WP4, layer 2; ADR 0040), written by the implementer. See
+# simple-table.yaml for the format.
+#
+# The table is 3 x 3: "Typ" spans rows 0 and 1, "Jahr" spans columns 1 and 2.
+#
+#   content                    topology (left, top, right, bottom)
+#   Typ  Jahr Jahr             (0,0,1,2)  (0,0,2,1)  (-1,0,1,1)
+#   Typ  17   28               (0,-1,1,1) unit       unit
+#   Bus  39   40               unit       unit       unit
+#
+# The seven texts share no character, so two texts score 1 if equal and 0 otherwise. Against
+# a unit box (0,0,1,1) each of the four boxes of the spanning cells scores 1/2 (intersection
+# 1, enclosing box 2) and a unit box 1.
+#
+# Policy 4.1 accepts three forms of a merged cell; these metrics have no such tolerance, and
+# the cases show what each form scores. In the content grid a spanning cell's text stands at
+# every position it covers, so the duplicated form has the same content grid as the spans,
+# while its topology is that of single cells.
+description: A table with one cell spanning two rows and one spanning two columns.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Typ"}], rowspan: 2, is_header: true}
+            - {inlines: [{type: text, text: "Jahr"}], colspan: 2, is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "17"}], is_header: true}
+            - {inlines: [{type: text, text: "28"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Bus"}]}
+            - {inlines: [{type: text, text: "39"}]}
+            - {inlines: [{type: text, text: "40"}]}
+cases:
+  - id: spans
+    description: HTML with spans, the grid exactly.
+    output: |
+      <table>
+      <tr><th rowspan="2">Typ</th><th colspan="2">Jahr</th></tr>
+      <tr><th>17</th><th>28</th></tr>
+      <tr><td>Bus</td><td>39</td><td>40</td></tr>
+      </table>
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: anchor-only
+    # Content: output Typ Jahr "" / "" 17 28 / Bus 39 40. Row scores: S(0,0) = 2, S(1,1) = 2,
+    # S(2,2) = 3, S(1,0) = 1 (Typ), every other 0: rows align as they stand (7). Columns:
+    # C(0,0) = 2 (Typ, Bus), C(1,1) = 3, C(2,2) = 2 (28, 40), C(2,1) = 1 (Jahr), the rest
+    # 0: as they stand (7). Sum: the nine positions minus Jahr-"" at (0,2) and Typ-"" at
+    # (1,0): 7. P = R = F = 7/9.
+    # Topology: every output box is a unit box, so a pair scores by the reference box alone:
+    # 1/2 at the four positions of spanning cells, 1 elsewhere. Rows score 1.5, 2.5 and 3
+    # whatever they are paired with; only the alignment as they stand pairs all three; the
+    # same for columns (2, 2.5, 2.5). Sum 7: P = R = F = 7/9.
+    description: The value in the top-left cell of each span, the covered cells empty.
+    output: |
+      | Typ | Jahr |    |
+      |-----|------|----|
+      |     | 17   | 28 |
+      | Bus | 39   | 40 |
+    expect:
+      grits_con: {f: [7/9], precision: [7/9], recall: [7/9], upper_bound: [7/9]}
+      grits_top: {f: [7/9], precision: [7/9], recall: [7/9], upper_bound: [7/9]}
+      unpaired_output: 0
+
+  - id: duplicated
+    # Content: the same grid as the reference: 1. Topology: unit boxes, as anchor-only: 7/9.
+    description: The value repeated in every covered cell.
+    output: |
+      | Typ | Jahr | Jahr |
+      |-----|------|------|
+      | Typ | 17   | 28   |
+      | Bus | 39   | 40   |
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [7/9], precision: [7/9], recall: [7/9], upper_bound: [7/9]}
+      unpaired_output: 0
+
+  - id: mixed
+    # Jahr with its span, Typ anchor-only. Content: only Typ-"" at (1,0) differs. Rows as
+    # they stand score 3, 2, 3; the only other non-zero row pair is S(1,0) = 1 (Typ), so
+    # they align as they stand (8); columns likewise (2, 3, 3; C(2,1) = C(1,2) = 1): 8/9.
+    # Topology: the output boxes are the reference's except at (0,0) and (1,0), unit boxes
+    # there: 1/2 each. Row scores as they stand: 2.5, 2.5, 3; the best any other pairing of
+    # rows offers is below (for example S(1,0) = 1/2 + 1/2 + 1/2: R1 and two unit boxes
+    # against a unit box and Jahr's two boxes), and three rows pair only one way: 8.
+    # Columns likewise (2, 3, 3): 8. P = R = F = 8/9.
+    description: Spans for one merged cell, the anchor-only form for the other.
+    output: |
+      <table>
+      <tr><th>Typ</th><th colspan="2">Jahr</th></tr>
+      <tr><th></th><th>17</th><th>28</th></tr>
+      <tr><td>Bus</td><td>39</td><td>40</td></tr>
+      </table>
+    expect:
+      grits_con: {f: [8/9], precision: [8/9], recall: [8/9], upper_bound: [8/9]}
+      grits_top: {f: [8/9], precision: [8/9], recall: [8/9], upper_bound: [8/9]}
+      unpaired_output: 0

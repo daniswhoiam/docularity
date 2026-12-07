@@ -1,0 +1,32 @@
+schema_version: 1
+author: implementer
+description: >
+  A published example with complete inputs, as a one-word document. RapidFuzz's
+  documentation (Levenshtein.distance and Levenshtein.normalized_similarity): "lewenstein"
+  and "levenshtein" are at distance 2 with normalized similarity 0.8181..., which is
+  1 - 2/11; the normalized distance is 2/11.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines: [{type: text, text: "levenshtein"}]
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "5"
+    description: The word itself.
+    output: |
+      levenshtein
+    expect:
+      ned: {value: [0.0, 0.0]}
+
+  - id: rapidfuzz-example
+    kind: known-bad
+    policy: "5"
+    description: >
+      "lewenstein" (10 characters) for "levenshtein" (11): substitute w by v and insert h.
+      Distance 2 over max(11, 10) = 11.
+    output: |
+      lewenstein
+    expect:
+      ned: {value: [0.18181818181818182, 0.18181818181818182]}

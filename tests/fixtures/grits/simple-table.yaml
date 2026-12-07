@@ -1,0 +1,176 @@
+# GriTS fixtures (S1.5 WP4, layer 2; ADR 0040), written by the implementer.
+#
+# Kept outside tests/fixtures/scorers/ while grits_con and grits_top are not registered: the
+# fixture format there has no per-table values, and V5 would refuse an unknown metric. Read
+# by tests/scoring/test_grits_tables.py. Values are per reference table, in the reference's
+# order; fractions are exact ("7/9").
+#
+# Hand derivations. The table is 3 x 2: Ort | Menge / Ulm | 12 / Wyk | 34. The six texts
+# share no character (case counts), so the text similarity of two different texts is 0
+# unless a case says otherwise, and that of equal texts 1. Every reference box is (0,0,1,1).
+description: One table without spans; the forms and the defects of a plain table.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Bestand"}]}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Menge"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Ulm"}]}
+            - {inlines: [{type: text, text: "12"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Wyk"}]}
+            - {inlines: [{type: text, text: "34"}]}
+cases:
+  - id: perfect-pipe
+    description: The table as a pipe table; its header row is a row like the others.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: perfect-html
+    description: The table as HTML, th and td alike.
+    output: |
+      Bestand
+
+      <table>
+      <tr><th>Ort</th><th>Menge</th></tr>
+      <tr><td>Ulm</td><td>12</td></tr>
+      <tr><td>Wyk</td><td>34</td></tr>
+      </table>
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: formatting-and-invisible-characters
+    description: >
+      Formatting inside a cell is dropped; a zero-width space and a no-break space go as
+      policy section 5 says (removed; mapped to a space, then collapsed and stripped).
+    output: |
+      Bestand
+
+      | **Ort** | *Menge* |
+      |---------|---------|
+      | Ulm     | 1&#8203;2 |
+      | Wyk&nbsp; | 34    |
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: changed-cell
+    # s(12, 17) = 2 * 1 / 4 = 1/2 (the block "1"); 7 occurs nowhere else. Every other pair of
+    # rows (or columns) shares no character, so rows and columns align as they stand: the
+    # sum is 5 + 1/2 over 6 positions on each side. Topology is untouched.
+    description: One cell's text differs.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 17    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [11/12], precision: [11/12], recall: [11/12], upper_bound: [11/12]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: missing-row
+    # Rows: reference 0 with output 0 and reference 2 with output 1 (2 each); columns as
+    # they stand (2 each). Sum 4. P = 4/4, R = 4/6, F = 2 * 2/3 / (5/3) = 4/5. Topology: all
+    # unit boxes, every pair 1: the same sums.
+    description: The row "Ulm | 12" is left out.
+    output: |
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [4/5], precision: [1], recall: [2/3], upper_bound: [4/5]}
+      grits_top: {f: [4/5], precision: [1], recall: [2/3], upper_bound: [4/5]}
+      unpaired_output: 0
+
+  - id: blank-header-row
+    # Nothing is dropped: the output grid is 4 x 2 with an empty first row. Content: the
+    # three reference rows align with output rows 1 to 3 (2 each), the empty row is skipped;
+    # columns align as they stand (3 each). Sum 6. P = 6/8, R = 6/6, F = 2 * 3/4 / (7/4) =
+    # 6/7. Topology: every pair scores 1, so every alignment of three rows by two columns
+    # sums 6: the same values.
+    description: >
+      A pipe table whose header row is left empty and the table's first row written below
+      it; table_cell_f1 drops such a row, GriTS reads the grid as it is.
+    output: |
+      Bestand
+
+      |     |       |
+      |-----|-------|
+      | Ort | Menge |
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [6/7], precision: [3/4], recall: [1], upper_bound: [6/7]}
+      grits_top: {f: [6/7], precision: [3/4], recall: [1], upper_bound: [6/7]}
+      unpaired_output: 0
+
+  - id: short-row
+    # Row 1 has one cell; position (1, 1) is covered by none and is read as an empty cell
+    # without spans (ADR 0040, a choice of ours). Content: s(12, "") = 0, so the sum is 5 of
+    # 6 on each side: 5/6. Topology: the empty position is (0,0,1,1) like every other: 1.
+    description: A row written one cell short.
+    output: |
+      Bestand
+
+      <table>
+      <tr><td>Ort</td><td>Menge</td></tr>
+      <tr><td>Ulm</td></tr>
+      <tr><td>Wyk</td><td>34</td></tr>
+      </table>
+    expect:
+      grits_con: {f: [5/6], precision: [5/6], recall: [5/6], upper_bound: [5/6]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 0
+
+  - id: missing-table
+    # The reference table has no partner. It is scored against an empty grid, as the
+    # official code scores an empty prediction: precision 1 (no output positions), recall 0,
+    # F 0, bound 0.
+    description: The table is left out.
+    output: |
+      Bestand
+    expect:
+      grits_con: {f: [0], precision: [1], recall: [0], upper_bound: [0]}
+      grits_top: {f: [0], precision: [1], recall: [0], upper_bound: [0]}
+      unpaired_output: 0
+
+  - id: extra-table
+    # The first table shares no token with the reference, so it stays unpaired (slice 1's
+    # rule B3); the second is paired. The extra table is counted, not scored.
+    description: An added table before the real one.
+    output: |
+      | Xq | Fj |
+      |----|----|
+      | Vb | Zz |
+
+      Bestand
+
+      | Ort | Menge |
+      |-----|-------|
+      | Ulm | 12    |
+      | Wyk | 34    |
+    expect:
+      grits_con: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      grits_top: {f: [1], precision: [1], recall: [1], upper_bound: [1]}
+      unpaired_output: 1

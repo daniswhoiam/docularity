@@ -1,0 +1,182 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Order and the divisor. Three one-word paragraphs whose character sets are pairwise disjoint and hold
+  no space: A = "Ja." {J, a, .}, B = "Nein!" {N, e, i, n, !}, C = "Gut?" {G, u, t, ?}, so every exact
+  distance below can be derived by hand. R = "Ja. Nein! Gut?", |R| = 3+1+5+1+4 = 14. text_f1 tokens
+  Ja . Nein ! Gut ? (|B| = 6). Facts used: removing a common prefix or suffix does not change the
+  distance; |len(X) - len(Y)| is a lower bound; for equal lengths, cost = S + 2D (substitutions,
+  deletions = insertions) = n - M + D with M matched pairs. Swap lemma: for X = U+" "+V and Y = V+"
+  "+U with disjoint alphabets and no space inside U or V, a matched pair is a U-letter pair, a
+  V-letter pair or the separator pair, and no two kinds can stand in one monotone alignment; so the
+  distance is min(2(|U|+1), 2(|V|+1), 2 max(|U|, |V|), |U|+|V|+1 minus diagonal coincidences).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Ja."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Nein!"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Gut?"}
+cases:
+  - id: perfect
+    kind: perfect
+    policy: "2"
+    description: The three paragraphs in order. O = R, ned 0.
+    output: |
+      Ja.
+
+      Nein!
+
+      Gut?
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: one-paragraph
+    kind: equivalence
+    policy: "2"
+    description: >-
+      All three in one paragraph: block boundaries are single spaces (ADR 0038 section 3). O = R, ned 0.
+    output: |
+      Ja. Nein! Gut?
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: first-two-swapped
+    kind: known-bad
+    policy: "2"
+    description: >-
+      O = "Nein! Ja. Gut?". The common suffix " Gut?" goes; left: "Ja. Nein!" against "Nein! Ja."
+      (U = "Ja.", 3; V = "Nein!", 5). Swap lemma: matching V costs 2(3+1) = 8 (delete "Ja. ", insert
+      " Ja."), matching U costs 2(5+1) = 12, the separator alone 2 max = 10, no match 9 (the diagonal
+      J/N a/e ./i space/n N/! e/space i/J n/a !/. has no coincidence). Distance 8, |O| = 14: ned = 8/14
+      = 0.571429. Same multiset of tokens: text_f1 1.0 (order is invisible to it).
+    output: |
+      Nein!
+
+      Ja.
+
+      Gut?
+    expect:
+      ned: {value: [0.5714, 0.5715]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: last-moved-to-front
+    kind: known-bad
+    policy: "2"
+    description: >-
+      O = "Gut? Ja. Nein!" (C moved before A and B). Letters of "Ja. Nein!" are all distinct and match
+      only at offset +5 (X[i] to Y[i+5]), letters of "Gut?" only at offset -10, spaces at offsets +1,
+      +5, -5, -1. An alignment with any pair at offset +5 needs 5 insertions and 5 deletions: cost >=
+      10, and matching all of "Ja. Nein!" reaches 10 (insert "Gut? ", delete " Gut?"). Without an
+      offset +5 pair at most the two spaces match: cost >= 14 - 2 = 12. Distance 10, ned = 10/14 =
+      0.714286. text_f1 1.0.
+    output: |
+      Gut?
+
+      Ja.
+
+      Nein!
+    expect:
+      ned: {value: [0.7142, 0.7143]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: reversed
+    kind: known-bad
+    policy: "2"
+    description: >-
+      O = "Gut? Nein! Ja.". "Nein!" and both spaces match at offset +1 (M = 7), "Ja." and "Gut?" only
+      at offsets +11 and -10. With M = 7 at offset +1: cost = 14 - 7 + D with D >= 1, so 8, reached by
+      "Ja." to "Gut?" (3 substitutions, 1 insertion) and "Gut?" to "Ja." (3 substitutions, 1
+      deletion). With fewer matches cost >= 14 - 6 + 1 = 9, and the diagonal has no coincidence.
+      Distance 8, ned = 8/14 = 0.571429. text_f1 1.0.
+    output: |
+      Gut?
+
+      Nein!
+
+      Ja.
+    expect:
+      ned: {value: [0.5714, 0.5715]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: middle-dropped
+    kind: known-bad
+    policy: "1"
+    description: >-
+      O = "Ja. Gut?", |O| = 8: delete " Nein!" (6), which the length difference bounds from below.
+      ned = 6/14 = 0.428571. text_f1: 4 of 6 matched, 4 output tokens, F1 = 8/10 = 0.8.
+    output: |
+      Ja.
+
+      Gut?
+    expect:
+      ned: {value: [0.4285, 0.4286]}
+      text_f1: {value: [0.7999, 0.8001]}
+  - id: tripled
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The whole text written three times: |O| = 3*14 + 2 = 44, distance 30 (insertions; length
+      difference). The divisor is the longer length: ned = 30/44 = 0.681818 (not 30/14 > 1). text_f1:
+      6 matched, 18 output tokens, F1 = 12/24 = 0.5.
+    output: |
+      Ja.
+
+      Nein!
+
+      Gut?
+
+      Ja.
+
+      Nein!
+
+      Gut?
+
+      Ja.
+
+      Nein!
+
+      Gut?
+    expect:
+      ned: {value: [0.6818, 0.6819]}
+      text_f1: {value: [0.4999, 0.5001]}
+  - id: appended-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >-
+      An added paragraph "Tschüss." at the end: O = R + " Tschüss." (1+8 = 9), |O| = 23, distance 9.
+      ned = 9/23 = 0.391304 (dividing by |R| would give 9/14). text_f1: extra Tschüss and a second ".",
+      8 output tokens, 6 matched, F1 = 12/14 = 0.857143.
+    output: |
+      Ja.
+
+      Nein!
+
+      Gut?
+
+      Tschüss.
+    expect:
+      ned: {value: [0.3913, 0.3914]}
+      text_f1: {value: [0.8571, 0.8572]}
+  - id: unrelated-text
+    kind: known-bad
+    policy: "1"
+    description: >-
+      O = "Plopp-Plopp-Plopp-Plopp" (23 characters from {P, l, o, p, -}, none of which R holds). With no
+      equal pair the distance is max(14, 23) = 23: ned = 23/23 = 1.0, the worst value, for a non-empty
+      output; never above 1. text_f1: nothing matched, F1 = 0.
+    output: |
+      Plopp-Plopp-Plopp-Plopp
+    expect:
+      ned: {value: [1.0, 1.0]}
+      text_f1: {value: [0.0, 0.0]}
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: Empty output. Distance 14, ned = 14/14 = 1.0. text_f1 0.
+    output: ""
+    expect:
+      ned: {value: [1.0, 1.0]}
+      text_f1: {value: [0.0, 0.0]}

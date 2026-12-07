@@ -46,7 +46,9 @@ investigate a disagreement.
 - Invisible characters in outputs are written as escapes in double-quoted YAML
   strings; check the files on disk afterwards, because tool input can turn an
   escape into the literal character.
-- Do not read or port code from other benchmark harnesses.
+- Do not copy, port or adapt code from other benchmark harnesses or metric
+  implementations. You may read them to learn a definition; cite what you read,
+  with repository and commit. Your expected values are still derived by hand.
 
 ## Report
 

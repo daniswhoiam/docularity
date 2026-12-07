@@ -1,0 +1,101 @@
+schema_version: 1
+author: implementer
+description: >
+  One table of 3 rows by 2 columns whose cell "Nord" holds a footnote reference: Region |
+  Umsatz / Nord | 10 / 120 m² | 20, every box a unit box. In a document whose ground truth
+  has footnotes, a marker-shaped element in a cell is free (S15-Q14, as slice 1's Q80): an
+  output cell carries its readings with the element kept and set apart (the readings teds
+  uses), and a pair of positions scores the highest text similarity over them. The
+  reference's text has no marker. GriTS-Top reads no text. One reference table, so a
+  metric's value is that table's F.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Region"}]}
+            - {inlines: [{type: text, text: "Umsatz"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Nord"}, {type: footnote_ref, id: "n"}]}
+            - {inlines: [{type: text, text: "10"}]}
+        - cells:
+            - {inlines: [{type: text, text: "120 m²"}]}
+            - {inlines: [{type: text, text: "20"}]}
+  footnotes:
+    - type: footnote
+      id: "n"
+      blocks:
+        - {type: paragraph, inlines: [{type: text, text: "Geschätzt."}]}
+cases:
+  - id: without-the-marker
+    kind: perfect
+    policy: "2"
+    description: The marker left out, the note below the table.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | 120 m² | 20     |
+
+      Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: with-the-marker
+    kind: equivalence
+    policy: "2"
+    description: >
+      The marker written as a superscript 1: the cell's readings are "Nord1" and "Nord",
+      and the second is the reference's text, so that position scores 1. The marker is
+      "neither rewarded nor penalized" (policy section 2). "120 m²" keeps the reading with
+      its superscript, which is content here.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord<sup>1</sup> | 10 |
+      | 120 m² | 20     |
+
+      <sup>1</sup> Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: marker-on-another-cell
+    kind: equivalence
+    policy: "2"
+    description: >
+      The marker written on "Umsatz", a cell without a reference. In a document with
+      footnotes a marker-shaped element is free in any cell (Q80): the reading without it is
+      "Umsatz", so the table is read as written in the reference: 1.
+    output: |
+      | Region | Umsatz<sup>1</sup> |
+      |--------|--------|
+      | Nord   | 10     |
+      | 120 m² | 20     |
+
+      <sup>1</sup> Geschätzt.
+    expect:
+      grits_con: {value: [1.0, 1.0]}
+      grits_top: {value: [1.0, 1.0]}
+
+  - id: superscript-content-lost
+    kind: known-bad
+    policy: "5"
+    description: >
+      "120 m²" written "120 m": the superscript was content, and no reading of the output
+      cell is the reference's text. s(120 m², 120 m) = 2 * 5 / (6 + 5) = 10/11 (the block
+      "120 m"). The three rows and the two columns align as they stand (the only full
+      alignment of three rows; the cross pairs of the digit cells score at most 1/2), so
+      the sum is 5 + 10/11 over 6 positions: GriTS-Con = 65/66. Topology: 1.
+    output: |
+      | Region | Umsatz |
+      |--------|--------|
+      | Nord   | 10     |
+      | 120 m  | 20     |
+
+      Geschätzt.
+    expect:
+      grits_con: {value: [0.9848, 0.9849]}
+      grits_top: {value: [1.0, 1.0]}

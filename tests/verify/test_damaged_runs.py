@@ -260,7 +260,7 @@ def test_a_huge_file_in_place_of_a_stored_output_fails_v4_unread(run: ScoredRun)
 
 def alias_bomb(levels: int, width: int = 9) -> bytes:
     """A run spec of about 54 bytes per level whose expansion has ``width ** levels`` leaves."""
-    lines = ['spec_version: "0.2"', "engines: [{adapter: steady}]"]
+    lines = ['spec_version: "0.3"', "engines: [{adapter: steady}]"]
     lines.append("l0: &l0 [" + ", ".join([SENTINEL] * width) + "]")
     for level in range(1, levels):
         lines.append(f"l{level}: &l{level} [" + ", ".join([f"*l{level - 1}"] * width) + "]")

@@ -14,9 +14,9 @@ nests and on how large its tables are. They are part of the contract (ADR 0022, 
 B4), so exceeding one is a property of the output, which anyone can check, and never a
 surprise of the scorers. They are defined once, in `src/docularity/adapters/limits.py`, which
 carries a version. Every scoring receipt records that version (`output_limits` among the
-component versions), and a change to any value is a new version.
+component versions), and a change to any value, or to what a limit covers, is a new version.
 
-Output limits, version 1 (`src/docularity/adapters/limits.py`):
+Output limits, version 2 (`src/docularity/adapters/limits.py`):
 
 | Limit | Value | What is measured | Exceeding it makes the attempt |
 |---|---|---|---|
@@ -26,18 +26,30 @@ Output limits, version 1 (`src/docularity/adapters/limits.py`):
 | `MAX_NESTING_WORK` | 20,000,000 | parsing work on depth: the sum, over every token parsed, of the elements open at it | `unscorable` |
 | `MAX_TABLE_NESTING` | 8 | tables nested inside the cells of other tables, in levels | `unscorable` |
 | `MAX_GRID_POSITIONS` | 200,000 | size of one table, in grid positions after spans | `unscorable` |
-| `MAX_TABLE_NODE_PAIRS` | 4,000,000 | size of a pair of tables `teds_policy` compares, as the product of their tree sizes | `unscorable` |
+| `MAX_TABLE_NODE_PAIRS` | 4,000,000 | size of a pair of tables that differ, as the product of their sizes: tree nodes for `teds_policy`, `teds` and `teds_s`, grid positions for `grits_con` and `grits_top` | `unscorable` |
 
 - `MAX_RESULT_BYTES` is applied by the runner when it reads `result.json`: a larger file is
   `malformed` (ADR 0004, rule 3).
 - Every other limit is applied by `docularity score`. An output that is valid but exceeds one
-  is `unscorable` as a whole: the attempt scores 0 on every metric that applies to its
-  document, whichever limit it exceeded.
-- `MAX_TABLE_NODE_PAIRS` is applied only in a run that computes `teds_policy`, and only to a
-  pair of tables that differ; two equal tables are recognized at any size.
-- The limits sit far above what a document converter writes. The values are those the scorers
-  used before they were published (`scoring/grid.py`, `scoring/html_dom.py` and the
-  `teds_policy` scorer), unchanged.
+  is `unscorable` as a whole: the attempt scores the worst value of every metric that applies
+  to its document (0, or 1 for a metric where lower is better; SPEC §3.5), whichever limit it
+  exceeded.
+- `MAX_TABLE_NODE_PAIRS` is applied only in a run that computes a metric that compares a
+  pair of tables: `teds_policy`, `teds`, `teds_s`, `grits_con` or `grits_top` (the last four
+  since version 2; S15-Q15). Each of them measures the pair in its own reading: the nodes of
+  the two trees for the three TEDS metrics (the table, its rows and its cells), the positions
+  of the two grids for the two GriTS metrics. A table of 280 rows and 6 columns has 1,961
+  nodes and 1,680 positions.
+- The pair limit applies only to a pair of tables that differ. Two tables that are the same
+  in a metric's reading score 1 at any size: the same shape with no cost at any node (TEDS),
+  or with similarity 1 at every position (GriTS).
+- The values are fixed. No run can set a limit; a new value is a new version of the limits,
+  for every run.
+- The limits sit far above what a document converter writes for the generated corpus (its
+  largest pair of tables is 189 by 189 positions). The pair limit is the one a real document
+  can reach: a table longer than about 280 rows of 6 columns that an engine does not
+  reproduce exactly. The values are those the scorers used before they were published
+  (`scoring/grid.py`, `scoring/html_dom.py` and the `teds_policy` scorer), unchanged.
 - A `colspan` above 1,000 or a `rowspan` above 65,534 is not refused: it is read as 1,000 or
   65,534, as the HTML table model caps them.
 
@@ -60,8 +72,10 @@ Every attempt ends with exactly one status, and every attempt counts.
 - The runner writes the first five into the attempt log (`attempts.jsonl`). `unscorable` is
   written only into the score record (`scores.jsonl`); the attempt record keeps the `ok` the
   runner wrote.
-- Every status except `ok` scores 0 on every metric that applies to the document and stays
-  in every denominator (SPEC principle 2).
+- Every status except `ok` scores the worst value of every metric that applies to the
+  document (0, or 1 for a metric where lower is better) and stays in every denominator (SPEC
+  principle 2). For a metric that is averaged over ground-truth tables, it scores the worst
+  value for each of the document's tables.
 - The report shows two rates next to each other (S1 remainder spec, decision D8): the
   failure rate (attempts the runner recorded with any status but `ok`) and the unscorable
   rate. An `unscorable` attempt is not a failure of the run, and not a success either.

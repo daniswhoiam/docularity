@@ -112,6 +112,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Final
 
+from docularity.adapters.limits import MAX_TABLE_NODE_PAIRS
 from docularity.scoring.grid import Grid, GridCell, Layout
 from docularity.scoring.html_dom import ProjectionError
 from docularity.scoring.records import MetricScore
@@ -122,12 +123,6 @@ from docularity.scoring.tree_edit import Node, levenshtein, size, tree_edit_dist
 NAME: Final = "teds_policy"
 #: Bump on any change to the definition above or to docularity.scoring.tables.
 VERSION: Final = "1.3.0"
-
-#: The largest pair of trees that is compared, as the product of their node
-#: counts. The edit distance takes time proportional to it: about 15 seconds at
-#: this limit. A table of 280 rows and 6 columns has 1,961 nodes. Two tables
-#: that are the same are recognized without computing a distance, at any size.
-MAX_NODE_PAIRS: Final = 4_000_000
 
 
 @dataclass(frozen=True)
@@ -281,7 +276,7 @@ def table_similarity(reference: Grid, output: Grid, *, markers_possible: bool) -
         return 1.0
     tree_a, tree_b = table_tree(reference), table_tree(rewritten)
     size_a, size_b = size(tree_a), size(tree_b)
-    if size_a * size_b > MAX_NODE_PAIRS:
+    if size_a * size_b > MAX_TABLE_NODE_PAIRS:
         raise ProjectionError(
             f"a pair of tables is too large to compare ({size_a} and {size_b} nodes)"
         )

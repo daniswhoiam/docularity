@@ -1,4 +1,4 @@
-spec_version: "0.2"
+spec_version: "0.3"
 corpus:
   manifest: "corpus/corpus.json"
   sha256: "9508709ec728310565387e71b6bf747374ff323902668394c5d03f7c728e54d5"
@@ -28,3 +28,8 @@ metrics:
   - heading_f1
   - table_cell_f1
   - teds_policy
+  - ned
+  - teds
+  - teds_s
+  - grits_con
+  - grits_top

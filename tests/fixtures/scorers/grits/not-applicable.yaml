@@ -1,0 +1,24 @@
+schema_version: 1
+author: implementer
+description: >
+  A document without a table. grits_con and grits_top apply only where the ground truth has
+  a table cell with text, whatever the output holds: that is decided by the ground truth
+  alone, as for the other table metrics.
+tree:
+  schema_version: "1"
+  blocks:
+    - {type: paragraph, inlines: [{type: text, text: "Kein Tisch hier."}]}
+cases:
+  - id: a-table-the-document-does-not-have
+    kind: known-bad
+    policy: "1"
+    description: The output adds a table; the GriTS metrics still do not apply.
+    output: |
+      Kein Tisch hier.
+
+      | a | b |
+      |---|---|
+      | 1 | 2 |
+    expect:
+      grits_con: {applicable: false}
+      grits_top: {applicable: false}

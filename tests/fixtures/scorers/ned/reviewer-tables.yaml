@@ -1,0 +1,203 @@
+schema_version: 1
+author: reviewer
+description: >-
+  A heading, a paragraph, a 3x2 table, a paragraph. Tables are left out of both texts (S15-Q2 (a)),
+  and every output table is left out (S15-Q11 (a), applied as built). R = "Fahrplan Der Zug fährt um
+  acht. Gute Reise!": 8 + 1 + 22 (3+1+3+1+5+1+2+1+5) + 1 + 11 (4+1+6) = 43 characters. text_f1 counts
+  table cells as body units: tokens Fahrplan (1), Der Zug fährt um acht . (6), Ort Zeit (2), Kiel 8 :
+  00 (4), Lübeck 9 : 15 (4), Gute Reise ! (3): |B| = 20.
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Fahrplan"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Zug fährt um acht."}
+    - type: table
+      rows:
+        - cells:
+            - {inlines: [{type: text, text: "Ort"}], is_header: true}
+            - {inlines: [{type: text, text: "Zeit"}], is_header: true}
+        - cells:
+            - {inlines: [{type: text, text: "Kiel"}]}
+            - {inlines: [{type: text, text: "8:00"}]}
+        - cells:
+            - {inlines: [{type: text, text: "Lübeck"}]}
+            - {inlines: [{type: text, text: "9:15"}]}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Gute Reise!"}
+cases:
+  - id: pipe-table
+    kind: perfect
+    policy: "4"
+    description: The table as a GFM pipe table. Cells are left out; O = R, ned 0.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+      | Lübeck | 9:15 |
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: html-table
+    kind: equivalence
+    policy: "4"
+    description: The table as an HTML table block (policy 4). O = R, ned 0.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      <table>
+      <tr><th>Ort</th><th>Zeit</th></tr>
+      <tr><td>Kiel</td><td>8:00</td></tr>
+      <tr><td>Lübeck</td><td>9:15</td></tr>
+      </table>
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: table-missing
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table is dropped (SPEC 3.6 "missing table"). ned does not see tables: O = R, ned 0. text_f1:
+      the 10 cell tokens are lost, 10 matched, 10 output tokens, F1 = 20/30 = 0.666667.
+      table_cell_f1: the reference table has no partner, F1 = 0.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [0.6666, 0.6667]}
+      table_cell_f1: {value: [0.0, 0.0]}
+  - id: cell-wrong
+    kind: known-bad
+    policy: "4"
+    description: >-
+      "9:15" written "9:51". ned 0 (cells left out). text_f1: "15" lost and "51" added, 19 matched, 20
+      output tokens, F1 = 38/40 = 0.95.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+      | Lübeck | 9:51 |
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [0.9499, 0.9501]}
+  - id: table-flattened
+    kind: known-bad
+    policy: "4"
+    description: >-
+      The table written as three plain paragraphs (a text dump, S15-Q8's raw-text case). They are body
+      text outside tables, so they count: O = R with " Ort Zeit Kiel 8:00 Lübeck 9:15" (4+5+5+5+7+5 =
+      31) inserted after "acht.", |O| = 74, distance 31 (the length difference). ned = 31/74 =
+      0.418919. text_f1 1.0: every token is there and order is free. table_cell_f1: no output table,
+      F1 = 0.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      Ort Zeit
+
+      Kiel 8:00
+
+      Lübeck 9:15
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.4189, 0.4190]}
+      text_f1: {value: [1.0, 1.0]}
+      table_cell_f1: {value: [0.0, 0.0]}
+  - id: paragraph-in-a-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S15-Q11: the paragraph "Der Zug fährt um acht." written as a one-cell table beside the real table.
+      Every output table is left out (applied (a)), so its text is missing from O = "Fahrplan Gute
+      Reise!" (20): delete " Der Zug fährt um acht." (23), distance 23. ned = 23/43 = 0.534884. text_f1
+      counts the cell's tokens as body tokens wherever they stand: 1.0.
+    output: |
+      # Fahrplan
+
+      | Der Zug fährt um acht. |
+      |---|
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+      | Lübeck | 9:15 |
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.5348, 0.5349]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: extra-layout-table
+    kind: known-bad
+    policy: "4"
+    description: >-
+      S15-Q11: an extra one-cell table holding "7" after the paragraph. Every output table is left
+      out, so it costs ned nothing: O = R, ned 0. text_f1 counts it: one extra token, 20 matched, 21
+      output tokens, F1 = 40/41 = 0.975610.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      | 7 |
+      |---|
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+      | Lübeck | 9:15 |
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [0.9756, 0.9757]}
+  - id: cell-text-repeated-in-body
+    kind: known-bad
+    policy: "1"
+    description: >-
+      The table is right and its row "Kiel 8:00" is written again as a paragraph after it (duplicated
+      content). O = R with " Kiel 8:00" (10) inserted after "acht.", |O| = 53, distance 10. ned =
+      10/53 = 0.188679. text_f1: Kiel, 8, :, 00 extra, 24 output tokens, 20 matched, F1 = 40/44 =
+      0.909091.
+    output: |
+      # Fahrplan
+
+      Der Zug fährt um acht.
+
+      | Ort | Zeit |
+      |---|---|
+      | Kiel | 8:00 |
+      | Lübeck | 9:15 |
+
+      Kiel 8:00
+
+      Gute Reise!
+    expect:
+      ned: {value: [0.1886, 0.1887]}
+      text_f1: {value: [0.9090, 0.9091]}

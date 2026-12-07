@@ -38,6 +38,8 @@ the `teds_policy` scorer, documented nowhere an adapter author would look.
 
 `docularity.adapters.limits` defines the seven limits, with the values they always had, and a
 version (`OUTPUT_LIMITS_VERSION = "1"`). The scorers and the runner import them from there.
+(Version 2, slice 1.5, S15-Q15: the pair limit also covers `teds`, `teds_s`, `grits_con` and
+`grits_top`, and the values are stated to be fixed, not set per run. No value changed.)
 
 | Limit | Value | Exceeding it |
 |---|---|---|

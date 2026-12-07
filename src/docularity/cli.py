@@ -49,6 +49,7 @@ from docularity.report.build import ReportError, report_run
 from docularity.runner.attempts import AttemptRecord
 from docularity.runner.execute import RunError, execute_run
 from docularity.scoring.pool import default_jobs
+from docularity.scoring.registry import SCORERS
 from docularity.scoring.run import ScoreError, score_run
 from docularity.verify.run import render_text, verify_run, write_verify_report
 
@@ -371,12 +372,14 @@ def score(
     except OSError as exc:
         _fail(f"could not write the scores: {exc}")
     typer.echo(
-        f"scored {outcome.n_records} attempt(s), {outcome.n_failed} of them failed and score 0"
+        f"scored {outcome.n_records} attempt(s), {outcome.n_failed} of them failed and score "
+        "the worst value of every metric"
     )
     if outcome.unscorable:
         typer.echo(
-            f"{outcome.n_unscorable} attempt(s) are unscorable and score 0: their output exceeds "
-            "a published output limit (docs/adapter-contract.md)"
+            f"{outcome.n_unscorable} attempt(s) are unscorable and score the worst value of "
+            "every metric: their output exceeds a published output limit "
+            "(docs/adapter-contract.md)"
         )
         for item in outcome.unscorable:
             key = item.key
@@ -384,18 +387,21 @@ def score(
                 f"  {key.engine}/{key.config}/{key.doc_id}/rep-{key.repetition}: {item.limit}"
             )
     # Decision D3: the oracle row, every document's reference rendering scored.
-    below = [
-        f"{record.doc_id} ({name} {score.value!r})"
+    # Each metric's best value is the registry's (question S15-Q4): 1.0, or 0.0 for a distance.
+    short = [
+        f"{record.doc_id} ({name} {score.value!r}, best {SCORERS[name].best!r})"
         for record in outcome.oracle
         for name, score in record.metrics.items()
-        if score.value is not None and score.value < 1.0
+        if score.value is not None and score.value != SCORERS[name].best
     ]
-    if below:
-        typer.echo(f"oracle: {len(below)} score(s) below 1.0: {', '.join(below)}")
+    if short:
+        typer.echo(
+            f"oracle: {len(short)} score(s) short of the metric's best value: {', '.join(short)}"
+        )
     else:
         typer.echo(
             f"oracle: the reference rendering of all {len(outcome.oracle)} document(s) scores "
-            "1.0 on every metric that applies"
+            "the best value of every metric that applies"
         )
 
 

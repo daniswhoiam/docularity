@@ -26,8 +26,9 @@ engine's name appears nowhere outside your adapter directory and
 - **Documented defaults only.** The `default` config is the engine's documented
   basic usage. Find the official documentation, quote the documented call, cite
   URLs with the date accessed. No tuning, no post-processing of the output.
-- **Never read a benchmark harness**, including the engine vendor's own
-  benchmark code, results or evaluation scripts. Usage documentation only.
+- **Configuration comes from usage documentation only.** Never take a setting,
+  a flag or a post-processing step from a benchmark harness, including the
+  engine vendor's own benchmark code, results or evaluation scripts.
 - **Pin everything.** The engine release exactly, every resolved dependency,
   the base image by digest, downloaded artefacts against published checksums.
 - **Offline, read-only, non-root.** The image runs with `--network none` and a

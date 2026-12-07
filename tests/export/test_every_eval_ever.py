@@ -4,7 +4,9 @@ The records are validated here against the vendored schema files directly, with
 a validator built in this module: the exporter's own validation is not what
 these tests trust. The mapping is checked against the run's own logs: every
 attempt appears, once for every metric that applies to its document, failures
-included and scored 0, and the counts match ``attempts.jsonl``.
+included and scored the metric's worst value (question S15-Q4), and the counts
+match ``attempts.jsonl``. Each metric's direction is read from the scorer
+registry, never from its name.
 """
 
 from __future__ import annotations
@@ -48,6 +50,8 @@ from docularity.runner.attempts import AttemptKey, AttemptRecord, read_attempts
 from docularity.runner.context import load_run
 from docularity.scoring.oracle import ORACLE, ORACLE_ENGINE_NAME, read_oracle
 from docularity.scoring.records import MetricScore, ScoreRecord, read_scores
+from docularity.scoring.registry import SCORERS
+from support.directions import DISTANCE, register
 from support.factories import RunEnv, write_adapter, write_run_spec
 from support.fake_runtime import FakeRuntime
 from support.generated_run import (
@@ -274,8 +278,10 @@ def test_scores_lie_inside_the_declared_bounds(
     for record in aggregates_of(files).values():
         for result in record["evaluation_results"]:
             config = result["metric_config"]
+            scorer = SCORERS[result["evaluation_result_id"]]
             assert config["score_type"] == "continuous"
-            assert config["lower_is_better"] is False
+            assert config["lower_is_better"] is scorer.lower_is_better
+            assert (config["min_score"], config["max_score"]) == (0.0, 1.0)
             assert config["min_score"] <= result["score_details"]["score"] <= config["max_score"]
             interval = result["score_details"]["uncertainty"]["confidence_interval"]
             assert interval["lower"] <= interval["upper"]
@@ -343,6 +349,7 @@ def test_the_oracle_row_is_not_exported(exported: tuple[ScoredRun, dict[str, byt
 def test_a_failed_attempt_is_present_and_scores_zero(
     exported: tuple[ScoredRun, dict[str, bytes]],
 ) -> None:
+    """Scored each metric's worst value (S15-Q4): 0 where higher is better, 1 where lower is."""
     run, files = exported
     failed = [attempt for attempt in read_attempts(run.layout.attempts) if attempt.failed]
     rows_by_attempt: dict[AttemptKey, list[Json]] = {}
@@ -352,7 +359,8 @@ def test_a_failed_attempt_is_present_and_scores_zero(
         rows = rows_by_attempt[attempt.key]
         assert rows
         for row in rows:
-            assert row["evaluation"] == {"score": 0.0, "is_correct": False}
+            worst = SCORERS[row["evaluation_result_id"]].worst
+            assert row["evaluation"] == {"score": worst, "is_correct": False}
             assert row["error"] == attempt.status
             assert row["output"] == {"raw": []}
             assert row["answer_attribution"] == []
@@ -383,7 +391,8 @@ def test_a_successful_attempt_carries_its_output(
         assert attribution["extracted_value"] == f"sha256:{attempt.output_sha256}"
         assert attribution["is_terminal"] is True
         assert row["error"] is None
-        assert row["evaluation"]["is_correct"] == (row["evaluation"]["score"] == 1.0)
+        best = SCORERS[row["evaluation_result_id"]].best
+        assert row["evaluation"]["is_correct"] == (row["evaluation"]["score"] == best)
         assert row["performance"] == {"latency_ms": attempt.wall_ms}
 
 
@@ -539,7 +548,8 @@ def test_every_status_a_score_record_can_hold_is_represented() -> None:
 
 
 def test_unscorable_is_represented_as_a_failure() -> None:
-    """Prepared for the status the scorer will assign (spec WP3): scored 0, an error, kept."""
+    """Prepared for the status the scorer will assign (spec WP3): scored the worst value, an
+    error, kept."""
     assert error_of_status("unscorable") == "unscorable"
 
 
@@ -563,15 +573,16 @@ def test_a_record_with_an_unknown_status_stops_the_export(mixed_run: ScoredRun) 
         build_export(relabelled, [strange, *scores[1:]])
 
 
-def test_scores_are_proportions_where_zero_is_the_worst() -> None:
-    """The mapping declares every metric continuous on [0, 1], higher is better. That rests on
-    the score record, which holds only proportions, and on failures scoring 0 (SPEC principle 2)."""
+def test_scores_are_proportions_where_a_failure_is_at_the_worst_end() -> None:
+    """The mapping declares every metric continuous on [0, 1], in the direction the registry
+    gives it. That rests on the score record, which holds only proportions, and on failures
+    scoring their metric's worst value, one end of [0, 1] (SPEC principle 2; S15-Q4)."""
     MetricScore(value=0.0)
     MetricScore(value=1.0)
     for outside in (-0.001, 1.001):
         with pytest.raises(ValidationError):
             MetricScore(value=outside)
-    with pytest.raises(ValidationError, match="non-zero"):
+    with pytest.raises(ValidationError, match="other than the worst value"):
         ScoreRecord(
             run_id="r",
             engine="e",
@@ -581,6 +592,66 @@ def test_scores_are_proportions_where_zero_is_the_worst() -> None:
             status="timeout",
             metrics={"m": MetricScore(value=0.5)},
         )
+
+
+# ---------------------------------------------------------------------------
+# A metric where lower is better (question S15-Q4, decided (a) on 2026-12-05)
+# ---------------------------------------------------------------------------
+
+
+@pytest.fixture
+def distance_run(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ScoredRun:
+    """steady is faithful and shaky fails in every way, on text_f1 and a registered distance."""
+    register(monkeypatch)
+    return make_scored_run(tmp_path / "work", metrics=("text_f1", DISTANCE))
+
+
+def test_the_direction_of_each_metric_comes_from_the_registry(
+    distance_run: ScoredRun, tmp_path: Path
+) -> None:
+    files = export_tree(distance_run, tmp_path / "out")
+    seen: set[str] = set()
+    for record in aggregates_of(files).values():
+        for result in record["evaluation_results"]:
+            metric = result["evaluation_result_id"]
+            config = result["metric_config"]
+            seen.add(metric)
+            assert config["lower_is_better"] is (metric == DISTANCE)
+            assert (config["min_score"], config["max_score"]) == (0.0, 1.0)
+            worst = "1" if metric == DISTANCE else "0"
+            ending = f"A failed attempt scores {worst} and stays in the denominator."
+            assert config["evaluation_description"].endswith(ending)
+    assert seen == {"text_f1", DISTANCE}
+
+
+def test_is_correct_means_the_best_value_in_either_direction(
+    distance_run: ScoredRun, tmp_path: Path
+) -> None:
+    files = export_tree(distance_run, tmp_path / "out")
+    attempts = {attempt.key: attempt for attempt in read_attempts(distance_run.layout.attempts)}
+    rows = all_rows(files)
+    distances = [row for row in rows if row["evaluation_result_id"] == DISTANCE]
+    assert distances
+    for row in rows:
+        best = 0.0 if row["evaluation_result_id"] == DISTANCE else 1.0
+        assert row["evaluation"]["is_correct"] == (row["evaluation"]["score"] == best)
+    for row in distances:
+        if attempts[attempt_key(row)].failed:
+            assert row["evaluation"] == {"score": 1.0, "is_correct": False}
+    assert {row["evaluation"]["is_correct"] for row in distances} == {True, False}
+
+
+def test_a_failure_given_a_better_distance_stops_the_export(distance_run: ScoredRun) -> None:
+    context = load_run(distance_run.run_dir)
+    scores = load_scores(context)
+    failed = next(index for index, record in enumerate(scores) if record.status == "timeout")
+    # model_copy does not validate: a record no reader of scores.jsonl would accept.
+    credited = scores[failed].model_copy(
+        update={"metrics": {**scores[failed].metrics, DISTANCE: MetricScore(value=0.0)}}
+    )
+    scores[failed] = credited
+    with pytest.raises(ExportError, match=f"{DISTANCE} score other than the worst value"):
+        build_export(context, scores)
 
 
 # ---------------------------------------------------------------------------

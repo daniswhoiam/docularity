@@ -1,0 +1,268 @@
+schema_version: 1
+author: reviewer
+description: >-
+  Prose: a title and three paragraphs, no tables, no furniture. Reference text (ADR 0038 section 2:
+  headings, paragraphs and list items, normalized, joined by single spaces) R = "Bericht über das Jahr
+  Der Umsatz stieg im dritten Quartal. Die Kosten blieben stabil. Wir danken allen Beteiligten.",
+  built from H = "Bericht über das Jahr" (7+1+4+1+3+1+4 = 21 characters), P1 = "Der Umsatz stieg im
+  dritten Quartal." (3+1+6+1+5+1+2+1+7+1+8 = 36), P2 = "Die Kosten blieben stabil." (3+1+6+1+7+1+7 =
+  26), P3 = "Wir danken allen Beteiligten." (3+1+6+1+5+1+12 = 29): |R| = 21+1+36+1+26+1+29 = 115
+  code points. text_f1 body tokens |B| = 4+7+5+5 = 21. ned = Levenshtein(R, O) / max(|R|, |O|).
+tree:
+  schema_version: "1"
+  blocks:
+    - type: heading
+      level: 1
+      inlines:
+        - {type: text, text: "Bericht über das Jahr"}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Der Umsatz stieg im dritten Quartal."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Die Kosten blieben stabil."}
+    - type: paragraph
+      inlines:
+        - {type: text, text: "Wir danken allen Beteiligten."}
+cases:
+  - id: reference-rendering
+    kind: perfect
+    policy: "5"
+    description: >-
+      The harness's reference rendering style (every ASCII punctuation escaped). Escapes are parsed
+      away (policy 5.1-2), O = R, distance 0: ned 0/115 = 0.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartal\.
+
+      Die Kosten blieben stabil\.
+
+      Wir danken allen Beteiligten\.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: setext-heading
+    kind: equivalence
+    policy: "3"
+    description: >-
+      Setext heading in place of ATX; the underline is syntax. O = R, ned 0.
+    output: |
+      Bericht über das Jahr
+      =====================
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: html-heading
+    kind: equivalence
+    policy: "5"
+    description: >-
+      The title as an HTML h1 block; tags are syntax (policy 5.1). O = R, ned 0.
+    output: |
+      <h1>Bericht über das Jahr</h1>
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: emphasis
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Emphasis and strong in Markdown and HTML on words the tree has plain; formatting is not scored
+      (policy 5, last line) and the delimiters are syntax. O = R, ned 0.
+    output: |
+      # Bericht *über* das Jahr
+
+      Der *Umsatz* stieg im **dritten** Quartal.
+
+      <em>Die</em> Kosten blieben <strong>stabil</strong>.
+
+      Wir danken _allen_ Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: hard-line-breaks
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Three hard line breaks inside paragraphs: two trailing spaces, a trailing backslash, and an
+      inline br. A line break is whitespace (ADR 0028 O1; policy 5.6 collapses it), so each becomes
+      the single space R has there. O = R, ned 0.
+    output: "# Bericht über das Jahr\n\nDer Umsatz stieg  \nim dritten Quartal.\n\nDie Kosten\\\nblieben stabil.\n\nWir danken<br>allen Beteiligten.\n"
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: soft-wraps-and-spaces
+    kind: equivalence
+    policy: "5"
+    description: >-
+      Runs of spaces inside the heading and a paragraph, a paragraph soft-wrapped over three lines,
+      and a paragraph indented by three spaces (still a paragraph). Whitespace collapses (policy 5.6),
+      leading space is dropped. O = R, ned 0.
+    output: |
+      # Bericht   über das Jahr
+
+      Der Umsatz   stieg
+      im dritten
+      Quartal.
+
+      Die Kosten blieben stabil.
+
+         Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: breaks-and-comments
+    kind: equivalence
+    policy: "5"
+    description: >-
+      A thematic break, an HTML comment block and extra blank lines between paragraphs: none of them
+      holds visible text (policy 5.1). O = R, ned 0.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartal.
+
+      * * *
+
+      <!-- Seite 2 -->
+
+      Die Kosten blieben stabil.
+
+
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: paragraph-boundaries-moved
+    kind: equivalence
+    policy: "2"
+    description: >-
+      P1 split into two paragraphs, P2 and P3 merged into one. A block boundary is one space, as
+      whitespace inside a block is (ADR 0038 section 3, "Paragraph boundaries cost nothing"), and the
+      policy does not constrain paragraph segmentation. O = R, ned 0.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg
+
+      im dritten Quartal.
+
+      Die Kosten blieben stabil. Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+  - id: heading-as-bold-paragraph
+    kind: known-bad
+    policy: "3"
+    description: >-
+      The title written as a bold paragraph. Its text is all there and in place: O = R, ned 0, text_f1
+      1.0 (policy 3: "its text still counts in text_f1"). heading_f1: 0 of 1 heading found, F1 = 0.
+    output: |
+      **Bericht über das Jahr**
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0, 0.0]}
+      text_f1: {value: [1.0, 1.0]}
+      heading_f1: {value: [0.0, 0.0]}
+  - id: one-letter-typo
+    kind: known-bad
+    policy: "1"
+    description: >-
+      "Quartal." written "Quartel.": O has |O| = 115, one substitution (a to e), and the strings differ,
+      so the distance is exactly 1. ned = 1/115 = 0.008696. text_f1: 20 of 21 tokens matched, 21
+      output tokens, F1 = 40/42 = 0.952381.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartel.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.0086, 0.0087]}
+      text_f1: {value: [0.9523, 0.9524]}
+  - id: line-end-hyphenation
+    kind: known-bad
+    policy: "5"
+    description: >-
+      "Beteiligten." broken over two lines as "Betei-" / "ligten." (a typesetting hyphen kept). The
+      soft break is whitespace, so O ends "Betei- ligten." where R ends "Beteiligten.": two insertions
+      ("-" and " "), |O| = 117, and |O| - |R| = 2 is a lower bound, so the distance is 2. ned = 2/117
+      = 0.017094. text_f1: output tokens Betei, -, ligten replace Beteiligten: 20 matched, 23 output
+      tokens, F1 = 40/44 = 0.909091.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Betei-
+      ligten.
+    expect:
+      ned: {value: [0.0170, 0.0171]}
+      text_f1: {value: [0.9090, 0.9091]}
+  - id: dropped-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >-
+      P2 dropped: O = R without " Die Kosten blieben stabil." (27 characters), |O| = 88. Deleting
+      those 27 turns R into O and |R| - |O| = 27 is a lower bound: distance 27. ned = 27/115 =
+      0.234783. text_f1: 16 of 21 matched, 16 output tokens, F1 = 32/37 = 0.864865.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.2347, 0.2348]}
+      text_f1: {value: [0.8648, 0.8649]}
+  - id: duplicated-paragraph
+    kind: known-bad
+    policy: "1"
+    description: >-
+      P2 written twice in a row: O = R with " Die Kosten blieben stabil." (27) inserted, |O| = 142.
+      Distance 27 (insertion; length difference is the lower bound). The longer length divides: ned =
+      27/142 = 0.190141. text_f1: 21 matched, 26 output tokens, F1 = 42/47 = 0.893617.
+    output: |
+      # Bericht über das Jahr
+
+      Der Umsatz stieg im dritten Quartal.
+
+      Die Kosten blieben stabil.
+
+      Die Kosten blieben stabil.
+
+      Wir danken allen Beteiligten.
+    expect:
+      ned: {value: [0.1901, 0.1902]}
+      text_f1: {value: [0.8936, 0.8937]}
+  - id: empty-output
+    kind: known-bad
+    policy: "1"
+    description: >-
+      Empty output: O = "", distance = |R| = 115, ned = 115/115 = 1.0 (the worst value). text_f1 0.
+    output: ""
+    expect:
+      ned: {value: [1.0, 1.0]}
+      text_f1: {value: [0.0, 0.0]}

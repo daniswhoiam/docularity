@@ -16,8 +16,13 @@ check, never a surprise of the scorers:
 The values are the ones the scorers have always used (``scoring/grid.py``,
 ``scoring/html_dom.py`` and the ``teds_policy`` scorer), unchanged. They are
 defined here, and the scorers read them from here. Changing a value, or adding
-or removing a limit, changes which outputs can be scored, so it bumps
-:data:`OUTPUT_LIMITS_VERSION`, which every scoring receipt records.
+or removing a limit, or what a limit covers, changes which outputs can be
+scored, so it bumps :data:`OUTPUT_LIMITS_VERSION`, which every scoring receipt
+records.
+
+Versions: 1, the limits as slice 1 published them. 2 (S15-Q15, slice 1.5):
+:data:`MAX_TABLE_NODE_PAIRS` also covers ``teds``, ``teds_s``, ``grits_con`` and
+``grits_top``; no value changed. The values are fixed: no run can set one.
 """
 
 from __future__ import annotations
@@ -26,7 +31,7 @@ from dataclasses import dataclass
 from typing import Final, Literal
 
 #: Bump on any change to a value below, or to the set of limits.
-OUTPUT_LIMITS_VERSION: Final = "1"
+OUTPUT_LIMITS_VERSION: Final = "2"
 
 #: The largest ``result.json`` the harness reads, in bytes (64 MiB).
 MAX_RESULT_BYTES: Final = 64 * 1024 * 1024
@@ -60,11 +65,16 @@ MAX_TABLE_NESTING: Final = 8
 #: spans can declare millions in a few bytes.
 MAX_GRID_POSITIONS: Final = 200_000
 
-#: The largest pair of tables ``teds_policy`` compares, as the product of the node
-#: counts of their two trees. The edit distance takes time proportional to it:
-#: about 15 seconds at this limit. A table of 280 rows and 6 columns has 1,961
-#: nodes. Two tables that are the same are recognized without computing a
-#: distance, at any size. Only a run that computes ``teds_policy`` applies it.
+#: The largest pair of tables a metric compares, as the product of the two tables'
+#: sizes in that metric's reading: the nodes of their trees for ``teds_policy``,
+#: ``teds`` and ``teds_s`` (the table, its rows and its cells), their grid
+#: positions for ``grits_con`` and ``grits_top``. Each of these metrics takes time
+#: proportional to it, and ``teds`` memory as well: at this limit about 15 seconds
+#: for ``teds_policy``, about 25 seconds and 0.6 GB for ``teds``, about a minute for
+#: ``grits_con``. A table of 280 rows and 6 columns has 1,961 nodes and 1,680
+#: positions. Two tables that are the same in a metric's reading are recognized
+#: without comparing them, at any size. Only a run that computes one of these
+#: metrics applies the limit, each metric to its own reading of the pair.
 MAX_TABLE_NODE_PAIRS: Final = 4_000_000
 
 type Consequence = Literal["malformed", "unscorable"]
@@ -124,7 +134,8 @@ OUTPUT_LIMITS: Final[tuple[OutputLimit, ...]] = (
     OutputLimit(
         "MAX_TABLE_NODE_PAIRS",
         MAX_TABLE_NODE_PAIRS,
-        "size of a pair of tables `teds_policy` compares, as the product of their tree sizes",
+        "size of a pair of tables that differ, as the product of their sizes: tree nodes for "
+        "`teds_policy`, `teds` and `teds_s`, grid positions for `grits_con` and `grits_top`",
         "unscorable",
     ),
 )

@@ -331,7 +331,7 @@ def test_a_pair_of_tables_too_large_to_compare_is_refused() -> None:
         )
         return Grid(n_rows=rows, n_cols=9, cells=cells)
 
-    side = int(teds_policy.MAX_NODE_PAIRS**0.5) // 10 + 2
+    side = int(teds_policy.MAX_TABLE_NODE_PAIRS**0.5) // 10 + 2
     large = big(side)
     changed = Grid(
         n_rows=large.n_rows,

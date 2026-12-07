@@ -136,6 +136,11 @@ class TableReference:
     n_footnotes: int
     """How many footnotes the document has (see :class:`TextReference`)."""
 
+    written: tuple[Table, ...] = ()
+    """The same tables as the ground truth writes them, one for each of ``tables`` in the
+    same order: every row, cell and span, nothing made canonical. The field-standard table
+    metrics read these (S15-Q5 (b)); which tables they are is decided by ``tables``."""
+
     @property
     def n_cells(self) -> int:
         """How many cells with text the tables have: the units of ``table_cell_f1``."""
@@ -321,11 +326,22 @@ def table_grid(table: Table, notes: dict[str, str] | None = None) -> Grid:
 
 def build_table_reference(tree: DocTree) -> TableReference:
     notes = _note_texts(tree)
-    grids = (table_grid(block, notes) for block in tree.blocks if isinstance(block, Table))
+    kept = [
+        (grid, block)
+        for block in tree.blocks
+        if isinstance(block, Table) and not (grid := table_grid(block, notes)).blank
+    ]
     return TableReference(
-        tables=tuple(grid for grid in grids if not grid.blank),
+        tables=tuple(grid for grid, _ in kept),
         n_footnotes=len(tree.footnotes),
+        written=tuple(block for _, block in kept),
     )
+
+
+def written_tables(tree: DocTree) -> tuple[Table, ...]:
+    """The ground truth's tables as written, one for each table of its table view
+    (:attr:`TableReference.written`)."""
+    return build_table_reference(tree).written
 
 
 def build_reference(tree: DocTree) -> Reference:
