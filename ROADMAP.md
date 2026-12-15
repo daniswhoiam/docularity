@@ -27,6 +27,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 | C12 | Standard data and result formats | Croissant (+RAI) metadata for corpora; Every Eval Ever export | S2 / S3 | planned |
 | C13 | Neutral governance | Adapter ownership model; at least one external engine maintainer has reviewed their adapter | Launch | planned |
 | C14 | Meets benchmark quality best practice | BetterBench checklist self-assessment published | Launch | planned |
+| C15 | A run made by someone else can be verified | To be defined with its slice spec. At least: a stated threat model, and a verifier who re-executes part of a submitted run on their own machine | Not scheduled | wanted; to be planned |
 
 ---
 
@@ -117,6 +118,28 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 - Generated corpora with exact ground truth where possible.
 - Mostly adds on to the existing structure, so it suits parallel agent work (one generator or adapter per format).
 
+### Later, not scheduled — Runs submitted by others *(wanted; to be planned)*
+- **Status:** the maintainer wants this eventually (2026-12-08). It has no slice, no date and no design. Nothing below is a decision.
+- **Goal:** someone outside the project runs a benchmark and submits the run, and anyone can check that run cheaply and reliably. A public board of results would stand on this.
+- **Where docularity stands:** `verify` checks a run directory against itself, its corpus and the harness that verifies. It stops the mistake and the cheap cheat, not a submitter who fabricates outputs (`docs/checkpoints/S1.md` section 6; ADR 0035).
+- **What carries over:**
+  - Scoring needs no trust: the stored outputs are scored again and give a byte-identical report (V9).
+  - A sample of attempts is converted again, and the verifier can draw it with a seed of their own (V11, `--sample-seed`).
+  - Image builds are reproducible (ADR 0026).
+  - A generated corpus comes from a seed, so each round can use documents nobody has seen.
+- **What is missing:**
+  - A threat model. The SPEC does not say who is trusted.
+  - Images a verifier can fetch, or rebuild to the same digest. Both are noted for launch (Q104).
+  - The gaps listed in `docs/checkpoints/S1.md` section 6, for example a failure removed by deleting its records and resuming the run.
+  - A rule for engines that cannot be run again with the same result: remote engines (S4) and engines that need a GPU.
+  - A submission format, a review process and a way to dispute a result.
+  - A rule for what may be shown: some vendors' terms forbid publishing benchmark results, and some datasets are licensed for research only.
+- **Depends on:** published images (launch), and S4 for remote engines.
+- **Before planning:** read how others verify submitted results, and record it in `docs/decisions/`. Starting points, seen as search results on 2026-12-07 and not yet read in full:
+  - MLPerf: a submission checker, peer review among submitters, and the rule that results which cannot be replicated are not valid (<https://github.com/mlcommons/inference_policies/blob/master/inference_rules.adoc>).
+  - Hugging Face: anyone submits evaluation results; a result is marked verified only when it ran on the host's infrastructure (<https://huggingface.co/docs/hub/eval-results>, read 2026-12-07).
+  - The IDP Leaderboard: the operator runs every evaluation and takes no submitted runs (<https://idp-leaderboard.org/details/>, read 2026-12-07).
+
 ---
 
 ## 3. Cross-cutting tracks
@@ -166,3 +189,5 @@ Release publicly once all of these hold:
 - **Does S5 (performance) need to move earlier** for Xberg's internal use? It mostly adds to the existing structure, so moving it is low-risk.
 - **Every Eval Ever fit.** Their schema is LLM-oriented. Can "engine + config" map onto it cleanly, or does docularity need to propose an extension? Slice 1 built the mapping (`docs/every-eval-ever.md`) and left five choices provisional: publisher and evaluator relationship, the engine's developer in the model id, baselines in the export, the corpus name, and the oracle row. They are listed with options in ADR 0027 and are decided with the S2 spec.
 - **Hosting results.** Should docularity provide an optional static results site, or leave hosting entirely to users?
+- **A board of submitted results and the vision.** `VISION.md` says docularity is "not a leaderboard operator" and allows no composite "winner" headlines. If C15 leads to a public board, who operates it, and does the vision change or does the board stay within it (evidence per metric, no overall rank)?
+- **When C15 is planned.** Slice 2 adds scorer containers and the launch publishes images. Does either need to know now that a third party will re-execute them?
