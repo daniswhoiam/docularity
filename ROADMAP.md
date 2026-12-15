@@ -17,7 +17,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 | C2 | Runs are complete and failures are counted | V3/V4 checks with mutation tests | S1 | done (M1) |
 | C3 | Results are reproducible from receipts | Byte-identical re-report (V9); deterministic re-run (V11) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
 | C4 | Scorers are validated, not trusted | Fixtures written by an independent reviewer; property tests; baseline bounds (V5/V6) | S1 | evidence complete; checkpoint reviewed 2026-12-04 (`docs/checkpoints/S1.md`) |
-| C5 | Native results are comparable to the field | NED, TEDS, TEDS-S, GriTS reported alongside docularity metrics; deviations documented | S1.5 | evidence complete, comparable in definition (the corpus is generated); checkpoint posted 2026-12-05 (`docs/checkpoints/S1.5.md`), waiting for review |
+| C5 | Native results are comparable to the field | NED, TEDS, TEDS-S, GriTS reported alongside docularity metrics; deviations documented | S1.5 | evidence complete, comparable in definition (the corpus is generated); checkpoint reviewed 2026-12-07 (`docs/checkpoints/S1.5.md`) |
 | C6 | Any benchmark: external benchmarks are run faithfully | Official evaluator as a pinned scorer adapter; published parity experiment within declared tolerance | S2 | planned |
 | C7 | Official numbers are never blended with docularity's own views | Report schema separates them; a verify check enforces it | S2 | planned |
 | C8 | Your documents: private corpora are supported | Local-only corpus mode; no document leaves the machine except to engines the user configured (verify check) | S3 | planned |
@@ -91,7 +91,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
     - Model-prefilled labels are excluded from comparisons that include that model.
   - **Ground-truth QA:** flag items where all engines agree with each other but not with the ground truth. Review queue for flagged items.
   - Sample-size guidance and clustered statistics (by sender, layout or source).
-- **Exit:** C8 and C9 proven on a real corpus (e.g., an Xberg internal set), and Croissant (+RAI) export for private corpora (metadata only).
+- **Exit:** C8 and C9 proven on a real corpus, and Croissant (+RAI) export for private corpora (metadata only).
 
 ### S4 — Remote and commercial engines
 - **Goal:** fair comparisons that include APIs.
@@ -166,13 +166,15 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 ### Governance and neutrality
 - Adapter ownership: `maintainers` field in `adapter.yaml`, and engine maintainers are invited to own their adapter.
 - Contribution guide, code of conduct, and a documented process for disputing an adapter's configuration.
-- Xberg is a user like any other: any core change it needs goes through the spec process.
+- No engine has a shortcut: any core change an engine needs goes through the spec process.
 
 ---
 
-## 4. Open-source launch gate
+## 4. Pre-release and launch gate
 
-Release publicly once all of these hold:
+**Pre-release (since 2026-12-15, the maintainer's decision).** The repository is public while it is being built: the code, the decisions and the evidence so far can be read by anyone. Nothing is announced, no release is tagged, and no image or package is published. A report in the repository is a test fixture and not a finding about an engine (`golden/README.md`).
+
+**Launch.** The first release is tagged and announced once all of these hold:
 - [ ] S1 and S2 complete (core proven, plus one faithfully imported benchmark with parity).
 - [ ] C13: at least one external engine maintainer has reviewed their adapter.
 - [ ] C14: BetterBench self-assessment published.
@@ -185,8 +187,8 @@ Release publicly once all of these hold:
 
 ## 5. Open questions
 
-- **Order of S3 and S4.** Is Xberg's internal need for real-document evaluation more urgent than commercial API comparisons?
-- **Does S5 (performance) need to move earlier** for Xberg's internal use? It mostly adds to the existing structure, so moving it is low-risk.
+- **Order of S3 and S4.** Is evaluation on real documents more urgent than commercial API comparisons?
+- **Does S5 (performance) need to move earlier?** It mostly adds to the existing structure, so moving it is low-risk.
 - **Every Eval Ever fit.** Their schema is LLM-oriented. Can "engine + config" map onto it cleanly, or does docularity need to propose an extension? Slice 1 built the mapping (`docs/every-eval-ever.md`) and left five choices provisional: publisher and evaluator relationship, the engine's developer in the model id, baselines in the export, the corpus name, and the oracle row. They are listed with options in ADR 0027 and are decided with the S2 spec.
 - **Hosting results.** Should docularity provide an optional static results site, or leave hosting entirely to users?
 - **A board of submitted results and the vision.** `VISION.md` says docularity is "not a leaderboard operator" and allows no composite "winner" headlines. If C15 leads to a public board, who operates it, and does the vision change or does the board stay within it (evidence per metric, no overall rank)?

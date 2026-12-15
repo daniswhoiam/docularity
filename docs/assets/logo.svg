@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="title">
+  <title id="title">docularity</title>
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4F46E5"/>
+      <stop offset="1" stop-color="#0EA5B7"/>
+    </linearGradient>
+  </defs>
+  <!-- tile: carries its own background, so the mark reads on light and dark pages -->
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#tile)"/>
+  <!-- the document under test -->
+  <path d="M78 44H150L186 80V198a12 12 0 0 1-12 12H78a12 12 0 0 1-12-12V56a12 12 0 0 1 12-12Z" fill="#FFFFFF"/>
+  <path d="M150 44V68a12 12 0 0 0 12 12H186Z" fill="#C7D2FE"/>
+  <rect x="86" y="98" width="52" height="10" rx="5" fill="#4F46E5"/>
+  <rect x="86" y="120" width="80" height="8" rx="4" fill="#C7D2FE"/>
+  <rect x="86" y="138" width="80" height="8" rx="4" fill="#C7D2FE"/>
+  <rect x="86" y="156" width="34" height="8" rx="4" fill="#C7D2FE"/>
+  <rect x="86" y="174" width="26" height="8" rx="4" fill="#C7D2FE"/>
+  <!-- the lens that checks it -->
+  <line x1="193" y1="197" x2="218" y2="222" stroke="#0F172A" stroke-width="16" stroke-linecap="round"/>
+  <circle cx="168" cy="172" r="36" fill="#F8FAFC" stroke="#0F172A" stroke-width="11"/>
+  <path d="M151 173l12 12 22-25" fill="none" stroke="#059669" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

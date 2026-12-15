@@ -1,26 +1,74 @@
-# docularity
+<p align="center">
+  <img src="docs/assets/logo.svg" alt="docularity logo" width="132">
+</p>
 
-Benchmark any document-processing engine on your documents or on any benchmark,
-with built-in quality assurance and standardization.
+<h1 align="center">docularity</h1>
+
+<p align="center">
+  <b>Benchmark any document-processing engine</b> on your documents or on any benchmark,<br>
+  with built-in quality assurance and standardization.
+</p>
+
+<p align="center">
+  <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-orange">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
+  <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json"></a>
+  <img alt="Types: pyright strict" src="https://img.shields.io/badge/types-pyright%20strict-2b7489">
+</p>
+
+<p align="center">
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#how-it-works">How it works</a> ·
+  <a href="#adding-an-engine">Adding an engine</a> ·
+  <a href="#the-representation-policy">Policy</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="#documentation">Documentation</a>
+</p>
+
+---
 
 docularity runs document converters in isolated containers against a corpus
 with exact ground truth, scores what they return, and checks its own results
 for integrity before you rely on them.
 
-**Status:** v0.3, slices 1 and 1.5 (DOCX input, Markdown output); slice 1.5 is
-built and waiting for the maintainer's review (`docs/checkpoints/S1.5.md`). It
-contains the harness, adapters for four engines and two baselines, a generator
-for eight corpus categories with two producers, eleven metrics in two families
-and twelve integrity checks. `run.yaml` is the run spec: the four engines and
-the two baselines on the frozen corpus of 400 documents. That run was made
-with the same outputs as the three runs of slice 1, verified, and frozen under
-`golden/s1.5/` as a regression test of the harness itself.
+> [!NOTE]
+> **Pre-release, in active development.** Slices 1 and 1.5 are built and
+> reviewed: DOCX input, Markdown output, four engines and two baselines on a
+> generated corpus. Slice 2 (published benchmarks scored by their own
+> evaluators, with PDFs and page images as inputs) is in progress and not on
+> `main` yet. There is no release, interfaces can still change, and the launch
+> gate in [`ROADMAP.md`](ROADMAP.md) (section 4) is not met.
 
-`SPEC.md` is the specification, `docs/representation-policy.md` defines what a
+```mermaid
+flowchart LR
+    G["<b>corpus generate</b><br/>ground-truth trees,<br/>documents rendered from them"]
+    R["<b>run</b><br/>one isolated container<br/>per attempt, no network"]
+    S["<b>score</b><br/>eleven metrics,<br/>failures count"]
+    P["<b>report</b><br/>every engine, every failure,<br/>with a receipt"]
+    V["<b>verify</b><br/>twelve integrity checks"]
+    G --> R --> S --> P --> V
+```
+
+## At a glance
+
+| | |
+|---|---|
+| **Engines** | Adapters for four engines and two baselines, each a container image pinned by digest. A new engine needs one directory and no change to the core. |
+| **Corpus** | 400 generated DOCX documents from 200 ground-truth trees, in eight categories, in German and English, each rendered by two producers. |
+| **Metrics** | Eleven, in two families that a report never mixes: six of docularity's own, read under the representation policy, and five of the field's (normalized edit distance, TEDS, TEDS-S, GriTS-Con, GriTS-Top). |
+| **Integrity** | Twelve checks in `docularity verify`. Each has tests that break a run and expect the check to fire. |
+| **Reproducibility** | Every result comes with a receipt. A frozen run is scored again in the test suite and must reproduce its report byte for byte. |
+
+`run.yaml` is the run spec: the four engines and the two baselines on the
+frozen corpus of 400 documents. That run was made with the same outputs as the
+three runs of slice 1, verified, and frozen under `golden/s1.5/` as a
+regression test of the harness itself.
+
+`SPEC.md` is the specification (v0.3), `docs/representation-policy.md` defines what a
 faithful output is, and `ROADMAP.md` says what is claimed and what is not yet.
 In particular, six of the metrics are docularity's own, and five are the
-field's (normalized edit distance, TEDS, TEDS-S, GriTS-Con, GriTS-Top),
-computed as the field's code computes them. Those five are comparable with
+field's, computed as the field's code computes them. Those five are comparable with
 published numbers **in definition only**: the corpus is generated, not
 collected, and no other benchmark has scored it. `docs/metrics.md` states every
 definition and every difference. This README quotes no result. A report is something you produce, with a receipt, by
@@ -230,6 +278,11 @@ scores and report byte for byte, so a change to a scorer that moves any number
 is seen. The frozen files change only together with a scorer, policy or
 contract version (`docs/decisions/0033`).
 
+The frozen report (`golden/s1.5/report.md`) names engines and holds their
+scores. It is a test fixture, not a finding: the corpus is generated, every
+engine ran its `default` config, and no engine's maintainers have reviewed
+their adapter yet (`golden/README.md`).
+
 ## Adding an engine
 
 An engine needs only a directory `adapters/<name>/`. Nothing in the core changes.
@@ -366,6 +419,42 @@ their open questions in `docs/checkpoints/`, and every question put to the
 maintainer during slice 1, with its decision, in
 `docs/slices/s1-remainder-questions.md`. `CLAUDE.md` is the working
 agreement for agents contributing to this repository.
+
+## Roadmap
+
+Each slice proves specific claims with evidence, and ends with a reviewed
+checkpoint. [`ROADMAP.md`](ROADMAP.md) has the claims list and the launch gate.
+
+| Slice | What it proves | State |
+|---|---|---|
+| S1 | Generated DOCX, docularity's own metrics, the adapter contract and the integrity checks | built; reviewed 2026-12-04 |
+| S1.5 | The field-standard metrics alongside | built; reviewed 2026-12-07 |
+| S2 | Published benchmarks, run faithfully with their official evaluators | in progress |
+| S3 | Your documents: private corpora, annotation, ground-truth quality assurance | planned |
+| S4 | Remote and commercial engines | planned |
+| S5 | Performance | planned |
+
+## Documentation
+
+| Document | What it holds |
+|---|---|
+| [`VISION.md`](VISION.md) | Why docularity exists, and what it is not |
+| [`SPEC.md`](SPEC.md) | The specification: principles, schemas, the adapter contract, metrics, checks |
+| [`docs/representation-policy.md`](docs/representation-policy.md) | What a faithful output is |
+| [`docs/metrics.md`](docs/metrics.md) | Every metric's definition, its source, and the differences between the families |
+| [`docs/adapter-contract.md`](docs/adapter-contract.md) | What an adapter must do, and the published limits |
+| [`docs/rules.md`](docs/rules.md) | Every rule of the project, with the code that implements it and the test that holds it |
+| [`docs/decisions/`](docs/decisions/README.md) | The decision records, with everything that was read for them |
+| [`docs/checkpoints/`](docs/checkpoints/) | The checkpoint of each milestone and slice, with its evidence |
+
+## Contributing
+
+docularity is a pre-release, and the contribution guide comes with the launch.
+Until then, issues are welcome: a wrong score, a rule a check misses, an
+adapter that does not run its engine the documented way. If you maintain one of
+the engines, a review of its adapter and its decision record is especially
+welcome; `adapter.yaml` has a `maintainers` field, and engine maintainers are
+invited to own their adapter.
 
 ## License
 
