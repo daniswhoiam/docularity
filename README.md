@@ -446,6 +446,7 @@ checkpoint. [`ROADMAP.md`](ROADMAP.md) has the claims list and the launch gate.
 | [`docs/rules.md`](docs/rules.md) | Every rule of the project, with the code that implements it and the test that holds it |
 | [`docs/decisions/`](docs/decisions/README.md) | The decision records, with everything that was read for them |
 | [`docs/checkpoints/`](docs/checkpoints/) | The checkpoint of each milestone and slice, with its evidence |
+| [`docs/commit-hashes.md`](docs/commit-hashes.md) | The present hash of each commit that an earlier record cites |
 
 ## Contributing
 

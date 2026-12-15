@@ -21,3 +21,6 @@ not a finding about any engine:
   `ROADMAP.md`).
 - The project is a pre-release. The report's own limitations section applies
   as well.
+
+The records name the harness commit by the hash it had when the run was made;
+`docs/commit-hashes.md` gives its present hash.
