@@ -5,8 +5,8 @@ written in Rust with bindings for many languages, inside a docularity adapter im
 Python package from PyPI. In slice 1 it converts DOCX input only. The decision record behind it is
 [`docs/decisions/0017-xberg-adapter.md`](../../docs/decisions/0017-xberg-adapter.md).
 
-Xberg is maintained by the maintainers of docularity. It runs through the same contract and the
-same rules as every other engine: the documented default usage, no tuning and no post-processing.
+It runs through the same contract and the same rules as every other engine: the documented
+default usage, no tuning and no post-processing.
 
 | | |
 |---|---|

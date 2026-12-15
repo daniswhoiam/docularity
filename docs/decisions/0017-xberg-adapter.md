@@ -6,13 +6,10 @@
 
 ## Context
 
-SPEC §2 names Xberg as adapter #4. It is the document-processing engine of docularity's own
-maintainers, and SPEC principle 1 says that "every engine, including the maintainers' own, runs
-through the same adapter contract". So this adapter follows the template that
-`adapters/markitdown/` (ADR 0005) and `adapters/docling/` (ADR 0010) set, with no special
-treatment in either direction: one image, invoked as `--config <name> /in/<file>
-/out/result.json` with networking disabled, a read-only root filesystem and a tmpfs at `/tmp`,
-writing one `result.json`; the `default` config is the engine's documented basic usage with no
+SPEC §2 names Xberg as adapter #4. The adapter follows the template that
+`adapters/markitdown/` (ADR 0005) and `adapters/docling/` (ADR 0010) set: one image, invoked
+as `--config <name> /in/<file> /out/result.json` with networking disabled, a read-only root
+filesystem and a tmpfs at `/tmp`, writing one `result.json`; the `default` config is the engine's documented basic usage with no
 tuning; the output is passed through unmodified. Nothing in the adapter was chosen because of
 how it would make the engine score.
 
