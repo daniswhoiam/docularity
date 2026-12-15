@@ -1,4 +1,7 @@
-# CLAUDE.md — Working agreement for docularity
+# Working agreement for docularity
+
+This is the agreement that contributors work under, agents included. Records written before
+2026-12-15 call it `CLAUDE.md`, the name it had at the root of the repository.
 
 Read `SPEC.md` and `docs/representation-policy.md` fully before writing any code. They are the source of truth. If this file and the spec ever conflict, the spec wins. Raise the conflict as a question.
 

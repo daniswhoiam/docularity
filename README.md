@@ -417,8 +417,8 @@ tests/         unit tests, fixtures/scorers, mutation/ (one file per check), gol
 Design decisions are recorded in `docs/decisions/`, milestone checkpoints with
 their open questions in `docs/checkpoints/`, and every question put to the
 maintainer during slice 1, with its decision, in
-`docs/slices/s1-remainder-questions.md`. `CLAUDE.md` is the working
-agreement for agents contributing to this repository.
+`docs/slices/s1-remainder-questions.md`. `docs/working-agreement.md` is
+the working agreement for contributors, agents included.
 
 ## Roadmap
 

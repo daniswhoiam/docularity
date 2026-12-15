@@ -1,6 +1,6 @@
 # Agent role definitions
 
-`CLAUDE.md` refers to three subagent roles under `.claude/agents/`:
+`docs/working-agreement.md` refers to three subagent roles under `.claude/agents/`:
 `adapter-builder`, `scorer-reviewer` and `integrity-auditor`. That directory did
 not exist when the work started, and the agent harness does not let an agent
 create files there (it is protected configuration). The definitions are

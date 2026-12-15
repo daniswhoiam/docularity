@@ -6,7 +6,7 @@
 - Status: v0.3, covering **slice 1** and **slice 1.5** (v0.3, 2026-12-05: the field-standard metrics, a direction for every metric, and the mean over reference tables; questions S15-Q2 to S15-Q8 and ADR 0037 to 0040. v0.2, 2026-12-01: the open questions settled in ADR 0022; clarified 2026-12-04 at the S1 checkpoint with sentences that state decisions already taken and change no behaviour, question Q107)
 - Companion documents:
   - `docs/representation-policy.md` (owned by the maintainer, not by agents)
-  - `CLAUDE.md` (the working agreement for agents)
+  - `docs/working-agreement.md` (the working agreement for agents)
 
 ---
 
@@ -146,7 +146,7 @@
   - In a document without headers, footers, footnotes or merged cells: deleting output never raises `text_f1` recall, and adding output whose tokens the body does not lack never raises `text_f1` precision.
   - In any document: adding or deleting a whole block whose tokens no header, footer, footnote or merged-cell text contains leaves `region_recall` and `footnote_recall` unchanged, and changes `text_f1` only as counting those tokens against the body does.
   - For any other change to an output, deleting never raises a recall and adding never raises precision under the conditions that ADR 0028 states and tests (its properties P3 and P3b, §3.7).
-- **Fixture authorship:** the agent that implements a scorer must not be the only author of its fixtures (see CLAUDE.md).
+- **Fixture authorship:** the agent that implements a scorer must not be the only author of its fixtures (see `docs/working-agreement.md`).
 
 ### 3.7 Baselines
 
@@ -246,7 +246,7 @@ docularity/
   - All 4 engines and the full corpus: 200 trees, 400 documents.
   - V1–V12 with mutation tests.
   - Full report.
-  - Definition of done (CLAUDE.md) satisfied.
+  - Definition of done (`docs/working-agreement.md`) satisfied.
 
 ## 7. Open decisions (owned by the maintainer)
 

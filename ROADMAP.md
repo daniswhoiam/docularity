@@ -37,7 +37,7 @@ This roadmap turns `VISION.md` into a sequence of slices. Each slice proves spec
 - **Goal:** prove the core: adapter contract, runner, receipts, scorers and verify.
 - **Scope:** DOCX → Markdown. Engines: MarkItDown, Docling, Tika, Xberg. Baselines: `empty`, `raw-text`. Generated corpus of 200 trees across 8 categories, each rendered by python-docx and LibreOffice (400 docs).
 - **Exit:**
-  - The definition of done in `CLAUDE.md`.
+  - The definition of done in `docs/working-agreement.md`.
   - V1–V12 checks with mutation tests.
   - An integrity-auditor pass with no unresolved bypasses.
   - An oracle row scoring 1.0 on every applicable metric.

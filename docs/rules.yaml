@@ -829,7 +829,7 @@ rules:
     decided:
       - spec: "3.3"
       - adr: "0011"
-      - doc: CLAUDE.md#Subagents and parallel work
+      - doc: docs/working-agreement.md#Subagents and parallel work
     code:
       - src/docularity/adapters/conformance.py::run_conformance
     held_by:
@@ -1935,7 +1935,7 @@ rules:
       cases listed with a reason.
     decided:
       - spec: "3.6"
-      - doc: CLAUDE.md#Subagents and parallel work
+      - doc: docs/working-agreement.md#Subagents and parallel work
     code:
       none: a rule about who writes the fixtures; the reviewer sets are data
     held_by:
@@ -2466,7 +2466,7 @@ rules:
       - spec: "3.8"
       - spec: "1"
       - adr: "0020"
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
     code:
       - src/docularity/verify/checks/v12_neutrality.py::check
       - src/docularity/verify/neutrality.py::lint_core
@@ -3311,7 +3311,7 @@ rules:
     decided:
       - spec: "3.2"
       - adr: "0003"
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
     code:
       - src/docularity/corpus/generator.py::generate_corpus
       - src/docularity/corpus/generator.py::document_rng
@@ -3397,7 +3397,7 @@ rules:
       A tree a producer cannot render faithfully is named with its reason and no corpus is
       written: documents are never dropped silently.
     decided:
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
       - adr: "0025"
     code:
       - src/docularity/corpus/generator.py::CorpusRefusedError
@@ -3749,7 +3749,7 @@ rules:
       No engine name and no engine-specific branch appears in `src/docularity/`; engine
       knowledge lives only in `adapters/<name>/`, and a new engine needs no core change.
     decided:
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
       - spec: "1"
     code:
       - src/docularity/verify/neutrality.py::lint_core
@@ -3762,8 +3762,8 @@ rules:
       A failing check means the run or the code is wrong; a check is never weakened to pass,
       and adding, removing or relaxing one is asked first.
     decided:
-      - doc: CLAUDE.md#Ground rules
-      - doc: CLAUDE.md#Autonomy
+      - doc: docs/working-agreement.md#Ground rules
+      - doc: docs/working-agreement.md#Autonomy
       - adr: "0008"
     code:
       none: a working rule
@@ -3775,7 +3775,7 @@ rules:
       Scorers and verify checks are written tests first, and every check has a mutation test
       that builds a broken run and asserts that `verify` fails with the check's id.
     decided:
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
       - spec: "3.8"
       - spec: "1"
     code:
@@ -3790,7 +3790,7 @@ rules:
       their code is copied, ported or adapted, their architecture is not taken over, and what
       was read is cited with repository and commit in `docs/decisions/`.
     decided:
-      - doc: CLAUDE.md#Ground rules
+      - doc: docs/working-agreement.md#Ground rules
       - adr: "0037"
     code:
       none: a working rule
@@ -3815,7 +3815,7 @@ rules:
       metric's definition, the aggregation, a check or a bound are asked first, with options
       and a recommendation.
     decided:
-      - doc: CLAUDE.md#Autonomy
+      - doc: docs/working-agreement.md#Autonomy
     code:
       none: a working rule
     held_by:
@@ -3827,7 +3827,7 @@ rules:
       every record is listed in the index of records, and every question for the
       maintainer goes into one numbered log as it arises.
     decided:
-      - doc: CLAUDE.md#Autonomy
+      - doc: docs/working-agreement.md#Autonomy
       - doc: "docs/slices/s1-remainder-questions.md#S1 remainder: questions for the maintainer"
     code:
       none: a working rule
@@ -3859,7 +3859,7 @@ rules:
     decided:
       - spec: "4"
       - adr: "0001"
-      - doc: CLAUDE.md#Autonomy
+      - doc: docs/working-agreement.md#Autonomy
     code:
       - pyproject.toml
     held_by:
@@ -3870,7 +3870,7 @@ rules:
       Corpora and run outputs are not committed; the generator and its seeds are, and so are
       the golden run's small files.
     decided:
-      - doc: CLAUDE.md#Hygiene
+      - doc: docs/working-agreement.md#Hygiene
       - slice: D7
     code:
       - .gitignore
@@ -3882,7 +3882,7 @@ rules:
       `ruff`, `pyright --strict` and `pytest` stay green on every commit, and commits are
       small and conventional.
     decided:
-      - doc: CLAUDE.md#Hygiene
+      - doc: docs/working-agreement.md#Hygiene
     code:
       - pyproject.toml
     held_by:
@@ -3894,7 +3894,7 @@ rules:
       commit after the checkpoint review; nobody force-pushes to `main`.
     decided:
       - slice: D9
-      - doc: CLAUDE.md#Hygiene
+      - doc: docs/working-agreement.md#Hygiene
     code:
       none: a working rule
     held_by:
@@ -3905,7 +3905,7 @@ rules:
       Each milestone ends with a checkpoint that is reviewed before the next one starts; M1
       and M2 closed together at the end of slice 1.
     decided:
-      - doc: CLAUDE.md#Checkpoints
+      - doc: docs/working-agreement.md#Checkpoints
       - slice: D11
     code:
       none: a working rule
@@ -3917,7 +3917,7 @@ rules:
       At the end of a milestone an integrity auditor tries to pass `verify` with a run that
       breaks a principle; every such run becomes a mutation test and a fix.
     decided:
-      - doc: CLAUDE.md#Subagents and parallel work
+      - doc: docs/working-agreement.md#Subagents and parallel work
       - adr: "0019"
       - adr: "0035"
     code:

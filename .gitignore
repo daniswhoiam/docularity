@@ -26,8 +26,10 @@ build/
 # are committed (S1.5 WP1).
 /tests/reference/official/cache/
 
-# OS, editors, agent harness scratch
+# OS, editors, agent harness scratch. /CLAUDE.md is each contributor's own agent
+# configuration; the working agreement it points to is docs/working-agreement.md.
 .DS_Store
+/CLAUDE.md
 .claude/.cc-writes/
 .claude/settings.local.json
 .claude/worktrees/
