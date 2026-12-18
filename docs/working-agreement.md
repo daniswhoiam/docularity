@@ -1,7 +1,9 @@
 # Working agreement for docularity
 
-This is the agreement that contributors work under, agents included. Records written before
-2026-12-15 call it `CLAUDE.md`, the name it had at the root of the repository.
+This is how the maintainer works on docularity with coding agents: who decides what, when work
+stops for review, and which agent does which job. It is not required of contributors. What
+every change must follow is in `CONTRIBUTING.md`. Records written before 2026-12-15 call this
+file `CLAUDE.md`, the name it had at the root of the repository.
 
 Read `SPEC.md` and `docs/representation-policy.md` fully before writing any code. They are the source of truth. If this file and the spec ever conflict, the spec wins. Raise the conflict as a question.
 
@@ -42,7 +44,7 @@ Don't start the next milestone until the checkpoint has been reviewed.
 
 ## Subagents and parallel work
 
-All subagents run on Opus (see `.claude/agents/`). Use them where work is independent or where independence is the point:
+All subagents run on Opus (their definitions are local to the maintainer's checkout, under `.claude/agents/`). Use them where work is independent or where independence is the point:
 
 - **Parallel adapters:** one `adapter-builder` per engine, each in its own git worktree. Each one must pass `docularity adapter test <name>` before merge. The orchestrator owns the adapter contract; builders never change it.
 - **Independent scorer review:** after implementing a metric, hand it to `scorer-reviewer`, which writes adversarial and equivalence fixtures without having written the scorer. A scorer is done only when the reviewer's fixtures pass, or when the disagreement is escalated as a question.

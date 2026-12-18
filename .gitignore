@@ -26,13 +26,11 @@ build/
 # are committed (S1.5 WP1).
 /tests/reference/official/cache/
 
-# OS, editors, agent harness scratch. /CLAUDE.md is each contributor's own agent
-# configuration; the working agreement it points to is docs/working-agreement.md.
+# OS and editors. /CLAUDE.md and /.claude/ are each person's own agent configuration;
+# the instructions for coding agents that the repository shares are in AGENTS.md.
 .DS_Store
 /CLAUDE.md
-.claude/.cc-writes/
-.claude/settings.local.json
-.claude/worktrees/
+/.claude/
 
 # pytest falls back to the working directory for its temporary files when no
 # temporary directory is writable (as in a sandbox without TMPDIR).
