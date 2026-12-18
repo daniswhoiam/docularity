@@ -9,6 +9,9 @@ updates:
     directory: /
     schedule:
       interval: monthly
+    # A new release is proposed only after a week, when a bad one is usually known.
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ["*"]
