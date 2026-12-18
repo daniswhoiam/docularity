@@ -28,4 +28,4 @@ what the first release waits for.
   expect the check to fire.
 - Two frozen runs under `golden/` that the test suite scores again and must reproduce
   byte for byte.
-- Contribution guide, security policy, issue forms and CI.
+- Contribution guide, code of conduct, security policy, issue forms and CI.

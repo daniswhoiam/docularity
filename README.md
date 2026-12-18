@@ -475,7 +475,8 @@ especially welcome; `adapter.yaml` has a `maintainers` field, and engine
 maintainers are invited to own their adapter.
 
 docularity has one maintainer and is a pre-release, so answers can take a while.
-Security problems are reported privately ([`SECURITY.md`](SECURITY.md)).
+Security problems are reported privately ([`SECURITY.md`](SECURITY.md)), and the
+project follows a [code of conduct](CODE_OF_CONDUCT.md).
 
 ## License
 

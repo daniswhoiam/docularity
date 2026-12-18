@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report it privately through GitHub: [Report a vulnerability](https://github.com/daniswhoiam/docularity/security/advisories/new) (the repository's Security tab). Do not open a public issue for it.
+Please report it privately through GitHub: [Report a vulnerability](https://github.com/daniswhoiam/docularity/security/advisories/new) (the repository's Security tab). If you cannot use that, write to docularity.gradation002@passmail.net. Do not open a public issue for it.
 
 docularity has one maintainer. You can expect an acknowledgement within 14 days, and you will be told what happens with the report.
 

@@ -75,6 +75,10 @@ docularity itself is written with the help of AI coding tools, and you may use t
 - Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `ci:`.
 - Generated corpora and run outputs (`corpus/`, `runs/`) are not committed.
 
+## Conduct
+
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md). Engines are compared here, and people who build them take part: discuss the work and the evidence, not the person or the company.
+
 ## Security
 
 Please report a vulnerability privately; see [`SECURITY.md`](SECURITY.md).
