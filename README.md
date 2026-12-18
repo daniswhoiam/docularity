@@ -11,6 +11,7 @@
 
 <p align="center">
   <img alt="Status: pre-release" src="https://img.shields.io/badge/status-pre--release-orange">
+  <a href="https://github.com/daniswhoiam/docularity/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/daniswhoiam/docularity/actions/workflows/ci.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <img alt="Python 3.12" src="https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white">
   <a href="https://github.com/astral-sh/ruff"><img alt="Ruff" src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json"></a>
@@ -23,7 +24,8 @@
   <a href="#adding-an-engine">Adding an engine</a> ·
   <a href="#the-representation-policy">Policy</a> ·
   <a href="#roadmap">Roadmap</a> ·
-  <a href="#documentation">Documentation</a>
+  <a href="#documentation">Documentation</a> ·
+  <a href="#contributing">Contributing</a>
 </p>
 
 ---
@@ -101,9 +103,11 @@ Desktop), so that locally built images have a digest.
 ```sh
 uv sync
 
-# 1. Generate the corpus that run.yaml pins: 200 trees, each rendered by two
-#    producers, 400 documents. The same seed always gives the same bytes on the
-#    same architecture; the pinned hash is the arm64 one.
+# 1. Build the image of the second corpus producer (LibreOffice in a pinned
+#    container), then generate the corpus that run.yaml pins: 200 trees, each
+#    rendered by two producers, 400 documents. The same seed always gives the
+#    same bytes on the same architecture; the pinned hash is the arm64 one.
+uv run docularity corpus build-producer
 uv run docularity corpus generate --seed 2026 --size 200 --out corpus
 uv run docularity corpus validate corpus
 
@@ -126,8 +130,15 @@ uv run docularity verify runs/<run id>
 uv run docularity export eee runs/<run id>
 ```
 
+Expect the first pass to take a while. Every image is built without the layer
+cache, and the largest engine image is about 2.4 GB. On the machine the frozen
+run was made on (an Apple M2 Pro), the run itself took 16 minutes with
+`--jobs 4`, scoring 40 seconds and `verify` about 3 minutes.
+
 `run.yaml` pins the corpus by the hash of its manifest and refuses to start on
-any other corpus. The corpus has 25 trees of each of the eight categories. The
+any other corpus. On an architecture other than arm64 the LibreOffice half of
+the corpus has other bytes, so the hash differs there: put the hash that
+`corpus generate` printed into `run.yaml` and commit it together with the pins. The corpus has 25 trees of each of the eight categories. The
 second producer converts each tree with LibreOffice in a pinned container, so
 generating the corpus needs Docker too. The run directory then holds:
 
@@ -286,6 +297,8 @@ their adapter yet (`golden/README.md`).
 ## Adding an engine
 
 An engine needs only a directory `adapters/<name>/`. Nothing in the core changes.
+[`docs/adding-an-engine.md`](docs/adding-an-engine.md) is the full guide: every
+requirement, and what checks it.
 
 ```
 adapters/<name>/
@@ -293,7 +306,7 @@ adapters/<name>/
   adapter.yaml     name, engine, engine_version, image (pinned by digest),
                    configs (a `default` is required), supports, nondeterministic,
                    license, maintainers
-  entrypoint       reads /in/<file>, writes /out/result.json
+  entrypoint.py    reads /in/<file>, writes /out/result.json
 ```
 
 The entrypoint is called with `--config <name> /in/<file> /out/result.json` and
@@ -406,19 +419,20 @@ src/docularity/
   report/      report model, Markdown rendering, limitations
   export/      Every Eval Ever records
 adapters/      one directory per engine or baseline
+producers/     the LibreOffice image that renders half of the corpus
 schemas/       doctree.v1.json, result.v1.json, manifest.v1.json, receipt.v1.json,
                external/ (the Every Eval Ever schema, vendored)
 golden/        the frozen slice-1 run and the run of every outcome
-docs/          representation-policy.md, adapter-contract.md, every-eval-ever.md,
-               decisions/, checkpoints/, slices/, reviews/, agents/
+docs/          representation-policy.md, metrics.md, adapter-contract.md,
+               adding-an-engine.md, every-eval-ever.md, decisions/,
+               and the project's own records: checkpoints/, slices/, reviews/
 tests/         unit tests, fixtures/scorers, mutation/ (one file per check), golden/
 ```
 
-Design decisions are recorded in `docs/decisions/`, milestone checkpoints with
-their open questions in `docs/checkpoints/`, and every question put to the
-maintainer during slice 1, with its decision, in
-`docs/slices/s1-remainder-questions.md`. `docs/working-agreement.md` is
-the working agreement for contributors, agents included.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) has the rules a change follows. Design
+decisions are recorded in `docs/decisions/`. The checkpoints, slice plans and
+reviews under `docs/` are the record of how the project was built so far; you do
+not need them to use docularity or to contribute.
 
 ## Roadmap
 
@@ -443,6 +457,8 @@ checkpoint. [`ROADMAP.md`](ROADMAP.md) has the claims list and the launch gate.
 | [`docs/representation-policy.md`](docs/representation-policy.md) | What a faithful output is |
 | [`docs/metrics.md`](docs/metrics.md) | Every metric's definition, its source, and the differences between the families |
 | [`docs/adapter-contract.md`](docs/adapter-contract.md) | What an adapter must do, and the published limits |
+| [`docs/adding-an-engine.md`](docs/adding-an-engine.md) | How to write an adapter, step by step |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md) | How to contribute, and the rules every change follows |
 | [`docs/rules.md`](docs/rules.md) | Every rule of the project, with the code that implements it and the test that holds it |
 | [`docs/decisions/`](docs/decisions/README.md) | The decision records, with everything that was read for them |
 | [`docs/checkpoints/`](docs/checkpoints/) | The checkpoint of each milestone and slice, with its evidence |
@@ -450,12 +466,16 @@ checkpoint. [`ROADMAP.md`](ROADMAP.md) has the claims list and the launch gate.
 
 ## Contributing
 
-docularity is a pre-release, and the contribution guide comes with the launch.
-Until then, issues are welcome: a wrong score, a rule a check misses, an
-adapter that does not run its engine the documented way. If you maintain one of
-the engines, a review of its adapter and its decision record is especially
-welcome; `adapter.yaml` has a `maintainers` field, and engine maintainers are
-invited to own their adapter.
+Contributions are welcome: an adapter for a new engine, a wrong score, a rule a
+check misses, an adapter that does not run its engine the documented way.
+[`CONTRIBUTING.md`](CONTRIBUTING.md) says how, and
+[`docs/adding-an-engine.md`](docs/adding-an-engine.md) covers adapters. If you
+maintain one of the engines, a review of its adapter and its decision record is
+especially welcome; `adapter.yaml` has a `maintainers` field, and engine
+maintainers are invited to own their adapter.
+
+docularity has one maintainer and is a pre-release, so answers can take a while.
+Security problems are reported privately ([`SECURITY.md`](SECURITY.md)).
 
 ## License
 
