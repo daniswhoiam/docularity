@@ -1,0 +1,16 @@
+# The pinned GitHub Actions are kept current here, in one pull request a month.
+#
+# Python dependencies are left out on purpose: the parsers in uv.lock decide how
+# an engine's output is read, so a new version of one is a deliberate change that
+# the frozen runs under golden/ must confirm, not a routine update.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: ci
