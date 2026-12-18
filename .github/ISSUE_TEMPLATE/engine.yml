@@ -1,0 +1,51 @@
+name: Propose or add an engine
+description: Suggest an engine docularity should run, or say that you are writing its adapter.
+labels: [engine]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        An engine needs one directory under `adapters/` and no change to the core.
+        `docs/adding-an-engine.md` describes it step by step.
+  - type: input
+    id: engine
+    attributes:
+      label: Engine
+      description: Its name and a link to its repository or product page.
+    validations:
+      required: true
+  - type: input
+    id: license
+    attributes:
+      label: License
+      description: The engine's license, as an SPDX identifier if you know it.
+    validations:
+      required: false
+  - type: textarea
+    id: usage
+    attributes:
+      label: Documented default usage
+      description: A link to the engine's own documentation of its basic usage. The adapter's `default` config runs exactly that, without tuning.
+    validations:
+      required: true
+  - type: dropdown
+    id: relation
+    attributes:
+      label: Do you work on this engine?
+      description: Engine maintainers are welcome here and are invited to own their adapter. We ask so that readers know.
+      options:
+        - "No"
+        - Yes, I maintain or contribute to it
+        - Yes, I work for the company behind it
+    validations:
+      required: true
+  - type: dropdown
+    id: adapter
+    attributes:
+      label: Will you write the adapter?
+      options:
+        - Yes, I will open a pull request
+        - I could with some help
+        - "No, this is a suggestion"
+    validations:
+      required: true

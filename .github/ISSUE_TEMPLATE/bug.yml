@@ -1,0 +1,36 @@
+name: Bug or wrong score
+description: A command fails, a score looks wrong, or an integrity check misses something it should catch.
+labels: [bug]
+body:
+  - type: dropdown
+    id: kind
+    attributes:
+      label: What kind of problem is it?
+      options:
+        - A command fails or behaves unexpectedly
+        - A score looks wrong
+        - An integrity check passes a run it should fail
+        - The documentation is wrong or unclear
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: The command you ran and what it printed. For a score, the output, the ground truth and the value you expected, as small as you can make them.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: The docularity commit, operating system and processor architecture, and the Docker version if containers are involved.
+      placeholder: "commit 491935d, macOS 26 on arm64, Docker Desktop 4.x"
+    validations:
+      required: false

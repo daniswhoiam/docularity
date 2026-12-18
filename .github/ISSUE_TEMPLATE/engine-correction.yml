@@ -1,0 +1,48 @@
+name: An engine is run or represented wrongly
+description: An adapter does not run its engine the documented way, alters its output, pins the wrong release, or the documentation describes the engine incorrectly.
+labels: [engine-correction]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        docularity must run every engine the way its own documentation says, and say nothing
+        about an engine that the evidence does not support. If it gets your engine wrong,
+        this is the place to say so.
+  - type: input
+    id: adapter
+    attributes:
+      label: Adapter
+      description: The directory under `adapters/`.
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+      description: For example, the `default` config is not the documented default, the output is changed before it is written, the pinned release is not the one named, or a sentence in a README or decision record is incorrect.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: A link to the engine's documentation or source that shows how it should be.
+    validations:
+      required: true
+  - type: textarea
+    id: correction
+    attributes:
+      label: Suggested correction
+    validations:
+      required: false
+  - type: dropdown
+    id: relation
+    attributes:
+      label: Do you work on this engine?
+      description: Reports from engine maintainers are welcome. We ask so that readers know.
+      options:
+        - "No"
+        - Yes, I maintain or contribute to it
+        - Yes, I work for the company behind it
+    validations:
+      required: true

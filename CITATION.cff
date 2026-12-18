@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use docularity in your work, please cite it as below."
+type: software
+title: docularity
+abstract: >-
+  A neutral benchmark harness for document-processing engines. It runs each
+  engine in an isolated container against a corpus with exact ground truth,
+  scores what the engine returns, and checks its own results for integrity.
+authors:
+  - family-names: Belazovschi
+    given-names: Daniil
+repository-code: "https://github.com/daniswhoiam/docularity"
+license: MIT
+keywords:
+  - benchmark
+  - document processing
+  - document conversion
+  - evaluation
+  - reproducibility
