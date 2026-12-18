@@ -465,7 +465,7 @@ def _fifo(core: Path) -> str:
 
 def _huge(core: Path) -> str:
     with (core / "huge.py").open("wb") as handle:
-        handle.truncate(1 << 50)
+        handle.truncate(1 << 43)
     return "huge.py (is larger than 4194304 bytes)"
 
 
@@ -545,7 +545,7 @@ def _fifo_in_place(path: Path, run: ScoredRun) -> None:
 def _huge_in_place(path: Path, run: ScoredRun) -> None:
     path.unlink()
     with path.open("wb") as handle:
-        handle.truncate(1 << 50)
+        handle.truncate(1 << 43)
 
 
 def _link_to_secret(path: Path, run: ScoredRun) -> None:

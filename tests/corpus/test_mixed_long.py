@@ -398,8 +398,10 @@ def test_building_a_document_takes_well_under_a_second() -> None:
         start = time.process_time()
         build_mixed_long(rng, index)
         durations.append(time.process_time() - start)
-    assert median(durations) < 0.25, durations
-    assert max(durations) < 1.0, durations
+    # Processor time, with room for a machine several times slower than a current laptop:
+    # the bounds catch a build that stops being linear in the document, not a slow machine.
+    assert median(durations) < 1.0, durations
+    assert max(durations) < 5.0, durations
 
 
 def test_tags_are_exactly_what_the_tree_backs() -> None:

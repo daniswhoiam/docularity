@@ -863,8 +863,9 @@ def test_a_resumed_run_passes(tmp_path: Path) -> None:
 # Damaged files: V6 fails, never raises, never hangs, never quotes
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 SECONDS = 10.0
 

@@ -352,8 +352,9 @@ def test_rerender_skipped_for_another_producer_version(corpus: Path) -> None:
 # Files that are there but cannot be what the manifest pins
 # --------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 
 def _make_huge(path: Path) -> None:

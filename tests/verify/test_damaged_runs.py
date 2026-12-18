@@ -185,8 +185,9 @@ def test_an_undecodable_attempt_log_fails_instead_of_crashing(run: ScoredRun) ->
 # Size and expansion: nothing in a run directory decides what verify costs
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 #: What verify may take on a run whose files were built to make it slow.
 SECONDS = 10.0

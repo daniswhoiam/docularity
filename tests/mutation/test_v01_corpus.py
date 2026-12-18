@@ -354,8 +354,9 @@ def test_a_directory_in_place_of_a_document_is_caught(run: ScoredRun) -> None:
     assert "is not a regular file" in text
 
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 
 def make_huge(path: Path) -> None:

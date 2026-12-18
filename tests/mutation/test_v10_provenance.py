@@ -574,8 +574,9 @@ def test_ground_truth_in_the_output_of_a_failed_attempt_is_caught(tmp_path: Path
 # Point 4: what cannot be read is not shown
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 
 def make_huge(path: Path) -> None:

@@ -625,8 +625,9 @@ def test_the_fixtures_of_the_checkout_are_found_through_the_repository(run: Scor
 # Damaged files: V5 fails, never raises, never hangs, never quotes
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 SECONDS = 10.0
 

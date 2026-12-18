@@ -225,8 +225,9 @@ def snapshot(root: Path) -> dict[str, str]:
     return entries
 
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 
 def _changed(path: Path) -> None:

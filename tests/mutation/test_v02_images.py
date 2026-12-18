@@ -483,11 +483,11 @@ def test_a_fifo_in_place_of_an_adapter_description_does_not_hang(run: ScoredRun)
 
 
 def test_a_huge_adapter_description_is_refused_unread(run: ScoredRun) -> None:
-    """One pebibyte, sparse: reading it would take days."""
+    """Eight tebibytes, sparse (ext4 refuses 16 TiB or more): reading it would take hours."""
     path = adapter_file(run, "steady")
     path.unlink()
     with path.open("wb") as handle:
-        handle.truncate(1 << 50)
+        handle.truncate(1 << 43)
     started = time.process_time()
     text = findings(run)
     assert time.process_time() - started < 10.0

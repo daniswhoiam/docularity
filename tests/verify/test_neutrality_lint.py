@@ -643,7 +643,7 @@ def test_a_fifo_is_not_read(tmp_path: Path) -> None:
 
 def test_a_huge_file_is_not_read(tmp_path: Path) -> None:
     with (tmp_path / "huge.txt").open("wb") as handle:
-        handle.truncate(1 << 50)
+        handle.truncate(1 << 43)
     assert unlintable(tmp_path) == {"huge.txt": "is larger than 4194304 bytes"}
 
 
@@ -829,7 +829,7 @@ def _fifo(directory: Path) -> None:
 def _huge(directory: Path) -> None:
     directory.mkdir(parents=True)
     with (directory / "adapter.yaml").open("wb") as handle:
-        handle.truncate(1 << 50)
+        handle.truncate(1 << 43)
 
 
 BROKEN = {

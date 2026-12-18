@@ -1136,8 +1136,9 @@ def test_a_report_md_padded_with_millions_of_lines_costs_little(run: ScoredRun) 
 # Damaged run directories: V9 fails, never raises or hangs, never quotes
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 SECRET = json.dumps({"api_token": SENTINEL, "engines": [SENTINEL]}).encode()
 

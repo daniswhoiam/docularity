@@ -158,8 +158,9 @@ def test_undecodable_bytes_are_described_by_position() -> None:
 # Size: a file of any size in place of a run file is refused, not read
 # ---------------------------------------------------------------------------
 
-#: One pebibyte. As a sparse file it takes no space and would take days to read.
-HUGE = 1 << 50
+#: Eight tebibytes: under the 16 TiB at which ext4 refuses a file. As a sparse file it takes no
+#: space and would take hours to read.
+HUGE = 1 << 43
 
 
 def sparse_file(path: Path, size: int = HUGE) -> Path:
