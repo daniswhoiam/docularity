@@ -7,8 +7,7 @@ abstract: >-
   engine in an isolated container against a corpus with exact ground truth,
   scores what the engine returns, and checks its own results for integrity.
 authors:
-  - family-names: Belazovschi
-    given-names: Daniil
+  - name: docularity contributors
 repository-code: "https://github.com/daniswhoiam/docularity"
 license: MIT
 keywords:
