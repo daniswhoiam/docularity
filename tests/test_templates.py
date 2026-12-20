@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from docularity.verify import checks
+from support.generated_run import make_paired_run
 from support.pipeline import (
     ALL_METRICS,
     WITH_BASELINES,
@@ -20,10 +21,14 @@ from support.pipeline import (
 )
 from support.templates import Template, alone, tree_digest
 
-#: The healthy runs the templates of the mutation tests are: every outcome, and the baselines.
-KINDS: dict[str, dict[str, Any]] = {
-    "outcomes": {},
-    "baselines": {"engines": WITH_BASELINES, "behavior": baseline_behavior, "metrics": ALL_METRICS},
+#: The healthy runs the templates of the mutation tests are: every outcome, the baselines, and
+#: a generated corpus whose trees both producers render.
+KINDS: dict[str, Callable[[Path], ScoredRun]] = {
+    "outcomes": make_scored_run,
+    "baselines": lambda root: make_scored_run(
+        root, engines=WITH_BASELINES, behavior=baseline_behavior, metrics=ALL_METRICS
+    ),
+    "paired": lambda root: make_paired_run(root / "work", size=4),
 }
 
 
@@ -53,9 +58,9 @@ def shared(run: ScoredRun) -> tuple[Any, list[Any]]:
 
 @pytest.mark.parametrize("kind", KINDS)
 def test_a_copy_verifies_as_its_template_and_as_a_fresh_build(tmp_path: Path, kind: str) -> None:
-    built = make_scored_run(tmp_path / "template", **KINDS[kind])
+    built = KINDS[kind](tmp_path / "template")
     copy = next(Template.of(built).lend(tmp_path / "copy"))
-    fresh = make_scored_run(tmp_path / "fresh", **KINDS[kind])
+    fresh = KINDS[kind](tmp_path / "fresh")
 
     assert copy.verify() == built.verify() == fresh.verify()
     ours, theirs = entries(copy.env.root), entries(fresh.env.root)
