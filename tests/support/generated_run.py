@@ -237,10 +237,10 @@ def copy_run(run: ScoredRun, target: Path) -> ScoredRun:
 
     The tree is copied as a whole, so every relative path in it (the run
     directory's way to its corpus manifest, the run spec's) still leads where it
-    led in the original.
+    led in the original. ``target`` may exist, as a test's own ``tmp_path`` does.
     """
     source = run.env.root.resolve()
-    shutil.copytree(source, target, symlinks=True)
+    shutil.copytree(source, target, symlinks=True, dirs_exist_ok=True)
     copied = target.resolve()
 
     def moved(path: Path) -> Path:
