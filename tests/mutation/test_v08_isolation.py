@@ -7,7 +7,7 @@ attempt, and no shared writable volumes between attempts."
 from __future__ import annotations
 
 import dataclasses
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -47,6 +47,7 @@ from support.pipeline import (
     make_scored_run,
     mixed_behavior,
 )
+from support.templates import Template, alone
 
 MOUNTS = (
     "container(s) whose mounts are not exactly a read-only bind at /in and a read-write bind "
@@ -68,14 +69,20 @@ def v8_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """steady converts everything; shaky ends in every status there is."""
-    healthy = make_scored_run(tmp_path)
-    report = healthy.verify()
+    healthy = make_scored_run(tmp_path_factory.mktemp("v08"))
+    with alone("V8"):
+        report = healthy.verify()
     assert_passes(report, "V8")
     assert checked(report, "V8") == "12 container(s), 12 distinct output directories"
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 def findings(run: ScoredRun) -> str:

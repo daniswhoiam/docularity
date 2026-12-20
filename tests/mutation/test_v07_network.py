@@ -5,6 +5,7 @@ V7: "Adapters ran with networking disabled."
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -30,6 +31,7 @@ from support.pipeline import (
     is_attempt,
     make_scored_run,
 )
+from support.templates import Template, alone
 
 
 @pytest.fixture(autouse=True)
@@ -44,16 +46,22 @@ def v7_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """steady converts everything; shaky ends in every status there is."""
-    healthy = make_scored_run(tmp_path)
-    report = healthy.verify()
+    healthy = make_scored_run(tmp_path_factory.mktemp("v07"))
+    with alone("V7"):
+        report = healthy.verify()
     assert_passes(report, "V7")
     assert (
         checked(report, "V7") == "12 container(s) against network mode 'none' and no other network"
     )
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 def findings(run: ScoredRun) -> str:

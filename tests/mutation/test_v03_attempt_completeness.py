@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import shutil
 import tracemalloc
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -50,6 +50,7 @@ from support.pipeline import (
     repetition_of,
     rewrite_run_spec,
 )
+from support.templates import Template, alone
 
 
 @pytest.fixture(autouse=True)
@@ -70,11 +71,17 @@ def v3_and_v4_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
+    healthy = make_scored_run(tmp_path_factory.mktemp("v03"))
+    with alone("V3", "V4"):
+        assert_passes(healthy.verify(), "V3", "V4")
+    return Template.of(healthy)
+
+
 @pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
-    healthy = make_scored_run(tmp_path)
-    assert_passes(healthy.verify(), "V3", "V4")
-    return healthy
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 def findings(run: ScoredRun) -> str:

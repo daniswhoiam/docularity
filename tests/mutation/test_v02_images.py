@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -40,6 +40,7 @@ from support.pipeline import (
     is_attempt,
     make_scored_run,
 )
+from support.templates import Template, alone
 
 #: A reference by tag: what an unpinned adapter declares.
 TAGGED = "docularity-test/shaky:latest"
@@ -59,17 +60,23 @@ def v2_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """steady converts everything; shaky ends in every status there is."""
-    healthy = make_scored_run(tmp_path)
-    report = healthy.verify()
+    healthy = make_scored_run(tmp_path_factory.mktemp("v02"))
+    with alone("V2"):
+        report = healthy.verify()
     assert_passes(report, "V2")
     assert checked(report, "V2") == (
         "2 engine(s) of receipt.json against the run spec and their adapter descriptions, "
         "12 container(s) against their engine's pin"
     )
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 def findings(run: ScoredRun, **overrides: object) -> str:

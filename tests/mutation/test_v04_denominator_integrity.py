@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import math
 import tracemalloc
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -65,6 +65,7 @@ from support.pipeline import (
     unscorable_behavior,
 )
 from support.tables import document, paragraph, table
+from support.templates import Template, alone
 
 
 @pytest.fixture(autouse=True)
@@ -85,11 +86,17 @@ def v3_and_v4_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
+    healthy = make_scored_run(tmp_path_factory.mktemp("v04"))
+    with alone("V3", "V4"):
+        assert_passes(healthy.verify(), "V3", "V4")
+    return Template.of(healthy)
+
+
 @pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
-    healthy = make_scored_run(tmp_path)
-    assert_passes(healthy.verify(), "V3", "V4")
-    return healthy
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 def findings(run: ScoredRun) -> str:
@@ -763,12 +770,18 @@ def test_a_misstated_number_of_compared_documents_is_caught(run: ScoredRun) -> N
     assert "text_f1 compared over 2 documents, recomputed 6" in findings(run)
 
 
-@pytest.fixture
-def paired(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def paired_template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """A run whose every tree is rendered by both producers (decision D4, question Q120)."""
-    healthy = make_paired_run(tmp_path / "work", size=4)
-    assert_passes(healthy.verify(), "V3", "V4")
-    return healthy
+    healthy = make_paired_run(tmp_path_factory.mktemp("v04-paired") / "work", size=4)
+    with alone("V3", "V4"):
+        assert_passes(healthy.verify(), "V3", "V4")
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def paired(paired_template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from paired_template.lend(tmp_path / "work")
 
 
 def test_a_report_computed_with_documents_as_the_unit_is_caught(

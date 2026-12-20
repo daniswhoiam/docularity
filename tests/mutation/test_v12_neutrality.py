@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
@@ -50,6 +50,7 @@ from support.pipeline import (
     make_scored_run,
     one_repetition_fails,
 )
+from support.templates import Template
 
 SENTINEL = "SENTINEL-6a5b4c3d2e1f"
 
@@ -70,9 +71,14 @@ def v12_alone(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(checks, "_CHECKS", (("V12", "Neutrality lint", "v12_neutrality"),))
 
 
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
+    return Template.of(make_scored_run(tmp_path_factory.mktemp("v12") / "work"))
+
+
 @pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
-    return make_scored_run(tmp_path / "work")
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path / "work")
 
 
 @pytest.fixture
