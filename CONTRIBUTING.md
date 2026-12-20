@@ -25,7 +25,7 @@ uv run pyright
 uv run pytest -n 8 -m "not docker"
 ```
 
-CI runs the same checks on every pull request. It does not run the tests that build and start containers yet. If your change touches `adapters/`, the runner or the corpus producers, run them too; they run in one process and take a while:
+CI runs the same checks on every pull request. It runs the tests in six parallel parts on arm64 machines, which takes about five minutes, and once more on x64 after a change is merged. It does not run the tests that build and start containers yet. If your change touches `adapters/`, the runner or the corpus producers, run them too; they run in one process and take a while:
 
 ```sh
 uv run pytest -m docker

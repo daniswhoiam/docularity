@@ -70,7 +70,7 @@ ignore = [
 "tests/**" = ["N802"]
 
 [tool.pyright]
-include = ["src", "tests", "adapters/*/tests"]
+include = ["src", "tests", "adapters/*/tests", ".github/scripts"]
 extraPaths = ["src", "tests"]
 typeCheckingMode = "strict"
 pythonVersion = "3.12"
