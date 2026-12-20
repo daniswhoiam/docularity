@@ -61,6 +61,7 @@ from support.pipeline import (
     read_jsonl,
     rewrite_run_spec,
 )
+from support.templates import Template
 
 SENTINEL = "SENTINEL-5c0re5-f1xture"
 
@@ -71,12 +72,17 @@ CONSEQUENCE = "the fixtures run here say nothing about the scores of this run"
 TEXT_F1_FILES = ("text_f1/prose.yaml", "text_f1/reviewer-combined.yaml")
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """One perfect engine and one that fails in every way, scored on text_f1."""
-    healthy = make_scored_run(tmp_path / "work")
+    healthy = make_scored_run(tmp_path_factory.mktemp("v05") / "work")
     assert_passes(healthy.verify(), "V5")
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path / "work")
 
 
 def v5(report: VerifyReport) -> CheckResult:

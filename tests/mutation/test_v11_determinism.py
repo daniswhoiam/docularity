@@ -16,7 +16,7 @@ import os
 import threading
 import time
 from collections import Counter
-from collections.abc import Callable, Collection, Sequence
+from collections.abc import Callable, Collection, Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -92,6 +92,7 @@ from support.pipeline import (
     one_repetition_fails,
     repetition_of,
 )
+from support.templates import Template
 
 SENTINEL = "SENTINEL-v11-5e4d3c2b1a"
 
@@ -107,12 +108,17 @@ FAILURES: dict[str, FakeBehavior] = {
 }
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """steady converts everything; shaky ends with every outcome there is."""
-    healthy = make_scored_run(tmp_path)
+    healthy = make_scored_run(tmp_path_factory.mktemp("v11"))
     assert_passes(healthy.verify(), "V11")
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path)
 
 
 # ---------------------------------------------------------------------------

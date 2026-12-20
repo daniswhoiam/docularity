@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import os
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -67,6 +67,7 @@ from support.pipeline import (
     structured_baseline_behavior,
     text_dump,
 )
+from support.templates import Template
 
 #: The documents the corpora of these tests hold, before :func:`with_a_table` adds a table.
 plain_doc_tree = factories.doc_tree
@@ -99,12 +100,17 @@ def scored(
     )
 
 
-@pytest.fixture
-def run(tmp_path: Path) -> ScoredRun:
+@pytest.fixture(scope="session")
+def template(tmp_path_factory: pytest.TempPathFactory) -> Template:
     """A faithful engine next to the two baselines, behaving as SPEC 3.7 expects."""
-    healthy = scored(tmp_path)
+    healthy = scored(tmp_path_factory.mktemp("v06"))
     assert_passes(healthy.verify(), "V6")
-    return healthy
+    return Template.of(healthy)
+
+
+@pytest.fixture
+def run(template: Template, tmp_path: Path) -> Iterator[ScoredRun]:
+    yield from template.lend(tmp_path / "work")
 
 
 @pytest.fixture
