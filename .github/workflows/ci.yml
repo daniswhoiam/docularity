@@ -34,11 +34,57 @@ jobs:
       - run: uv run --no-sync ruff format --check .
       - run: uv run --no-sync pyright
 
+  # The suite takes 75 to 95 minutes of processor time on an arm64 runner, and 110 to 185 on an
+  # x64 one, depending on the processor it gets. It runs on arm64 in shards of whole test files,
+  # dealt by their durations in .github/test-durations.json (.github/scripts/test_shards.py).
+  # The job "Tests (without Docker)" below is the required check: it proves that the shards
+  # together ran every collected test exactly once and that none failed.
   tests:
-    name: Tests (without Docker)
-    runs-on: ubuntu-latest
-    # The same suite has taken 43 minutes on one runner and over 60 on another.
-    timeout-minutes: 90
+    name: Tests, shard ${{ matrix.shard }} of ${{ strategy.job-total }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: latest-known
+          require-checksums: true
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run --no-sync python .github/scripts/test_shards.py split "$SHARD" "$SHARDS" > files.txt
+        env:
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ strategy.job-total }}
+      # The tests that build and run container images are run by hand for now
+      # (CONTRIBUTING.md): `uv run pytest -m docker`.
+      # worksteal: a worker that runs out of tests takes them from one that still has a
+      # queue, so a run of slow tests does not wait on a single worker. --durations
+      # prints the slowest tests, which is what shows where the time goes.
+      - run: |
+          mapfile -t files < files.txt
+          uv run --no-sync pytest -n auto --dist worksteal --durations=40 -m "not docker" \
+            --junitxml="shard-$SHARD.xml" "${files[@]}"
+        env:
+          SHARD: ${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: tests-shard-${{ matrix.shard }}
+          path: shard-${{ matrix.shard }}.xml
+          retention-days: 7
+
+  collect:
+    name: Test collection
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
@@ -51,12 +97,46 @@ jobs:
           require-checksums: true
           enable-cache: true
       - run: uv sync --locked
-      # The tests that build and run container images are run by hand for now
-      # (CONTRIBUTING.md): `uv run pytest -m docker`.
-      # worksteal: a worker that runs out of tests takes them from one that still has a
-      # queue, so a run of slow tests does not wait on a single worker. --durations
-      # prints the slowest tests, which is what shows where the time goes.
-      - run: uv run --no-sync pytest -n auto --dist worksteal --durations=40 -m "not docker"
+      - run: uv run --no-sync python .github/scripts/test_shards.py collect collected.txt -m "not docker"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tests-collected
+          path: collected.txt
+          retention-days: 7
+
+  tests-complete:
+    name: Tests (without Docker)
+    needs: [tests, collect]
+    # A job that is skipped counts as passed for a required check, so this one runs always,
+    # also when a shard failed or the run was cancelled, and fails then.
+    if: ${{ always() }}
+    runs-on: ubuntu-26.04-arm
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: tests-*
+          merge-multiple: true
+          path: reports
+      - run: python3 .github/scripts/test_shards.py check reports/collected.txt reports/shard-*.xml
+      # The seconds each test file took, to replace .github/test-durations.json with when the
+      # shards drift apart.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: test-durations
+          path: test-durations.json
+          retention-days: 7
+      - run: test "$TESTS" = success && test "$COLLECT" = success
+        if: ${{ always() }}
+        env:
+          TESTS: ${{ needs.tests.result }}
+          COLLECT: ${{ needs.collect.result }}
 
   workflows:
     name: Workflow lint
