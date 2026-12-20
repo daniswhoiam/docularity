@@ -10,9 +10,11 @@ writes the name each test gets in a JUnit report, one per line. It needs pytest.
 
 ``test_shards.py check EXPECTED REPORT...`` reads the JUnit report of every shard. It fails
 unless each expected test appears in exactly one report, nothing else appears, and no test
-failed or errored. It writes the seconds per file of these reports to ``test-durations.json``,
-which replaces ``.github/test-durations.json`` when the shards drift apart. It needs only the
-standard library.
+failed or errored. It needs only the standard library. It also writes the seconds per file to
+``test-durations.json``, which replaces ``.github/test-durations.json`` when the shards drift
+apart. The shards run on processors of different speeds, so each report's seconds are first
+divided by how much slower its runner was than ``.github/test-durations.json`` says, over the
+files listed there.
 """
 
 from __future__ import annotations
@@ -76,11 +78,13 @@ def collect(out: Path, args: list[str]) -> int:
 def check(expected_file: Path, reports: list[Path]) -> int:
     expected = set(expected_file.read_text(encoding="utf-8").splitlines())
     dotted = {f.removesuffix(".py").replace("/", "."): f for f in test_files()}
+    listed: dict[str, float] = json.loads(DURATIONS.read_text(encoding="utf-8"))
     ran: Counter[str] = Counter()
     failed: list[str] = []
-    seconds: defaultdict[str, float] = defaultdict(float)
+    seconds: dict[str, float] = {}
     for report in reports:
         cases = list(ElementTree.parse(report).getroot().iter("testcase"))
+        took: defaultdict[str, float] = defaultdict(float)
         for case in cases:
             classname = case.get("classname", "")
             name = f"{classname}\t{case.get('name')}"
@@ -90,8 +94,12 @@ def check(expected_file: Path, reports: list[Path]) -> int:
             module = classname
             while module and module not in dotted:
                 module = module.rpartition(".")[0]
-            seconds[dotted.get(module, classname)] += float(case.get("time", "0"))
-        print(f"{report.name}: {len(cases)} tests")
+            took[dotted.get(module, classname)] += float(case.get("time", "0"))
+        known = [f for f in took if listed.get(f)]
+        slower = sum(took[f] for f in known) / sum(listed[f] for f in known) if known else 0
+        slower = slower or 1.0
+        seconds.update({f: s / slower for f, s in took.items()})
+        print(f"{report.name}: {len(cases)} tests, runner {slower:.2f} times as slow as listed")
     problems = [
         *(["no tests collected"] if not expected else []),
         *(f"in no shard: {n}" for n in sorted(expected - ran.keys())),
