@@ -24,6 +24,7 @@ from docularity.scoring.records import MetricScore
 from docularity.scoring.reference import build_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import score_output
+from support.stopwatch import seconds
 
 ALL = ["text_f1", "heading_f1", "table_cell_f1", "teds_policy"]
 
@@ -63,16 +64,6 @@ def values(document: DocTree, markdown: str, metrics: list[str] = ALL) -> dict[s
 def perfect(document: DocTree, markdown: str) -> None:
     for name, result in scores(document, markdown).items():
         assert result.value in (None, 1.0), (name, markdown, result)
-
-
-def seconds(work: Callable[[], object]) -> float:
-    """The faster of two runs, to keep scheduling noise out of a ratio."""
-    best = float("inf")
-    for _ in range(2):
-        started = time.process_time()
-        work()
-        best = min(best, time.process_time() - started)
-    return best
 
 
 def assert_linear(small: Callable[[], object], large: Callable[[], object], limit: float) -> None:

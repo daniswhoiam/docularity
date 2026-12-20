@@ -7,9 +7,6 @@ machine and fail on the cost they guard against.
 
 from __future__ import annotations
 
-import time
-from collections.abc import Callable
-
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
@@ -20,6 +17,7 @@ from docularity.scoring.reference import build_reference, build_table_reference
 from docularity.scoring.reference_markdown import render_reference_markdown
 from docularity.scoring.registry import SCORERS
 from docularity.scoring.tables import _Fitter, align, fit  # pyright: ignore[reportPrivateUsage]
+from support.stopwatch import seconds
 from support.tables import html_table
 from support.trees import doc_trees
 
@@ -42,16 +40,6 @@ def note(identifier: str, value: str) -> dict[str, object]:
 
 def tree(*blocks: dict[str, object], **parts: object) -> DocTree:
     return DocTree.model_validate({"schema_version": "1", "blocks": list(blocks), **parts})
-
-
-def seconds(work: Callable[[], object]) -> float:
-    """The faster of two runs, to keep scheduling noise out of a ratio."""
-    best = float("inf")
-    for _ in range(2):
-        started = time.process_time()
-        work()
-        best = min(best, time.process_time() - started)
-    return best
 
 
 # ---------------------------------------------------------------------------
