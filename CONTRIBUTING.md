@@ -37,7 +37,7 @@ These are what make a result trustworthy, and they hold for everyone, the mainta
 
 1. **The core is engine-neutral.** No engine is named or special-cased under `src/docularity/`. Everything about an engine lives in `adapters/<name>/`. Check V12 enforces this.
 2. **A check is never weakened to make something pass.** If a `verify` check or a test fails, the run or the code is wrong. Relaxing a check, a bound or a test is a design change and needs an issue first.
-3. **Nothing is dropped and nothing is tuned.** Every document, attempt and failure stays in the result. An engine runs its documented default usage and nothing better.
+3. **Nothing is dropped, and the documented default is always shown.** Every document, attempt and failure stays in the result. Every engine has a row run the way its documentation shows first. A row with other settings may stand beside that row and never replaces it: it names who proposed the settings, the settings are in the repository so that anyone can run the row again, and the same offer holds for every engine. No report picks an engine's best row.
 4. **Results are deterministic.** Anything random is seeded, and the same inputs give the same bytes.
 5. **Scorers and checks are written test-first.** A scorer comes with fixtures that state what it must return. A `verify` check comes with a test that breaks a run and expects the check to fire.
 6. **The code is our own.** Read papers, documentation and other projects' code to learn how a metric or a protocol is defined, and say in the pull request what you read. Do not copy, port or adapt code from other benchmark harnesses or metric implementations.

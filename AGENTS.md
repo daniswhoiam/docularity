@@ -22,7 +22,7 @@ uv run pytest -m docker               # builds and starts containers; one proces
 ## Never
 
 - Never weaken, skip or delete a failing check or test to make a change pass. Report the failure instead.
-- Never drop a document, an attempt or a failure from a result, and never tune an engine beyond its documented default usage.
+- Never drop a document, an attempt or a failure from a result. Never change an engine's `default` config away from its documented default usage, never leave its default row out, and never run other settings unless their source is named and they are committed.
 - Never copy, port or adapt code from other benchmark harnesses or metric implementations.
 - Never commit generated corpora or run outputs (`corpus/`, `runs/`).
 - Never put prompts, conversation history or the steps you took into code comments, commit messages or pull request text. Write what the code does and why.

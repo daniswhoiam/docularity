@@ -12,7 +12,7 @@ Read `SPEC.md` and `docs/representation-policy.md` fully before writing any code
 - **Build our own; read others to learn, not to copy.** You may read published papers, official docs and the source code of other benchmark harnesses and metric implementations, to learn metric definitions, protocols and behaviour. Do not copy, port or adapt their code, and do not take over their architecture. Cite everything you read, with repository and commit, in `docs/decisions/`.
 - **Neutrality is a hard constraint.** No engine names or engine-specific branches in `src/docularity/`. Engine knowledge lives only in `adapters/<name>/`. The V12 lint enforces this, so never weaken it.
 - **Never weaken an integrity check to make it pass.** If a `verify` check fails, the run or the code is wrong, not the check. Changing a check requires asking first.
-- **Never drop documents, attempts or failures.** Never tune an engine beyond its documented `default` config.
+- **Never drop documents, attempts or failures.** An engine's `default` config is its documented default usage and is always run. Other configs may run beside it when their source is named and they are committed; they never replace it.
 - **Tests first for scorers and verify checks.** Every verify check gets a mutation test that proves it fires.
 - **Determinism:** seed everything (generator, bootstrap, sampling). The same inputs must produce byte-identical outputs.
 

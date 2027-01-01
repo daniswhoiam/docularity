@@ -96,7 +96,7 @@
   - **Output limits** (result size, nesting depth, table size) are published as part of this contract. They are defined in `src/docularity/adapters/limits.py` and published in `docs/adapter-contract.md`; their version is recorded in every scoring receipt. If an output is valid but exceeds a scoring limit, `docularity score` assigns `status = unscorable`. That status scores each metric's worst value and is reported with its own rate (ADR 0022).
   - **No retries.** docularity never retries an attempt. An infrastructure failure is fixed and the attempt is re-run. The runner runs each attempt identity once; only running the same run spec again on the run directory, after an infrastructure failure, executes an attempt that has no record.
   - **Stale pins.** `docularity run` refuses to start when an adapter's pinned image does not carry the revision of the adapter's current build inputs.
-- **Configs:** reports always show the config used. Slice 1 runs only `default` configs, meaning the engine's documented defaults with no tuning.
+- **Configs:** reports always show the config used. `default` means the engine's documented defaults with no tuning; every engine in a result has a row in it. A row in another config stands beside that row, names the source of its settings, and is never chosen as the engine's result. Slice 1 ran only `default` configs.
 - **Conformance suite:** `docularity adapter test <name>` checks the contract, schema validity, unsupported-format handling, timeout behavior, offline operation and determinism (when the adapter declares itself deterministic).
 
 ### 3.4 Run spec, runner and receipts

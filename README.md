@@ -325,7 +325,9 @@ writes one file matching `schemas/result.v1.json`:
 Rules for adapters:
 
 - The `default` config is the engine's documented default usage at its current
-  release. No tuning.
+  release. No tuning. Other settings are a named config of their own, with the
+  source of the settings stated in the adapter's folder; they never change
+  `default`.
 - The output is passed through unmodified. An adapter does not clean up or
   improve what its engine returns.
 - A format the adapter does not support is answered with status `unsupported`,
